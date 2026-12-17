@@ -1169,8 +1169,12 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         return False
                     candidate=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-vod.py")))
                     try:
-                        candidate["run"](dict(globals()),MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
-                                         assets["MKV"]["/tracks.mkv"],lambda value:print(abi,"VOD_DETAIL",value,"VERIFIED"))
+                        env=dict(globals())
+                        with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
+                            require(controls is not None,"VOD_DETAIL_HELPER_NOT_STAGED")
+                            candidate["run"](env,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
+                                             assets["MKV"]["/tracks.mkv"],lambda value:print(abi,"VOD_DETAIL",value,"VERIFIED"),
+                                             controls=controls)
                     except ValueError as error:
                         finite={"VOD_FIXTURE_SCOPE","VOD_FIXTURE_BYTES","VOD_DETAIL_BASELINE",
                                 "VOD_DETAIL_OWNER_UNVERIFIED","VOD_DETAIL_ACTION_UNVERIFIED",

@@ -514,6 +514,15 @@ def category_card(nodes):
     return "READY",CategoryState((bounds(header),bounds(tab),bounds(pager),bounds(grid)),card,focus)
 
 
+@dataclass(frozen=True)
+class DetailOwner:
+    pid: str
+    window: str
+
+    def verify(self,tv,phase):
+        tv["require"](current_window(tv,"VideoActivity")==self.window and tv["shell"]("pidof",PKG)==self.pid,phase)
+
+
 def catalog_navigation(tv, journal, report):
     req=tv["require"]
     pid=tv["shell"]("pidof",PKG)
@@ -586,11 +595,18 @@ def catalog_navigation(tv, journal, report):
     verify_card()
     detail_gate=gate("detail","VOD_DETAIL_PREEXISTING")
     dpad_key(tv,"DPAD_CENTER","VOD_CARD_KEY_ACK_UNAVAILABLE")
-    tv["wait"](lambda:owns("VideoActivity"),"VOD_DETAIL_SCREEN_UNWITNESSED",15)
+    token=tv["wait"](lambda:current_window(tv,"VideoActivity") if tv["shell"]("pidof",PKG)==pid else None,
+                     "VOD_DETAIL_SCREEN_UNWITNESSED",15)
+    owner=DetailOwner(pid,token)
+    owner.verify(tv,"VOD_DETAIL_OWNER_CHANGED")
     report("DETAIL_OPEN")
-    tv["wait"](lambda:owns("VideoActivity") and journal.follows("detail",detail_gate),
-               "VOD_DETAIL_RESPONSE_UNWITNESSED",12)
+    def fresh_response():
+        owner.verify(tv,"VOD_DETAIL_OWNER_CHANGED")
+        return journal.follows("detail",detail_gate)
+    tv["wait"](fresh_response,"VOD_DETAIL_RESPONSE_UNWITNESSED",12)
+    owner.verify(tv,"VOD_DETAIL_OWNER_CHANGED")
     report("DETAIL_RESPONSE")
+    return owner
 
 
 def show_catalog(tv, origin, journal, report):
@@ -612,7 +628,7 @@ def show_catalog(tv, origin, journal, report):
     tv["wait"](lambda:journal.has("config"),"VOD_NO_CONFIG_RESPONSE",15)
     tv["key"]("BACK")
     tv["wait"](lambda:tv["focus"]("HomeActivity") and journal.has("home"),"VOD_NOT_ON_OWNED_HOME",20)
-    catalog_navigation(tv,journal,report)
+    return catalog_navigation(tv,journal,report)
 
 
 def choose_dpad(tv, inspect, target_row, names):
@@ -623,12 +639,14 @@ def choose_dpad(tv, inspect, target_row, names):
         got=inspect()
         req(got is not None and got.focus is not None,"VOD_NO_OWNED_DETAIL_FOCUS")
         row,text,rect=got.focus
+        req(row in ALLOWED_ROWS,"VOD_NO_OWNED_DETAIL_FOCUS")
         if row==target_row and text in names:
             pair=inspect()
             req(pair==got,"VOD_TARGET_NOT_STABLE")
             return got,pair
+        old=ALLOWED_ROWS.index(row)
         if row!=target_row:
-            key="DPAD_DOWN" if ALLOWED_ROWS.index(row)<target_i else "DPAD_UP"
+            key="DPAD_DOWN" if old<target_i else "DPAD_UP"
         elif row=="array":
             # Both actions have owned geometry before using horizontal navigation.
             destination=got.shape[3] if names==SORT else got.shape[4]
@@ -643,6 +661,14 @@ def choose_dpad(tv, inspect, target_row, names):
         after=inspect()
         req(after is not None and after.focus is not None and after.focus!=got.focus
             and (after.order,after.direction)==(got.order,got.direction),"VOD_NAVIGATION_UNCONFIRMED")
+        next_row,_,next_box=after.focus
+        req(next_row in ALLOWED_ROWS,"VOD_NAVIGATION_UNCONFIRMED")
+        new=ALLOWED_ROWS.index(next_row)
+        if row!=target_row:
+            req(old<new<=target_i if key=="DPAD_DOWN" else target_i<=new<old,"VOD_NAVIGATION_UNCONFIRMED")
+        else:
+            req(old==new and (next_box[0]>rect[0] if key=="DPAD_RIGHT" else next_box[0]<rect[0]),
+                "VOD_NAVIGATION_UNCONFIRMED")
     raise tv["Stop"]("VOD_TARGET_NOT_REACHED")
 
 
@@ -668,19 +694,19 @@ def observed_episode(raw, label, proof):
     return sample
 
 
-def advance_episode(tv, proof, label, expected_pid, request):
+def advance_episode(tv, proof, label, owner, request):
     anchor=None
     def two():
         nonlocal anchor
-        tv["require"](tv["focus"]("VideoActivity") and tv["shell"]("pidof",PKG)==str(expected_pid),
-                      "VOD_PLAY_OWNER_CHANGED")
+        owner.verify(tv,"VOD_PLAY_OWNER_CHANGED")
         if not request():
             return False
         sample=observed_episode(tv["shell"]("dumpsys","media_session"),label,proof)
+        owner.verify(tv,"VOD_PLAY_OWNER_CHANGED")
         now=time.monotonic()
         if sample is None:
             return False
-        tv["require"](sample.owner[0]==expected_pid,"VOD_RECORD_OWNER_MISMATCH")
+        tv["require"](sample.owner[0]==int(owner.pid),"VOD_RECORD_OWNER_MISMATCH")
         if anchor is None:
             anchor=(sample,now)
             return False
@@ -690,34 +716,76 @@ def advance_episode(tv, proof, label, expected_pid, request):
     tv["wait"](two,"VOD_EPISODE_NOT_ADVANCING",20)
 
 
-def run(tv, proof, mp4, mkv, report):
-    # tv-ci-media-proof.parse must explicitly allow this one synthetic title.
+def direct_detail(tv, owner, controls):
+    # The detail screen already has an exact app Activity/window token and
+    # process from the catalog action. The scoped helper is read-only and
+    # adds same-window UiAutomation structure, never an idle tree dump.
+    snapshot_window=None
+    def verify():
+        owner.verify(tv,"VOD_DETAIL_OWNER_CHANGED")
+    def inspect():
+        nonlocal snapshot_window
+        verify()
+        answer=controls("VOD_DETAIL",timeout=8)
+        verify()
+        if not answer:
+            reason=getattr(answer,"reason","VOD_DETAIL_NOT_READY")
+            if reason=="VOD_DETAIL_NOT_READY":return None
+            if reason not in ("VOD_DETAIL_CHANGED","VOD_DETAIL_UNAVAILABLE","PROTOCOL","COMMAND_FAILED"):
+                reason="VOD_DETAIL_HELPER_REFUSED"
+            raise tv["Stop"](reason)
+        view=answer.detail
+        tv["require"](view is not None and type(view.window) is int and view.window>0,
+                      "VOD_DETAIL_HELPER_REFUSED")
+        if snapshot_window is None:snapshot_window=view.window
+        tv["require"](view.window==snapshot_window,"VOD_DETAIL_OWNER_CHANGED")
+        return Detail(view.order,view.direction,view.focus,view.shape)
+    def key(name):
+        verify()
+        dpad_key(tv,name,"VOD_DETAIL_KEY_ACK_UNAVAILABLE")
+    return inspect,key
+
+
+def prime_detail(tv, first, inspect, key, report):
+    if first.focus is None or first.focus[:2]!=("video",""):
+        return
+    # The real renderDetail path focuses the preview itself, whose TV
+    # layout explicitly targets the flag row on Down for this one fixture.
     req=tv["require"]
+    req(inspect()==first,"VOD_DETAIL_PREVIEW_CHANGED")
+    key("DPAD_DOWN")
+    seen=inspect()
+    req(seen is not None and seen.focus is not None and seen.focus[0]=="flag" and
+        (seen.order,seen.direction)==(first.order,first.direction),"VOD_DETAIL_FLAG_FOCUS_UNWITNESSED")
+    req(inspect()==seen,"VOD_DETAIL_FLAG_FOCUS_UNWITNESSED")
+    report("DETAIL_FLAG_FOCUS")
+
+
+def run(tv, proof, mp4, mkv, report, *, controls):
+    # tv-ci-media-proof.parse must explicitly allow this one synthetic title.
     with catalog_server(tv,mp4,mkv) as (origin,journal):
-        show_catalog(tv,origin,journal,report)
-        pid=tv["shell"]("pidof",PKG)
-        req(re.fullmatch(r"[1-9][0-9]{0,9}",pid),"VOD_DETAIL_PID")
-        def inspect():
-            req(tv["focus"]("VideoActivity") and tv["shell"]("pidof",PKG)==pid,"VOD_DETAIL_OWNER_CHANGED")
-            return inspect_detail(tv["ui"]())
+        owner=show_catalog(tv,origin,journal,report)
+        inspect,key=direct_detail(tv,owner,controls)
+        navigation={**tv,"key":key}
         start=tv["wait"](inspect,"VOD_INITIAL_ORDER_UNAVAILABLE",12)
         trial=Rehearsal(start)
         report("CATALOG_DETAIL")
+        prime_detail(tv,start,inspect,key,report)
         # Render both play directions and both list orders, with live focus
         # readback and one activation per change; no blind repeat on failure.
         for stage in ("PLAY_REVERSE","PLAY_FORWARD","SORT_REVERSE","SORT_FORWARD"):
             names={trial.last.direction} if stage.startswith("PLAY") else SORT
-            prior,after=choose_dpad(tv,inspect,"array",names)
+            prior,after=choose_dpad(navigation,inspect,"array",names)
             trial.authorize(prior,after)
-            tv["key"]("DPAD_CENTER")
+            key("DPAD_CENTER")
             tv["wait"](lambda:((s:=inspect()) is not None and
                 (s.direction,s.order)!=(trial.last.direction,trial.last.order)),"VOD_DETAIL_UNCHANGED",8)
             trial.accept(inspect())
             report(stage)
-        prior,after=choose_dpad(tv,inspect,"episode",{EPISODES[1]})
+        prior,after=choose_dpad(navigation,inspect,"episode",{EPISODES[1]})
         trial.authorize(prior,after)
         gate=journal.gate(MEDIA[1])
-        tv["key"]("DPAD_CENTER")
-        advance_episode(tv,proof,EPISODES[1],int(pid),lambda:journal.follows(MEDIA[1],gate))
+        key("DPAD_CENTER")
+        advance_episode(tv,proof,EPISODES[1],owner,lambda:journal.follows(MEDIA[1],gate))
         report("EPISODE_TWO_PLAYING")
         tv["exit_player"]("TV","VOD_DETAIL")

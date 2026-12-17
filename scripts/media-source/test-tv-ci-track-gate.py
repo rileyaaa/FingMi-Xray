@@ -105,6 +105,71 @@ for mode,raw,okay,reason in owned_wire:
 print(f"OWNED_FULLSCREEN_WIRE {len(owned_wire)}/{len(owned_wire)}; absent/malformed witness is never success")
 
 
+# New VOD readback returns one fixed attestation, never arbitrary UI or old
+# receipt fields. Check canonical mapped values and reject structural forgeries.
+vod="VOD_DETAIL"
+shape="430,25,780,75/0,400,1920,450/0,470,1920,520/20,479,110,511/135,479,180,511/20,408,255,439/270,408,505,439/520,408,755,439"
+head="VOD_DETAIL_READY;17;123;R;"
+good=head+"video,O,20,25,410,244;"+shape
+vod_wire=0
+for focus,expected in (
+    ("video,O,20,25,410,244",("video","",(20,25,410,244))),
+    ("N",None),
+    ("flag,O,20,352,130,377",("flag","",(20,352,130,377))),
+    ("quality,O,20,352,130,377",("quality","",(20,352,130,377))),
+    ("part,O,20,540,130,577",("part","",(20,540,130,577))),
+    ("quick,O,20,540,130,577",("quick","",(20,540,130,577))),
+    ("episode,E2,270,408,505,439",("episode","Atlas Episode Two",(270,408,505,439))),
+    ("array,R,135,479,180,511",("array","→",(135,479,180,511))),
+    ("array,S,20,479,110,511",("array","倒序",(20,479,110,511))),
+    ("array,G,210,479,270,511",("array","1-3",(210,479,270,511))),
+):
+    got=parse(vod,signal(True,(head+focus+";"+shape,)))
+    assert got and got.reason=="VERIFIED" and got.detail.focus==expected and got.detail.window==17
+    assert got.detail.order==M["DETAIL_EPISODES"] and got.detail.direction=="→" and len(got.detail.shape)==8
+    vod_wire+=1
+reverse=head.replace("123;R","321;L")+"episode,E3,20,408,255,439;"+shape
+got=parse(vod,signal(True,(reverse,)))
+assert got and got.detail.order==tuple(reversed(M["DETAIL_EPISODES"])) and got.detail.direction=="←"
+assert got.detail.focus==("episode","Atlas Episode Three",(20,408,255,439))
+vod_wire+=1
+for reason in M["DETAIL_REFUSALS"]:
+    got=parse(vod,signal(False,(reason,)))
+    assert not got and got.detail is None and got.reason==reason
+    vod_wire+=1
+for mark in (good.replace("17;","0;"),good.replace("17;","017;"),good.replace("17;","2147483648;"),
+             good.replace("123;","112;"),good.replace("123;","1230;"),good.replace(";R;",";RIGHT;"),
+             good.replace("video,O,","unknown,O,"),good.replace("video,O,","video,S,"),
+             good.replace("410,244","410,401"),good.replace("410,244","4097,244"),
+             good.replace("410,244","-1,244"),good.replace("video,O,20","video,O,020"),
+             good.replace("video,O,20,25,410,244","episode,E1,270,408,505,439"),
+             good.replace("video,O,20,25,410,244","array,L,135,479,180,511"),
+             good.replace("video,O,20,25,410,244","array,S,135,479,180,511"),
+             good.replace("video,O,20,25,410,244","array,O,135,420,180,451"),
+             good.replace("135,479,180,511","50,479,180,511"),
+             good.replace("270,408,505,439","200,408,505,439"),
+             good.replace("270,408,505,439","270,488,505,510"),
+             good.replace("/520,408,755,439",""),good+"/0,0,100,100",good+";",
+             good.replace("video,O","video,https://private.fixture.invalid/token"),
+             good.replace("video,O","video,O\nINSTRUMENTATION_STATUS: probe=OTHER")):
+    got=parse(vod,signal(True,(mark,)))
+    assert not got and got.reason=="PROTOCOL" and got.detail is None
+    vod_wire+=1
+for mode,wire in [
+    (vod,signal(True)),(vod,signal(False)),(vod,signal(False,(good,))),
+    (vod,signal(True,("VOD_DETAIL_NOT_READY",))),(vod,signal(True,(good,good))),
+    (vod,signal(True,(good,),tail="INSTRUMENTATION_RESULT: shortMsg=Process crashed.\n")),
+    (vod,signal(True,(good,),tail="unparsed runtime data\n")),
+    (vod,signal(True,(good,),tail="X"*1025)),("FULL",signal(True,(good,))),
+]:
+    got=parse(mode,wire)
+    assert not got and got.reason=="PROTOCOL" and getattr(got,"detail",None) is None
+    vod_wire+=1
+assert parse(vod,signal(True,(good,),rc=1)).reason=="COMMAND_FAILED"
+vod_wire+=1
+print(f"VOD_DETAIL_WIRE {vod_wire}/{vod_wire}; only fixed verdicts, known rows/order, exact geometry and owner")
+
+
 flow_checks=0
 for detailed in (False,True):
     for label in ('AUDIO','TEXT'):

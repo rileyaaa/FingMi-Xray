@@ -337,14 +337,18 @@ class Test(ut.TestCase):
         report=Mock()
         report.load.return_value={"v":T["CI"]["CATALOG_FOCUS_VERSION"]}
         fake=Mock()
+        controls=Mock()
+        helper=Mock(return_value=contextlib.nullcontext(controls))
         assets={"MKV":{"/tracks.mkv":b"synthetic MKV"}}
-        with patch.dict(G,REPORT=report,**setup),patch.object(T["runpy"],"run_path",return_value={"run":fake}) as loader, \
-                contextlib.redirect_stdout(io.StringIO()):
+        with patch.dict(G,REPORT=report,MEDIA={**T["MEDIA"],"helper":helper},**setup), \
+                patch.object(T["runpy"],"run_path",return_value={"run":fake}) as loader,contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(T["batch"]("b",self.tmp,self.tmp,"f"*64,regression=(assets,T["time"].monotonic()+150)),[])
         self.assertEqual([args[1:] for args,_ in report.case.call_args_list],
                          [("A02","STARTED"),("A02","VERIFIED"),("VOD_DETAIL","STARTED"),("VOD_DETAIL","VERIFIED")])
         self.assertTrue(loader.call_args.args[0].endswith("/tv-ci-vod.py"))
         self.assertEqual(fake.call_args.args[2:4],(b"synthetic MP4",b"synthetic MKV"))
+        self.assertIs(fake.call_args.kwargs["controls"],controls)
+        self.assertEqual(helper.call_args.args[1:],(self.tmp.parent,report.who))
         for unused in ("resume_suite","draft_suite","qr_suite","media_suite","direct_live_suite","run_media_case"):
             setup[unused].assert_not_called()
         setup["clean_activity"].assert_called_once_with()

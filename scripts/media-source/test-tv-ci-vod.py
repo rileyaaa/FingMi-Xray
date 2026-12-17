@@ -155,6 +155,28 @@ try:choose_dpad(tv,inspect,"array",SORT)
 except Stop as err:assert str(err)=="VOD_NAVIGATION_UNCONFIRMED"
 else:raise AssertionError("Stale focus leads to blind movement")
 assert keys==["DPAD_LEFT"]
+
+# Actual video source assigns preview input focus on opening. With the
+# explicit XML nextFocusDown, one guarded key moves to the owned flag row.
+video=node("video","",0);flag=node("flag","",0)
+for name,states,initial,expected,moves in (
+    ("PREVIEW_TO_FLAG",(video,flag,flag),video,None,1),
+    ("UNKNOWN_OUTSIDE_ROWS",(),node("foreign","",0),None,0),
+    ("PREVIEW_REPLACED",(flag,),video,"VOD_DETAIL_PREVIEW_CHANGED",0),
+    ("DOWN_WRONG_ROW",(video,ep),video,"VOD_DETAIL_FLAG_FOCUS_UNWITNESSED",1),
+    ("FLAG_REPLACED",(video,flag,ep),video,"VOD_DETAIL_FLAG_FOCUS_UNWITNESSED",1),
+):
+    seen=[]
+    inspect,keys,tv=harness(states)
+    got=None
+    try:L["prime_detail"](tv,initial,inspect,keys.append,seen.append)
+    except Stop as error:got=str(error)
+    assert got==expected and keys==["DPAD_DOWN"]*moves,(name,got,keys)
+    assert seen==(["DETAIL_FLAG_FOCUS"] if name=="PREVIEW_TO_FLAG" else [])
+inspect,keys,tv=harness((flag,node("quick","",1)))
+try:choose_dpad(tv,inspect,"array",SORT)
+except Stop as err:assert str(err)=="VOD_NAVIGATION_UNCONFIRMED" and keys==["DPAD_DOWN"]
+else:raise AssertionError("Unexpected row must not authorize another input")
 print("VOD_TRIAL_BOUNDARIES_CHECKED same package episode metadata and explicit, bounded, non-replayed D-pad")
 
 # Execute show_catalog itself using the same synthetic tree structure as
@@ -172,7 +194,7 @@ class Scene:
     def __init__(self,kind,lang="Vod"):
         self.kind=kind;self.lang=lang;self.now=1;self.activity="SettingActivity"
         self.journal=Journal(clock=lambda:self.now)
-        self.actions=[];self.report=[];self.home_reads=0;self.category_reads=0;self.dpad=[];self.card_keys=[]
+        self.actions=[];self.report=[];self.home_reads=0;self.category_reads=0;self.detail_reads=0;self.dpad=[];self.card_keys=[]
         self.card_focus={"CARD_ALREADY_FOCUSED":"card","CARD_FOCUS_UNKNOWN":"unknown"}.get(kind,"tab")
         self.role={"FROM_SETTING":"setting","FROM_FULL_MENU":"setting","FROM_TITLE":"title","TITLE_DOWN_IGNORED":"title",
             "MOVE_WRONG_NEIGHBOUR":"setting","MOVE_IGNORED":"setting","MOVE_ACK_UNKNOWN":"setting",
@@ -199,14 +221,16 @@ class Scene:
         return activity==self.activity
     def shell(self,*args,**kw):
         if args==("pidof",PKG):
-            return "88" if self.kind=="OWNER_CHANGED" and self.home_reads>=2 else "42"
+            changed=(self.kind=="OWNER_CHANGED" and self.home_reads>=2) or (self.kind=="DETAIL_PID_REPLACED" and self.detail_reads>=2)
+            return "88" if changed else "42"
         if args==("dumpsys","window"):
             if self.activity=="HomeActivity":
                 token="249a" if self.kind=="WINDOW_CHANGED" and self.home_reads>=2 else "48ab"
             elif self.activity=="VodActivity":
                 token="33a1" if self.kind=="CATEGORY_WINDOW_CHANGED" and self.category_reads>=2 else "33a0"
             else:
-                token="12ea"
+                self.detail_reads+=1
+                token="12eb" if self.kind=="DETAIL_WINDOW_REPLACED" and self.detail_reads>=2 else "12ea"
             app=PKG+"/.ui.activity."+self.activity
             if self.kind=="WRONG_WINDOW":
                 app=PKG+"/.ui.activity.HomeActivityLookalike"
@@ -327,7 +351,8 @@ class Scene:
         tv=dict(require=require,Stop=Stop,settings=self.settings,open_option=self.open_option,
                 playlist_entry=self.entry,key=self.key,focus=self.focus,shell=self.shell,ui=self.read,tap=self.tap,wait=self.wait)
         try:
-            L["show_catalog"](tv,ORIGIN,self.journal,self.report.append)
+            who=L["show_catalog"](tv,ORIGIN,self.journal,self.report.append)
+            assert (who.pid,who.window)==("42","12ea")
         except Stop as err:
             return str(err)
         return "VERIFIED"
@@ -374,6 +399,8 @@ cases=(
     ("CATEGORY_WINDOW_CHANGED","VOD_CATALOG_OWNER_CHANGED",1),
     ("CARD_CENTER_ACK_UNKNOWN","VOD_CARD_KEY_ACK_UNAVAILABLE",2),
     ("DETAIL_UNCONFIRMED","VOD_DETAIL_SCREEN_UNWITNESSED",2),
+    ("DETAIL_PID_REPLACED","VOD_DETAIL_OWNER_CHANGED",2),
+    ("DETAIL_WINDOW_REPLACED","VOD_DETAIL_OWNER_CHANGED",2),
     ("DETAIL_NOT_FETCHED","VOD_DETAIL_RESPONSE_UNWITNESSED",2),
     ("DETAIL_STALE_AFTER_CENTER","VOD_DETAIL_RESPONSE_UNWITNESSED",2),
 )
@@ -398,3 +425,116 @@ for kind,expected,count in cases:
     print("VOD_HOME_DPAD",kind,expected,"CENTER",scene.dpad.count("DPAD_CENTER"),"MOVES",
           len(scene.dpad)-scene.dpad.count("DPAD_CENTER"),"CARD_KEYS",len(scene.card_keys))
 print(f"VOD_CATALOG_ENTRY_FIXTURES {len(cases)}/{len(cases)}; actual clocked harness, fake TV only")
+
+# The real active detail path consumes a finite read-only result; not an
+# XML fallback. Both independent window identities must remain unchanged.
+class Snapshot:
+    def __init__(self, detail=None, reason="VOD_DETAIL_NOT_READY"):
+        self.detail,self.reason=detail,reason
+    def __bool__(self):return self.detail is not None
+
+def finite(window):
+    return Snapshot(SimpleNamespace(window=window,order=EPISODES,direction="→",focus=ep.focus,shape=ep.shape))
+
+def detail_adapter(snapshots):
+    look=iter(snapshots);state={"app":"12ea","pid":"42","keys":[]}
+    def shell(*args,**kw):
+        if args==("pidof",PKG):return state["pid"]
+        if args==("dumpsys","window"):
+            return f"mCurrentFocus=Window{{{state['app']} u0 {PKG}/.ui.activity.VideoActivity}}"
+        assert args[:3]==("input","dpad","keyevent") and kw=={"timeout":6,"check":False}
+        state["keys"].append(args[3]);return SimpleNamespace(returncode=0,stdout="")
+    def helper(mode,timeout):
+        assert mode=="VOD_DETAIL" and timeout==8
+        item=next(look)
+        return item(state) if callable(item) else item
+    tv={"require":require,"Stop":Stop,"shell":shell,"ui":lambda: (_ for _ in ()).throw(AssertionError("forbidden detail XML fallback"))}
+    return (*L["direct_detail"](tv,L["DetailOwner"]("42","12ea"),helper),state)
+
+inspect,send,state=detail_adapter((Snapshot(),finite(91),finite(91)))
+assert inspect() is None and inspect()==inspect()==ep and not state["keys"]
+send("DPAD_DOWN");assert state["keys"]==["KEYCODE_DPAD_DOWN"]
+inspect,send,state=detail_adapter((finite(91),finite(92)))
+assert inspect()==ep
+try:inspect()
+except Stop as error:assert str(error)=="VOD_DETAIL_OWNER_CHANGED" and not state["keys"]
+else:raise AssertionError("Different UI window accepted")
+def replaced(state):
+    state["pid"]="99"
+    return finite(91)
+inspect,send,state=detail_adapter((replaced,))
+try:inspect()
+except Stop as error:assert str(error)=="VOD_DETAIL_OWNER_CHANGED" and not state["keys"]
+else:raise AssertionError("Different process accepted after readback")
+inspect,send,state=detail_adapter((Snapshot(reason="do not echo arbitrary helper output"),))
+try:inspect()
+except Stop as error:assert str(error)=="VOD_DETAIL_HELPER_REFUSED" and not state["keys"]
+else:raise AssertionError("Non-finite failure accepted")
+print("VOD_DIRECT_READBACK_BOUNDARIES 4/4 no raw XML fallback, foreign helper window or changed PID")
+
+# Execute the actual production-independent VOD harness with finite reads in
+# one continuous trial, not just isolated transition methods. The catalog
+# entry and MediaSession parser each have separate actual entry-point tests.
+from contextlib import nullcontext
+from unittest.mock import patch
+
+focus_model={"row":"video","index":0,"order":EPISODES,"direction":"→","now":0}
+tests_journal=Journal(clock=lambda:focus_model["now"])
+sent=[]; reported=[]; closed=[]
+rects=((650,80,1000,122),(20,500,850,570),(20,600,850,675),(30,610,140,670),
+       (165,610,215,670),(30,510,210,560),(235,510,415,560),(440,510,620,560))
+preview=(10,40,600,420)
+
+def remote_state(mode,timeout):
+    assert mode=="VOD_DETAIL" and timeout==8
+    f=focus_model; row=f["row"];idx=f["index"]
+    if row=="video": focus=(row,"",preview)
+    elif row=="flag":focus=(row,"",(30,440,180,490))
+    elif row=="episode":focus=(row,f["order"][idx],rects[5+idx])
+    else:focus=(row,"倒序" if idx==0 else f["direction"],rects[3+idx])
+    return Snapshot(SimpleNamespace(window=91,order=f["order"],direction=f["direction"],focus=focus,shape=rects))
+
+def detail_shell(*args,**kw):
+    if args==("pidof",PKG):return "42"
+    if args==("dumpsys","window"):return f"mCurrentFocus=Window{{12ea u0 {PKG}/.ui.activity.VideoActivity}}"
+    assert args[:3]==("input","dpad","keyevent") and kw=={"timeout":6,"check":False}
+    name=args[3].removeprefix("KEYCODE_")
+    f=focus_model;f["now"]+=1; row=f["row"];idx=f["index"]
+    sent.append((row,idx,name))
+    if name=="DPAD_CENTER":
+        if row=="episode":
+            assert idx==1 and f["order"]==EPISODES
+            tests_journal.complete(MEDIA[1],f["now"])
+        elif idx==0:
+            assert row=="array"
+            f["order"]=tuple(reversed(f["order"]))
+        else:
+            assert row=="array" and idx==1
+            f["direction"]="←" if f["direction"]=="→" else "→"
+    elif name in ("DPAD_DOWN","DPAD_UP"):
+        rows=("video","flag","episode","array")
+        f["row"]=rows[rows.index(row)+(1 if name=="DPAD_DOWN" else -1)]
+        f["index"]=0
+    else:
+        assert name in ("DPAD_LEFT","DPAD_RIGHT") and row in ("episode","array")
+        f["index"]+=1 if name=="DPAD_RIGHT" else -1
+    return SimpleNamespace(returncode=0,stdout="")
+
+def bounded_wait(fn,why,_):
+    result=fn()
+    require(result,why)
+    return result
+
+def prove_episode(_tv,_proof,label,owner,requested):
+    assert (label,owner.pid,owner.window)==(EPISODES[1],"42","12ea") and requested()
+
+with patch.dict(L['run'].__globals__,
+                catalog_server=lambda *_:nullcontext((ORIGIN,tests_journal)),
+                show_catalog=lambda *_:L['DetailOwner']("42","12ea"),advance_episode=prove_episode):
+    L['run'](dict(require=require,Stop=Stop,shell=detail_shell,wait=bounded_wait,exit_player=lambda *x:closed.append(x)),
+             None,data[0],data[1],reported.append,controls=remote_state)
+assert [(row,idx) for row,idx,name in sent if name=="DPAD_CENTER"]==[
+    ("array",1),("array",1),("array",0),("array",0),("episode",1)]
+assert reported==["CATALOG_DETAIL","DETAIL_FLAG_FOCUS","PLAY_REVERSE","PLAY_FORWARD","SORT_REVERSE",
+                  "SORT_FORWARD","EPISODE_TWO_PLAYING"] and closed==[("TV","VOD_DETAIL")]
+print("VOD_CONTINUOUS_TRIAL 1/1 guarded preview, four singular changes, exact second-episode request")

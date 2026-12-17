@@ -118,12 +118,13 @@ STUBS = {
           public final int window;
           public String id,text,pkg="com.fongmi.android.tv"; public int w=1920,h=1080,x,y;
           public boolean clickable, visible=true, focused, enabled=true; public AccessibilityNodeInfo focus;
-          AccessibilityNodeInfo parent; List<AccessibilityNodeInfo> children=new ArrayList<>();
+          AccessibilityNodeInfo parent; public final List<AccessibilityNodeInfo> children=new ArrayList<>();
           public AccessibilityNodeInfo(int window,String id){this.window=window;this.id=id;}
           public AccessibilityNodeInfo add(String key){var c=new AccessibilityNodeInfo(window,key);c.parent=this;children.add(c);return c;}
           public CharSequence getPackageName(){return pkg;} public int getWindowId(){return window;}
           public boolean isVisibleToUser(){return visible;} public boolean isClickable(){return clickable;}
-          public CharSequence getText(){return text;} public boolean isEnabled(){return enabled;}
+          public CharSequence getText(){return text;} public String getViewIdResourceName(){return pkg+":id/"+id;}
+          public boolean isEnabled(){return enabled;}
           public boolean isFocused(){return focused;} public AccessibilityNodeInfo findFocus(int kind){return focus;}
           public boolean refresh(){return visible;} public boolean isSelected(){return false;}
           public AccessibilityNodeInfo getParent(){return parent;}
@@ -371,6 +372,121 @@ STUBS = {
           }
         }
     """,
+    "org/fingmi593/wholeproof/VodDetailCases.java": """
+        package org.fingmi593.wholeproof;
+        import android.app.UiAutomation; import android.app.UiAutomation.Frame; import android.os.Bundle;
+        import android.view.accessibility.*; import java.util.*;
+        final class VodDetailCases {
+          static final String READY="VOD_DETAIL_READY;", MODE="VOD_DETAIL", NO=MODE+"_NOT_READY",
+             CHANGE=MODE+"_CHANGED", ERR=MODE+"_UNAVAILABLE";
+          static final String[] EPS={"Atlas Episode One","Atlas Episode Two","Atlas Episode Three"};
+          static final String SHAPE="430,25,780,75/0,400,1920,450/0,470,1920,520/20,479,110,511/135,479,180,511/20,408,255,439/270,408,505,439/520,408,755,439";
+          static int cases;
+          static AccessibilityNodeInfo box(AccessibilityNodeInfo parent,String id,String text,int x,int y,int w,int h){
+            var n=parent.add(id); n.text=text;n.x=x;n.y=y;n.w=w;n.h=h;return n;
+          }
+          static Frame frame(AccessibilityNodeInfo root){
+            return new Frame(root,List.of(new AccessibilityWindowInfo(root,1,true,1)));
+          }
+          static AccessibilityNodeInfo id(AccessibilityNodeInfo root,String name){
+            return root.findAccessibilityNodeInfosByViewId("com.fongmi.android.tv:id/"+name).get(0);
+          }
+          static void focus(AccessibilityNodeInfo root,AccessibilityNodeInfo node){
+            if(root.focus!=null)root.focus.focused=false;
+            root.focus=node;
+            if(node!=null)node.focused=true;
+          }
+          static AccessibilityNodeInfo detail(int w,boolean rev,String arrow){
+            var r=new AccessibilityNodeInfo(w,"root");
+            var layout=r.add("progressLayout");
+            box(layout,"name","Atlas Series 593",430,25,350,50);
+            var video=box(layout,"video",null,20,25,390,219);
+            var flag=box(layout,"flag",null,0,350,1920,30);
+            box(flag,"text","SENSITIVE_FIXTURE_FLAG_NOT_EMITTED",20,352,110,25);
+            var ep=box(layout,"episode",null,0,400,1920,50);
+            for(int i=0;i<3;i++)box(ep,"text",EPS[rev?2-i:i],20+250*i,408,235,31);
+            var array=box(layout,"array",null,0,470,1920,50);
+            box(array,"text","Reverse",20,479,90,32);
+            box(array,"text",arrow,135,479,45,32);
+            box(array,"text","1-3",210,479,60,32);
+            focus(r,video);
+            return r;
+          }
+          static void check(String name,String expected,Frame... frames){
+            var p=new WholeProof();var ui=new UiAutomation();ui.frames=frames;p.automation=ui;
+            ui.unavailable=name.equals("EXCEPTION");
+            var arg=new Bundle();arg.putString("mode",MODE);p.onCreate(arg);
+            boolean ready=expected.startsWith(READY);
+            if(p.result!=(ready?-1:0)||!Objects.equals(p.signal,ready?"WITNESSED":"NO_MATCH")||
+               !p.probes.equals(List.of(expected))||!ui.keys.isEmpty()||ui.screenshotAttempts!=0||
+               ui.reads>8||(ready&&ui.reads<2))
+              throw new AssertionError(name+" result="+p.result+" probes="+p.probes+" reads="+ui.reads);
+            cases++;
+          }
+          public static void main(String[] args){
+            var r=detail(17,false,"→");var good=frame(r);
+            String forward=READY+"17;123;R;", back=READY+"19;321;L;";
+            check("PREVIEW_OWNED",forward+"video,O,20,25,410,244;"+SHAPE,good);
+            check("STARTUP_CAN_HAVE_NO_ACTIVE",forward+"video,O,20,25,410,244;"+SHAPE,new Frame(null,List.of()),good);
+            check("LEGITIMATE_NO_FOCUS",forward+"N;"+SHAPE,new Frame(r,good.windows(),()->focus(r,null)));
+            var flag=id(r,"flag");var flagFocus=id(flag,"text");
+            focus(r,flagFocus);
+            check("RAW_FLAG_CONTENT_NOT_EMITTED",forward+"flag,O,20,352,130,377;"+SHAPE,good);
+            var array=id(r,"array");var direction=array.findAccessibilityNodeInfosByViewId("com.fongmi.android.tv:id/text").get(1);
+            focus(r,direction);
+            check("DIRECTION",forward+"array,R,135,479,180,511;"+SHAPE,good);
+            focus(r,array.children.get(0));array.children.get(0).text="倒序";
+            check("SORT_CANONICAL",forward+"array,S,20,479,110,511;"+SHAPE,good);
+            focus(r,array.children.get(2));
+            check("RANGE",forward+"array,G,210,479,270,511;"+SHAPE,good);
+            var reverse=detail(19,true,"←");
+            focus(reverse,id(reverse,"episode").children.get(1));
+            check("REVERSED_ORDER_OWNED_EPISODE",back+"episode,E2,270,408,505,439;"+SHAPE,frame(reverse));
+            for(String role:List.of("quality","part","quick")){
+              var field=box(id(r,"progressLayout"),role,null,0,560,1920,50);
+              var n=box(field,"text","DONT_EXPORT",20,562,110,30);
+              focus(r,n);check(role,forward+role+",O,20,562,130,592;"+SHAPE,good);
+            }
+            focus(r,flagFocus);
+            check("OWNER_WINDOW_REPLACED",CHANGE,good,frame(detail(18,false,"→")));
+            check("SAME_WINDOW_DIRECTION_CHANGED",CHANGE,good,new Frame(r,good.windows(),()->direction.text="←"));
+            direction.text="→";
+            check("SAME_WINDOW_FOCUS_CHANGED",CHANGE,good,new Frame(r,good.windows(),()->focus(r,direction)));
+            focus(r,flagFocus);
+            check("SAME_WINDOW_GEOMETRY_CHANGED",CHANGE,good,new Frame(r,good.windows(),()->direction.x+=1));
+            direction.x=135;
+            var overlay=detail(20,false,"→");overlay.pkg="synthetic.foreign";
+            check("ACTIVE_OVERLAY_REFUSED",NO,new Frame(r,List.of(new AccessibilityWindowInfo(r,1,true,1),
+                new AccessibilityWindowInfo(overlay,2,true,1))));
+            check("UNFOCUSED_OCCLUDER_REFUSED",NO,new Frame(r,List.of(new AccessibilityWindowInfo(r,1,true,1),
+                new AccessibilityWindowInfo(overlay,2,false,1))));
+            check("NOT_A_FOCUSED_ACTIVE_APPLICATION",NO,new Frame(r,List.of(new AccessibilityWindowInfo(r,1,false,true,1))));
+            check("MISMATCHED_ROOT",NO,new Frame(r,List.of(new AccessibilityWindowInfo(detail(17,false,"→"),1,true,1))));
+            check("INVALID_ID",NO,frame(detail(0,false,"→")));
+            check("EXCEPTION",ERR,good);
+            var other=detail(21,false,"→");var otherFrame=frame(other);
+            var vod=id(other,"progressLayout");id(other,"name").text="Another Title";
+            check("WRONG_TITLE",NO,otherFrame);
+            id(other,"name").text="Atlas Series 593";
+            box(vod,"name","Atlas Series 593",810,25,300,50);
+            check("DUPLICATE_TITLE",NO,otherFrame);vod.children.remove(vod.children.size()-1);
+            box(vod,"control",null,0,810,1920,150);
+            check("VISIBLE_CONTROLS",NO,otherFrame);vod.children.remove(vod.children.size()-1);
+            box(vod,"episode",null,0,625,1920,40);
+            check("DUPLICATE_EPISODE_ROW",NO,otherFrame);vod.children.remove(vod.children.size()-1);
+            var first=id(other,"episode").children.get(0);first.text=EPS[1];
+            check("DUPLICATE_EPISODE_LABEL",NO,otherFrame);first.text=EPS[0];
+            first.x=-17;check("EPISODE_OUTSIDE_BOUNDS",NO,otherFrame);first.x=20;
+            var peer=id(other,"episode").children.get(1);
+            peer.x=100;check("OVERLAPPING_EPISODES",NO,otherFrame);peer.x=270;
+            var video=id(other,"video");video.w=1920;video.h=1080;video.x=0;video.y=0;
+            check("FULLSCREEN_NOT_PREVIEW_FOCUS",READY+"21;123;R;N;"+SHAPE,otherFrame);
+            focus(other,id(vod,"name"));check("UNKNOWN_FOCUS_NOT_ACTIONABLE",READY+"21;123;R;N;"+SHAPE,otherFrame);
+            other.focus.pkg="foreign.pkg";check("FOREIGN_INPUT_FOCUS",NO,otherFrame);
+            System.out.println("ACTUAL_WHOLEPROOF_VOD_DETAIL "+cases+"/"+cases+" read-only bounded synthetic accessibility");
+          }
+        }
+    """,
 }
 
 with tempfile.TemporaryDirectory(prefix="tv-track-close-") as tmp:
@@ -383,6 +499,9 @@ with tempfile.TemporaryDirectory(prefix="tv-track-close-") as tmp:
                     *map(str, dst.rglob("*.java")),
                     *map(str, (SOURCE / n for n in ("WholeProof.java", "ChipStrip.java", "ForegroundWindow.java", "CuePixels.java")))],
                    check=True, timeout=30)
+    if "--detail-only" in sys.argv[1:]:
+        subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.VodDetailCases"], check=True, timeout=30)
+        sys.exit()
     if "--fullscreen-only" not in sys.argv[1:]:
         if "--cue-only" not in sys.argv[1:]:
             subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.CloseCases"], check=True, timeout=52)
@@ -390,3 +509,5 @@ with tempfile.TemporaryDirectory(prefix="tv-track-close-") as tmp:
                        check=True, timeout=25)
     if "--cue-only" not in sys.argv[1:]:
         subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.OwnedFullscreenCases"], check=True, timeout=25)
+    if not set(sys.argv[1:]) & {"--cue-only","--fullscreen-only"}:
+        subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.VodDetailCases"], check=True, timeout=30)

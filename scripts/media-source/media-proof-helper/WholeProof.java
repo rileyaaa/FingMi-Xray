@@ -19,7 +19,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN");
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN","VOD_DETAIL");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
     static boolean own(AccessibilityNodeInfo n){return n!=null&&TARGET.contentEquals(n.getPackageName())&&n.isVisibleToUser();}
@@ -351,6 +351,163 @@ public final class WholeProof extends Instrumentation {
         mark("OWNED_FULLSCREEN_NOT_READY");return false;
     }
 
+    // An idle-waiting UI dump can time out while the VOD preview renders.
+    // Read only the synthetic detail structure using the live SDK30 API.
+    private static final String[] VOD_ROWS={"flag","quality","episode","array","part","quick"};
+    private static final String[] VOD_EPISODES={"Atlas Episode One","Atlas Episode Two","Atlas Episode Three"};
+    private record VodItem(AccessibilityNodeInfo node,Rect area,int episode) {}
+    private record VodRead(AccessibilityNodeInfo root,AccessibilityNodeInfo layout,AccessibilityNodeInfo title,
+                           List<AccessibilityNodeInfo> rows,List<VodItem> episodes,
+                           AccessibilityNodeInfo sort,AccessibilityNodeInfo direction,AccessibilityNodeInfo focus,
+                           Rect viewport,String wire) {}
+
+    private static Rect vodArea(AccessibilityNodeInfo node,int window,Rect limit) {
+        if(limit==null||!own(node)||node.getWindowId()!=window)return null;
+        Rect area=new Rect();
+        node.getBoundsInScreen(area);
+        return !area.isEmpty()&&limit.contains(area)?area:null;
+    }
+
+    private static String vodCoords(Rect area) {
+        return area.left+","+area.top+","+area.right+","+area.bottom;
+    }
+
+    private static boolean vodText(AccessibilityNodeInfo node,String wanted) {
+        CharSequence value=node.getText();
+        return value!=null&&wanted.contentEquals(value);
+    }
+
+    private static VodRead vodDetail(UiAutomation ui) {
+        var root=ui.getRootInActiveWindow();
+        if(!own(root)||root.getWindowId()<=0)return null;
+        int window=root.getWindowId();
+        var windows=ui.getWindows();
+        AccessibilityWindowInfo active=null;
+        for(var w:windows){
+            if(w.getId()==window){
+                if(active!=null||w.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION||
+                        !w.isActive()||!w.isFocused())return null;
+                active=w;
+            }else if(w.isActive()||w.isFocused())return null;
+        }
+        if(active==null||!root.equals(active.getRoot()))return null;
+        Rect viewport=new Rect();
+        active.getBoundsInScreen(viewport);
+        if(viewport.left<0||viewport.top<0||viewport.right>4096||viewport.bottom>4096||
+                viewport.width()<320||viewport.height()<180)return null;
+        for(var w:windows)if(w.getId()!=window&&w.getLayer()>=active.getLayer()
+                &&w.getType()==AccessibilityWindowInfo.TYPE_APPLICATION){
+            Rect overlay=new Rect();w.getBoundsInScreen(overlay);
+            if(Rect.intersects(viewport,overlay))return null;
+        }
+
+        // The harness independently brackets this invocation with the exact
+        // VideoActivity/PID. Its root class/window title alone isn't an Activity name.
+        var layout=id(root,"progressLayout");
+        var vod=vodArea(layout,window,viewport);
+        if(vod==null||!ids(layout,"control").isEmpty()||!ids(layout,"error").isEmpty())return null;
+        AccessibilityNodeInfo title=null;
+        for(var node:ids(layout,"name"))if(vodText(node,"Atlas Series 593")){
+            if(title!=null)return null;
+            title=node;
+        }
+        var titleArea=vodArea(title,window,vod);
+        if(titleArea==null||!title.isEnabled()||!under(title,layout,window))return null;
+
+        var rows=new LinkedHashMap<String,AccessibilityNodeInfo>();
+        for(String role:VOD_ROWS){
+            var found=ids(layout,role);
+            if(found.size()>1)return null;
+            if(found.size()==1){
+                var n=found.get(0);
+                if(vodArea(n,window,vod)==null||!under(n,layout,window))return null;
+                rows.put(role,n);
+            }
+        }
+        var episode=rows.get("episode");var array=rows.get("array");
+        var episodeArea=vodArea(episode,window,vod);var arrayArea=vodArea(array,window,vod);
+        if(episodeArea==null||arrayArea==null)return null;
+
+        var items=new ArrayList<VodItem>();
+        int mask=0;
+        for(var n:ids(episode,"text")){
+            for(int i=0;i<VOD_EPISODES.length;i++)if(vodText(n,VOD_EPISODES[i])){
+                var area=vodArea(n,window,episodeArea);
+                if(area==null||!n.isEnabled()||!under(n,episode,window)||(mask&(1<<i))!=0)return null;
+                items.add(new VodItem(n,area,i+1));
+                mask|=1<<i;
+            }
+        }
+        if(mask!=7)return null;
+        items.sort(Comparator.comparingInt(item->item.area().left));
+        for(int i=1;i<items.size();i++)if(items.get(i-1).area().right>items.get(i).area().left)return null;
+        AccessibilityNodeInfo sort=null,direction=null;
+        for(var n:ids(array,"text")){
+            if(vodText(n,"Reverse")||vodText(n,"倒序")){
+                if(sort!=null)return null;
+                sort=n;
+            }
+            if(vodText(n,"←")||vodText(n,"→")){
+                if(direction!=null)return null;
+                direction=n;
+            }
+        }
+        var sortArea=vodArea(sort,window,arrayArea);var directionArea=vodArea(direction,window,arrayArea);
+        if(sortArea==null||directionArea==null||sortArea.right>directionArea.left||
+                !sort.isEnabled()||!direction.isEnabled()||!under(sort,array,window)||!under(direction,array,window))return null;
+        String arrow=vodText(direction,"←")?"L":"R";
+
+        String focusWire="N";
+        var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if(focus!=null){
+            if(!own(focus)||!focus.isFocused()||!focus.isEnabled()||focus.getWindowId()!=window||
+                    !under(focus,root,window))return null;
+            String role=null;
+            for(var row:rows.entrySet())if(under(focus,row.getValue(),window)){
+                if(role!=null)return null;
+                role=row.getKey();
+            }
+            if(role!=null){
+                var box=vodArea(focus,window,vodArea(rows.get(role),window,vod));
+                if(box==null)return null;
+                String code="O";
+                if(focus.equals(sort))code="S";
+                else if(focus.equals(direction))code=arrow;
+                else if(role.equals("array")&&(PREFIX+"text").equals(focus.getViewIdResourceName())&&vodText(focus,"1-3"))code="G";
+                else for(var item:items)if(focus.equals(item.node()))code="E"+item.episode();
+                focusWire=role+","+code+","+vodCoords(box);
+            }else if((PREFIX+"video").equals(focus.getViewIdResourceName())){
+                var video=id(layout,"video");
+                var box=vodArea(video,window,vod);
+                if(video!=null&&focus.equals(video)&&box!=null&&under(video,layout,window)&&
+                        !fills(viewport,box)&&box.bottom<=episodeArea.top)
+                    focusWire="video,O,"+vodCoords(box);
+            }
+        }
+        StringBuilder order=new StringBuilder(3);
+        for(var item:items)order.append(item.episode());
+        var shape=new ArrayList<Rect>(List.of(titleArea,episodeArea,arrayArea,sortArea,directionArea));
+        for(var item:items)shape.add(item.area());
+        StringJoiner shapeWire=new StringJoiner("/");
+        for(var box:shape)shapeWire.add(vodCoords(box));
+        String wire="VOD_DETAIL_READY;"+window+";"+order+";"+arrow+";"+focusWire+";"+shapeWire;
+        return new VodRead(root,layout,title,List.copyOf(rows.values()),List.copyOf(items),sort,direction,focus,viewport,wire);
+    }
+
+    private boolean readVodDetail(UiAutomation ui) throws InterruptedException {
+        VodRead first=null;
+        for(int tries=0;tries<8;tries++){
+            Thread.sleep(125);
+            var current=vodDetail(ui);
+            if(first!=null){
+                if(first.equals(current)){mark(current.wire());return true;}
+                mark("VOD_DETAIL_CHANGED");return false;
+            }
+            first=current;
+        }
+        mark("VOD_DETAIL_NOT_READY");return false;
+    }
+
     private record CueFrame(int window,AccessibilityNodeInfo video,Rect bounds,CuePixels.Result state){
         boolean matches(CueFrame other){
             return window==other.window&&video.equals(other.video)&&bounds.equals(other.bounds);
@@ -449,6 +606,7 @@ public final class WholeProof extends Instrumentation {
         boolean cue="CUEEMPTY".equals(mode)||"CUEOVERLAY".equals(mode);
         boolean live="LNAV".equals(mode);
         boolean ownedFullscreen="OWNED_FULLSCREEN".equals(mode);
+        boolean vodDetail="VOD_DETAIL".equals(mode);
         try{
             must(Build.VERSION.SDK_INT==30&&mode!=null&&MODES.contains(mode));
             UiAutomation ui=getUiAutomation();
@@ -460,6 +618,7 @@ public final class WholeProof extends Instrumentation {
             else if(cue)done=cuePixels(ui);
             else if(live)done=liveNavigation(ui);
             else if(ownedFullscreen)done=readOwnedFullscreen(ui);
+            else if(vodDetail)done=readVodDetail(ui);
             else{
                 if("AUDIO".equals(mode)||"TEXT".equals(mode)){
                     done=openTrack(ui);
@@ -477,6 +636,7 @@ public final class WholeProof extends Instrumentation {
             if(cue)mark("TRACK_CUE_UNAVAILABLE");
             if(live)mark("LIVE_NAV_UNAVAILABLE");
             if(ownedFullscreen)mark("OWNED_FULLSCREEN_UNAVAILABLE");
+            if(vodDetail)mark("VOD_DETAIL_UNAVAILABLE");
         }
         Bundle out=new Bundle();
         out.putString("signal",done?"WITNESSED":"NO_MATCH");

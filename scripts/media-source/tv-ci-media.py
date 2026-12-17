@@ -513,7 +513,7 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
         tv.get("cleanup_shell",sh)("am","force-stop",pkg,timeout=10)
 
 PACKAGE = "org.fingmi593.wholeproof"
-MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN")
+MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN","VOD_DETAIL")
 SUBTITLE_PRESELECTED = "TRACK_SUBTITLE_PRESELECTED"
 CLOSE_WITNESS = "TRACK_CLOSE_WITNESSED"
 CLOSE_REFUSALS = frozenset({"TRACK_CLOSE_WRONG_SURFACE", "TRACK_CLOSE_CHANGED", "TRACK_CLOSE_KEY_REFUSED",
@@ -538,7 +538,107 @@ class ControlEvidence(NamedTuple):
         return self.verified
 
 
+class DetailSnapshot(NamedTuple):
+    window: int
+    order: tuple
+    direction: str
+    focus: tuple | None
+    shape: tuple
+
+
+class DetailControlEvidence(NamedTuple):
+    verified: bool
+    reason: str
+    detail: DetailSnapshot | None = None
+
+    def __bool__(self):
+        return self.verified
+
+
+DETAIL_ROWS = ("flag","quality","episode","array","part","quick")
+DETAIL_EPISODES = ("Atlas Episode One","Atlas Episode Two","Atlas Episode Three")
+DETAIL_DIRECTIONS = {"L":"←","R":"→"}
+DETAIL_REFUSALS = frozenset(("VOD_DETAIL_NOT_READY","VOD_DETAIL_CHANGED","VOD_DETAIL_UNAVAILABLE"))
+DETAIL_COORD = r"(?:0|[1-9][0-9]{0,3})"
+DETAIL_RECT = re.compile(r",".join([DETAIL_COORD]*4))
+
+
+def detail_rect(wire):
+    if DETAIL_RECT.fullmatch(wire) is None:
+        raise ValueError
+    left,top,right,bottom = map(int,wire.split(","))
+    if not (0<=left<right<=4096 and 0<=top<bottom<=4096):
+        raise ValueError
+    return (left,top,right,bottom)
+
+
+def detail_contains(outer,inner):
+    return outer[0]<=inner[0] and outer[1]<=inner[1] and inner[2]<=outer[2] and inner[3]<=outer[3]
+
+
+def detail_snapshot(probe):
+    mark,window,order,arrow,focus,shape=probe.split(";")
+    if (mark!="VOD_DETAIL_READY" or re.fullmatch(r"[1-9][0-9]{0,9}",window) is None or
+            int(window)>2147483647 or sorted(order)!=["1","2","3"] or arrow not in DETAIL_DIRECTIONS):
+        raise ValueError
+    order=tuple(DETAIL_EPISODES[int(token)-1] for token in order)
+    shape=tuple(detail_rect(token) for token in shape.split("/"))
+    if (len(shape)!=8 or not all(detail_contains(shape[1],box) for box in shape[5:]) or
+            not all(detail_contains(shape[2],box) for box in shape[3:5]) or
+            shape[3][2]>shape[4][0] or any(a[2]>b[0] for a,b in zip(shape[5:],shape[6:]))):
+        raise ValueError
+    if focus=="N":
+        focus=None
+    else:
+        row,code,coords=focus.split(",",2)
+        if row not in (*DETAIL_ROWS,"video"):
+            raise ValueError
+        box=detail_rect(coords)
+        inside={"episode":shape[1],"array":shape[2]}
+        if row in inside and not detail_contains(inside[row],box):
+            raise ValueError
+        if row=="video" and (code!="O" or box[3]>shape[1][1]):
+            raise ValueError
+        if code=="O":
+            name=""
+        elif row=="array" and code in ("S",arrow,"G"):
+            name={"S":"倒序",arrow:DETAIL_DIRECTIONS[arrow],"G":"1-3"}[code]
+            if (code=="S" and box!=shape[3]) or (code==arrow and box!=shape[4]):
+                raise ValueError
+        elif row=="episode" and code in ("E1","E2","E3"):
+            name=DETAIL_EPISODES[int(code[1])-1]
+            if box!=shape[5+order.index(name)]:
+                raise ValueError
+        else:
+            raise ValueError
+        focus=(row,name,box)
+    return DetailSnapshot(int(window),order,DETAIL_DIRECTIONS[arrow],focus,shape)
+
+
+def parse_detail_control_output(result):
+    if result.returncode != 0:
+        return DetailControlEvidence(False,"COMMAND_FAILED")
+    raw=result.stdout
+    if not isinstance(raw,str) or len(raw)>1024:
+        return DetailControlEvidence(False,"PROTOCOL")
+    lines=[line.removesuffix("\r") for line in raw.removesuffix("\n").split("\n")]
+    if (len(lines)!=4 or not lines[0].startswith("INSTRUMENTATION_STATUS: probe=")
+            or lines[1]!="INSTRUMENTATION_STATUS_CODE: 1"):
+        return DetailControlEvidence(False,"PROTOCOL")
+    probe=lines[0].removeprefix("INSTRUMENTATION_STATUS: probe=")
+    if lines[2:]==["INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"] and probe in DETAIL_REFUSALS:
+        return DetailControlEvidence(False,probe)
+    if lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
+        try:
+            return DetailControlEvidence(True,"VERIFIED",detail_snapshot(probe))
+        except ValueError:
+            pass
+    return DetailControlEvidence(False,"PROTOCOL")
+
+
 def parse_control_output(mode, result):
+    if mode=="VOD_DETAIL":
+        return parse_detail_control_output(result)
     if mode not in MODES:
         return ControlEvidence(False,"PROTOCOL")
     if result.returncode != 0:
