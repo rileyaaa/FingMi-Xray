@@ -1,6 +1,7 @@
 """Owned TV-only lifetime acceptance, on the isolated API30 synthetic fixture."""
 from dataclasses import dataclass
 from pathlib import Path
+import math
 import re
 import runpy
 import time
@@ -32,6 +33,8 @@ PLAYER_MOVES={"engine":{"mpvConf","output"},"mpvConf":{"output"},"output":{"subt
               "subtitleServices":{"adblock"},"adblock":{"background"}}
 FIXTURE_HEADROOM=40_000
 QUICK_MAX=3.5
+ON_RETURN_SECONDS=8.0
+ON_RETURN_READ_LIMIT=12
 
 
 def component(raw):
@@ -215,6 +218,83 @@ class Point:
     at: float
 
 
+class WarmPublications:
+    """Collect an ON-return publication pair without moving past an observed rewind."""
+    TRANSIENT=("BUFFERING","CONNECTING")
+
+    def __init__(self,before,proof,require,edge):
+        self.before=self.latest=before
+        self.proof,self.req,self.edge=proof,require,edge
+        self.playing_anchor=None
+        self.first_playing_seen=False
+        self.coalesced=False
+        self.transient=False
+        self.pending="BG_ON_RETURN_NO_PUBLICATION"
+
+    def sample(self,point):
+        if point is None:
+            return None
+        req=self.req
+        media=point.media
+        last=self.latest.media
+        req(media.position is not None and media.updated is not None,"BG_ON_RETURN_POSITION_UNAVAILABLE")
+        req(media.status=="PLAYING" or media.status in self.TRANSIENT,"BG_ON_RETURN_STATE_CHANGED")
+        req(media.position>=last.position,"BG_ON_RETURN_POSITION_REWOUND")
+        req(media.updated>=last.updated and point.at>=self.latest.at,"BG_ON_RETURN_PUBLICATION_REGRESSED")
+        new_position=(media.position,media.speed,media.status)
+        old_position=(last.position,last.speed,last.status)
+        published=media.updated-last.updated
+        if published==0:
+            req(new_position==old_position,"BG_ON_RETURN_PUBLICATION_CONTRADICTORY")
+            return None
+        req(published<=6000,"BG_ON_RETURN_PUBLICATION_GAP")
+        rate=self.before.media.speed
+        req(rate is not None and (media.status!="PLAYING" or media.speed==rate),"BG_ON_RETURN_RATE_CHANGED")
+        # Rapid state updates can describe adjacent frames without being a
+        # timed pair. Still reject jumps before considering any later sample.
+        margin=self.proof["PROGRESS_JITTER_MS"]
+        req(media.position-last.position<=math.ceil(published*rate)+margin and
+            media.position-self.before.media.position<=math.ceil((media.updated-self.before.media.updated)*rate)+margin,
+            "BG_ON_RETURN_POSITION_JUMPED")
+        self.latest=point
+        if media.status in self.TRANSIENT:
+            # Do not join points on either side of a nonplaying publication.
+            # The original position edge and all intermediate bounds remain.
+            self.playing_anchor=None
+            self.transient=True
+            self.pending="BG_ON_RETURN_TRANSIENT_NOT_RECOVERED"
+            return None
+        if not self.first_playing_seen:
+            req(self.edge(self.before,point,6500),"BG_ON_RETURN_ORIGINAL_TIME_UNPROVEN")
+            self.first_playing_seen=True
+        if self.playing_anchor is None:
+            self.playing_anchor=point
+            self.pending="BG_ON_RETURN_PROGRESS_STALLED"
+            return None
+        anchor=self.playing_anchor
+        total=media.updated-anchor.media.updated
+        req(total<=6000,"BG_ON_RETURN_PUBLICATION_GAP")
+        if total<200 or point.at-anchor.at<0.2 or media.position-anchor.media.position<250:
+            # Keep the first playable anchor. Repeated owned micro-updates
+            # neither extend the absolute observation window nor count.
+            if total<200 or point.at-anchor.at<0.2:
+                self.coalesced=True
+                self.pending="BG_ON_RETURN_COALESCENCE_UNRESOLVED"
+            else:
+                self.pending="BG_ON_RETURN_PROGRESS_STALLED"
+            return None
+        outcome=self.proof["publication_pair"](anchor.media,media,point.at-anchor.at)
+        if outcome=="POSITION_ADVANCED":
+            return point
+        req(False,{"POSITION_JUMP_IMPLAUSIBLE":"BG_ON_RETURN_POSITION_JUMPED",
+                   "POSITION_MOVED_BACK":"BG_ON_RETURN_POSITION_REWOUND",
+                   "POSITION_RATE_CHANGED":"BG_ON_RETURN_RATE_CHANGED",
+                   "POSITION_PUBLICATION_INVALID":"BG_ON_RETURN_PUBLICATION_CONTRADICTORY",
+                   "SAMPLE_TIME_INVALID":"BG_ON_RETURN_PUBLICATION_CLOCK_UNPROVEN"}
+                  .get(outcome,"BG_ON_RETURN_PROGRESS_UNCONFIRMED"))
+
+
+
 class Lifecycle:
     """One ordinary playback owner. No force-stop, private probes or data reset."""
     def __init__(self,tv,proof,owner,*,clock=time.monotonic):
@@ -222,6 +302,7 @@ class Lifecycle:
         self.sh,self.req,self.wait=(tv[key] for key in ("shell","require","wait"))
         self.task,self.record,self.service=None,None,None
         self.launcher=None
+        self.return_window=None
 
     def read_activity(self):
         return activity_records(self.sh("dumpsys","activity","activities",timeout=5))
@@ -244,7 +325,11 @@ class Lifecycle:
         elif exact!=[active] or active.component!=component(VIDEO):
             return None
         if scene=="foreground":
-            return active if active==(self.task or active) and window[1]==component(VIDEO) else None
+            if active!=(self.task or active) or window[1]!=component(VIDEO):
+                return None
+            if self.return_window is not None:
+                self.req(window[0]==self.return_window,"BG_ON_RETURN_WINDOW_CHANGED")
+            return active
         return active if scene=="launcher" and active.component==self.launcher else None
 
     def read(self,scene,*,enroll=False):
@@ -367,9 +452,33 @@ class Lifecycle:
         self.away()
         continued=self.advance("launcher",after=baseline,accept=lambda p:self.follows(baseline,p))
         report("ON_ADVANCED_IN_LAUNCHER")
+        self.return_window=self.owner.window.lower()
         self.back()
-        self.advance("foreground",after=continued,accept=lambda p:self.follows(continued,p,6500))
+        tested=self.on_return(continued)
+        if tested.coalesced:
+            report("ON_RETURN_COALESCED_PUBLICATION_RECOVERED")
+        if tested.transient:
+            report("ON_RETURN_TRANSIENT_PUBLICATION_RECOVERED")
         report("ON_RETURNED_ORIGINAL_TIME")
+
+    def on_return(self,before):
+        catcher=WarmPublications(before,self.proof,self.req,self.follows)
+        until=self.clock()+ON_RETURN_SECONDS
+        pulls=0
+        def snapshot():
+            nonlocal pulls
+            pulls+=1
+            self.req(pulls<=ON_RETURN_READ_LIMIT and self.clock()<=until,catcher.pending)
+            current=self.read("foreground")
+            self.req(self.clock()<=until,catcher.pending)
+            return catcher.sample(current)
+        try:
+            self.wait(snapshot,"BG_ON_RETURN_BUDGET_EXPIRED",ON_RETURN_SECONDS)
+            return catcher
+        except self.tv["Stop"] as reason:
+            if str(reason)!="BG_ON_RETURN_BUDGET_EXPIRED":
+                raise
+            raise self.tv["Stop"](catcher.pending) from None
 
     def stop(self,controls,report):
         self.req(self.detect("foreground"),"BG_STOP_OWNER_UNWITNESSED")

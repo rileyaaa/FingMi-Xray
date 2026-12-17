@@ -294,7 +294,8 @@ class Test(ut.TestCase):
         catalog=exact.replace(b"scope=tv-regression",b"scope=tv-regression-vod")
         focused=exact.replace(b"scope=tv-regression",b"scope=tv-vod")
         lifecycle=exact.replace(b"scope=tv-regression",b"scope=tv-lifecycle")
-        for raw, valid in ((exact,True),(catalog,True),(focused,True),(lifecycle,True),(lifecycle+b"\n",False),
+        recovery=exact.replace(b"scope=tv-regression",b"scope=tv-recovery")
+        for raw, valid in ((exact,True),(catalog,True),(focused,True),(lifecycle,True),(recovery,True),(lifecycle+b"\n",False),
                            (focused+b"\n",False),(exact.replace(b"20261217",b"20261232"),False),
                            (exact+b"extra",False),(exact.replace(b"-01",b"-00"),False)):
             marker.write_bytes(raw)
@@ -302,6 +303,7 @@ class Test(ut.TestCase):
             self.assertEqual(lanes["tv_catalog"](self.tmp),raw==catalog)
             self.assertEqual(lanes["tv_catalog_focus"](self.tmp),raw==focused)
             self.assertEqual(lanes["tv_lifecycle"](self.tmp),raw==lifecycle)
+            self.assertEqual(lanes["tv_recovery"](self.tmp),raw==recovery)
             self.assertFalse(lanes["xray_probe"](self.tmp))
             if valid:
                 self.assertEqual(lanes["select_mode"](self.tmp),"full")
@@ -392,6 +394,18 @@ class Test(ut.TestCase):
         for unused in ("resume_suite","draft_suite","qr_suite","media_suite","direct_live_suite","run_media_case"):
             setup[unused].assert_not_called()
         self.assertEqual(setup["adb"].call_args.args,("uninstall",PKG))
+        reports=Mock()
+        reports.load.return_value={"v":T["CI"]["RECOVERY_VERSION"]}
+        cases["cancel_buffer"].reset_mock()
+        bg.reset_mock()
+        with patch.dict(G,REPORT=reports,MEDIA={**T["MEDIA"],"helper":helper},**setup), \
+                patch.object(T["runpy"],"run_path",side_effect=load),contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(T["batch"]("b",self.tmp,self.tmp,"f"*64,
+                                       regression=(assets,T["time"].monotonic()+200)),["N01_HOME"])
+        observed=[args[1:] for args,_ in reports.case.call_args_list if args[-1]!="STARTED"]
+        self.assertEqual(observed,[("A02","VERIFIED"),("N01_HOME","NOT_RUN"),("N01_PLAYER","VERIFIED"),("X14_ON","VERIFIED")])
+        self.assertEqual([call.kwargs for call in bg.call_args_list],[{"controls":controls,"enabled":True}])
+        cases["cancel_buffer"].assert_not_called()
 
     def test_safe_crash_evidence(self):
         marker = PKG + " FATAL EXCEPTION java.lang.NoSuchMethodError TvXraySettings. " + "sentinel-private-text"

@@ -79,6 +79,8 @@ def regression_version(mode):
     if not tv_regression_mode(mode):
         return None
     project = Path(__file__).resolve().parents[2]
+    if LANES["tv_recovery"](project):
+        return CI["RECOVERY_VERSION"]
     if LANES["tv_lifecycle"](project):
         return CI["LIFECYCLE_VERSION"]
     if LANES["tv_catalog_focus"](project):
@@ -1186,7 +1188,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     return True
                 # The distinct catalog receipt cannot imply other playback trials took place.
                 plan=(*(base[:1] if profile==CI["CATALOG_FOCUS_VERSION"] else plan),("VOD_DETAIL",vod_detail))
-            if profile==CI["LIFECYCLE_VERSION"]:
+            if profile in CI["LIFECYCLE_VERSIONS"]:
                 def lifecycle_case(label):
                     if deadline-time.monotonic()<125:
                         print(abi,label,"NOT_RUN_TIME")
@@ -1205,7 +1207,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         try:
                             if label=="P13":item["cancel_buffer"](env,(root/"sample.mp4").read_bytes(),report)
                             elif label=="N01_HOME":item["wifi_home"](env,report)
-                            else:item["wifi_player"](env,assets["HLS"],report)
+                            else:item["wifi_player"](env,assets["HLS"],report,
+                                                     note=lambda phase:print(abi,label,"OBSERVATION",phase))
                         except Stop as error:
                             if str(error) not in ("RECOVERY_RADIO_PREFLIGHT_UNAVAILABLE","RECOVERY_WIFI_BASELINE_UNAVAILABLE",
                                                   "RECOVERY_ALTERNATE_NETWORK_NOT_DISABLED"):
@@ -1220,7 +1223,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             item["run"](env,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
                                         assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON")
                     return True
-                plan=(*base[:1],*((label,lambda label=label:lifecycle_case(label)) for label in CI["LIFECYCLE_CASES"][1:]))
+                plan=(*base[:1],*((label,lambda label=label:lifecycle_case(label)) for label in CI["case_order"](profile)[1:]))
             require(tuple(label for label, _ in plan) == CI["case_order"](profile), "RECEIPT_LANE_MISMATCH")
             print(abi, "TV_REGRESSION_ONLY Xray save/check/runtime NOT_RUN")
         else:
@@ -1579,7 +1582,7 @@ def main():
             report.start(media=media, hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"],
                          mkv_visual=opt.mode==LANES["MKV_MODE"], regression=profile is not None,
                          catalog=profile==CI["CATALOG_VERSION"], catalog_focus=profile==CI["CATALOG_FOCUS_VERSION"],
-                         lifecycle=profile==CI["LIFECYCLE_VERSION"])
+                         lifecycle=profile==CI["LIFECYCLE_VERSION"], recovery=profile==CI["RECOVERY_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

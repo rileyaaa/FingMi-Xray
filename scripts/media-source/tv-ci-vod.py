@@ -382,10 +382,10 @@ class HomeState:
     focus: str|None
 
 
-def home_state(nodes):
+def home_state(nodes, *, source=SOURCE):
     title=resource(nodes,"title")
     grid=resource(nodes,"recycler")
-    if (title is None or title.get("text")!=SOURCE or title.get("enabled")!="true" or grid is None
+    if (title is None or title.get("text")!=source or title.get("enabled")!="true" or grid is None
             or bounds(title)[3]>bounds(grid)[1]):
         return None
     pick=scoped_pick(grid,"text",MENU,(bounds(title),))

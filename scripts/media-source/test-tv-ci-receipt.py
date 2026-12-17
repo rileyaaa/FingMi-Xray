@@ -154,6 +154,22 @@ class Diagnostics(ut.TestCase):
         with self.assertRaisesRegex(ValueError,"RUN_STATE"):
             C["check"]({**fixed,"final":"VERIFIED_BATCH"})
 
+    def test_recovery_scope_does_not_repeat_verified_lifecycle_groups(self):
+        receipt=C["Receipt"](self.root/"recovery",WHO)
+        receipt.start(regression=True,recovery=True)
+        self.assertEqual(C["case_order"](receipt.load()["v"]),("A02","N01_HOME","N01_PLAYER","X14_ON"))
+        for phase in C["PHASES"][1:]:receipt.advance(phase)
+        for abi in ABIS:
+            receipt.install(abi,"STARTED")
+            receipt.install(abi,"VERIFIED")
+            for key in C["RECOVERY_CASES"]:
+                receipt.case(abi,key,"STARTED")
+                receipt.case(abi,key,"VERIFIED")
+        receipt.finish()
+        self.assertEqual(receipt.load()["final"],"VERIFIED_TV_RECOVERY_ONLY")
+        with self.assertRaisesRegex(ValueError,"RUN_STATE"):
+            C["check"]({**receipt.load(),"final":"VERIFIED_TV_LIFECYCLE_ONLY"})
+
     def test_pre_android_never_pass(self):
         for phase in ("INITIAL","RUNNER_READY","AVD_READY"):
             body=self.report.load()

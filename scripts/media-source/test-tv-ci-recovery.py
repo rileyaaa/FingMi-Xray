@@ -81,6 +81,11 @@ with L["server"](env,mode="wifi_home") as (origin,j):
     j.restore()
     assert json.loads(request(origin,API)[1])["list"][0]["vod_name"]==RECOVERED
     assert await_check(lambda:API in j.view("fresh"),"HOME_NEW_MISSING")
+    cat=API+"?pg=1&t=2&ac=detail"
+    assert json.loads(request(origin,cat)[1])["class"][0]["type_name"]==L["CATEGORY_AFTER"]
+    assert await_check(lambda:L["CATEGORY_BODY"] in j.view("fresh"),"SYNTHETIC_CATEGORY_MISSING")
+    assert request(origin,cat+"&ac=detail")[0]==404
+    assert request(origin,L["CATEGORY_BODY"])[0]==404
 assert adb==[("reverse","--list")]
 
 adb.clear()
@@ -94,9 +99,11 @@ with L["server"](env,mode="wifi_player",hls=files) as (origin,j):
     th.start()
     await_check(lambda:later in j.view("entered"),"SEGMENT_MISSING")
     assert later not in j.view("complete")
-    j.restore()
+    j.restore(release=False)
+    assert not j.view("post_body") and not old
+    j.release()
     th.join(timeout=4)
-    assert old==[(200,files[later])] and not j.view("fresh")
+    assert old==[(200,files[later])] and not j.view("fresh") and later in j.view("post_body")
     assert request(origin,later,headers={"Range":"bytes=0-2"})==(206,files[later][:3])
     assert not j.view("fresh"),"An incomplete segment is not evidence"
     assert request(origin,later)[1]==files[later]
@@ -209,9 +216,10 @@ print("RECOVERY_CANCEL_ORCHESTRATION 3/3 normal recovered, premature media and l
 # Exercise exact recovery entry points with a virtual guest. Missing fresh
 # evidence on either surface cannot look like recovered playback/the same home.
 def two_surfaces(which,missing):
-    j=L["Journal"]();state={"radio":"WIFI","keys":0,"progress":0,"events":[]}
-    env={"require":req,"wait":instant}
-    proof=SimpleNamespace(position=1950)
+    import xml.etree.ElementTree as ET
+    j=L["Journal"]();state={"radio":"WIFI","keys":0,"progress":0,"events":[],"notes":[],"catalog":False}
+    body=L["CATEGORY_BODY"]
+    proof=SimpleNamespace(position=1950,updated=12000)
     playpath=sorted(L["REST"])[0]
     stamped=j.clock()-1
     class Network:
@@ -221,52 +229,92 @@ def two_surfaces(which,missing):
         def connect(self,cut):
             assert state["radio"]=="OFFLINE" and not j.fence
             cut();state["radio"]="WIFI"
-            if which=="home":
-                j.delivered(API,stamped if missing=="stale" else j.clock())
+            if which=="home":j.delivered(API,stamped if missing=="stale" else j.clock())
+            else:assert not j.gate.is_set()
+    def mock_wait(fn,label,seconds):
+        if label=="RECOVERY_POST_WIFI_BODY_UNDELIVERED" and missing!="undelivered":
+            assert j.gate.is_set() and state["radio"]=="WIFI"
+            # Permit an existing GET to deliver only after the virtual radio
+            # is back; a new request is distinguishable but not mandatory.
+            if missing=="old_connection":j.delivered(playpath,stamped)
             else:
-                j.delivered(playpath,stamped if missing=="stale" else j.clock())
-    def picture(_tv,who,title):
-        assert who==home
-        if title==RECOVERED:
-            assert state["radio"]=="WIFI"
-            return missing!="home_picture"
-        return title==INITIAL
+                stamp,_=j.begin(playpath)
+                j.delivered(playpath,stamp)
+        return instant(fn,label,seconds)
+    def act(_tv,action,_why):
+        assert action=="DPAD_CENTER" and not state["catalog"]
+        state["catalog"]=True
+        if missing!="no_category":j.delivered(body,j.clock())
+    def ui():
+        if not state["catalog"]:return []
+        return [ET.Element("node",{"resource-id":PKG+":id/text","text":L["CATEGORY_AFTER"] if missing!="home_picture" else "old tab",
+                                   "bounds":"[40,40][160,80]","package":PKG})]
+    def confirm(_tv,read,verify,_report):
+        verify();assert read()
+    env={"require":req,"wait":mock_wait,"Stop":Stop,"ui":ui,"focus":lambda kind:kind=="VodActivity" and state["catalog"],
+         "shell":lambda *args,**opts:"78",
+         "vod_fixture":{**V,"home_state":lambda nodes,source:source==SOURCE,
+                        "acquire_home_vod":confirm,"dpad_key":act,
+                        "current_window":lambda tv,kind:"fa11" if kind=="VodActivity" and state["catalog"] else None}}
     def opened(_tv,origin,path,title):
         assert path==L["PLAYLIST"] and title==L["WIFI_TITLE"]
         for item in [path,*sorted(L["FIRST"])]:j.delivered(item,stamped)
         j.begin(playpath)
         return video
-    def next_media(_tv,who,title,received,*,min_pos=0):
+    def next_media(_tv,who,title,received,*,min_pos=0,after=None,note=None):
         state["progress"]+=1
         assert who==video and title==L["WIFI_TITLE"]
         req(received(),"RECOVERY_PLAY_CLOCK_UNWITNESSED")
         assert min_pos==(0 if state["progress"]==1 else 1150)
+        assert after==(None if state["progress"]==1 else 13000)
         return proof
     def sample(*_):
         if state["radio"]=="OFFLINE":
-            return SimpleNamespace(title="TITLE_MATCH",owner=(78,10001,0),status="PLAYING" if missing=="no_stall" else "BUFFERING")
+            return SimpleNamespace(title="TITLE_MATCH",owner=(78,10001,0),updated=13000,
+                                   status="PLAYING" if missing=="no_stall" else "BUFFERING")
         return SimpleNamespace(status="SESSION_MISSING")
     def back(_tv,name):
         assert name=="BACK"
         state["keys"]+=1
     with patch.dict(L["wifi_home"].__globals__,only_wifi=lambda _:nullcontext(Network()),
                     server=lambda _,**kw:nullcontext(("http://10.0.2.2:4123",j)),
-                    show_source=lambda *_:home,home_title=picture,open_media=opened,
-                    prove_progress=next_media,key=back,media_read=sample,
-                    window=lambda _tv,kind:home if kind=="HomeActivity" else video):
+                    show_source=lambda *_:home,open_media=opened,prove_progress=next_media,key=back,media_read=sample,
+                    window=lambda _tv,kind:home if kind=="HomeActivity" and not state["catalog"] else video):
         try:
             if which=="home":L["wifi_home"](env,state["events"].append)
-            else:L["wifi_player"](env,files,state["events"].append)
+            else:L["wifi_player"](env,files,state["events"].append,note=state["notes"].append)
         except Stop as error:return str(error),state
     return "VERIFIED",state
 
-for which,missing,verdict,last in (("home",None,"VERIFIED","SAME_HOME_NEW_NETWORK_CARD"),
+for which,missing,verdict,last in (("home",None,"VERIFIED","HOME_REPUBLISHED_NEW_CATEGORY"),
                                   ("home","stale","RECOVERY_HOME_NOT_REFETCHED","ANDROID_WIFI_RETURNED"),
-                                  ("home","home_picture","RECOVERY_HOME_NOT_REPUBLISHED","ANDROID_WIFI_RETURNED"),
+                                  ("home","no_category","RECOVERY_NO_REPUBLISHED_CATEGORY_REQUEST","SAME_HOME_PROVIDER_REFETCHED"),
+                                  ("home","home_picture","RECOVERY_NEW_CATEGORY_NOT_VISIBLE","SAME_HOME_PROVIDER_REFETCHED"),
                                   ("player",None,"VERIFIED","FINAL_STOP"),
-                                  ("player","stale","RECOVERY_PLAY_CLOCK_UNWITNESSED","ANDROID_WIFI_RETURNED"),
+                                  ("player","old_connection","VERIFIED","FINAL_STOP"),
+                                  ("player","undelivered","RECOVERY_POST_WIFI_BODY_UNDELIVERED","ANDROID_WIFI_RETURNED"),
                                   ("player","no_stall","RECOVERY_PLAYER_DID_NOT_REPORT_NETWORK_STALL","BASELINE_PLAYER_ADVANCING")):
     actual,state=two_surfaces(which,missing)
     assert actual==verdict and state["events"][-1]==last,(which,missing,actual,state)
-    assert state["keys"]==(1 if which=="player" and missing is None else 0)
-print("RECOVERY_WIFI_ORCHESTRATION 6/6 fake guest; same window and genuinely new home/player data after loss")
+    assert state["keys"]==(1 if which=="player" and verdict=="VERIFIED" else 0)
+    if which=="player" and missing=="old_connection":assert state["notes"]==["POST_WIFI_NO_NEW_GET"]
+    if which=="player" and missing is None:assert state["notes"]==["POST_WIFI_NEW_GET"]
+print("RECOVERY_WIFI_ORCHESTRATION 8/8 fake guest; new category, delayed body, new/reused requests and same-player continuity")
+
+# Reject an initial resumed rewind rather than waiting until playback catches up.
+def verify_time(positions,expected):
+    proof={"same_control_target":lambda d:d.status=="PLAYING","publication_pair":lambda *_:"POSITION_ADVANCED"}
+    seq=iter(positions)
+    def sample(*_):
+        pos,updated=next(seq)
+        return SimpleNamespace(position=pos,updated=updated,active=True,owner=(78,10001,0),record_tag="atlas",status="PLAYING")
+    try:
+        with patch.dict(L["prove_progress"].__globals__,media_read=sample,window=lambda *_:video):
+            out=L["prove_progress"]({"require":req,"wait":await_check,"Stop":Stop,"proof":proof},video,"Atlas",
+                                    lambda:True,min_pos=1200,after=12000)
+            assert out.position>1200 and expected=="VERIFIED"
+    except Stop as e:
+        assert str(e)==expected
+verify_time(((2000,11999),(1800,12001),(2100,12500)),"VERIFIED")
+verify_time(((950,12001),(1800,12300),(2100,12600)),"RECOVERY_POSITION_RESET_ON_FIRST_PLAYING")
+print("RECOVERY_RESUME_EDGE 2/2 true first new playing publication; a rewind cannot catch up into success")

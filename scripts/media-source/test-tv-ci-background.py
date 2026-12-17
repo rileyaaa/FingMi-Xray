@@ -37,9 +37,9 @@ def service(token="beef",pid="42"):
     return SERV_HEAD+f"  User 0 active services:\n  * ServiceRecord{{{token} u0 {SERVICE}}}\n    app=ProcessRecord{{12fe {pid}:{PKG}/u0a159}}\n"
 
 
-def media(state=3,position=1000,stamp=12000,pid="42",tag="AtlasRecord",episode=None):
+def media(state=3,position=1000,stamp=12000,pid="42",tag="AtlasRecord",episode=None,rate=None):
     label=episode or VOD["EPISODES"][1]
-    speed=1.0 if state==3 else 0.0
+    speed=(1.0 if state==3 else 0.0) if rate is None else rate
     return (MEDIA_HEAD+f"    {tag} {PKG}/{tag} (userId=0)\n      ownerPid={pid}, ownerUid=10159, userId=0\n"
             f"      package={PKG}\n      active=true\n      state=PlaybackState {{state={state}, position={position}, speed={speed}, updated={stamp}}}\n"
             f"      metadata: size=3, description={VOD['SHOW']}, {label}, {label}\n")
@@ -49,11 +49,12 @@ class Fake:
     def __init__(self,kind="normal",enabled=False):
         self.kind,self.enabled=kind,enabled
         self.now=12.0; self.segment=12.0; self.pos=2800
-        self.scene="video";self.pid="42"; self.task="abcd";self.tag="AtlasRecord";self.service_token="beef"
+        self.scene="video";self.pid="42"; self.task="abcd";self.window="bcd";self.tag="AtlasRecord";self.service_token="beef"
+        self.return_reads=0;self.on_return=None;self.return_baseline=None;self.return_delay=0
         self.report=[];self.ops=[];self.retired=False; self.backgrounds=0
         self.pstamp=None; self.last_background=0; self.last_media=None
         self.tv={"shell":self.shell,"require":require,"wait":self.wait,"Stop":Stop}
-        self.owner=SimpleNamespace(pid="42",verify=lambda tv,phase:require(self.scene=="video",phase))
+        self.owner=SimpleNamespace(pid="42",window="bcd",verify=lambda tv,phase:require(self.scene=="video",phase))
 
     def clock(self):
         return self.now
@@ -88,7 +89,7 @@ class Fake:
             return (LAUNCH if self.kind!="unresolved_launcher" else "No activity found")
         token,target,task=self.active()
         if args==("dumpsys","window"):
-            return f"  mCurrentFocus=Window{{{token} u0 {target}}}"
+            return f"  mCurrentFocus=Window{{{self.window if self.scene=='video' else token} u0 {target}}}"
         if args==("dumpsys","activity","activities"):
             raw=ACT_HEAD+f"  mResumedActivity: {activity(token,target,task)}\n"
             if self.scene in ("video","launcher","foreign"):
@@ -102,6 +103,20 @@ class Fake:
         if args==("dumpsys","media_session"):
             if self.retired:
                 return media() if self.kind=="remaining_session" else MEDIA_HEAD
+            if self.scene=="video" and self.return_baseline and self.on_return:
+                i=min(self.return_reads,len(self.on_return)-1)
+                self.return_reads+=1
+                state,delta_pos,delta_stamp,rate=self.on_return[i]
+                if self.return_delay:
+                    self.now+=self.return_delay
+                if self.kind=="return_window_changed_during_read" and i==1:
+                    self.window="bbb"
+                if self.kind=="return_service_changed_during_read" and i==1:
+                    self.service_token="bbbb"
+                if self.kind=="return_session_changed_during_read" and i==1:
+                    self.tag="OtherRecord"
+                pos,stamp=self.return_baseline
+                return media(state,pos+delta_pos,stamp+delta_stamp,pid=self.pid,tag=self.tag,rate=rate)
             if self.kind=="foreign_episode" and self.scene=="launcher":
                 return media(3,self.seekable(),round(self.now*1000),episode=VOD["EPISODES"][2])
             if self.kind=="stale_on" and self.scene=="launcher":
@@ -132,6 +147,9 @@ class Fake:
             self.ops.append("LAUNCHER_ENTRY")
             if self.kind=="return_ack":
                 return SimpleNamespace(returncode=1,stdout="Status: error")
+            if self.enabled and self.on_return:
+                proved=BG["episode_read"](PROOF,self.last_media)
+                self.return_baseline=(proved.position,proved.updated)
             self.now+=.35
             if self.pstamp is not None:
                 self.segment=self.now
@@ -140,6 +158,8 @@ class Fake:
                 self.pos=0
             if self.kind=="wrong_return_task":
                 self.task="ffff"
+            if self.kind=="return_window_changed":
+                self.window="bbb"
             self.scene="video"
             return SimpleNamespace(returncode=0,stdout="Status: ok\n")
         if args==("input","dpad","keyevent","KEYCODE_BACK"):
@@ -263,6 +283,67 @@ class Tests(unittest.TestCase):
                 with self.assertRaisesRegex(Stop,"^"+reason+"$"):f.run()
                 self.assertEqual(f.ops,ops)
                 self.assertNotIn("NORMAL_BACK_SESSION_SERVICE_RELEASED",f.report)
+
+    def test_real_on_return_accepts_only_mature_same_owner_publications(self):
+        # These models are possible sources of the old aggregate failure,
+        # not claims regarding the unseen on-device position values.
+        pairs=(
+            ("short_publication",[(3,100,100,None),(3,150,150,None),(3,950,950,None),(3,1650,1650,None)],
+             ["ON_RETURN_COALESCED_PUBLICATION_RECOVERED"]),
+            ("tiny_progress",[(3,100,100,None),(3,125,380,None),(3,850,950,None),(3,1550,1650,None)],[]),
+            ("owned_buffering",[(3,100,100,None),(6,120,150,None),(3,200,350,None),(3,850,950,None),(3,1550,1650,None)],
+             ["ON_RETURN_TRANSIENT_PUBLICATION_RECOVERED"]),
+            ("duplicate_identical",[(3,100,100,None),(3,100,100,None),(3,700,800,None),(3,1400,1500,None)],[]),
+        )
+        for kind,series,notes in pairs:
+            with self.subTest(kind=kind):
+                f=Fake(enabled=True);f.on_return=series
+                # Demonstrate why older fixed first-pair handling stops
+                # on these distinct rapid or near-zero observations.
+                if kind in ("short_publication","tiny_progress"):
+                    a,b=(BG["episode_read"](PROOF,media(state,4000+p,12000+t,rate=rate))
+                         for state,p,t,rate in series[:2])
+                    old=PROOF["publication_pair"](a,b,.7)
+                    self.assertEqual(old,{"short_publication":"POSITION_PUBLICATION_INVALID",
+                                          "tiny_progress":"POSITION_PROGRESS_TOO_SMALL"}[kind])
+                f.run()
+                self.assertEqual(f.report,["ON_ADVANCED_IN_LAUNCHER",*notes,"ON_RETURNED_ORIGINAL_TIME",
+                                           "NORMAL_BACK_ORIGINAL_CATALOG","NORMAL_BACK_SESSION_SERVICE_RELEASED"])
+                self.assertEqual(f.ops,["HOME","LAUNCHER_ENTRY","BACK"])
+
+    def test_real_on_return_fails_closed_without_resending_or_catching_up(self):
+        exact=(3,100,100,None); valid=(3,850,950,None)
+        cases=(
+            ("rewind_before_anchor",[(3,-10,100,None),valid],"BG_ON_RETURN_POSITION_REWOUND",1,0),
+            ("rewind_after_micro_even_above_baseline",[exact,(3,150,150,None),(3,120,500,None),valid],
+             "BG_ON_RETURN_POSITION_REWOUND",3,0),
+            ("buffering_reset",[exact,(6,-20,150,None),valid],"BG_ON_RETURN_POSITION_REWOUND",2,0),
+            ("old_stamp",[exact,(3,150,50,None),valid],"BG_ON_RETURN_PUBLICATION_REGRESSED",2,0),
+            ("same_stamp_changed",[exact,(3,120,100,None),valid],"BG_ON_RETURN_PUBLICATION_CONTRADICTORY",2,0),
+            ("micro_jump",[exact,(3,1900,150,None),valid],"BG_ON_RETURN_POSITION_JUMPED",2,0),
+            ("cumulative_jump",[exact,(3,1000,150,None),(3,1800,700,None),valid],
+             "BG_ON_RETURN_POSITION_JUMPED",3,0),
+            ("gap",[exact,(3,1000,7100,None),valid],"BG_ON_RETURN_PUBLICATION_GAP",2,0),
+            ("rate",[exact,(3,170,480,1.5),valid],"BG_ON_RETURN_RATE_CHANGED",2,0),
+            ("paused",[exact,(2,110,200,None),valid],"BG_ON_RETURN_STATE_CHANGED",2,0),
+            ("unknown_position",[(3,-999999,100,None),valid],"BG_ON_RETURN_POSITION_UNAVAILABLE",1,0),
+            ("no_publication",[(3,0,0,None)],"BG_ON_RETURN_NO_PUBLICATION",12,0),
+            ("stalled",[exact,(3,120,480,None)],"BG_ON_RETURN_PROGRESS_STALLED",12,0),
+            ("coalescence_unresolved",[exact,(3,150,150,None)],"BG_ON_RETURN_COALESCENCE_UNRESOLVED",12,0),
+            ("transient_unresolved",[exact,(6,120,480,None)],"BG_ON_RETURN_TRANSIENT_NOT_RECOVERED",12,0),
+            ("late_positive", [exact,valid],"BG_ON_RETURN_PROGRESS_STALLED",2,4.0),
+            ("return_window_changed",[exact,valid],"BG_ON_RETURN_WINDOW_CHANGED",0,0),
+            ("return_window_changed_during_read",[exact,valid],"BG_ON_RETURN_WINDOW_CHANGED",2,0),
+            ("return_service_changed_during_read",[exact,valid],"BG_RECORD_CHANGED",2,0),
+            ("return_session_changed_during_read",[exact,valid],"BG_RECORD_CHANGED",2,0),
+        )
+        for kind,series,reason,reads,delay in cases:
+            with self.subTest(kind=kind):
+                f=Fake(kind,enabled=True);f.on_return=series;f.return_delay=delay
+                with self.assertRaisesRegex(Stop,"^"+reason+"$"):f.run()
+                self.assertEqual(f.ops,["HOME","LAUNCHER_ENTRY"])
+                self.assertEqual(f.report,["ON_ADVANCED_IN_LAUNCHER"])
+                self.assertEqual(f.return_reads,reads)
 
     def test_actual_setting_readback_and_changed_only_when_needed(self):
         for kind,after,before in (("normal",False,False),("normal",True,False),("mpv",False,True),
