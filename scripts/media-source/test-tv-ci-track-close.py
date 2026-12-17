@@ -1,5 +1,6 @@
 """Run the real WholeProof.onStart against deterministic Android API stand-ins."""
 from pathlib import Path
+import sys
 import subprocess
 import tempfile
 
@@ -30,6 +31,7 @@ STUBS = {
     "android/app/UiAutomation.java": """
         package android.app;
         import android.accessibilityservice.AccessibilityServiceInfo;
+        import android.graphics.Bitmap;
         import android.view.KeyEvent;
         import android.view.accessibility.*;
         import java.util.*;
@@ -37,26 +39,47 @@ STUBS = {
           public record Frame(AccessibilityNodeInfo root,List<AccessibilityWindowInfo> windows){}
           public List<KeyEvent> keys=new ArrayList<>(); public int reads, flags; public boolean decline,unavailable;
           public Frame[] frames; Frame frame;
+          public java.util.function.Supplier<Bitmap> screen; public Runnable afterFirstShot;
+          public java.util.List<Bitmap> shots=new ArrayList<>();
           public AccessibilityServiceInfo getServiceInfo(){return new AccessibilityServiceInfo();}
           public void setServiceInfo(AccessibilityServiceInfo s){if(unavailable)throw new IllegalStateException();flags=s.flags;}
           public AccessibilityNodeInfo getRootInActiveWindow(){if(flags!=7)throw new AssertionError();
             frame=frames[Math.min(reads++,frames.length-1)];return frame.root();}
           public List<AccessibilityWindowInfo> getWindows(){return frame.windows();}
-          public android.graphics.Bitmap takeScreenshot(){throw new AssertionError("unscoped screenshot in close");}
+          public Bitmap takeScreenshot(){
+            if(screen==null)throw new AssertionError("unscoped screenshot");
+            var image=screen.get();shots.add(image);
+            if(shots.size()==1&&afterFirstShot!=null)afterFirstShot.run();
+            return image; }
           public boolean injectInputEvent(KeyEvent key,boolean sync){if(!sync)throw new AssertionError();keys.add(key);return !(decline&&keys.size()==1);}
         }
     """,
     "android/graphics/Bitmap.java": """
         package android.graphics; public class Bitmap{
           public enum Config{HARDWARE,ARGB_8888;}
-          public Config getConfig(){return Config.ARGB_8888;} public Bitmap copy(Config c,boolean mutable){return null;}
-          public int getWidth(){return 1920;} public int getHeight(){return 1080;}
-          public int getPixel(int x,int y){return 0;} public void recycle(){}}
+          public final java.awt.image.BufferedImage data; public final Config config;
+          public Bitmap derived; public int reads,recycles;
+          public Bitmap(java.awt.image.BufferedImage d, Config c){data=d;config=c;}
+          public Config getConfig(){return config;}
+          public Bitmap copy(Config c,boolean mutable){
+            if(recycles>0||derived!=null||c!=Config.ARGB_8888||mutable)throw new AssertionError("scope of pixel copy");
+            return derived=new Bitmap(data,c);
+          }
+          public int getWidth(){return data.getWidth();} public int getHeight(){return data.getHeight();}
+          public int getPixel(int x,int y){
+            if(recycles>0||config==Config.HARDWARE)throw new AssertionError("bitmap pixel access");
+            reads++;return data.getRGB(x,y);
+          }
+          public void recycle(){if(++recycles!=1)throw new AssertionError("repeated bitmap recycle");}
+        }
     """,
     "android/graphics/Rect.java": """
         package android.graphics;
-        public class Rect {public int w,h; public int left,top,right,bottom; public boolean isEmpty(){return w<=0||h<=0;}
-          public int width(){return w;} public int height(){return h;} public int centerX(){return w/2;}}
+        public class Rect {public int left,top,right,bottom; public boolean isEmpty(){return width()<=0||height()<=0;}
+          public int width(){return right-left;} public int height(){return bottom-top;}
+          public int centerX(){return left+width()/2;}
+          public boolean equals(Object o){return o instanceof Rect r&&r.left==left&&r.top==top&&r.right==right&&r.bottom==bottom;}
+        }
     """,
     "android/os/Build.java": """
         package android.os; public class Build {public static class VERSION {public static final int SDK_INT=30;}}
@@ -101,7 +124,7 @@ STUBS = {
           public AccessibilityNodeInfo getParent(){return parent;}
           public List<AccessibilityAction> getActionList(){return List.of();}
           public boolean performAction(int a){throw new AssertionError("unowned or repeated click");}
-          public void getBoundsInScreen(Rect r){r.w=w;r.h=h;}
+          public void getBoundsInScreen(Rect r){r.left=0;r.top=0;r.right=w;r.bottom=h;}
           public List<AccessibilityNodeInfo> findAccessibilityNodeInfosByViewId(String k){
             List<AccessibilityNodeInfo> out=new ArrayList<>();if(k.equals(pkg+":id/"+id))out.add(this);
             for(var c:children)out.addAll(c.findAccessibilityNodeInfosByViewId(k));return out;}
@@ -200,6 +223,69 @@ STUBS = {
           }
         }
     """,
+    "org/fingmi593/wholeproof/CueCases.java": """
+        package org.fingmi593.wholeproof;
+        import android.app.UiAutomation; import android.app.UiAutomation.Frame; import android.os.Bundle;
+        import android.graphics.Bitmap; import android.view.accessibility.*; import java.util.*;
+        import java.awt.*; import java.awt.image.BufferedImage;
+        final class CueCases {
+          static final String NO="TRACK_CUE_NOT_WITNESSED",EMPTY="TRACK_CUE_EMPTY",ON="TRACK_CUE_OVERLAY";
+          static int count;
+          static Frame scene(int window, int controls){
+            var root=new AccessibilityNodeInfo(window,"root");root.w=640;root.h=360;
+            var video=root.add("video");video.w=640;video.h=360;
+            for(int i=0;i<controls;i++)root.add("control");
+            return CloseCases.view(root);
+          }
+          static BufferedImage image(String pattern){
+            var pic=new BufferedImage(640,360,BufferedImage.TYPE_INT_RGB);var g=pic.createGraphics();
+            g.setColor(new Color(24,44,87));g.fillRect(0,0,640,360);
+            if(!pattern.equals("BAD")){
+              g.setColor(new Color(36,153,78));g.fillRect(64,48,96,36);
+              g.setColor(new Color(192,77,42));g.fillRect(480,48,96,36);
+            }
+            if(pattern.equals("OVERLAY")){
+              g.setColor(Color.WHITE);g.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,24));g.drawString("Atlas593",267,336);
+            }
+            g.dispose();return pic;
+          }
+          static void go(String name,String mode,String want,String pixel,boolean hardware,int shots,int processed,
+                         Runnable firstCapture,Frame... frames){
+            var p=new WholeProof();var ui=new UiAutomation();ui.frames=frames;ui.afterFirstShot=firstCapture;p.automation=ui;
+            ui.screen=()->new Bitmap(image(pixel),hardware?Bitmap.Config.HARDWARE:Bitmap.Config.ARGB_8888);
+            var b=new Bundle();b.putString("mode",mode);p.onCreate(b);
+            boolean pass=!want.equals(NO);int countProcessed=0;
+            for(var screen:ui.shots){
+              if(screen.recycles!=1)throw new AssertionError(name+" screenshot escaped");
+              var raster=hardware?screen.derived:screen;
+              if(raster!=null && raster.reads>0)countProcessed++;
+              if(hardware&&raster!=null&&raster.recycles!=1)throw new AssertionError(name+" copy escaped");
+            }
+            if(p.result!=(pass?-1:0)||!p.probes.equals(java.util.List.of(want))||
+               !Objects.equals(p.signal,pass?"WITNESSED":"NO_MATCH")||!ui.keys.isEmpty()||
+               ui.shots.size()!=shots||countProcessed!=processed)
+              throw new AssertionError(name+" got="+p.probes+" shots="+ui.shots.size()+" pixels="+countProcessed+
+                                       " wanted="+want+" shots="+shots+" pixels="+processed);
+            count++;System.out.println("PASS "+name+" "+want+" shots="+shots+" processed="+processed);
+          }
+          public static void main(String[] args){
+            var full=scene(1,0);var other=scene(2,0);var replacement=scene(1,0);
+            var panel=scene(3,2);var after=scene(4,0);
+            var foreign=new AccessibilityNodeInfo(9,"root");foreign.pkg="synthetic.foreign";
+            var blocked=new Frame(foreign,java.util.List.of(new AccessibilityWindowInfo(foreign,3,true,1),full.windows().get(0)));
+            go("DUPLICATE_CONTROL_PRE","CUEOVERLAY",NO,"OVERLAY",false,0,0,null,panel);
+            go("DUPLICATE_CONTROL_POST","CUEOVERLAY",NO,"OVERLAY",false,1,0,
+               ()->{after.root().add("control");after.root().add("control");},after);
+            go("WINDOW_CHANGED_AFTER_CAPTURE","CUEOVERLAY",NO,"OVERLAY",false,1,0,null,full,blocked,blocked);
+            go("WINDOW_CHANGED_BETWEEN_CAPTURE_PAIRS","CUEOVERLAY",NO,"OVERLAY",false,2,2,null,full,full,other,other);
+            go("SAME_WINDOW_REPLACED_VIDEO","CUEOVERLAY",NO,"OVERLAY",false,2,2,null,full,full,replacement,replacement);
+            go("OWNED_STABLE_EMPTY","CUEEMPTY",EMPTY,"EMPTY",false,2,2,null,full);
+            go("OWNED_STABLE_HARDWARE_OVERLAY","CUEOVERLAY",ON,"OVERLAY",true,2,2,null,full);
+            go("OWNED_FRAME_WITHOUT_PIN_MARKERS","CUEEMPTY",NO,"BAD",false,10,10,null,full);
+            System.out.println("ACTUAL_WHOLEPROOF_CUE_LIFECYCLE "+count+"/"+count+"; Android stand-ins and synthetic rasters");
+          }
+        }
+    """,
 }
 
 with tempfile.TemporaryDirectory(prefix="tv-track-close-") as tmp:
@@ -212,4 +298,7 @@ with tempfile.TemporaryDirectory(prefix="tv-track-close-") as tmp:
                     *map(str, dst.rglob("*.java")),
                     *map(str, (SOURCE / n for n in ("WholeProof.java", "ChipStrip.java", "ForegroundWindow.java", "CuePixels.java")))],
                    check=True, timeout=30)
-    subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.CloseCases"], check=True, timeout=52)
+    if "--cue-only" not in sys.argv[1:]:
+        subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.CloseCases"], check=True, timeout=52)
+    subprocess.run(["java", "-Djava.awt.headless=true", "-cp", tmp, "org.fingmi593.wholeproof.CueCases"],
+                   check=True, timeout=25)

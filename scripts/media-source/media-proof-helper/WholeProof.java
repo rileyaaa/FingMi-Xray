@@ -282,28 +282,41 @@ public final class WholeProof extends Instrumentation {
         mark("LIVE_NAV_NOT_READY");return false;
     }
 
-    private CuePixels.Result cueState(UiAutomation ui) {
-        var first=foreground(ui);
-        var root=first.root();
+    private record CueFrame(int window,AccessibilityNodeInfo video,Rect bounds,CuePixels.Result state){
+        boolean matches(CueFrame other){
+            return window==other.window&&video.equals(other.video)&&bounds.equals(other.bounds);
+        }
+    }
+
+    private static AccessibilityNodeInfo cueSurface(ForegroundWindow.Ready<AccessibilityNodeInfo> seen) {
+        var root=seen.root();
+        if(seen.id()<0||!fullscreenShape(root)||!ids(root,"control").isEmpty()||
+                !ids(root,"recycler").isEmpty()||!ids(root,"channel").isEmpty())return null;
         var video=id(root,"video");
-        if(!fullscreenShape(root)||!own(video)||own(id(root,"control")))return CuePixels.Result.UNVERIFIED;
+        return own(video)&&video.getWindowId()==seen.id()?video:null;
+    }
+
+    private CueFrame cueState(UiAutomation ui) {
+        var first=foreground(ui);
+        var video=cueSurface(first);
+        if(video==null)return null;
         Rect bounds=new Rect();video.getBoundsInScreen(bounds);
+        if(bounds.isEmpty()||bounds.left<0||bounds.top<0)return null;
         Bitmap screen=ui.takeScreenshot();
-        if(screen==null)return CuePixels.Result.UNVERIFIED;
+        if(screen==null)return null;
         try{
             var fresh=foreground(ui);
-            var still=id(fresh.root(),"video");
-            if(fresh.id()!=first.id()||!own(still)||!still.equals(video)||
-                    !fullscreenShape(fresh.root())||own(id(fresh.root(),"control")))return CuePixels.Result.UNVERIFIED;
+            var still=cueSurface(fresh);
+            if(fresh.id()!=first.id()||still==null||!still.equals(video))return null;
             Rect latest=new Rect();still.getBoundsInScreen(latest);
-            if(!bounds.equals(latest)||bounds.left<0||bounds.top<0||bounds.right>screen.getWidth()||
-                    bounds.bottom>screen.getHeight())return CuePixels.Result.UNVERIFIED;
+            if(!bounds.equals(latest)||bounds.right>screen.getWidth()||bounds.bottom>screen.getHeight()||
+                    screen.getWidth()>4096||screen.getHeight()>4096)return null;
             int w=Math.min(bounds.width(),bounds.height()*16/9),h=w*9/16;
             int left=bounds.left+(bounds.width()-w)/2,top=bounds.top+(bounds.height()-h)/2;
-            if(screen.getWidth()>4096||screen.getHeight()>4096)return CuePixels.Result.UNVERIFIED;
             Bitmap pixels=screen.getConfig()==Bitmap.Config.HARDWARE?screen.copy(Bitmap.Config.ARGB_8888,false):screen;
-            if(pixels==null)return CuePixels.Result.UNVERIFIED;
-            try{return CuePixels.judge((x,y)->pixels.getPixel(left+x,top+y),w,h);}
+            if(pixels==null)return null;
+            try{return new CueFrame(first.id(),video,bounds,
+                    CuePixels.judge((x,y)->pixels.getPixel(left+x,top+y),w,h));}
             finally{if(pixels!=screen)pixels.recycle();}
         }finally{screen.recycle();}
     }
@@ -311,10 +324,17 @@ public final class WholeProof extends Instrumentation {
     private boolean cuePixels(UiAutomation ui) throws InterruptedException {
         boolean overlay="CUEOVERLAY".equals(mode);
         var want=overlay?CuePixels.Result.OVERLAY:CuePixels.Result.EMPTY;
+        CueFrame held=null;
         int streak=0;
         for(int attempt=0;attempt<10;attempt++){
             Thread.sleep(175);
-            if(cueState(ui)==want){
+            var frame=cueState(ui);
+            if(frame==null||frame.state()==CuePixels.Result.UNVERIFIED){streak=0;continue;}
+            // Each screenshot already brackets the exact window and surface.
+            // Two screenshots from different valid windows are not a proof.
+            if(held!=null&&!held.matches(frame))break;
+            held=frame;
+            if(frame.state()==want){
                 if(++streak==2){mark(overlay?"TRACK_CUE_OVERLAY":"TRACK_CUE_EMPTY");return true;}
             }else streak=0;
         }

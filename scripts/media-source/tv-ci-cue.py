@@ -28,7 +28,7 @@ def locked_fixture():
         raise ValueError("CUE_FIXTURE_UNVERIFIED") from None
 
 
-def time_phases(snapshot, controls, report, sleep, clock, deadline):
+def time_phases(snapshot, controls, report, sleep, clock, deadline, *, scoped_pid=lambda: True):
     """Require chronological owner-checked clock bands around each actual pixel observation."""
     previous = None
     for field, low, high, mode in PHASES:
@@ -45,9 +45,12 @@ def time_phases(snapshot, controls, report, sleep, clock, deadline):
             return False
         # Always recheck playback after the guest witness. A timeout, ownership
         # break, stale next phase or a late sample cannot be credited as pixels.
+        if clock()>=deadline or not scoped_pid() or clock()>=deadline:
+            report(field, "ASSERTION_NOT_MET")
+            return False
         evidence = controls(mode, timeout=6)
-        after = snapshot() if clock()<deadline else None
-        if not evidence or after is None or not sample.position<=after.position<=high or after.updated<sample.updated:
+        after = snapshot() if evidence and clock()<deadline and scoped_pid() and clock()<deadline else None
+        if after is None or clock()>=deadline or not sample.position<=after.position<=high or after.updated<sample.updated:
             report(field, "ASSERTION_NOT_MET")
             return False
         report(field, "VERIFIED")
@@ -87,7 +90,9 @@ def run(tv, open_server, controls, report, sleep, clock):
                                   and sample.owner and sample.record_tag and sample.position is not None and
                                   sample.updated is not None) else None
             first=tv["wait"](playing,"CUE_OWNED_PLAYBACK",15)
-            if first.owner[2]!=0 or shell("pidof",pkg,timeout=5)!=str(first.owner[0]):
+            def scoped_pid():
+                return shell("pidof",pkg,timeout=2)==str(first.owner[0])
+            if first.owner[2]!=0 or not scoped_pid():
                 return False
             retired=False
             last=first
@@ -119,7 +124,7 @@ def run(tv, open_server, controls, report, sleep, clock):
                 return False
             report("CUE_TRACK","VERIFIED")
             return time_phases(lambda:snapshot(visual=True),controls,report,sleep,clock,
-                               clock()+min(tv["remaining"]()-1,66))
+                               clock()+min(tv["remaining"]()-1,66),scoped_pid=scoped_pid)
     except (tv["Stop"], OSError, ValueError):
         return False
     finally:

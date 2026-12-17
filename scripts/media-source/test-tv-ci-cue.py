@@ -39,12 +39,14 @@ checks=(
     ("MOVED_BACK_AFTER_IMAGE",(8000,7999),-1,1,False),
     ("WRONG_PIXELS_OFF",positions,0,1,False),
     ("NO_POST_CUE",positions,2,3,False),
+    ("LATE_AFTER_READ",(8000,8200),-1,1,False),
 )
 for name, rows, fail, commands, expected in checks:
     class Fake:
         def __init__(self):
             self.pos=iter(rows);self.t=0;self.calls=[];self.results=[]
         def read(self):
+            if name=="LATE_AFTER_READ" and self.calls:self.t+=60
             p=next(self.pos,None)
             return SimpleNamespace(position=p,updated=p) if p is not None else None
         def screen(self,mode,timeout):
@@ -78,7 +80,9 @@ class Guest:
                           "--es","title","AtlasMKVProof","-n","com.fongmi.android.tv/.ui.activity.ExternalActivity")
             self.launched=True;return SimpleNamespace(returncode=0,stdout="Status: ok\n")
         if a==("pidof","com.fongmi.android.tv"):
-            return "34502" if self.variant=="WRONG_PID" else "34501"
+            switched=(self.variant=="WRONG_PID" or self.variant=="STALE_RECORD_PID_AFTER_PIXEL" and self.visual!=0
+                      or self.variant=="STALE_RECORD_PID_BEFORE_PIXEL" and self.t>=7)
+            return "34502" if switched else "34501"
         assert a==("dumpsys","media_session"),a
         if not self.launched:return ""
         pid="34502" if self.variant=="SWAP_AFTER_PIXEL" and self.visual else "34501"
@@ -116,6 +120,8 @@ for name, expected, ops, stages in (
     ("INITIAL_OFF",True,["FULL","TEXT","TCHECK","TOFF","TARM","TEXT","TCHECK","TCLOSE","CUEEMPTY","CUEOVERLAY","CUEEMPTY"],4),
     ("WRONG_PID",False,[],0),
     ("SWAP_AFTER_PIXEL",False,prefix+["CUEEMPTY"],2),
+    ("STALE_RECORD_PID_AFTER_PIXEL",False,prefix+["CUEEMPTY"],2),
+    ("STALE_RECORD_PID_BEFORE_PIXEL",False,prefix,2),
     ("NO_OVERLAY",False,prefix+["CUEEMPTY","CUEOVERLAY"],3),
     ("LOW_BUDGET",None,[],0),
 ):
@@ -123,7 +129,7 @@ for name, expected, ops, stages in (
     assert j.drive() is expected and j.ops==ops and len(j.outputs)==stages,(name,j.ops,j.outputs)
     assert not j.launched and j.stopped==2*int(expected is not None) and j.opened==int(expected is not None)
     print("PASS CUE_ENTRY",name,"SCOPED_UI",len(ops),"STAGES",stages)
-print("CUE_RUNNER_ENTRY 6/6; synthetic process, loopback, helper and receipt transitions")
+print("CUE_RUNNER_ENTRY 8/8; synthetic process, loopback, helper and receipt transitions")
 
 JAVA='''
 package org.fingmi593.wholeproof;
