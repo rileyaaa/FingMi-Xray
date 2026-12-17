@@ -1,6 +1,5 @@
 package com.fongmi.android.tv.ui.activity;
 
-import com.fingmi593.policy.WarmResume;
 import com.fingmi593.tv.TvNetworkRecovery;
 
 import android.annotation.SuppressLint;
@@ -2112,28 +2111,56 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected boolean supportsTerminalNetworkRecovery() { return true; }
 
+    private TvNetworkRecovery.ForegroundPermit pendingForegroundNetwork;
+
     @Override
     protected boolean canDeferTerminalNetworkError() {
-        return mVod != null && mVod.idleWithoutErrorFallback() && TvNetworkRecovery.deferTerminalNetworkError(this);
+        if (mVod == null || !mVod.idleWithoutErrorFallback()) return false;
+        TvNetworkRecovery.ForegroundPermit permit = TvNetworkRecovery.deferForegroundNetworkError(this);
+        if (permit != null) {
+            pendingForegroundNetwork = permit;
+            return true;
+        }
+        if (!TvNetworkRecovery.deferTerminalNetworkError(this)) return false;
+        pendingForegroundNetwork = null; // Existing screen/warm recovery has its own unchanged authority.
+        return true;
+    }
+
+    private boolean retryOwnedVideoNetwork() {
+        TvNetworkRecovery.ForegroundPermit permit = pendingForegroundNetwork;
+        if (permit != null) {
+            if (!TvNetworkRecovery.canRetryForegroundNetwork(this, permit)) return false;
+            pendingForegroundNetwork = null; // Spend before invoking the player.
+        }
+        return retrySamePlaybackAfterWake();
+    }
+
+    private TvNetworkRecovery.MediaAttempt currentForegroundMedia() {
+        if (mVod == null || !mVod.idleWithoutErrorFallback() || !isNativePlaybackCurrent()) return null;
+        PlayerManager manager = player();
+        if (manager.getScopedPlaybackCalls() != null) return null;
+        return new TvNetworkRecovery.MediaAttempt(manager.getPlayer(), manager.getCurrentMediaItem(),
+                manager.getPlaybackId(), manager.getPlaybackAttempt());
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         if (trafficRequiresBinding && isBindingOwner() && canUpdateTraffic(mBinding.progress.getRoot())) App.post(mR3, 0);
-        TvNetworkRecovery.resumed(this, WarmResume.Surface.VIDEO, () -> mVod != null && isBindingOwner(),
+        TvNetworkRecovery.resumedVideo(this, () -> mVod != null && isBindingOwner(),
                 () -> {
                     ImgUtil.resetNetworkFailures();
                     com.github.catvod.net.OkHttp.refreshForegroundNetwork(false);
-                    if (mVod.idleWithoutErrorFallback() && retrySamePlaybackAfterWake()) return;
+                    if (mVod.idleWithoutErrorFallback() && retryOwnedVideoNetwork()) return;
                     if (!hasActivePlaybackSession()) mVod.refresh();
-                });
+                }, this::currentForegroundMedia);
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) {
+            TvNetworkRecovery.lostVideoFocus(this);
             mMediaSeekPresses.clear();
             App.removeCallbacks(mWebControlFocus);
             if (mInput != null) mInput.cancelSpeedPress();

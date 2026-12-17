@@ -46,8 +46,22 @@ mkdir "$work/dex"
 JAVA_HOME="$jdk" "$sdk/build-tools/37.0.0/d8" --release --min-api 24 --lib "$platform" \
   --classpath "$work/common.jar" --output "$work/dex" "$work/dex-input.jar"
 sha256sum "$work/dex/classes.dex"
-for scenario in resume-live resume-vod expiry negative; do
+for scenario in resume-live resume-vod expiry negative \
+    foreground-error-before-return foreground-error-after-return foreground-no-lost foreground-wrong-loss \
+    foreground-wrong-default-still-active foreground-sample-denied foreground-capture-unfocused \
+    foreground-capture-noninteractive foreground-claim-unfocused foreground-claim-noninteractive \
+    foreground-dispatch-unfocused foreground-dispatch-noninteractive foreground-focus-epoch foreground-screen-epoch \
+    foreground-episode-changed foreground-switch-after-lost-delivery foreground-attempt-changed foreground-occurrence-changed foreground-player-changed \
+    foreground-tls foreground-certificate foreground-protocol foreground-bad-http foreground-cancelled \
+    foreground-wrong-surface foreground-fallback foreground-never-played foreground-late-callback \
+    foreground-plain-expiry foreground-repeat-loss; do
   timeout -k 3 30 "${run[@]}" "$jdk/bin/java" -Xcheck:jni -cp "$work/test:$work/prod:$media/android-all.jar:$deps" \
      com.fongmi.android.tv.player.NetworkWakeRetryHostTest "$work/host-properties.so" "$scenario"
+done
+for sdk in 24 25; do
+  for scenario in foreground-legacy-api-no-foreground resume-vod; do
+    timeout -k 3 30 "${run[@]}" "$jdk/bin/java" -Dfixture.sdk="$sdk" -Xcheck:jni -cp "$work/test:$work/prod:$media/android-all.jar:$deps" \
+       com.fongmi.android.tv.player.NetworkWakeRetryHostTest "$work/host-properties.so" "$scenario"
+  done
 done
 python3 -I "$here/check-entrypoints.py" "$root"

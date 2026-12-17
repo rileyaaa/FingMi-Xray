@@ -44,8 +44,22 @@ for ctl, title, local in (("Live", "live", "mLive"), ("Vod", "vod", "mVod")):
     assert "state.getPendingRequest() == null" in gate
     assert ("!LiveSetting.isChange()" if ctl == "Live" else "!host.isSiteChangeable()") in gate
     host = (lean / ("LiveActivity.java" if ctl == "Live" else "VideoActivity.java")).read_text()
-    assert f"{local}.idleWithoutErrorFallback() && TvNetworkRecovery.deferTerminalNetworkError(this)" in host
     wake = body(host, "protected void onResume()")
-    assert wake.index("refreshForegroundNetwork(false)") < wake.index("retrySamePlaybackAfterWake()") < wake.index("hasActivePlaybackSession()")
+    assert wake.index("refreshForegroundNetwork(false)") < wake.index("hasActivePlaybackSession()")
+    if title=="live":
+        assert f"{local}.idleWithoutErrorFallback() && TvNetworkRecovery.deferTerminalNetworkError(this)" in host
+        assert wake.index("refreshForegroundNetwork(false)") < wake.index("retrySamePlaybackAfterWake()") < wake.index("hasActivePlaybackSession()")
+        assert "deferForegroundNetworkError" not in host and "resumedVideo(" not in host
+    else:
+        admit=body(host,"protected boolean canDeferTerminalNetworkError()")
+        assert admit.index("mVod.idleWithoutErrorFallback()") < admit.index("deferForegroundNetworkError(this)") < admit.index("deferTerminalNetworkError(this)")
+        assert wake.index("refreshForegroundNetwork(false)") < wake.index("retryOwnedVideoNetwork()") < wake.index("hasActivePlaybackSession()")
+        assert "resumedVideo(this" in wake and "this::currentForegroundMedia" in wake
+        capture=body(host,"TvNetworkRecovery.MediaAttempt currentForegroundMedia()")
+        assert all(v in capture for v in ("mVod.idleWithoutErrorFallback()","isNativePlaybackCurrent()",
+            "manager.getPlayer()","manager.getCurrentMediaItem()","manager.getPlaybackId()","manager.getPlaybackAttempt()"))
+        spend=body(host,"boolean retryOwnedVideoNetwork()")
+        assert spend.index("canRetryForegroundNetwork(this, permit)") < spend.index("pendingForegroundNetwork = null") < spend.index("retrySamePlaybackAfterWake()")
+        assert "lostVideoFocus(this)" in body(host,"public void onWindowFocusChanged(boolean hasFocus)")
 
-print("WAKE_TERMINAL_SOURCE_ORDER_PASS actual Exo/error and host owners, separate existing fallbacks; Android app not linked")
+print("WAKE_TERMINAL_SOURCE_ORDER_PASS actual Exo/error and host owners, separate existing and foreground VOD paths; Android app not linked")

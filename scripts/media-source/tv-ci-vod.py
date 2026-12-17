@@ -487,7 +487,7 @@ class CategoryState:
     focus: str|None
 
 
-def category_card(nodes):
+def category_card(nodes, *, category=CATEGORY, show=SHOW):
     pager=resource(nodes,"pager")
     if pager is None:
         return "LAYOUT",None
@@ -495,7 +495,7 @@ def category_card(nodes):
     header=resource((n for n in nodes if n not in underneath),"recycler")
     if header is None:
         return "LAYOUT",None
-    tab=exact_text(header.iter("node"),"text",{CATEGORY})
+    tab=exact_text(header.iter("node"),"text",{category})
     if tab is None or not in_rect(bounds(header),bounds(tab)):
         return "TAB",None
     grid=resource(underneath,"recycler")
@@ -504,7 +504,7 @@ def category_card(nodes):
         return "EMPTY",None
     if grid is None or not in_rect(bounds(pager),bounds(grid)) or empty is not None:
         return "LAYOUT",None
-    card=scoped_pick(grid,"name",{SHOW},(bounds(header),bounds(tab),bounds(pager)))
+    card=scoped_pick(grid,"name",{show},(bounds(header),bounds(tab),bounds(pager)))
     if card is None or card.owner.get("focusable")!="true":
         return "CARD",None
     # Exact single active view: a selected category or another visible card
@@ -526,7 +526,7 @@ class DetailOwner:
         tv["require"](current_window(tv,"VideoActivity")==self.window,phase+"_WINDOW")
 
 
-def catalog_navigation(tv, journal, report):
+def catalog_navigation(tv, journal, report, *, source=SOURCE, category=CATEGORY, show=SHOW):
     req=tv["require"]
     pid=tv["shell"]("pidof",PKG)
     req(re.fullmatch(r"[1-9][0-9]{0,9}",pid),"VOD_CATALOG_PID")
@@ -547,7 +547,7 @@ def catalog_navigation(tv, journal, report):
         owned_window("HomeActivity",window)
     def inspect_home():
         verify_home()
-        actual=home_state(tv["ui"]())
+        actual=home_state(tv["ui"](),source=source)
         verify_home()
         return actual
 
@@ -570,7 +570,7 @@ def catalog_navigation(tv, journal, report):
     def card():
         nonlocal last
         verify_card()
-        last,result=category_card(tv["ui"]())
+        last,result=category_card(tv["ui"](),category=category,show=show)
         verify_card()
         return result
     try:

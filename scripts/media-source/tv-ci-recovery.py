@@ -7,6 +7,7 @@ import re
 import threading
 import time
 from urllib.parse import parse_qsl, urlsplit
+from xml.etree.ElementTree import ParseError
 
 PKG = "com.fongmi.android.tv"
 MEDIA_TITLE = "AtlasStandby"
@@ -17,6 +18,10 @@ CONFIG = "/wifi-source.json"
 API = "/wifi-api.json"
 CATEGORY_BODY = "/synthetic-recovered-category"
 CATEGORY_AFTER = "Atlas Wi-Fi Recovered"
+PLAYER_CATEGORY = "Atlas Direct Media"
+PLAYER_VOD_ID = "atlas-wifi-play"
+PLAYER_CATEGORY_BODY = "/synthetic-player-category"
+PLAYER_DETAIL_BODY = "/synthetic-player-detail"
 PLAYLIST = "/wifi-media.m3u8"
 SEGMENTS = tuple(f"/s{i:02}.ts" for i in range(8))
 FIRST = set(SEGMENTS[:3])
@@ -25,7 +30,7 @@ SOURCE = "Atlas Recovery Source"
 INITIAL = "Atlas Network Baseline"
 RECOVERED = "Atlas Network Recovered"
 WINDOW = re.compile(r"^[ \t]*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 " + re.escape(PKG) +
-                    r"/(?:(?:" + re.escape(PKG) + r")?\.ui\.activity\.)(HomeActivity|VideoActivity)\}[ \t]*$", re.M)
+                    r"/(?:(?:" + re.escape(PKG) + r")?\.ui\.activity\.)(HomeActivity|VodActivity|VideoActivity)\}[ \t]*$", re.M)
 PID = re.compile(r"[1-9][0-9]{0,9}\Z")
 
 
@@ -35,6 +40,8 @@ class Journal:
     lock: object = field(default_factory=threading.Lock)
     entered: set = field(default_factory=set)
     complete: set = field(default_factory=set)
+    begins: dict = field(default_factory=dict)
+    delivered_start: dict = field(default_factory=dict)
     fence: float | None = None
     fresh: set = field(default_factory=set)
     fresh_entered: set = field(default_factory=set)
@@ -47,6 +54,7 @@ class Journal:
         with self.lock:
             now=self.clock()
             self.entered.add(path)
+            self.begins.setdefault(path,now)
             if self.fence is not None and now>=self.fence:
                 self.fresh_entered.add(path)
             return now,self.phase
@@ -54,6 +62,7 @@ class Journal:
     def delivered(self, path, start):
         with self.lock:
             self.complete.add(path)
+            self.delivered_start.setdefault(path,start)
             if self.fence is not None and start >= self.fence:
                 self.fresh.add(path)
             if self.release_at is not None and self.clock()>=self.release_at:
@@ -78,6 +87,26 @@ class Journal:
                 raise ValueError("RECOVERY_RELEASE_SCOPE")
             self.release_at=self.clock()
             self.gate.set()
+
+
+class DirectCatalogJournal:
+    """Bridge existing exact TV catalog gates to this fixture's known HTTP replies."""
+    paths={"category":PLAYER_CATEGORY_BODY,"detail":PLAYER_DETAIL_BODY}
+
+    def __init__(self,journal):
+        self.http=journal
+
+    def gate(self,name):
+        path=self.paths[name]
+        with self.http.lock:
+            if path in self.http.begins:
+                raise ValueError("RECOVERY_CATEGORY_PREEXISTING")
+            return self.http.clock()
+
+    def follows(self,name,cutoff):
+        path=self.paths[name]
+        with self.http.lock:
+            return self.http.begins.get(path,-1)>=cutoff and self.http.delivered_start.get(path,-1)>=cutoff
 
 
 def json_bytes(document):
@@ -110,28 +139,38 @@ def server(tv, *, mode, clip=None, hls=None):
 
         def respond(self, send_body):
             path = self.path
-            if mode=="wifi_home" and path.startswith(API+"?") and len(path)<=256:
+            internal=(CATEGORY_BODY,PLAYER_CATEGORY_BODY,PLAYER_DETAIL_BODY)
+            if mode in ("wifi_home","wifi_player") and path.startswith(API+"?") and len(path)<=256:
                 try:
                     query=urlsplit(path)
                     pairs=parse_qsl(query.query,keep_blank_values=True,strict_parsing=True,max_num_fields=3)
                 except ValueError:
                     pairs=[]
-                if len(pairs)==3 and dict(pairs)=={"ac":"detail","t":"2","pg":"1"} and not query.fragment:
-                    path=CATEGORY_BODY
-            if path not in allowed or (path==CATEGORY_BODY and self.path==CATEGORY_BODY):
+                if pairs and not query.fragment and len(pairs)==len(dict(pairs)):
+                    values=dict(pairs)
+                    if mode=="wifi_home" and values=={"ac":"detail","t":"2","pg":"1"}:
+                        path=CATEGORY_BODY
+                    elif mode=="wifi_player" and values=={"ac":"detail","t":"1","pg":"1"}:
+                        path=PLAYER_CATEGORY_BODY
+                    elif mode=="wifi_player" and values=={"ac":"detail","ids":PLAYER_VOD_ID}:
+                        path=PLAYER_DETAIL_BODY
+            if path not in allowed or self.path in internal:
                 self.send_error(404)
                 return
             # Only a real byte-bearing request can authorize a checkpoint.
             stamp, phase = fixture.begin(path) if send_body else (0.0, "INITIAL")
             payload = allowed[path]
-            if path in (API,CATEGORY_BODY):
+            if path in (API,*internal):
                 newer = phase=="RESTORED" or path==CATEGORY_BODY
-                name = RECOVERED if newer else INITIAL
-                payload = json_bytes({"class": [{"type_id": "2" if newer else "1",
-                                                  "type_name": CATEGORY_AFTER if newer else "Atlas Wi-Fi Baseline"}],
-                                      "page":1,"pagecount":1,"limit":10,"total":1,
-                                      "list": [{"vod_id": "atlas-wifi", "vod_name": name,
-                                                "vod_pic": origin + "/atlas.png"}]})
+                if mode=="wifi_player":
+                    category={"type_id":"1","type_name":PLAYER_CATEGORY}
+                    item={"vod_id":PLAYER_VOD_ID,"vod_name":WIFI_TITLE,"vod_pic":origin+"/atlas.png"}
+                    if path==PLAYER_DETAIL_BODY:
+                        item.update(vod_play_from="AtlasHLS",vod_play_url="Atlas Recovery$"+origin+PLAYLIST)
+                else:
+                    category={"type_id":"2" if newer else "1","type_name":CATEGORY_AFTER if newer else "Atlas Wi-Fi Baseline"}
+                    item={"vod_id":"atlas-wifi","vod_name":RECOVERED if newer else INITIAL,"vod_pic":origin+"/atlas.png"}
+                payload=json_bytes({"class":[category],"page":1,"pagecount":1,"limit":10,"total":1,"list":[item]})
             if send_body and path in blocked and not fixture.gate.wait(32 if mode=="wifi_player" else 20):
                 # No fallback to external content. Open old connections are
                 # always distinct from the publication fence of restored ones.
@@ -141,14 +180,14 @@ def server(tv, *, mode, clip=None, hls=None):
             requested = self.headers.get_all("Range", [])
             if requested:
                 m = re.fullmatch(r"bytes=([0-9]{1,9})-([0-9]{0,9})", requested[0]) if len(requested) == 1 else None
-                if not m or path in (CONFIG, API, CATEGORY_BODY, PLAYLIST, "/atlas.png"):
+                if not m or path in (CONFIG, API, *internal, PLAYLIST, "/atlas.png"):
                     self.send_error(416)
                     return
                 low, high = int(m[1]), min(high, int(m[2] or high))
                 if low > high:
                     self.send_error(416)
                     return
-            content = ("application/json" if path in (CONFIG, API, CATEGORY_BODY) else "image/png" if path == "/atlas.png" else
+            content = ("application/json" if path in (CONFIG, API, *internal) else "image/png" if path == "/atlas.png" else
                        "application/x-mpegURL" if path == PLAYLIST else "video/mp2t" if path in SEGMENTS else "video/mp4")
             try:
                 self.send_response(206 if requested else 200)
@@ -187,7 +226,11 @@ def server(tv, *, mode, clip=None, hls=None):
                            API: b"", CATEGORY_BODY:b"", "/atlas.png": VOD["synthetic_poster"]()}
                 blocked = set()
             else:
-                allowed = {PLAYLIST: hls["/index.m3u8"], **{p: hls[p] for p in SEGMENTS}}
+                allowed = {PLAYLIST: hls["/index.m3u8"], **{p: hls[p] for p in SEGMENTS},
+                           CONFIG:json_bytes({"sites":[{"key":"atlaswifi","name":SOURCE,"type":1,"api":origin+API,
+                                                       "changeable":0,"searchable":0,"quickSearch":0}]}),
+                           API:b"",PLAYER_CATEGORY_BODY:b"",PLAYER_DETAIL_BODY:b"",
+                           "/atlas.png":tv["vod_fixture"]["synthetic_poster"]()}
                 blocked = REST
         th = threading.Thread(target=host.serve_forever, daemon=True)
         th.start()
@@ -469,10 +512,45 @@ def wifi_home(tv,report):
         report("HOME_REPUBLISHED_NEW_CATEGORY")
 
 
+def configured_player(tv, origin, journal, report):
+    req=tv["require"]
+    VOD=tv["vod_fixture"]
+    home=show_source(tv,origin,journal)
+    original=VOD["catalog_navigation"](tv,DirectCatalogJournal(journal),lambda _:None,
+                                        source=SOURCE,category=PLAYER_CATEGORY,show=WIFI_TITLE)
+    player=window(tv,"VideoActivity")
+    req(player is not None and player.pid==home.pid and str(player.pid)==original.pid and player.token==original.window,
+        "RECOVERY_CONFIGURED_PLAYER_OWNER_UNWITNESSED")
+    report("DIRECT_NO_FALLBACK_SOURCE_OPEN")
+    return player
+
+
+def player_error_class(tv,owner):
+    allowed={"Network Connection Failed":"IO_NETWORK_CONNECTION_FAILED",
+             "Network Connection Timeout":"IO_NETWORK_CONNECTION_TIMEOUT",
+             "IO Unspecified":"IO_UNSPECIFIED","Manifest Malformed":"MANIFEST_MALFORMED",
+             "Container Malformed":"CONTAINER_MALFORMED","Bad HTTP Status":"BAD_HTTP_STATUS",
+             "Invalid HTTP Content Type":"INVALID_HTTP_CONTENT_TYPE"}
+    if window(tv,owner.kind)!=owner:
+        return "ERROR_UI_NOT_OWNED"
+    try:
+        nodes=tv["ui"]()
+    except (tv["Stop"],OSError,ParseError):
+        return "ERROR_UI_UNAVAILABLE"
+    if window(tv,owner.kind)!=owner:
+        return "ERROR_UI_NOT_OWNED"
+    box=[n for n in nodes if n.get("resource-id")==PKG+":id/error"]
+    if len(box)!=1:return "ERROR_UI_UNAVAILABLE"
+    messages=[n for n in box[0].iter("node") if n.get("resource-id")==PKG+":id/text" and n.get("package")==PKG]
+    if len(messages)!=1:return "ERROR_UI_UNAVAILABLE"
+    note=messages[0].get("text","")
+    return allowed.get(note,"BAD_HTTP_STATUS" if re.fullmatch(r"HTTP [45][0-9]{2}",note) else "ERROR_OTHER")
+
+
 def wifi_player(tv,hls,report,*,note=lambda _:None):
     req,wait=tv["require"],tv["wait"]
     with only_wifi(tv) as radio,server(tv,mode="wifi_player",hls=hls) as (origin,journal):
-        player=open_media(tv,origin,PLAYLIST,WIFI_TITLE)
+        player=configured_player(tv,origin,journal,report)
         before=prove_progress(tv,player,WIFI_TITLE,lambda:PLAYLIST in journal.view("complete") and
                               len(journal.view("complete")&FIRST)>=2)
         req(not (journal.view("complete")&REST),"RECOVERY_FUTURE_SEGMENTS_ALREADY_CACHED")
@@ -496,16 +574,23 @@ def wifi_player(tv,hls,report,*,note=lambda _:None):
         req(not (journal.view("complete")&REST),"RECOVERY_POST_WIFI_BODY_PREEXISTING")
         journal.release()
         try:
-            wait(lambda:bool(journal.view("post_body")&REST),"RECOVERY_POST_WIFI_BODY_UNDELIVERED",18)
-        finally:
-            note("POST_WIFI_NEW_GET" if journal.view("fresh_entered")&REST else "POST_WIFI_NO_NEW_GET")
-        report("POST_WIFI_COMPLETE_MEDIA_BODY")
-        cutoff=max(before.updated,paused.updated or 0)
-        prove_progress(tv,player,WIFI_TITLE,lambda:bool(journal.view("post_body")&REST),
-                       min_pos=max(0,before.position-800),after=cutoff,note=note)
+            try:
+                wait(lambda:bool(journal.view("post_body")&REST),"RECOVERY_POST_WIFI_BODY_UNDELIVERED",18)
+            finally:
+                note("POST_WIFI_NEW_GET" if journal.view("fresh_entered")&REST else "POST_WIFI_NO_NEW_GET")
+            report("POST_WIFI_COMPLETE_MEDIA_BODY")
+            cutoff=max(before.updated,paused.updated or 0)
+            prove_progress(tv,player,WIFI_TITLE,lambda:bool(journal.view("post_body")&REST),
+                           min_pos=max(0,before.position-800),after=cutoff,note=note)
+        except tv["Stop"]:
+            try:
+                if media_read(tv,WIFI_TITLE).status=="ERROR":note(player_error_class(tv,player))
+            except (tv["Stop"],OSError):
+                note("ERROR_OBSERVATION_UNAVAILABLE")
+            raise
         report("SAME_PLAYER_POST_RECONNECT_MEDIA")
         key(tv,"BACK")
-        home=wait(lambda:window(tv,"HomeActivity"),"RECOVERY_WIFI_PLAYER_EXIT_MISSING",10)
-        req(home.pid==player.pid,"RECOVERY_WIFI_PLAYER_EXIT_RESTARTED")
+        catalog=wait(lambda:window(tv,"VodActivity"),"RECOVERY_WIFI_PLAYER_EXIT_MISSING",10)
+        req(catalog.pid==player.pid,"RECOVERY_WIFI_PLAYER_EXIT_RESTARTED")
         wait(lambda:inactive(media_read(tv,WIFI_TITLE)),"RECOVERY_WIFI_PLAYER_STILL_PLAYING",8)
         report("FINAL_STOP")

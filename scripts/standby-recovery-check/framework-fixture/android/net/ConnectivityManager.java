@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package android.net;
+
+import android.os.Handler;
 public final class ConnectivityManager {
     public static class NetworkCallback {
         public void onAvailable(Network network){}
@@ -10,6 +12,7 @@ public final class ConnectivityManager {
     public Network active;
     public LinkProperties links;
     public NetworkCallback callback,discarded;
+    public Handler callbackHandler;
     public int registered,unregistered,registrationAttempts,registrationFailures;
     public boolean registrationDenied,failedAfterAttach,failFirstDetach;
     public int unregistrationAttempts,unregistrationFailures;
@@ -39,6 +42,17 @@ public final class ConnectivityManager {
         this.callback=callback; registered++;
         if(failedAfterAttach){failedAfterAttach=false;discarded=callback;throw new IllegalStateException("late failure");}
     }
+    public void registerDefaultNetworkCallback(NetworkCallback callback,Handler handler){
+        registerDefaultNetworkCallback(callback);
+        callbackHandler=handler;
+    }
+    public void dispatchLost(Network network,Runnable after){
+        NetworkCallback original=callback;
+        if(original==null)throw new AssertionError("missing default callback fixture");
+        var action=(Runnable)()->{original.onLost(network);if(after!=null)after.run();};
+        if(callbackHandler==null)action.run();
+        else callbackHandler.post(action);
+    }
     public void unregisterNetworkCallback(NetworkCallback callback){
         unregistrationAttempts++;
         if(unregistrationDenied)throw new SecurityException("denied cleanup");
@@ -46,6 +60,6 @@ public final class ConnectivityManager {
         if(this.callback!=callback) throw new AssertionError("wrong default network registration removed");
         if(failFirstDetach){failFirstDetach=false;throw new IllegalStateException("detach uncertain");}
         if(unregistrationFailures>0){unregistrationFailures--;throw new IllegalStateException("detach still uncertain");}
-        this.callback=null; unregistered++;
+        this.callback=null; this.callbackHandler=null; unregistered++;
     }
 }

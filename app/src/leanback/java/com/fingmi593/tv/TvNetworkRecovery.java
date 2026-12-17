@@ -28,6 +28,7 @@ import java.net.InetAddress;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /** Attach only to the resumed Leanback activity. No boot listener, keepalive or process restart. */
 public final class TvNetworkRecovery {
@@ -37,6 +38,7 @@ public final class TvNetworkRecovery {
     private static final ScreenWake SCREEN = new ScreenWake();
     private static final NetworkObservation<Network> NETWORK = new NetworkObservation<>();
     private static final long TERMINAL_WAKE_WINDOW = 12_000;
+    private static final long FOREGROUND_LOSS_WINDOW = 12_000;
     private static final int SCREEN_WAKE_RECHECKS = 3;
     private static final long[] STABILITY = {350, 1200, 3500};
     private static Activity current;
@@ -53,6 +55,35 @@ public final class TvNetworkRecovery {
     private static Runnable recovery;
     private static BooleanSupplier ready;
     private static BooleanSupplier returnedHome;
+    private static Supplier<MediaAttempt> foregroundVideo;
+    private static ForegroundLoss foregroundLoss;
+    private static Network recordedVideoLoss;
+    private static Object foregroundVisibility = new Object();
+
+    /** The already playing TV item, not a URL or a user credential. */
+    public record MediaAttempt(Object player, Object item, String playback, long attempt) {
+        boolean same(MediaAttempt other) {
+            return other != null && player != null && player == other.player && item != null && item == other.item
+                    && playback != null && playback.equals(other.playback) && attempt == other.attempt;
+        }
+    }
+
+    private record ForegroundLoss(MediaAttempt session, long at) {}
+
+    /** One short foreground-only authorization; holds no Activity or source URL. */
+    public static final class ForegroundPermit {
+        private final MediaAttempt session;
+        private final Object visibility;
+        private final long at;
+
+        private ForegroundPermit(MediaAttempt session, Object visibility, long at) {
+            this.session = session;
+            this.visibility = visibility;
+            this.at = at;
+        }
+
+        public boolean matches(MediaAttempt current) { return session.same(current); }
+    }
     private static long epoch;
     private static Object visit = new Object();
     private static int registration;
@@ -94,6 +125,16 @@ public final class TvNetworkRecovery {
 
     public static void resumed(Activity activity, WarmResume.Surface surface, BooleanSupplier isReady, Runnable refresh,
                                BooleanSupplier newHomePublished) {
+        resumed(activity, surface, isReady, refresh, newHomePublished, null);
+    }
+
+    public static void resumedVideo(Activity activity, BooleanSupplier isReady, Runnable refresh,
+                                    Supplier<MediaAttempt> currentVideo) {
+        resumed(activity, WarmResume.Surface.VIDEO, isReady, refresh, null, currentVideo);
+    }
+
+    private static void resumed(Activity activity, WarmResume.Surface surface, BooleanSupplier isReady, Runnable refresh,
+                                BooleanSupplier newHomePublished, Supplier<MediaAttempt> currentVideo) {
         if (activity.isFinishing() || activity.isDestroyed()) return;
         if (current != null && current != activity) POLICY.leave(currentSurface, SystemClock.elapsedRealtime());
         unregister();
@@ -103,6 +144,7 @@ public final class TvNetworkRecovery {
         currentSurface = surface;
         recovery = refresh;
         ready = isReady;
+        foregroundVideo = currentVideo;
         final int token = ++registration;
         boolean interactive = isInteractive();
         if (!interactive) returnedHome = null;
@@ -153,14 +195,22 @@ public final class TvNetworkRecovery {
             attempt = 0;
         }
         observeHint(false);
+        // Capture the playing Media3 item on the main-thread callback itself,
+        // not in a second queued task that could see a different episode.
+        final boolean foregroundCallbackOnMain = foregroundVideo != null && Build.VERSION.SDK_INT >= 26;
         callback = new ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(Network network) { changed(token, this); }
-            @Override public void onLost(Network network) { changed(token, this); }
+            @Override public void onLost(Network network) {
+                if (foregroundCallbackOnMain && registration == token && current != null
+                        && this == callback && !monitorBlocked) rememberForegroundLoss(network);
+                changed(token, this);
+            }
             @Override public void onLinkPropertiesChanged(Network network, LinkProperties properties) { changed(token, this); }
             @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) { changed(token, this); }
         };
         try {
-            manager.registerDefaultNetworkCallback(callback);
+            if (foregroundCallbackOnMain) manager.registerDefaultNetworkCallback(callback, MAIN);
+            else manager.registerDefaultNetworkCallback(callback);
         } catch (SecurityException denied) {
             callback = null;
             monitorBlocked = true;
@@ -204,6 +254,7 @@ public final class TvNetworkRecovery {
     // A TV may delay onPause until after a replacement Activity resumes.
     // Record the first suspension while its owner is still current.
     private static void suspendCurrent() {
+        retireForegroundVideo();
         visit = new Object();
         if (backgroundAt < 0) {
             backgroundAt = SystemClock.elapsedRealtime();
@@ -263,6 +314,9 @@ public final class TvNetworkRecovery {
     }
 
     private static void unregister() {
+        retireForegroundVideo();
+        foregroundVideo = null;
+        recordedVideoLoss = null;
         visit = new Object();
         returnedHome = null;
         wakeAt = -1;
@@ -403,6 +457,66 @@ public final class TvNetworkRecovery {
             observeHint(true);
             if (initialInteractivePending) begin();
         });
+    }
+
+    private static void rememberForegroundLoss(Network lost) {
+        if (lost == null || lost.equals(recordedVideoLoss) || currentSurface != WarmResume.Surface.VIDEO
+                || foregroundVideo == null || manager == null || initialInteractivePending
+                || !SCREEN.isInteractive() || !isInteractive() || !current.hasWindowFocus()
+                || !lost.equals(NETWORK.network())) return;
+        try {
+            if (manager.getActiveNetwork() != null) return; // Changing route without observed loss is not an outage.
+            MediaAttempt attempt = foregroundVideo.get();
+            if (attempt == null || !attempt.same(attempt)) return;
+            recordedVideoLoss = lost;
+            foregroundLoss = new ForegroundLoss(attempt, SystemClock.elapsedRealtime());
+        } catch (RuntimeException ignored) { /* Do not manufacture a loss observation from an unavailable sample. */ }
+    }
+
+    private static void retireForegroundVideo() {
+        foregroundLoss = null;
+        foregroundVisibility = new Object();
+    }
+
+    public static void lostVideoFocus(Activity activity) {
+        if (current == activity && currentSurface == WarmResume.Surface.VIDEO) retireForegroundVideo();
+    }
+
+    private static boolean foregroundVideoOwner(Activity activity) {
+        return current == activity && currentSurface == WarmResume.Surface.VIDEO && !activity.isFinishing()
+                && !activity.isDestroyed() && foregroundVideo != null && manager != null && !initialInteractivePending
+                && SCREEN.isInteractive() && isInteractive() && activity.hasWindowFocus();
+    }
+
+    private static boolean withinForegroundLoss(long at, long now) {
+        return now >= at && now - at <= FOREGROUND_LOSS_WINDOW;
+    }
+
+    public static ForegroundPermit deferForegroundNetworkError(Activity activity) {
+        ForegroundLoss loss = foregroundLoss;
+        if (loss == null || !foregroundVideoOwner(activity)) return null;
+        // Consume before scheduling. The player independently requires the
+        // same installed source, a typed transient error and existing play intent.
+        foregroundLoss = null;
+        try {
+            if (!withinForegroundLoss(loss.at(), SystemClock.elapsedRealtime())
+                    || !loss.session().same(foregroundVideo.get()) || !POLICY.requestForegroundRecovery(currentSurface)) return null;
+            ForegroundPermit permit = new ForegroundPermit(loss.session(), foregroundVisibility, loss.at());
+            if (observe(true) != null) begin();
+            return permit;
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    public static boolean canRetryForegroundNetwork(Activity activity, ForegroundPermit permit) {
+        if (permit == null || permit.visibility != foregroundVisibility || !foregroundVideoOwner(activity)
+                || !withinForegroundLoss(permit.at, SystemClock.elapsedRealtime())) return false;
+        try {
+            return manager.getActiveNetwork() != null && permit.matches(foregroundVideo.get());
+        } catch (RuntimeException ignored) {
+            return false;
+        }
     }
 
     // Lifecycle and network callbacks run on the UI thread. A failed framework

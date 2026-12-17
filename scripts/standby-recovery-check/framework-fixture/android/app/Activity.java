@@ -9,7 +9,7 @@ public final class Activity extends Context {
     public final PowerManager power;
     public BroadcastReceiver receiver;
     public int receiversRegistered,receiversUnregistered,receiverFlags=-1;
-    public boolean destroyed,finishing;
+    public boolean destroyed,finishing,windowFocus=true;
     public int serviceReads,serviceFailures,serviceAbsences;
     public boolean serviceDenied;
     public int receiverAttempts;
@@ -17,6 +17,7 @@ public final class Activity extends Context {
     public Activity(ConnectivityManager networks,PowerManager power){this.networks=networks; this.power=power;}
     public boolean isDestroyed(){return destroyed;}
     public boolean isFinishing(){return finishing;}
+    public boolean hasWindowFocus(){return windowFocus;}
     @Override public Object getSystemService(String name){
         if(!CONNECTIVITY_SERVICE.equals(name))return null;
         serviceReads++;

@@ -59,6 +59,13 @@ final class HostPlayer extends SimpleBasePlayer {
             "synthetic terminal error",cause,code)).build();
         invalidateState();
     }
+    void backendReplacement(MediaItem replacement){
+        fixture=fixture.buildUpon()
+            .setPlaylist(List.of(new MediaItemData.Builder("replacement-period").setMediaItem(replacement).setDurationUs(50_000_000L).build()))
+            .setCurrentMediaItemIndex(0).setContentPositionMs(1010)
+            .setPlaybackState(STATE_BUFFERING).setIsLoading(true).setPlayerError(null).build();
+        invalidateState();
+    }
     void backendBuffering(){
         fixture=fixture.buildUpon().setPlaybackState(STATE_BUFFERING).setIsLoading(true).setPlayerError(null).build();
         invalidateState();

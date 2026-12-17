@@ -92,6 +92,12 @@ adb.clear()
 files={"/index.m3u8":b"#EXTM3U\n",**{p:(p*6).encode("ascii") for p in L["SEGMENTS"]}}
 first=sorted(L["FIRST"])[0]; later=sorted(L["REST"])[0]
 with L["server"](env,mode="wifi_player",hls=files) as (origin,j):
+    site=json.loads(request(origin,CONFIG)[1])["sites"][0]
+    assert site["changeable"]==0 and site["searchable"]==0 and site["quickSearch"]==0
+    assert json.loads(request(origin,API+"?ac=detail&t=1&pg=1")[1])["class"][0]["type_name"]==L["PLAYER_CATEGORY"]
+    detail=API+"?ac=detail&ids="+L["PLAYER_VOD_ID"]
+    assert json.loads(request(origin,detail)[1])["list"][0]["vod_play_url"].endswith("$"+origin+L["PLAYLIST"])
+    assert request(origin,L["PLAYER_DETAIL_BODY"])[0]==404 and request(origin,detail+"&ids=other")[0]==404
     assert request(origin,L["PLAYLIST"])[1]==files["/index.m3u8"]
     assert request(origin,first)[1]==files[first]
     old=[]
@@ -256,10 +262,11 @@ def two_surfaces(which,missing):
          "vod_fixture":{**V,"home_state":lambda nodes,source:source==SOURCE,
                         "acquire_home_vod":confirm,"dpad_key":act,
                         "current_window":lambda tv,kind:"fa11" if kind=="VodActivity" and state["catalog"] else None}}
-    def opened(_tv,origin,path,title):
-        assert path==L["PLAYLIST"] and title==L["WIFI_TITLE"]
-        for item in [path,*sorted(L["FIRST"])]:j.delivered(item,stamped)
+    def opened(_tv,origin,journal,report):
+        assert journal is j
+        for item in [L["PLAYLIST"],*sorted(L["FIRST"])]:j.delivered(item,stamped)
         j.begin(playpath)
+        report("DIRECT_NO_FALLBACK_SOURCE_OPEN")
         return video
     def next_media(_tv,who,title,received,*,min_pos=0,after=None,note=None):
         state["progress"]+=1
@@ -278,8 +285,8 @@ def two_surfaces(which,missing):
         state["keys"]+=1
     with patch.dict(L["wifi_home"].__globals__,only_wifi=lambda _:nullcontext(Network()),
                     server=lambda _,**kw:nullcontext(("http://10.0.2.2:4123",j)),
-                    show_source=lambda *_:home,open_media=opened,prove_progress=next_media,key=back,media_read=sample,
-                    window=lambda _tv,kind:home if kind=="HomeActivity" and not state["catalog"] else video):
+                    show_source=lambda *_:home,configured_player=opened,prove_progress=next_media,key=back,media_read=sample,
+                    window=lambda _tv,kind:home if kind in ("HomeActivity","VodActivity") and not state["catalog"] else video):
         try:
             if which=="home":L["wifi_home"](env,state["events"].append)
             else:L["wifi_player"](env,files,state["events"].append,note=state["notes"].append)
@@ -318,3 +325,24 @@ def verify_time(positions,expected):
 verify_time(((2000,11999),(1800,12001),(2100,12500)),"VERIFIED")
 verify_time(((950,12001),(1800,12300),(2100,12600)),"RECOVERY_POSITION_RESET_ON_FIRST_PLAYING")
 print("RECOVERY_RESUME_EDGE 2/2 true first new playing publication; a rewind cannot catch up into success")
+
+# Two independent defenses: known synthetic source/label and exact old-vs-new
+# HTTP witnesses; unknown text stays entirely out of CI logs.
+j=L["Journal"]();direct=L["DirectCatalogJournal"](j)
+cut=direct.gate("category")
+stamp,_=j.begin(L["PLAYER_CATEGORY_BODY"])
+assert not direct.follows("category",cut)
+j.delivered(L["PLAYER_CATEGORY_BODY"],stamp)
+assert direct.follows("category",cut)
+try:direct.gate("category")
+except ValueError as e:assert str(e)=="RECOVERY_CATEGORY_PREEXISTING"
+else:raise AssertionError("Already-fetched category must not count as a new response")
+from xml.etree.ElementTree import Element,SubElement
+for label,code in (("Network Connection Failed","IO_NETWORK_CONNECTION_FAILED"),
+                   ("Network Connection Timeout","IO_NETWORK_CONNECTION_TIMEOUT"),
+                   ("HTTP 503","BAD_HTTP_STATUS"),("unknown url or text","ERROR_OTHER")):
+    box=Element("node",{"resource-id":PKG+":id/error"})
+    SubElement(box,"node",{"resource-id":PKG+":id/text","package":PKG,"text":label})
+    with patch.dict(L["player_error_class"].__globals__,window=lambda *_:video):
+        assert L["player_error_class"]({"ui":lambda:[box],"Stop":Stop},video)==code
+print("RECOVERY_CONFIGURED_AND_ERROR_WIRE only scoped provider, fresh replies, fixed error codes; no raw text")
