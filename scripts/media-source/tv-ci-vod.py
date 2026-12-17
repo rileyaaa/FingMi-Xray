@@ -1,0 +1,432 @@
+"""Fixed TV-only loopback catalog and owned episode readback for the 593 CI harness."""
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+import http.server
+import json
+import re
+import struct
+import threading
+import time
+import zlib
+from urllib.parse import parse_qsl, urlsplit
+
+SHOW = "Atlas Series 593"
+SOURCE = "Atlas TV Source"
+EPISODES = ("Atlas Episode One", "Atlas Episode Two", "Atlas Episode Three")
+CONFIG = "/atlas-source.json"
+API = "/atlas-api.json"
+POSTER = "/atlas-poster.png"
+MEDIA = ("/atlas-ep01.mp4", "/atlas-ep02.mkv", "/atlas-ep03.mp4")
+HOST = re.compile(r"http://127[.]0[.]0[.]1:[1-9][0-9]{3,4}\Z")
+MAX_MEDIA = 6 * 1024 ** 2
+
+
+def wire(obj):
+    return json.dumps(obj, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+
+
+def synthetic_poster():
+    def chunk(tag, body):
+        return struct.pack(">I",len(body))+tag+body+struct.pack(">I",zlib.crc32(tag+body))
+    width,height=24,36
+    raster=b"".join(b"\0"+bytes((32,90,140+x%8))*width for x in range(height))
+    return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",width,height,8,2,0,0,0))
+            +chunk(b"IDAT",zlib.compress(raster))+chunk(b"IEND",b""))
+
+
+@dataclass
+class Journal:
+    clock: object = time.monotonic
+    first: dict = field(default_factory=dict)
+    lock: object = field(default_factory=threading.Lock)
+
+    def complete(self, kind, begin):
+        if kind not in ("config", "home", "category", "detail", "search", *MEDIA):
+            return
+        with self.lock:
+            self.first.setdefault(kind, begin)
+
+    def has(self, kind):
+        with self.lock:
+            return kind in self.first
+
+    def gate(self, kind):
+        with self.lock:
+            if kind in self.first:
+                raise ValueError("VOD_MEDIA_ALREADY_REQUESTED")
+            return self.clock()
+
+    def follows(self, kind, gate):
+        with self.lock:
+            return kind in self.first and gate <= self.first[kind]
+
+
+class Fixture:
+    def __init__(self, origin, mp4, mkv, poster):
+        if not HOST.fullmatch(origin) or int(origin.rsplit(":", 1)[1]) > 65535:
+            raise ValueError("VOD_FIXTURE_SCOPE")
+        if (not all(type(x) is bytes and 8 <= len(x) <= MAX_MEDIA for x in (mp4, mkv, poster))
+                or mp4[4:8] != b"ftyp" or not mkv.startswith(bytes.fromhex("1a45dfa3"))
+                or not poster.startswith(b"\x89PNG\r\n\x1a\n") or len(poster) > 1024 * 1024):
+            raise ValueError("VOD_FIXTURE_BYTES")
+        self.media = dict(zip(MEDIA,(mp4,mkv,mp4)))
+        self.poster = poster
+        self.config = wire({"sites":[{"key":"atlas593","name":SOURCE,"type":1,
+                                     "api":origin+API,"searchable":1,"quickSearch":1}]})
+        self.entry = {"vod_id":"atlas-series","vod_name":SHOW,"vod_pic":origin+POSTER,
+                      "vod_remarks":"Synthetic 593 TV","type_id":"1","type_name":"Atlas Movies"}
+        self.detail = {**self.entry,"vod_content":"Local synthetic television episode test only.",
+                       "vod_play_from":"AtlasFixture",
+                       "vod_play_url":"#".join(label+"$"+origin+path for label,path in zip(EPISODES,MEDIA))}
+        self.rows = {"class":[{"type_id":"1","type_name":"Atlas Movies"}],
+                     "page":1,"pagecount":1,"limit":12,"total":1,"list":[self.entry]}
+
+    def route(self, request):
+        if not isinstance(request,str) or len(request)>512 or not request.startswith("/") or request.startswith("//"):
+            return None
+        try:
+            url=urlsplit(request)
+            pairs=parse_qsl(url.query, keep_blank_values=True, strict_parsing=True, max_num_fields=4)
+        except ValueError:
+            return None
+        if url.scheme or url.netloc or url.fragment or len(dict(pairs))!=len(pairs):
+            return None
+        q=dict(pairs)
+        if url.path == API:
+            if not q:
+                kind, data="home",self.rows
+            elif q == {"ac":"detail","ids":"atlas-series"}:
+                kind, data="detail",{**self.rows,"list":[self.detail]}
+            elif q == {"ac":"detail","t":"1","pg":"1"}:
+                kind, data="category",self.rows
+            elif q in ({"wd":SHOW},{"wd":SHOW,"pg":"1"},{"ac":"detail","wd":SHOW,"pg":"1"},
+                       {"ac":"detail","wd":SHOW}):
+                kind, data="search",self.rows
+            else:
+                return None
+            return kind,"application/json",wire(data),False
+        if q:
+            return None
+        if url.path == CONFIG:
+            return "config","application/json",self.config,False
+        if url.path == POSTER:
+            return "poster","image/png",self.poster,False
+        if url.path in self.media:
+            return url.path,("video/x-matroska" if url.path.endswith(".mkv") else "video/mp4"),self.media[url.path],True
+        return None
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self,*_):
+        pass
+
+    def do_HEAD(self):
+        self.serve(False)
+
+    def do_GET(self):
+        self.serve(True)
+
+    def serve(self, body):
+        got=self.server.fixture.route(self.path)
+        if got is None:
+            self.send_error(404);return
+        kind,mime,data,bounded=got
+        begin=self.server.journal.clock()
+        limits=self.headers.get_all("Range",[])
+        low,high=0,len(data)-1
+        if limits:
+            match=re.fullmatch(r"bytes=([0-9]{1,10})-([0-9]{0,10})",limits[0])
+            if not bounded or len(limits)!=1 or not match:
+                self.send_error(416);return
+            low,high=int(match[1]),min(high,int(match[2]) if match[2] else high)
+            if low>high:
+                self.send_error(416);return
+        self.send_response(206 if limits else 200)
+        self.send_header("Cache-Control","no-store")
+        self.send_header("Content-Type",mime)
+        self.send_header("Content-Length",str(high-low+1))
+        if limits:
+            self.send_header("Content-Range",f"bytes {low}-{high}/{len(data)}")
+        self.end_headers()
+        if not body:
+            return
+        try:
+            self.wfile.write(data[low:high+1])
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        self.server.journal.complete(kind,begin)
+
+
+PKG="com.fongmi.android.tv"
+ALLOWED_ROWS=("flag","quality","episode","array","part","quick")
+SORT=frozenset(("倒序","Reverse"))
+DIR=frozenset(("←","→"))
+RECT=re.compile(r"\[([0-9]{1,5}),([0-9]{1,5})\]\[([0-9]{1,5}),([0-9]{1,5})\]")
+
+def one(rows):
+    rows=list(rows)
+    return rows[0] if len(rows)==1 else None
+
+
+def bounds(node):
+    found=RECT.fullmatch(node.get("bounds",""))
+    if found is None:
+        return None
+    a,b,c,d=map(int,found.groups())
+    return (a,b,c,d) if a<c and b<d else None
+
+
+def belongs(node, resource):
+    return node.get("package")==PKG and node.get("resource-id")==PKG+":id/"+resource
+
+
+def app_label(root, resource, labels):
+    return one(node for node in root if belongs(node,resource) and node.get("text") in labels
+               and bounds(node) is not None and node.get("enabled")=="true")
+
+
+@dataclass(frozen=True)
+class Detail:
+    order: tuple
+    direction: str
+    focus: tuple|None
+    shape: tuple
+
+
+def inspect_detail(nodes):
+    title=app_label(nodes,"name",{SHOW})
+    if title is None:
+        return None
+    containers={}
+    for row in ALLOWED_ROWS:
+        value=one(n for n in nodes if belongs(n,row) and bounds(n) is not None)
+        if value is not None:
+            containers[row]=value
+        elif sum(belongs(n,row) and bounds(n) is not None for n in nodes)>1:
+            return None  # An ambiguous owner is never an absent owner.
+    if not {"episode","array"}<=containers.keys():
+        return None
+    episode=containers["episode"]
+    entries=[]
+    for node in episode.iter("node"):
+        if belongs(node,"text") and node.get("text") in EPISODES and node.get("enabled")=="true":
+            rect=bounds(node)
+            if rect is not None:
+                entries.append((rect,node.get("text")))
+    if sorted(label for _,label in entries)!=sorted(EPISODES):
+        return None
+    entries.sort()
+    if any(a[2]>b[0] for (a,_),(b,_) in zip(entries,entries[1:])):
+        return None
+    array=containers["array"]
+    action=app_label(array.iter("node"),"text",SORT)
+    direction=app_label(array.iter("node"),"text",DIR)
+    if action is None or direction is None or bounds(action)[2]>bounds(direction)[0]:
+        return None
+    focused=one(n for n in nodes if n.get("package")==PKG and n.get("focused")=="true"
+                and n.get("enabled")=="true" and bounds(n) is not None)
+    owner=None
+    if focused is not None:
+        container=one(row for row,elem in containers.items() if any(n is focused for n in elem.iter("node")))
+        if container is not None:
+            owner=(container,focused.get("text",""),bounds(focused))
+    return Detail(tuple(label for _,label in entries),direction.get("text"),owner,
+                  (bounds(title),bounds(episode),bounds(array),bounds(action),bounds(direction),
+                   *(rect for rect,_ in entries)))
+
+
+class Rehearsal:
+    """One mutation per phase, with exact previous and next visual readback."""
+    def __init__(self, first):
+        if first.order!=EPISODES or first.direction!="→":
+            raise ValueError("VOD_DETAIL_BASELINE")
+        self.last=first
+        self.stage=0
+        self.pending=False
+        self.retired=False
+
+    def match(self, prior, second):
+        if prior!=second or prior.order!=self.last.order or prior.direction!=self.last.direction:
+            return False
+        if prior.focus is None:
+            return False
+        if self.stage<2:
+            return prior.focus[:2]==("array",self.last.direction)
+        if self.stage<4:
+            return prior.focus[0]=="array" and prior.focus[1] in SORT
+        return self.stage==4 and prior.focus[:2]==("episode",EPISODES[1])
+
+    def authorize(self, sample, confirmation):
+        if self.retired or self.pending or self.stage>4 or not self.match(sample,confirmation):
+            self.retired=True
+            raise ValueError("VOD_DETAIL_OWNER_UNVERIFIED")
+        self.pending=True
+
+    def accept(self, after):
+        if self.retired or not self.pending:
+            self.retired=True
+            raise ValueError("VOD_DETAIL_ACTION_UNVERIFIED")
+        self.pending=False
+        if self.stage<2:
+            expected=(self.last.order,"←" if self.stage==0 else "→")
+        elif self.stage<4:
+            expected=(tuple(reversed(EPISODES)) if self.stage==2 else EPISODES,self.last.direction)
+        else:
+            raise ValueError("VOD_DETAIL_TRANSITION_DONE")
+        if after is None or (after.order,after.direction)!=expected:
+            self.retired=True
+            raise ValueError("VOD_DETAIL_UNCONFIRMED_TRANSITION")
+        self.last=after
+        self.stage+=1
+
+
+@contextmanager
+def catalog_server(tv, mp4, mkv):
+    with http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
+        origin=f"http://127.0.0.1:{server.server_port}"
+        server.fixture=Fixture(origin,mp4,mkv,synthetic_poster())
+        server.journal=Journal()
+        port=f"tcp:{server.server_port}"
+        tv["adb"]("reverse","--no-rebind",port,port)
+        worker=threading.Thread(target=server.serve_forever,daemon=True)
+        worker.start()
+        try:
+            yield origin,server.journal
+        finally:
+            try:
+                server.shutdown()
+                worker.join(timeout=2)
+            finally:
+                tv["adb"]("reverse","--remove",port,check=False)
+
+
+def show_catalog(tv, origin, journal):
+    req=tv["require"]
+    tv["settings"]()
+    tv["open_option"]("vod")
+    entry=tv["playlist_entry"]("VOD_BEFORE_INPUT")
+    # The fixture is scoped to a disposable fresh app. Refuse if this
+    # editor belongs to a non-empty different origin.
+    addr=origin+CONFIG
+    empty={"", "Please enter the config…", "請輸入配置…", "请输入配置…"}
+    req(entry.get("text","") in (empty|{addr}),"VOD_SOURCE_INPUT_NOT_FRESH")
+    if entry.get("text","")!=addr:
+        tv["tap"](entry)
+        tv["shell"]("input","text","h")
+        tv["shell"]("input","text",addr[7:])
+    req(tv["playlist_entry"]("VOD_AFTER_INPUT").get("text")==addr,"VOD_SOURCE_NOT_CONFIRMED")
+    tv["open_option"]("positive")
+    tv["wait"](lambda:journal.has("config"),"VOD_NO_CONFIG_RESPONSE",15)
+    tv["key"]("BACK")
+    tv["wait"](lambda:tv["focus"]("HomeActivity") and journal.has("home"),"VOD_NOT_ON_OWNED_HOME",20)
+    card=tv["wait"](lambda:app_label(tv["ui"](),"name",{SHOW}),"VOD_CARD_NOT_VISIBLE",12)
+    tv["tap"](card)
+    tv["wait"](lambda:tv["focus"]("VideoActivity") and journal.has("detail"),"VOD_DETAIL_NOT_OPEN",15)
+
+
+def choose_dpad(tv, inspect, target_row, names):
+    """All controls are exact names in known rows. No menu drives blind playback."""
+    req=tv["require"]
+    target_i=ALLOWED_ROWS.index(target_row)
+    for _ in range(7):
+        got=inspect()
+        req(got is not None and got.focus is not None,"VOD_NO_OWNED_DETAIL_FOCUS")
+        row,text,rect=got.focus
+        if row==target_row and text in names:
+            pair=inspect()
+            req(pair==got,"VOD_TARGET_NOT_STABLE")
+            return got,pair
+        if row!=target_row:
+            key="DPAD_DOWN" if ALLOWED_ROWS.index(row)<target_i else "DPAD_UP"
+        elif row=="array":
+            # Both actions have owned geometry before using horizontal navigation.
+            destination=got.shape[3] if names==SORT else got.shape[4]
+            req(text in (*SORT,*DIR,"1-3") and rect[0]!=destination[0],"VOD_ARRAY_FOCUS_UNKNOWN")
+            key="DPAD_LEFT" if rect[0]>destination[0] else "DPAD_RIGHT"
+        elif row=="episode" and text in EPISODES and len(names)==1:
+            wanted=next(iter(names))
+            key="DPAD_LEFT" if got.order.index(text)>got.order.index(wanted) else "DPAD_RIGHT"
+        else:
+            raise tv["Stop"]("VOD_UNHANDLED_FOCUS")
+        tv["key"](key)
+        after=inspect()
+        req(after is not None and after.focus is not None and after.focus!=got.focus
+            and (after.order,after.direction)==(got.order,got.direction),"VOD_NAVIGATION_UNCONFIRMED")
+    raise tv["Stop"]("VOD_TARGET_NOT_REACHED")
+
+
+def observed_episode(raw, label, proof):
+    if label not in EPISODES:
+        return None
+    hits=list(re.finditer(r"(?m)^[ \t]*package=([^\r\n]*)\r?$",raw))
+    wanted=[i for i,line in enumerate(hits) if line[1].strip()==PKG]
+    if len(wanted)!=1:
+        return None
+    i,=wanted
+    section=raw[hits[i].end():(hits[i+1].start() if i+1<len(hits) else len(raw))]
+    lines=re.findall(r"(?m)^[ \t]*metadata: [^\n]*?\bdescription=([^\r\n]*)\r?$",section)
+    if len(lines)!=1:
+        return None
+    fields=[value.strip() for value in lines[0].split(",")]
+    if not fields or fields[0]!=SHOW or (set(fields[1:])&set(EPISODES))!={label}:
+        return None
+    sample=proof["parse"](raw,SHOW)
+    if (not proof["same_control_target"](sample) or sample.owner is None or sample.active is not True
+            or sample.record_tag is None or sample.position is None or sample.updated is None):
+        return None
+    return sample
+
+
+def advance_episode(tv, proof, label, expected_pid, request):
+    anchor=None
+    def two():
+        nonlocal anchor
+        tv["require"](tv["focus"]("VideoActivity") and tv["shell"]("pidof",PKG)==str(expected_pid),
+                      "VOD_PLAY_OWNER_CHANGED")
+        if not request():
+            return False
+        sample=observed_episode(tv["shell"]("dumpsys","media_session"),label,proof)
+        now=time.monotonic()
+        if sample is None:
+            return False
+        tv["require"](sample.owner[0]==expected_pid,"VOD_RECORD_OWNER_MISMATCH")
+        if anchor is None:
+            anchor=(sample,now)
+            return False
+        first,stamp=anchor
+        tv["require"]((sample.owner,sample.record_tag)==(first.owner,first.record_tag),"VOD_RECORD_REPLACED")
+        return proof["publication_pair"](first,sample,now-stamp)=="POSITION_ADVANCED"
+    tv["wait"](two,"VOD_EPISODE_NOT_ADVANCING",20)
+
+
+def run(tv, proof, mp4, mkv, report):
+    # tv-ci-media-proof.parse must explicitly allow this one synthetic title.
+    req=tv["require"]
+    with catalog_server(tv,mp4,mkv) as (origin,journal):
+        show_catalog(tv,origin,journal)
+        pid=tv["shell"]("pidof",PKG)
+        req(re.fullmatch(r"[1-9][0-9]{0,9}",pid),"VOD_DETAIL_PID")
+        def inspect():
+            req(tv["focus"]("VideoActivity") and tv["shell"]("pidof",PKG)==pid,"VOD_DETAIL_OWNER_CHANGED")
+            return inspect_detail(tv["ui"]())
+        start=tv["wait"](inspect,"VOD_INITIAL_ORDER_UNAVAILABLE",12)
+        trial=Rehearsal(start)
+        report("CATALOG_DETAIL")
+        # Render both play directions and both list orders, with live focus
+        # readback and one activation per change; no blind repeat on failure.
+        for stage in ("PLAY_REVERSE","PLAY_FORWARD","SORT_REVERSE","SORT_FORWARD"):
+            names={trial.last.direction} if stage.startswith("PLAY") else SORT
+            prior,after=choose_dpad(tv,inspect,"array",names)
+            trial.authorize(prior,after)
+            tv["key"]("DPAD_CENTER")
+            tv["wait"](lambda:((s:=inspect()) is not None and
+                (s.direction,s.order)!=(trial.last.direction,trial.last.order)),"VOD_DETAIL_UNCHANGED",8)
+            trial.accept(inspect())
+            report(stage)
+        prior,after=choose_dpad(tv,inspect,"episode",{EPISODES[1]})
+        trial.authorize(prior,after)
+        gate=journal.gate(MEDIA[1])
+        tv["key"]("DPAD_CENTER")
+        advance_episode(tv,proof,EPISODES[1],int(pid),lambda:journal.follows(MEDIA[1],gate))
+        report("EPISODE_TWO_PLAYING")
+        tv["exit_player"]("TV","VOD_DETAIL")

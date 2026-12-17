@@ -39,7 +39,7 @@ def xray_probe_marker(raw):
 
 
 def tv_regression_marker(raw):
-    match = re.fullmatch(rb"mode=full\nscope=tv-regression\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+    match = re.fullmatch(rb"mode=full\nscope=tv-regression(?:-vod)?\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
     if match is None:
         return False
     try:
@@ -52,6 +52,14 @@ def tv_regression_marker(raw):
 def tv_regression(folder):
     try:
         return tv_regression_marker(marker_bytes(folder))
+    except ValueError:
+        return False
+
+
+def tv_catalog(folder):
+    try:
+        raw=marker_bytes(folder)
+        return tv_regression_marker(raw) and raw.startswith(b"mode=full\nscope=tv-regression-vod\n")
     except ValueError:
         return False
 

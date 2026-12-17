@@ -70,6 +70,31 @@ class Diagnostics(ut.TestCase):
         report.finish()
         self.assertEqual(report.load()["final"],"INCOMPLETE")
 
+    def test_catalog_receipt_requires_its_own_final_case_for_both_abis(self):
+        receipt=C["Receipt"](self.root/"tv-catalog",WHO)
+        receipt.start(regression=True,catalog=True)
+        self.assertEqual(receipt.load()["v"],C["CATALOG_VERSION"])
+        for phase in C["PHASES"][1:]:
+            receipt.advance(phase)
+        for abi in ABIS:
+            receipt.install(abi,"STARTED")
+            receipt.install(abi,"VERIFIED")
+            for case in C["REGRESSION_CASES"]:
+                receipt.case(abi,case,"STARTED")
+                receipt.case(abi,case,"VERIFIED")
+        self.assertFalse(C["complete"](receipt.load()))
+        for abi in ABIS:
+            receipt.case(abi,"VOD_DETAIL","STARTED")
+            receipt.case(abi,"VOD_DETAIL","VERIFIED")
+        body=receipt.load()
+        self.assertTrue(C["complete"](body))
+        body["v"]=C["REGRESSION_VERSION"]
+        body["suite"]=C["REGRESSION_SUITE"]
+        with self.assertRaisesRegex(ValueError,"ABI_STATE"):
+            C["check"](body)
+        receipt.finish()
+        self.assertEqual(receipt.load()["final"],"VERIFIED_TV_CATALOG")
+
     def test_pre_android_never_pass(self):
         for phase in ("INITIAL","RUNNER_READY","AVD_READY"):
             body=self.report.load()

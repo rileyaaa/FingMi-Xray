@@ -65,7 +65,12 @@ jobs:
           ffmpeg -version | sed -n '1p'
       - name: Check the Android batch harness with synthetic local media
         if: ${{ steps.lane.outputs.mode == 'full' }}
-        run: python3 -I -B -u scripts/media-source/test-tv-emulator-test.py
+        run: |
+          set -euo pipefail
+          python3 -I -B -u scripts/media-source/test-tv-emulator-test.py
+          python3 -I -B -u scripts/media-source/test-tv-ci-track-gate.py
+          python3 -I -B -u scripts/media-source/test-tv-ci-dpad-transport.py
+          python3 -I -B -u scripts/media-source/test-tv-ci-vod.py
       - name: Verify paired open session and decoder AARs (no Gradle / APK / signing)
         if: ${{ steps.lane.outputs.mode == 'full' }}
         env:

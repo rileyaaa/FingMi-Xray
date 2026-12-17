@@ -19,7 +19,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV");
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
     static boolean own(AccessibilityNodeInfo n){return n!=null&&TARGET.contentEquals(n.getPackageName())&&n.isVisibleToUser();}
@@ -282,6 +282,74 @@ public final class WholeProof extends Instrumentation {
         mark("LIVE_NAV_NOT_READY");return false;
     }
 
+    private record OwnedFullscreen(int window,AccessibilityNodeInfo layout,AccessibilityNodeInfo video,
+                                    AccessibilityNodeInfo focus,Rect viewport,Rect player) {}
+
+    private static boolean under(AccessibilityNodeInfo node,AccessibilityNodeInfo ancestor,int window) {
+        for(int depth=0;depth<12&&own(node)&&node.getWindowId()==window;depth++,node=node.getParent())
+            if(node.equals(ancestor))return true;
+        return false;
+    }
+
+    private static boolean fills(Rect outer,Rect inner) {
+        return !inner.isEmpty()&&outer.contains(inner)&&inner.width()*100>=outer.width()*96&&
+                inner.height()*100>=outer.height()*96;
+    }
+
+    private static OwnedFullscreen ownedVod(UiAutomation ui) {
+        var active=ui.getRootInActiveWindow();
+        if(!own(active)||active.getWindowId()<0)return null;
+        int window=active.getWindowId();
+        var windows=ui.getWindows();
+        AccessibilityWindowInfo focused=null;
+        for(var w:windows){
+            if(w.getId()==window){
+                if(focused!=null||w.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION||
+                        !w.isFocused()||!w.isActive())return null;
+                focused=w;
+            }else if(w.isFocused()||w.isActive())return null;
+        }
+        if(focused==null||!active.equals(focused.getRoot()))return null;
+        Rect viewport=new Rect();focused.getBoundsInScreen(viewport);
+        if(viewport.left<0||viewport.top<0||viewport.width()<320||viewport.height()<180||
+                viewport.width()>4096||viewport.height()>4096)return null;
+        // A still-listed popup on top of VideoActivity cannot authorize a
+        // key merely because the popup has stopped owning input.
+        for(var w:windows)if(w.getId()!=window&&w.getLayer()>=focused.getLayer()
+                &&w.getType()==AccessibilityWindowInfo.TYPE_APPLICATION){
+            Rect overlay=new Rect();w.getBoundsInScreen(overlay);
+            if(Rect.intersects(viewport,overlay))return null;
+        }
+        // VideoActivity enters fullscreen by expanding the video child of
+        // the VOD ProgressLayout and giving it focus. Drawer lookups are
+        // plural: duplicate visible IDs do not mean hidden.
+        for(String id:new String[]{"control","action","recycler","channel","scroll","episode","error"})
+            if(!ids(active,id).isEmpty())return null;
+        var layout=id(active,"progressLayout");var video=id(active,"video");
+        var focus=active.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if(!own(layout)||layout.getWindowId()!=window||!own(video)||!video.isEnabled()||
+                !under(video,layout,window)||!own(focus)||!focus.isFocused()||!focus.isEnabled()||
+                !under(focus,video,window))return null;
+        Rect vod=new Rect(),player=new Rect();
+        layout.getBoundsInScreen(vod);video.getBoundsInScreen(player);
+        if(!fills(viewport,vod)||!fills(viewport,player)||!fills(vod,player))return null;
+        return new OwnedFullscreen(window,layout,video,focus,viewport,player);
+    }
+
+    private boolean readOwnedFullscreen(UiAutomation ui) throws InterruptedException {
+        OwnedFullscreen first=null;
+        for(int read=0;read<8;read++){
+            Thread.sleep(125);
+            var next=ownedVod(ui);
+            if(first!=null){
+                if(first.equals(next)){mark("OWNED_FULLSCREEN_READY");return true;}
+                mark("OWNED_FULLSCREEN_CHANGED");return false;
+            }
+            first=next;
+        }
+        mark("OWNED_FULLSCREEN_NOT_READY");return false;
+    }
+
     private record CueFrame(int window,AccessibilityNodeInfo video,Rect bounds,CuePixels.Result state){
         boolean matches(CueFrame other){
             return window==other.window&&video.equals(other.video)&&bounds.equals(other.bounds);
@@ -379,6 +447,7 @@ public final class WholeProof extends Instrumentation {
         boolean closing="ACLOSE".equals(mode)||"TCLOSE".equals(mode);
         boolean cue="CUEEMPTY".equals(mode)||"CUEOVERLAY".equals(mode);
         boolean live="LNAV".equals(mode);
+        boolean ownedFullscreen="OWNED_FULLSCREEN".equals(mode);
         try{
             must(Build.VERSION.SDK_INT==30&&mode!=null&&MODES.contains(mode));
             UiAutomation ui=getUiAutomation();
@@ -389,6 +458,7 @@ public final class WholeProof extends Instrumentation {
             if(closing)done=closeTrack(ui);
             else if(cue)done=cuePixels(ui);
             else if(live)done=liveNavigation(ui);
+            else if(ownedFullscreen)done=readOwnedFullscreen(ui);
             else{
                 if("AUDIO".equals(mode)||"TEXT".equals(mode)){
                     done=openTrack(ui);
@@ -405,6 +475,7 @@ public final class WholeProof extends Instrumentation {
             if(closing)mark("TRACK_CLOSE_UNAVAILABLE");
             if(cue)mark("TRACK_CUE_UNAVAILABLE");
             if(live)mark("LIVE_NAV_UNAVAILABLE");
+            if(ownedFullscreen)mark("OWNED_FULLSCREEN_UNAVAILABLE");
         }
         Bundle out=new Bundle();
         out.putString("signal",done?"WITNESSED":"NO_MATCH");

@@ -75,9 +75,16 @@ def tv_regression_mode(mode):
     return mode == "full" and LANES["tv_regression"](project)
 
 
+def regression_version(mode):
+    if not tv_regression_mode(mode):
+        return None
+    project = Path(__file__).resolve().parents[2]
+    return CI["CATALOG_VERSION"] if LANES["tv_catalog"](project) else CI["REGRESSION_VERSION"]
+
+
 def check_mode(report, mode):
     result = report.load()
-    version = CI["REGRESSION_VERSION"] if tv_regression_mode(mode) else CI["version_for_mode"](mode)
+    version = regression_version(mode) or CI["version_for_mode"](mode)
     require(result["v"] == version,
             "RECEIPT_LANE_MISMATCH")
     return result
@@ -1120,8 +1127,10 @@ def regression_assets():
 
 
 def batch(abi, apk, root, expected=None, *, regression=None):
+    profile = None
     if regression is not None:
-        require(REPORT is not None and REPORT.load()["v"] == CI["REGRESSION_VERSION"],
+        profile=REPORT.load()["v"] if REPORT is not None else None
+        require(profile in CI["REGRESSION_VERSIONS"],
                 "RECEIPT_LANE_MISMATCH")
     def install_app():
         if expected is None:
@@ -1150,7 +1159,24 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     ("MEDIA_DASH", lambda: playback("DASH")),
                     ("MKV_TRANSPORT", lambda: playback("MKV", transport_only=True)),
                     ("MKV_VISUAL", lambda: playback("MKV", visual=True)))
-            require(tuple(label for label, _ in plan) == CI["REGRESSION_CASES"], "RECEIPT_LANE_MISMATCH")
+            if profile==CI["CATALOG_VERSION"]:
+                def vod_detail():
+                    if deadline-time.monotonic()<105:
+                        print(abi,"VOD_DETAIL NOT_RUN_TIME")
+                        return False
+                    candidate=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-vod.py")))
+                    try:
+                        candidate["run"](dict(globals()),MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
+                                         assets["MKV"]["/tracks.mkv"],lambda value:print(abi,"VOD_DETAIL",value,"VERIFIED"))
+                    except ValueError as error:
+                        finite={"VOD_FIXTURE_SCOPE","VOD_FIXTURE_BYTES","VOD_DETAIL_BASELINE",
+                                "VOD_DETAIL_OWNER_UNVERIFIED","VOD_DETAIL_ACTION_UNVERIFIED",
+                                "VOD_DETAIL_TRANSITION_DONE","VOD_DETAIL_UNCONFIRMED_TRANSITION",
+                                "VOD_MEDIA_ALREADY_REQUESTED"}
+                        raise Stop(str(error) if str(error) in finite else "VOD_DETAIL_PROOF_NOT_MET") from None
+                    return True
+                plan=(*plan,("VOD_DETAIL",vod_detail))
+            require(tuple(label for label, _ in plan) == CI["case_order"](profile), "RECEIPT_LANE_MISMATCH")
             print(abi, "TV_REGRESSION_ONLY Xray save/check/runtime NOT_RUN")
         else:
             plan = (*base, ("B01-B08", lambda: draft_suite(abi)),
@@ -1176,7 +1202,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 elif label not in ("A02", "A03-A07"):
                     clean_activity()
                 outcome = task()
-                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL") and outcome is not True:
+                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL") and outcome is not True:
                     failed.append(label)
                     result = "NOT_RUN"
                     print(abi, label, "NOT_RUN no completed playback control evidence")
@@ -1243,14 +1269,18 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, vi
         print(abi,"MEDIA",kind,field,value)
     with contextlib.ExitStack() as stack:
         controls=None
-        if family=="MKV" and not transport_only:
+        # The dual-ABI trial enters TV's normal fullscreen Center path;
+        # archived generic lanes continue to require global key routing.
+        transport_dpad=transport_only and not record
+        if family=="MKV" and (not transport_only or transport_dpad):
             try:
                 controls=stack.enter_context(MEDIA["helper"](env,pair,REPORT.who))
             except (Stop,OSError,ValueError):
                 print(abi,"MEDIA MKV HELPER NOT_RUN")
         try:
             answer=MEDIA["one"](env,family,assets[family],MEDIA["loopback"],controls,report,
-                                time.sleep,time.monotonic,tracks_only=tracks_only,visual=visual,transport_only=transport_only)
+                                time.sleep,time.monotonic,tracks_only=tracks_only,visual=visual,transport_only=transport_only,
+                                transport_dpad=transport_dpad)
         except ValueError:
             raise Stop("MEDIA_ASSERTION_NOT_MET") from None
         if visual:
@@ -1498,10 +1528,10 @@ def main():
         require(root == tmp / "phone-avd" and not opt.folder.is_symlink(), "AVD_TEMP_PATH")
         report = CI["Receipt"](tmp / "tv-synth-receipt", CI["identity"](os.environ))
         if opt.action == "preflight":
-            regression=tv_regression_mode(opt.mode)
-            require(not regression or report.who["attempt"]=="1","TV_REGRESSION_FIRST_ATTEMPT")
+            profile=regression_version(opt.mode)
+            require(profile is None or report.who["attempt"]=="1","TV_REGRESSION_FIRST_ATTEMPT")
             report.start(media=media, hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"],
-                         mkv_visual=opt.mode==LANES["MKV_MODE"], regression=regression)
+                         mkv_visual=opt.mode==LANES["MKV_MODE"], regression=profile is not None, catalog=profile==CI["CATALOG_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

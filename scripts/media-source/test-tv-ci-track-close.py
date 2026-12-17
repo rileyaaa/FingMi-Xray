@@ -36,17 +36,20 @@ STUBS = {
         import android.view.accessibility.*;
         import java.util.*;
         public class UiAutomation {
-          public record Frame(AccessibilityNodeInfo root,List<AccessibilityWindowInfo> windows){}
-          public List<KeyEvent> keys=new ArrayList<>(); public int reads, flags; public boolean decline,unavailable;
+          public record Frame(AccessibilityNodeInfo root,List<AccessibilityWindowInfo> windows,Runnable before){
+            public Frame(AccessibilityNodeInfo root,List<AccessibilityWindowInfo> windows){this(root,windows,null);}
+          }
+          public List<KeyEvent> keys=new ArrayList<>(); public int reads, flags, screenshotAttempts; public boolean decline,unavailable;
           public Frame[] frames; Frame frame;
           public java.util.function.Supplier<Bitmap> screen; public Runnable afterFirstShot;
           public java.util.List<Bitmap> shots=new ArrayList<>();
           public AccessibilityServiceInfo getServiceInfo(){return new AccessibilityServiceInfo();}
           public void setServiceInfo(AccessibilityServiceInfo s){if(unavailable)throw new IllegalStateException();flags=s.flags;}
           public AccessibilityNodeInfo getRootInActiveWindow(){if(flags!=7)throw new AssertionError();
-            frame=frames[Math.min(reads++,frames.length-1)];return frame.root();}
+            frame=frames[Math.min(reads++,frames.length-1)];if(frame.before()!=null)frame.before().run();return frame.root();}
           public List<AccessibilityWindowInfo> getWindows(){return frame.windows();}
           public Bitmap takeScreenshot(){
+            screenshotAttempts++;
             if(screen==null)throw new AssertionError("unscoped screenshot");
             var image=screen.get();shots.add(image);
             if(shots.size()==1&&afterFirstShot!=null)afterFirstShot.run();
@@ -78,6 +81,8 @@ STUBS = {
         public class Rect {public int left,top,right,bottom; public boolean isEmpty(){return width()<=0||height()<=0;}
           public int width(){return right-left;} public int height(){return bottom-top;}
           public int centerX(){return left+width()/2;}
+          public boolean contains(Rect r){return !isEmpty()&&left<=r.left&&top<=r.top&&right>=r.right&&bottom>=r.bottom;}
+          public static boolean intersects(Rect a,Rect b){return a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;}
           public boolean equals(Object o){return o instanceof Rect r&&r.left==left&&r.top==top&&r.right==right&&r.bottom==bottom;}
         }
     """,
@@ -111,20 +116,20 @@ STUBS = {
           public static class AccessibilityAction {public static final AccessibilityAction ACTION_SCROLL_RIGHT=new AccessibilityAction(),
             ACTION_SCROLL_LEFT=new AccessibilityAction();public int getId(){return 0;}}
           public final int window;
-          public String id,text,pkg="com.fongmi.android.tv"; public int w=1920,h=1080;
-          public boolean clickable, visible=true, focused; public AccessibilityNodeInfo focus;
+          public String id,text,pkg="com.fongmi.android.tv"; public int w=1920,h=1080,x,y;
+          public boolean clickable, visible=true, focused, enabled=true; public AccessibilityNodeInfo focus;
           AccessibilityNodeInfo parent; List<AccessibilityNodeInfo> children=new ArrayList<>();
           public AccessibilityNodeInfo(int window,String id){this.window=window;this.id=id;}
           public AccessibilityNodeInfo add(String key){var c=new AccessibilityNodeInfo(window,key);c.parent=this;children.add(c);return c;}
           public CharSequence getPackageName(){return pkg;} public int getWindowId(){return window;}
           public boolean isVisibleToUser(){return visible;} public boolean isClickable(){return clickable;}
-          public CharSequence getText(){return text;} public boolean isEnabled(){return true;}
+          public CharSequence getText(){return text;} public boolean isEnabled(){return enabled;}
           public boolean isFocused(){return focused;} public AccessibilityNodeInfo findFocus(int kind){return focus;}
           public boolean refresh(){return visible;} public boolean isSelected(){return false;}
           public AccessibilityNodeInfo getParent(){return parent;}
           public List<AccessibilityAction> getActionList(){return List.of();}
           public boolean performAction(int a){throw new AssertionError("unowned or repeated click");}
-          public void getBoundsInScreen(Rect r){r.left=0;r.top=0;r.right=w;r.bottom=h;}
+          public void getBoundsInScreen(Rect r){r.left=x;r.top=y;r.right=x+w;r.bottom=y+h;}
           public List<AccessibilityNodeInfo> findAccessibilityNodeInfosByViewId(String k){
             List<AccessibilityNodeInfo> out=new ArrayList<>();if(k.equals(pkg+":id/"+id))out.add(this);
             for(var c:children)out.addAll(c.findAccessibilityNodeInfosByViewId(k));return out;}
@@ -132,11 +137,13 @@ STUBS = {
     """,
     "android/view/accessibility/AccessibilityWindowInfo.java": """
         package android.view.accessibility;
-        public record AccessibilityWindowInfo(AccessibilityNodeInfo root,int layer,boolean engaged,int type){
+        public record AccessibilityWindowInfo(AccessibilityNodeInfo root,int layer,boolean focused,boolean active,int type){
+          public AccessibilityWindowInfo(AccessibilityNodeInfo r,int layer,boolean both,int type){this(r,layer,both,both,type);}
           public static final int TYPE_APPLICATION=1;
           public AccessibilityNodeInfo getRoot(){return root;} public int getId(){return root.getWindowId();}
-          public boolean isFocused(){return engaged;} public boolean isActive(){return engaged;}
+          public boolean isFocused(){return focused;} public boolean isActive(){return active;}
           public int getLayer(){return layer;} public int getType(){return type;}
+          public void getBoundsInScreen(android.graphics.Rect r){root.getBoundsInScreen(r);}
         }
     """,
     "org/fingmi593/wholeproof/CloseCases.java": """
@@ -286,6 +293,84 @@ STUBS = {
           }
         }
     """,
+    "org/fingmi593/wholeproof/OwnedFullscreenCases.java": """
+        package org.fingmi593.wholeproof;
+        import android.app.UiAutomation; import android.app.UiAutomation.Frame; import android.os.Bundle;
+        import android.view.accessibility.*; import java.util.*;
+        final class OwnedFullscreenCases {
+          static final String MODE="OWNED_FULLSCREEN", YES=MODE+"_READY", NO=MODE+"_NOT_READY", CHANGE=MODE+"_CHANGED", ERROR=MODE+"_UNAVAILABLE";
+          static final String ID=WholeProof.TARGET+":id/";
+          static int passed;
+          static AccessibilityNodeInfo vod(int id){
+            var root=new AccessibilityNodeInfo(id,"root");
+            var video=root.add("progressLayout").add("video");
+            root.focus=video;video.focused=true;return root;
+          }
+          static AccessibilityNodeInfo node(AccessibilityNodeInfo root,String id){return root.findAccessibilityNodeInfosByViewId(ID+id).get(0);}
+          static Frame app(AccessibilityNodeInfo root){return CloseCases.view(root);}
+          static void check(String name,String expected,int reads,boolean unavailable,Frame... frames){
+            var p=new WholeProof();var ui=new UiAutomation();ui.frames=frames;ui.unavailable=unavailable;p.automation=ui;
+            var b=new Bundle();b.putString("mode",MODE);p.onCreate(b);
+            boolean pass=YES.equals(expected);
+            if(p.result!=(pass?-1:0)||!Objects.equals(p.signal,pass?"WITNESSED":"NO_MATCH")
+               ||!p.probes.equals(List.of(expected))||ui.reads!=reads||!ui.keys.isEmpty()||ui.screenshotAttempts!=0)
+              throw new AssertionError(name+" "+p.result+" "+p.probes+" reads="+ui.reads+" keys="+ui.keys.size()+" images="+ui.screenshotAttempts);
+            passed++;System.out.println("PASS "+name+" "+expected+" reads="+reads+" keys=0 images=0");
+          }
+          public static void main(String[] args){
+            var root=vod(1);var full=app(root);var other=app(vod(2));
+            var lost=new Frame(null,List.of());
+            var duplicate=vod(3);duplicate.add("control");duplicate.add("control");
+            var hidden=vod(4);hidden.add("control").visible=false;hidden.add("control").visible=false;
+            var drawer=vod(5);drawer.add("recycler");
+            var pip=vod(6);node(pip,"video").w=400;node(pip,"video").h=225;
+            var wrongLayout=new AccessibilityNodeInfo(7,"root");wrongLayout.add("video");
+            var foreign=new AccessibilityNodeInfo(8,"root");foreign.pkg="synthetic.foreign";
+            var inactive=new Frame(root,List.of(new AccessibilityWindowInfo(root,1,false,true,1)));
+            var focusedOnly=new Frame(root,List.of(new AccessibilityWindowInfo(root,1,true,false,1)));
+            var overlay=new Frame(root,List.of(new AccessibilityWindowInfo(root,1,true,1),new AccessibilityWindowInfo(foreign,2,false,1)));
+            var foreignActive=new Frame(root,List.of(new AccessibilityWindowInfo(root,1,true,1),new AccessibilityWindowInfo(foreign,2,true,1)));
+            var fallback=new Frame(null,full.windows());
+            var wrongFocus=vod(9);wrongFocus.focus=wrongFocus.add("other");wrongFocus.focus.focused=true;
+            var noFocus=vod(10);noFocus.focus=null;
+            var disabled=vod(11);node(disabled,"video").enabled=false;
+            var resized=vod(12);var initialSize=app(resized);
+            var resizedFrame=new Frame(resized,initialSize.windows(),()->{var v=node(resized,"video");v.w-=10;v.x=1;});
+            var replaced=app(vod(1));
+            var corruptView=vod(13);node(corruptView,"video").x=-1;
+            var large=vod(14);large.w=4900;
+            var scoped=vod(15);scoped.focus=node(scoped,"video").add("player");scoped.focus.focused=true;
+            var settings=vod(16);settings.add("scroll");settings.add("episode");
+            var wrongWindowRoot=new Frame(root,List.of(new AccessibilityWindowInfo(vod(1),1,true,1)));
+            check("STABLE_EXACT_VOD",YES,2,false,full);
+            check("STABLE_HIDDEN_DUPLICATE_CONTROLS",YES,2,false,app(hidden));
+            check("STABLE_FOCUS_WITHIN_VIDEO",YES,2,false,app(scoped));
+            check("DELAYED_FIRST_OWNED_WINDOW",YES,4,false,lost,lost,full);
+            check("VISIBLE_DUPLICATE_CONTROLS",NO,8,false,app(duplicate));
+            check("VISIBLE_DRAWER",NO,8,false,app(drawer));
+            check("VISIBLE_DETAIL_EPISODE_PANE",NO,8,false,app(settings));
+            check("PARTIAL_VIDEO_VIEWPORT",NO,8,false,app(pip));
+            check("VIDEO_WITHOUT_VOD_ROOT",NO,8,false,app(wrongLayout));
+            check("FOREIGN_OVERLAY_NOT_FOCUSED",NO,8,false,overlay);
+            check("FOREIGN_WINDOW_ENGAGED",NO,8,false,foreignActive);
+            check("LIVE_FOCUS_NOT_ON_VIDEO",NO,8,false,app(wrongFocus));
+            check("MISSING_FOCUS",NO,8,false,app(noFocus));
+            check("VIDEO_DISABLED",NO,8,false,app(disabled));
+            check("ACTIVE_BUT_NOT_FOCUSED",NO,8,false,inactive);
+            check("FOCUSED_BUT_NOT_ACTIVE",NO,8,false,focusedOnly);
+            check("NO_ACTIVE_ROOT_NO_FALLBACK",NO,8,false,fallback);
+            check("ROOT_AND_WINDOW_DISAGREE",NO,8,false,wrongWindowRoot);
+            check("VIDEO_OUTSIDE_WINDOW",NO,8,false,app(corruptView));
+            check("WINDOW_EXCEEDS_BOUNDS",NO,8,false,app(large));
+            check("WINDOW_CHANGED",CHANGE,2,false,full,other);
+            check("SAME_WINDOW_NEW_VIDEO_NODE",CHANGE,2,false,full,replaced);
+            check("SAME_NODE_MOVED_BOUNDS",CHANGE,2,false,initialSize,resizedFrame);
+            check("PANEL_AFTER_FIRST_VALID_FRAME",CHANGE,2,false,full,app(duplicate),full);
+            check("CONNECTION_UNAVAILABLE",ERROR,0,true,lost);
+            System.out.println("ACTUAL_WHOLEPROOF_OWNED_FULLSCREEN "+passed+"/"+passed+"; read-only synthetic Android doubles");
+          }
+        }
+    """,
 }
 
 with tempfile.TemporaryDirectory(prefix="tv-track-close-") as tmp:
@@ -298,7 +383,10 @@ with tempfile.TemporaryDirectory(prefix="tv-track-close-") as tmp:
                     *map(str, dst.rglob("*.java")),
                     *map(str, (SOURCE / n for n in ("WholeProof.java", "ChipStrip.java", "ForegroundWindow.java", "CuePixels.java")))],
                    check=True, timeout=30)
+    if "--fullscreen-only" not in sys.argv[1:]:
+        if "--cue-only" not in sys.argv[1:]:
+            subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.CloseCases"], check=True, timeout=52)
+        subprocess.run(["java", "-Djava.awt.headless=true", "-cp", tmp, "org.fingmi593.wholeproof.CueCases"],
+                       check=True, timeout=25)
     if "--cue-only" not in sys.argv[1:]:
-        subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.CloseCases"], check=True, timeout=52)
-    subprocess.run(["java", "-Djava.awt.headless=true", "-cp", tmp, "org.fingmi593.wholeproof.CueCases"],
-                   check=True, timeout=25)
+        subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.OwnedFullscreenCases"], check=True, timeout=25)

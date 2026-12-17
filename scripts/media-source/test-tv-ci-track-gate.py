@@ -83,6 +83,27 @@ for mode in ("ACLOSE","TCLOSE"):
         assert (bool(got),got.reason)==(expected=="VERIFIED",expected),(mode,got)
         wire_checks+=1
 print(f'TRACK_WIRE_BOUNDARY {wire_checks}/{wire_checks}; only ordered Android status + finish counts for track opening')
+owned_mode="OWNED_FULLSCREEN"
+owned_ready="OWNED_FULLSCREEN_READY"
+owned_wire=(
+    (owned_mode,signal(True,(owned_ready,)),True,"VERIFIED"),
+    (owned_mode,signal(True),False,"PROTOCOL"),
+    (owned_mode,signal(False),False,"NO_MATCH"),
+    (owned_mode,signal(False,(owned_ready,)),False,"PROTOCOL"),
+    (owned_mode,signal(True,(owned_ready,owned_ready)),False,"PROTOCOL"),
+    (owned_mode,signal(True,("LIVE_NAV_READY",)),False,"PROTOCOL"),
+    ("FULL",signal(True,(owned_ready,)),False,"PROTOCOL"),
+    (owned_mode,signal(True,(owned_ready,),tail="INSTRUMENTATION_RESULT: shortMsg=Process crashed.\n"),False,"PROTOCOL"),
+    (owned_mode,signal(False,("OWNED_FULLSCREEN_CHANGED",)),False,"OWNED_FULLSCREEN_CHANGED"),
+    (owned_mode,signal(False,("OWNED_FULLSCREEN_NOT_READY",)),False,"OWNED_FULLSCREEN_NOT_READY"),
+    (owned_mode,signal(False,("OWNED_FULLSCREEN_UNAVAILABLE",)),False,"OWNED_FULLSCREEN_UNAVAILABLE"),
+    (owned_mode,signal(False,("OWNED_FULLSCREEN_UNEXPECTED_DATA",)),False,"PROTOCOL"),
+)
+for mode,raw,okay,reason in owned_wire:
+    got=parse(mode,raw)
+    assert (bool(got),got.reason)==(okay,reason),(mode,got,reason)
+print(f"OWNED_FULLSCREEN_WIRE {len(owned_wire)}/{len(owned_wire)}; absent/malformed witness is never success")
+
 
 flow_checks=0
 for detailed in (False,True):

@@ -291,10 +291,12 @@ class Test(ut.TestCase):
         names.mkdir()
         marker = names/"fingmi593-tv-test"
         exact = b"mode=full\nscope=tv-regression\nrun=20261217t175200z-01\n"
-        for raw, valid in ((exact,True),(exact.replace(b"20261217",b"20261232"),False),
+        catalog=exact.replace(b"scope=tv-regression",b"scope=tv-regression-vod")
+        for raw, valid in ((exact,True),(catalog,True),(exact.replace(b"20261217",b"20261232"),False),
                            (exact+b"extra",False),(exact.replace(b"-01",b"-00"),False)):
             marker.write_bytes(raw)
             self.assertEqual(lanes["tv_regression"](self.tmp),valid)
+            self.assertEqual(lanes["tv_catalog"](self.tmp),raw==catalog)
             self.assertFalse(lanes["xray_probe"](self.tmp))
             if valid:
                 self.assertEqual(lanes["select_mode"](self.tmp),"full")

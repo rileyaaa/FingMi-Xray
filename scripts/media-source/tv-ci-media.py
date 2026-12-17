@@ -99,9 +99,11 @@ def requested(family,hits):
             any(f"/m{j}-{i:02}.m4s" in hits for i in range(1,9)) for j in range(2))
     return True
 
-def mkv_transport(tv, snapshot, sleep, clock, retire_owner, *, gate=lambda _: None):
-    # Explicit media keys, not a toggle. Stop or recover only the same foreground
-    # fixture process and title; stale samples cannot authorize a resume.
+def mkv_transport(tv, snapshot, sleep, clock, retire_owner, *, gate=lambda _: None, direct_ready=None):
+    # The legacy lane uses globally dispatched explicit media keys. The
+    # distinct TV lane uses its normal fullscreen D-pad Center only after
+    # verifying the intended before-state and an unobstructed application
+    # surface. Neither path may fall through to the other or replay input.
     sh, pkg = tv["shell"], tv["PKG"]
     before = snapshot()
     record_tag = before.record_tag
@@ -133,7 +135,9 @@ def mkv_transport(tv, snapshot, sleep, clock, retire_owner, *, gate=lambda _: No
         return sh("pidof", pkg) == pid or retire_owner("PID_MISMATCH")
 
     def key(action):
-        result = sh("input", "keyevent", "KEYCODE_MEDIA_" + action, timeout=6, check=False)
+        args = (("input","dpad","keyevent","KEYCODE_DPAD_CENTER") if direct_ready is not None else
+                ("input","keyevent","KEYCODE_MEDIA_"+action))
+        result = sh(*args, timeout=6, check=False)
         return result.returncode == 0 and not re.search(r"(?im)^\s*(?:error|exception)\b", result.stdout)
 
     def route_snapshot():
@@ -148,7 +152,27 @@ def mkv_transport(tv, snapshot, sleep, clock, retire_owner, *, gate=lambda _: No
     if not feasible(selected):
         gate("PAUSE_SESSION_CHANGED")
         return "NOT_RUN", "NOT_RUN"
-    if not selected.button_route:
+    def observed_fullscreen(stage):
+        status=direct_ready()
+        if status:
+            return True
+        reason=getattr(status,"reason",None)
+        known={"OWNED_FULLSCREEN_NOT_READY","OWNED_FULLSCREEN_CHANGED","OWNED_FULLSCREEN_UNAVAILABLE",
+               "PROTOCOL","COMMAND_FAILED","NO_MATCH"}
+        gate(stage+"_"+(reason if reason in known else "FULLSCREEN_NOT_WITNESSED"))
+        return False
+
+    if direct_ready is not None:
+        if not observed_fullscreen("PAUSE"):
+            return "NOT_RUN", "NOT_RUN"
+        fresh = route_snapshot()
+        if (not feasible(fresh) or fresh.position < selected.position or fresh.updated < selected.updated
+                or (fresh.updated==selected.updated and fresh.position!=selected.position) or not owns()):
+            gate("PAUSE_FULLSCREEN_TARGET_CHANGED")
+            return "NOT_RUN", "NOT_RUN"
+        selected=fresh
+        gate("PAUSE_VOD_DPAD_CENTER")
+    elif not selected.button_route:
         # The app can be playing before Android's global media-key dispatch is
         # assigned. Wait only for readback of the same session/PID/foreground.
         # Never send a key when the dispatch target is still unverified.
@@ -199,12 +223,23 @@ def mkv_transport(tv, snapshot, sleep, clock, retire_owner, *, gate=lambda _: No
         return "ASSERTION_NOT_MET", "NOT_RUN"
     # If a hold could not be proved, PLAY is cleanup for this still-owned
     # paused fixture, not a passing resume result. Track checks remain separate.
+    if direct_ready is not None:
+        # Do not use a second toggle for cleanup after an unverified hold.
+        # Force-stop at the case boundary already owns cleanup.
+        if pause != "VERIFIED" or not observed_fullscreen("RESUME"):
+            return pause, "NOT_RUN"
     latest = route_snapshot()
-    if (latest is None or latest.record_tag != record_tag or not latest.button_route
+    if (latest is None or latest.record_tag != record_tag or
+            (direct_ready is None and not latest.button_route)
             or not MEDIA["paused_consistent"](observed, latest)
             or latest.owner is None or int(pid) != latest.owner[0]
-            or (pause == "VERIFIED" and abs(latest.position - observed.position) > 60)):
+            or (pause == "VERIFIED" and abs(latest.position - observed.position) > 60)
+            or (direct_ready is not None and not owns())):
+        if direct_ready is not None:
+            gate("RESUME_FULLSCREEN_TARGET_CHANGED")
         return pause, "NOT_RUN"
+    if direct_ready is not None:
+        gate("RESUME_VOD_DPAD_CENTER")
     observed = latest
     started = clock()
     try:
@@ -236,9 +271,11 @@ def mkv_transport(tv, snapshot, sleep, clock, retire_owner, *, gate=lambda _: No
     return pause, "ASSERTION_NOT_MET" if pause == "VERIFIED" else "NOT_RUN"
 
 
-def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=False,visual=False,transport_only=False):
+def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=False,visual=False,
+        transport_only=False,transport_dpad=False):
     require((not (tracks_only or transport_only) or family=="MKV") and
-            (not transport_only or not (tracks_only or visual)), "MEDIA_MKV_SCOPE")
+            (not transport_only or not (tracks_only or visual)) and
+            (not transport_dpad or transport_only), "MEDIA_MKV_SCOPE")
     title,path,kind=FORMATS[family]
     sh=tv["shell"]; wait=tv["wait"]; pkg=tv["PKG"]
     wait_no_previous=lambda: MEDIA["parse"](sh("dumpsys","media_session"),title).status=="SESSION_MISSING"
@@ -351,9 +388,16 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
             if family!="MKV":
                 return True
             if not tracks_only:
+                def transport_gate(value):
+                    report(family,"TRANSPORT_GATE",value)
                 try:
-                    pause, resume = mkv_transport(tv, owned_snapshot, sleep, clock, retire_target,
-                                                  gate=lambda value: report(family,"TRANSPORT_GATE",value))
+                    if transport_dpad and (controls is None or not controls("FULL")):
+                        transport_gate("VOD_FULLSCREEN_NOT_ENTERED")
+                        pause, resume = "NOT_RUN", "NOT_RUN"
+                    else:
+                        ready=(lambda:controls("OWNED_FULLSCREEN",timeout=6)) if transport_dpad else None
+                        pause, resume = mkv_transport(tv, owned_snapshot, sleep, clock, retire_target,
+                                                      gate=transport_gate,direct_ready=ready)
                 except (tv["Stop"], OSError, ValueError):
                     pause, resume = "ASSERTION_NOT_MET", "NOT_RUN"
                 report(family,"PAUSE",pause)
@@ -467,7 +511,7 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
         tv.get("cleanup_shell",sh)("am","force-stop",pkg,timeout=10)
 
 PACKAGE = "org.fingmi593.wholeproof"
-MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV")
+MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN")
 SUBTITLE_PRESELECTED = "TRACK_SUBTITLE_PRESELECTED"
 CLOSE_WITNESS = "TRACK_CLOSE_WITNESSED"
 CLOSE_REFUSALS = frozenset({"TRACK_CLOSE_WRONG_SURFACE", "TRACK_CLOSE_CHANGED", "TRACK_CLOSE_KEY_REFUSED",
@@ -508,18 +552,27 @@ def parse_control_output(mode, result):
     fields=[line.removeprefix("INSTRUMENTATION_") for line in lines if line.startswith("INSTRUMENTATION_")]
     track=mode in ("AUDIO","TEXT")
     close=mode in ("ACLOSE","TCLOSE")
-    cue={"CUEEMPTY":"TRACK_CUE_EMPTY","CUEOVERLAY":"TRACK_CUE_OVERLAY","LNAV":"LIVE_NAV_READY"}.get(mode)
+    marked={
+        "CUEEMPTY":"TRACK_CUE_EMPTY","CUEOVERLAY":"TRACK_CUE_OVERLAY",
+        "LNAV":"LIVE_NAV_READY","OWNED_FULLSCREEN":"OWNED_FULLSCREEN_READY",
+    }.get(mode)
+    refusals={
+        "LNAV":{"LIVE_NAV_CHANGED","LIVE_NAV_PANEL_CHANGED","LIVE_NAV_KEY_REFUSED","LIVE_NAV_NOT_READY","LIVE_NAV_UNAVAILABLE"},
+        "OWNED_FULLSCREEN":{"OWNED_FULLSCREEN_NOT_READY","OWNED_FULLSCREEN_CHANGED","OWNED_FULLSCREEN_UNAVAILABLE"},
+        "CUEEMPTY":{"TRACK_CUE_NOT_WITNESSED","TRACK_CUE_UNAVAILABLE"},
+        "CUEOVERLAY":{"TRACK_CUE_NOT_WITNESSED","TRACK_CUE_UNAVAILABLE"},
+    }.get(mode,())
     probe=None
-    if (track or close or cue or mode=="TARM") and len(fields)==4 and fields[0].startswith("STATUS: probe=") and fields[1]=="STATUS_CODE: 1":
+    if (track or close or marked or mode=="TARM") and len(fields)==4 and fields[0].startswith("STATUS: probe=") and fields[1]=="STATUS_CODE: 1":
         probe=fields[0].removeprefix("STATUS: probe=")
         fields=fields[2:]
     if fields==["RESULT: signal=WITNESSED","CODE: -1"]:
-        if (track and probe=="TRACK_CHIP_CLICKED") or (close and probe==CLOSE_WITNESS) or (cue and probe==cue) or (not track and not close and not cue and probe is None):
+        if (track and probe=="TRACK_CHIP_CLICKED") or (close and probe==CLOSE_WITNESS) or (marked and probe==marked) or (not track and not close and not marked and probe is None):
             return ControlEvidence(True,"VERIFIED")
     elif fields==["RESULT: signal=NO_MATCH","CODE: 0"]:
         if probe is None:
             return ControlEvidence(False,"NO_MATCH")
-        if (track and probe in TRACK_REFUSALS) or (close and probe in CLOSE_REFUSALS) or (cue and probe in ({"LIVE_NAV_CHANGED","LIVE_NAV_PANEL_CHANGED","LIVE_NAV_KEY_REFUSED","LIVE_NAV_NOT_READY","LIVE_NAV_UNAVAILABLE"} if mode=="LNAV" else {"TRACK_CUE_NOT_WITNESSED","TRACK_CUE_UNAVAILABLE"})) or (mode=="TARM" and probe==SUBTITLE_PRESELECTED):
+        if (track and probe in TRACK_REFUSALS) or (close and probe in CLOSE_REFUSALS) or probe in refusals or (mode=="TARM" and probe==SUBTITLE_PRESELECTED):
             return ControlEvidence(False,probe)
     return ControlEvidence(False,"PROTOCOL")
 

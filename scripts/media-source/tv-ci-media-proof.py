@@ -4,7 +4,7 @@ import math
 import re
 
 PKG = "com.fongmi.android.tv"
-LABELS = {"AtlasMKVProof", "AtlasAdaptiveH", "AtlasAdaptiveD", "AtlasStandby", "AtlasNetwork", "Atlas593"}
+LABELS = {"AtlasMKVProof", "AtlasAdaptiveH", "AtlasAdaptiveD", "AtlasStandby", "AtlasNetwork", "Atlas593", "Atlas Series 593"}
 STATES = {0: "NONE", 1: "STOPPED", 2: "PAUSED", 3: "PLAYING", 4: "FORWARDING", 5: "REWINDING",
           6: "BUFFERING", 7: "ERROR", 8: "CONNECTING", 9: "NEXT", 10: "PREV", 11: "QUEUE"}
 MAX_RATE = 5.0  # The current app's SpeedSetting maximum.
