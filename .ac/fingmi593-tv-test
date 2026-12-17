@@ -1,2 +1,3 @@
-mode=synthetic-mkv
-run=20261217t163900z-01
+mode=full
+probe=xray-call
+run=20261217t170700z-01

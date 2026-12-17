@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.fingmi593.bridgecallproof" android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="30"/>
+  <application android:allowBackup="false" android:usesCleartextTraffic="false" android:testOnly="true" android:label="593 offline bridge call proof" />
+  <instrumentation android:name=".BridgeCallProbe" android:targetPackage="com.fongmi.android.tv" android:functionalTest="true" />
+</manifest>

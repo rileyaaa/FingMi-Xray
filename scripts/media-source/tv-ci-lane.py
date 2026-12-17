@@ -14,7 +14,7 @@ ANDROID_MODES = ("full", *MEDIA_MODES)
 DEPENDENCY_MODE = "dependency-only"
 
 
-def select_mode(folder, *, record=False):
+def marker_bytes(folder):
     try:
         root = folder.resolve(strict=True)
         marker = root / ".ac/fingmi593-tv-test"
@@ -27,6 +27,27 @@ def select_mode(folder, *, record=False):
             raw = stream.read(65)
     except (OSError, RuntimeError):
         raise ValueError("TV_TEST_MODE_REQUIRED") from None
+    return raw
+
+
+def xray_probe_marker(raw):
+    m=re.fullmatch(rb"mode=full\nprobe=xray-call\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n",raw)
+    if not m:return False
+    try:datetime.strptime(m[1].decode("ascii"),"%Y%m%dt%H%M%Sz")
+    except ValueError:return False
+    return True
+
+
+def xray_probe(folder):
+    try:return xray_probe_marker(marker_bytes(folder))
+    except ValueError:return False  # select_mode still refuses an invalid active marker
+
+
+def select_mode(folder, *, record=False):
+    raw=marker_bytes(folder)
+    if xray_probe_marker(raw):
+        if record:print("TV_TEST_XRAY_CALL_PROBE",file=sys.stderr)
+        return "full"  # Same builder; only the scoped device batch changes.
     for mode in ("full", "synthetic-media"):
         if raw == ("mode=" + mode + "\n").encode("ascii"):
             return mode

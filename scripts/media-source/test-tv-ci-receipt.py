@@ -28,6 +28,8 @@ class Diagnostics(ut.TestCase):
         self.root=Path(self.tmp.name).resolve()
         self.report=C["Receipt"](self.root/"tv-synth-receipt",WHO)
         self.report.start()
+        lane_patch=patch.dict(TV["LANES"],xray_probe=Mock(return_value=False))
+        lane_patch.start();self.addCleanup(lane_patch.stop)
 
     def android(self):
         for phase in ("RUNNER_READY","AVD_READY","ANDROID_READY"):
@@ -97,7 +99,7 @@ class Diagnostics(ut.TestCase):
         self.android()
         f,h=self.fake_apk()
         funcs=dict(manifest=Mock(),resume_suite=Mock(),draft_suite=Mock(),
-                   qr_suite=Mock(),media_suite=Mock(),clean_activity=Mock(),
+                   qr_suite=Mock(),media_suite=Mock(),direct_live_suite=Mock(),clean_activity=Mock(),
                    start=Mock(),package_info=Mock(),
                    failure_codes=Mock(side_effect=[(),(),("NATIVE_SIGILL",),(),(),(),()]))
         funcs.update(adb=Mock(return_value="Success"),shell=Mock(return_value=""))
@@ -136,9 +138,9 @@ class Diagnostics(ut.TestCase):
                     ("getprop","ro.product.cpu.abilist"):"x86_64,armeabi-v7a,arm64-v8a",
                     ("getprop","ro.dalvik.vm.native.bridge"):"libndk_translation.so",
                     ("settings","get","secure","show_ime_with_hard_keyboard"):"0"}.get(args,"")
-        mocks=dict(probe=Mock(),sdk_tools=Mock(),call=Mock(),make_clip=Mock(),adb=adb,shell=shell,
+        mocks=dict(native_probe_mode=Mock(return_value=False),probe=Mock(),sdk_tools=Mock(),call=Mock(),make_clip=Mock(),adb=adb,shell=shell,
                    wait=Mock(),manifest=Mock(),resume_suite=Mock(),draft_suite=Mock(),
-                   qr_suite=Mock(),media_suite=Mock(),clean_activity=Mock(),start=Mock(),
+                   qr_suite=Mock(),media_suite=Mock(),direct_live_suite=Mock(),clean_activity=Mock(),start=Mock(),
                    package_info=Mock(),failure_codes=Mock(return_value=()))
         with patch.dict(G, REPORT=self.report, **mocks), patch.object(TV["sp"], "Popen", return_value=proc), \
              contextlib.redirect_stdout(io.StringIO()):
@@ -226,6 +228,30 @@ class Diagnostics(ut.TestCase):
     def test_normal_child_exit_is_the_only_successful_outer_finish(self):
         self.outer_runner("success").assert_called_once()
         self.assertEqual(self.report.load()["final"],"VERIFIED_BATCH")
+
+    def test_native_diagnostic_cleanup_cannot_count_as_full_app(self):
+        self.report.advance("RUNNER_READY")
+        self.report.advance("AVD_READY")
+        avd=self.root/"phone-avd";avd.mkdir()
+        sdk=self.root/"sdk";sdk.mkdir()
+        pair=self.root/"test-pair";pair.mkdir(mode=0o700)
+        (pair/"owned-fixture").write_bytes(b"synthetic")
+        def child(*args,**kwargs):
+            self.report.advance("ANDROID_READY")
+            for abi in ABIS:
+                self.report.install(abi,"STARTED")
+                self.report.install(abi,"VERIFIED")
+        with patch.dict(os.environ,self.runner_environment(sdk),clear=True), \
+             patch.object(sys,"argv",["tv-emulator-test.py","run",str(avd),str(pair),"--mode","full"]), \
+             patch.dict(G,REPORT=None,private=Mock(side_effect=child),call=Mock(return_value=WHO["source"])), \
+             patch.dict(TV["LANES"],xray_probe=Mock(return_value=True)), \
+             contextlib.redirect_stdout(io.StringIO()):
+            TV["main"]()
+        self.assertFalse(pair.exists())
+        body=self.report.load()
+        self.assertEqual(body["final"],"INCOMPLETE")
+        self.assertTrue(all(not body["tests"][a]["cases"] for a in ABIS))
+        self.assertEqual(self.report.export(self.root/"export","success"),body)
 
     def test_nonzero_outer_exit_retains_cases_but_not_completion(self):
         self.outer_runner("failure").assert_called_once()

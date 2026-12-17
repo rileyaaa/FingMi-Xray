@@ -29,6 +29,14 @@ checks=[('AUDIO',signal(True,('TRACK_CHIP_CLICKED',)),True,'VERIFIED'),
         ('TCHECK',signal(True,tail='INSTRUMENTATION_CODE: -1\n'),False,'PROTOCOL'),
         ('TCHECK',signal(True,tail='X'*16385),False,'PROTOCOL'),
         ('FULL',signal(True,('TRACK_CHIP_CLICKED',)),False,'PROTOCOL')]
+checks.extend([
+    ('LNAV',signal(True,('LIVE_NAV_READY',)),True,'VERIFIED'),
+    ('LNAV',signal(True),False,'PROTOCOL'),
+    ('LNAV',signal(False,('LIVE_NAV_READY',)),False,'PROTOCOL'),
+    ('LNAV',signal(False,('LIVE_NAV_KEY_REFUSED',)),False,'LIVE_NAV_KEY_REFUSED'),
+    ('LNAV',signal(True,('TRACK_CHIP_CLICKED',)),False,'PROTOCOL'),
+    ('CUEEMPTY',signal(True,('LIVE_NAV_READY',)),False,'PROTOCOL'),
+])
 for mode,raw,okay,reason in checks:
     got=parse(mode,raw); assert (bool(got),got.reason)==(okay,reason), (mode,reason,got)
 print(f'TRACK_GATE_PROTOCOL {len(checks)}/{len(checks)}; unknown/multiple/unsafe and inconsistent status refused')

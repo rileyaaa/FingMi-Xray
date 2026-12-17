@@ -19,7 +19,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY");
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
     static boolean own(AccessibilityNodeInfo n){return n!=null&&TARGET.contentEquals(n.getPackageName())&&n.isVisibleToUser();}
@@ -248,6 +248,40 @@ public final class WholeProof extends Instrumentation {
         mark("TRACK_CLOSE_NOT_READY");return false;
     }
 
+    private boolean liveNavigation(UiAutomation ui) throws InterruptedException {
+        int window=-1, stable=0;boolean sent=false;
+        AccessibilityNodeInfo heldFocus=null;
+        for(int round=0;round<28;round++){
+            Thread.sleep(125);
+            var seen=foreground(ui);var root=seen.root();
+            // id() is a unique-match lookup; ambiguity must not mean hidden.
+            boolean hidden=fullscreenShape(root)&&ids(root,"control").isEmpty()&&
+                    ids(root,"recycler").isEmpty()&&ids(root,"channel").isEmpty();
+            if(window>=0&&(seen.id()!=window||!own(root))){mark("LIVE_NAV_CHANGED");return false;}
+            if(!hidden){
+                if(sent){mark("LIVE_NAV_PANEL_CHANGED");return false;}
+                stable=0;continue;
+            }
+            if(window<0)window=seen.id();
+            if(!sent){
+                if(++stable<2)continue;
+                // TAB is not handled by LiveInput: it only leaves Android touch
+                // mode / acquires navigation focus. Never prime with channel keys.
+                long t=SystemClock.uptimeMillis();
+                var down=new KeyEvent(t,t,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_TAB,0,0,-1,0,0,InputDevice.SOURCE_KEYBOARD);
+                boolean a=ui.injectInputEvent(down,true),b=ui.injectInputEvent(KeyEvent.changeAction(down,KeyEvent.ACTION_UP),true);
+                if(!(a&&b)){mark("LIVE_NAV_KEY_REFUSED");return false;}
+                sent=true;stable=0;continue;
+            }
+            var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            if(own(focus)&&focus.getWindowId()==window&&focus.isEnabled()&&focus.isFocused()){
+                if(focus.equals(heldFocus)){mark("LIVE_NAV_READY");return true;}
+                heldFocus=focus;
+            }else heldFocus=null;
+        }
+        mark("LIVE_NAV_NOT_READY");return false;
+    }
+
     private CuePixels.Result cueState(UiAutomation ui) {
         var first=foreground(ui);
         var root=first.root();
@@ -324,6 +358,7 @@ public final class WholeProof extends Instrumentation {
         boolean done=false;
         boolean closing="ACLOSE".equals(mode)||"TCLOSE".equals(mode);
         boolean cue="CUEEMPTY".equals(mode)||"CUEOVERLAY".equals(mode);
+        boolean live="LNAV".equals(mode);
         try{
             must(Build.VERSION.SDK_INT==30&&mode!=null&&MODES.contains(mode));
             UiAutomation ui=getUiAutomation();
@@ -333,6 +368,7 @@ public final class WholeProof extends Instrumentation {
             ui.setServiceInfo(svc);
             if(closing)done=closeTrack(ui);
             else if(cue)done=cuePixels(ui);
+            else if(live)done=liveNavigation(ui);
             else{
                 if("AUDIO".equals(mode)||"TEXT".equals(mode)){
                     done=openTrack(ui);
@@ -348,6 +384,7 @@ public final class WholeProof extends Instrumentation {
             done=false;
             if(closing)mark("TRACK_CLOSE_UNAVAILABLE");
             if(cue)mark("TRACK_CUE_UNAVAILABLE");
+            if(live)mark("LIVE_NAV_UNAVAILABLE");
         }
         Bundle out=new Bundle();
         out.putString("signal",done?"WITNESSED":"NO_MATCH");

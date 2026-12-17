@@ -34,7 +34,7 @@ def serve(server, method, path, headers="", broken=False):
 
 class Scene:
     def __init__(self,kind):
-        self.kind=kind; self.now=4; self.key=[]; self.started=False; self.reads=0
+        self.kind=kind; self.now=4; self.key=[]; self.started=False; self.reads=0; self.prepared=False; self.rechecked=False
         self.server=SimpleNamespace(d07_requests=T["D07Requests"](), hits=set(),
           files={P0:b"synthetic left fixture payload",P1:b"synthetic right fixture payload",
                  "/live.m3u":b"#EXTM3U", "/clip2.mp4":b"control outside the two stations"})
@@ -46,14 +46,24 @@ class Scene:
     def ui(self):
         if self.kind=="UI_MISSING": raise T["Stop"]("UI_DUMP_UNAVAILABLE")
         return [{"resource-id":PKG+":id/control"}] if self.kind=="PANEL_VISIBLE" else []
+    def controls(self, mode, *, timeout):
+        assert mode=="LNAV" and timeout==7 and not self.prepared
+        self.prepared=True
+        return self.kind not in ("UI_MISSING","PANEL_VISIBLE")
     def shell(self,*cmd,**kw):
+        if cmd==("pidof",PKG):
+            return "9922" if (self.kind=="LOST_PID" and self.started
+                              or self.kind=="PRE_DISPATCH_PID_CHANGED" and self.rechecked) else "9921"
+
         if cmd==("dumpsys","window"):
             inactive=(self.kind=="LOST_FOREGROUND" and self.started
-                      or self.kind=="INITIAL_FLAPS_FOCUS" and round(self.now*10)%2)
+                      or self.kind=="INITIAL_FLAPS_FOCUS" and round(self.now*10)%2
+                      or self.kind=="PRE_DISPATCH_FOREIGN" and self.rechecked)
             activity="HomeActivity" if inactive else "LiveActivity"
             return f"mCurrentFocus={PKG}/.ui.activity.{activity}"
         if cmd==("dumpsys","media_session"):
             if not self.started:
+                if self.prepared:self.rechecked=True
                 return session(1 if self.kind in ("WRONG_INITIAL_TITLE","INITIAL_WRONG_CHANNEL") else 0,
                                pos=int(1000*self.now) if self.kind.startswith("INITIAL_")
                                and self.kind!="INITIAL_STALLED" else 550)
@@ -68,8 +78,10 @@ class Scene:
             if self.kind=="LOOKALIKE_METADATA_KEY": return sample.replace("description=","extra-description=")
             if self.kind=="TITLE_BLINKS" and self.reads%2==0: return session(0)
             return sample
-        assert cmd==("input","keyevent","KEYCODE_DPAD_DOWN"),cmd
+        assert cmd==("input","dpad","keyevent","KEYCODE_DPAD_DOWN") and kw=={"check":False,"timeout":6},cmd
         assert not self.started; self.started=True; self.key.append(cmd)
+        if self.kind=="DPAD_INJECTION_ERROR":
+            return SimpleNamespace(returncode=0,stdout="Error: synthetic injection failure")
         if self.kind in ("METADATA_ONLY","PREKEY_BODY_FINISHES_LATER","TOUCH_CONSUMED_NO_REPLAY",
                           "DELAYED_FIRST_DISPATCH"):
             if self.kind=="PREKEY_BODY_FINISHES_LATER":
@@ -79,14 +91,14 @@ class Scene:
         elif self.kind=="BAD_RANGE": serve(self.server,"GET",P1,"Range: bytes=999-1000\r\n")
         elif self.kind=="BROKEN_BODY": serve(self.server,"GET",P1,broken=True)
         else: assert b" 206 " in serve(self.server,"GET",P1,"Range: bytes=0-3\r\n")
-        return ""
+        return SimpleNamespace(returncode=0,stdout="")
     def run(self):
       with patch.dict(G,time=SimpleNamespace(monotonic=self.time,sleep=self.sleep),shell=self.shell,ui=self.ui):
         assert b" 200 " in serve(self.server,"GET","/live.m3u")
         assert b" 200 " in serve(self.server,"GET",P0)
         if self.kind=="PREKEY_TARGET": assert b" 200 " in serve(self.server,"GET",P1)
         if self.kind=="OLD_INITIAL_WINDOW":self.now+=21
-        try:T["live_switch"](ABI,self.server)
+        try:T["live_switch"](ABI,self.server,self.controls)
         except T["Stop"] as err:return str(err)
         return "VERIFIED"
 
@@ -99,10 +111,13 @@ cases={"NORMAL":"VERIFIED","METADATA_ONLY":"LIVE_SWITCH","UNRELATED_GET":"LIVE_S
        "LOOKALIKE_METADATA_KEY":"LIVE_SWITCH","TOUCH_CONSUMED_NO_REPLAY":"LIVE_SWITCH",
        "DELAYED_FIRST_DISPATCH":"VERIFIED",
        "WRONG_PACKAGE":"LIVE_SWITCH","LOST_FOREGROUND":"LIVE_ACTIVITY_LOST",
-       "UI_MISSING":"UI_DUMP_UNAVAILABLE","PANEL_VISIBLE":"LIVE_CONTROLS_VISIBLE",
+       "UI_MISSING":"LIVE_NAVIGATION_NOT_READY","PANEL_VISIBLE":"LIVE_NAVIGATION_NOT_READY",
+       "LOST_PID":"LIVE_ACTIVITY_LOST","DPAD_INJECTION_ERROR":"LIVE_CHANNEL_KEY_REFUSED",
+       "PRE_DISPATCH_FOREIGN":"LIVE_NAVIGATION_TARGET_CHANGED","PRE_DISPATCH_PID_CHANGED":"LIVE_NAVIGATION_TARGET_CHANGED",
        "WRONG_INITIAL_TITLE":"D07_INITIAL_STATION_UNPROVEN","PREKEY_TARGET":"D07_TARGET_ALREADY_REQUESTED",
        "OLD_INITIAL_WINDOW":"D07_INITIAL_REQUEST_WINDOW"}
-no_key={"UI_MISSING","PANEL_VISIBLE","WRONG_INITIAL_TITLE","PREKEY_TARGET","OLD_INITIAL_WINDOW"}
+no_key={"UI_MISSING","PANEL_VISIBLE","WRONG_INITIAL_TITLE","PREKEY_TARGET","OLD_INITIAL_WINDOW",
+        "PRE_DISPATCH_FOREIGN","PRE_DISPATCH_PID_CHANGED"}
 for scenario,want in cases.items():
     case=Scene(scenario); got=case.run()
     assert got==want,(scenario,want,got)

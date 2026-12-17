@@ -69,11 +69,11 @@ STUBS = {
         package android.os; public class SystemClock {public static long uptimeMillis(){return 1234;}}
     """,
     "android/view/InputDevice.java": """
-        package android.view; public class InputDevice {public static final int SOURCE_DPAD=0x201;}
+        package android.view; public class InputDevice {public static final int SOURCE_DPAD=0x201,SOURCE_KEYBOARD=0x101;}
     """,
     "android/view/KeyEvent.java": """
         package android.view; public class KeyEvent {
-          public static final int ACTION_DOWN=0,ACTION_UP=1,KEYCODE_BACK=4,KEYCODE_MENU=82;
+          public static final int ACTION_DOWN=0,ACTION_UP=1,KEYCODE_BACK=4,KEYCODE_MENU=82,KEYCODE_TAB=61;
           public final long down,time; public final int action,code,source;
           public KeyEvent(long d,long t,int a,int c,int repeat,int meta,int device,int scan,int flags,int s)
             {down=d;time=t;action=a;code=c;source=s;}
@@ -84,18 +84,19 @@ STUBS = {
         package android.view.accessibility;
         import java.util.*; import android.graphics.Rect;
         public class AccessibilityNodeInfo {
-          public static final int ACTION_CLICK=16,ACTION_SCROLL_FORWARD=4096,ACTION_SCROLL_BACKWARD=8192;
+          public static final int FOCUS_INPUT=1,ACTION_CLICK=16,ACTION_SCROLL_FORWARD=4096,ACTION_SCROLL_BACKWARD=8192;
           public static class AccessibilityAction {public static final AccessibilityAction ACTION_SCROLL_RIGHT=new AccessibilityAction(),
             ACTION_SCROLL_LEFT=new AccessibilityAction();public int getId(){return 0;}}
           public final int window;
           public String id,text,pkg="com.fongmi.android.tv"; public int w=1920,h=1080;
-          public boolean clickable, visible=true;
+          public boolean clickable, visible=true, focused; public AccessibilityNodeInfo focus;
           AccessibilityNodeInfo parent; List<AccessibilityNodeInfo> children=new ArrayList<>();
           public AccessibilityNodeInfo(int window,String id){this.window=window;this.id=id;}
           public AccessibilityNodeInfo add(String key){var c=new AccessibilityNodeInfo(window,key);c.parent=this;children.add(c);return c;}
           public CharSequence getPackageName(){return pkg;} public int getWindowId(){return window;}
           public boolean isVisibleToUser(){return visible;} public boolean isClickable(){return clickable;}
           public CharSequence getText(){return text;} public boolean isEnabled(){return true;}
+          public boolean isFocused(){return focused;} public AccessibilityNodeInfo findFocus(int kind){return focus;}
           public boolean refresh(){return visible;} public boolean isSelected(){return false;}
           public AccessibilityNodeInfo getParent(){return parent;}
           public List<AccessibilityAction> getActionList(){return List.of();}
@@ -143,6 +144,17 @@ STUBS = {
                  d.down!=u.down||d.time!=u.time)throw new AssertionError(name+" malformed BACK pair");}
             System.out.println("PASS "+name+" "+outcome+" snapshots="+samples+" keyevents="+sends);cases++;
           }
+          static void navigation(String name,String outcome,int sends,boolean decline,Frame... frames){
+            var p=new WholeProof();var ui=new UiAutomation();ui.frames=frames;ui.decline=decline;p.automation=ui;
+            var arg=new Bundle();arg.putString("mode","LNAV");p.onCreate(arg);
+            boolean pass=outcome.equals("LIVE_NAV_READY");
+            if(p.result!=(pass?-1:0)||!p.probes.equals(List.of(outcome))||ui.keys.size()!=sends)
+              throw new AssertionError(name+" "+p.result+" "+p.probes+" "+ui.keys.size());
+            if(sends==2){var d=ui.keys.get(0);var u=ui.keys.get(1);
+              if(d.action!=0||u.action!=1||d.code!=KeyEvent.KEYCODE_TAB||d.code!=u.code||d.source!=InputDevice.SOURCE_KEYBOARD||
+                 d.down!=u.down||d.time!=u.time)throw new AssertionError(name+" malformed TAB pair");}
+            System.out.println("PASS "+name+" "+outcome+" keyevents="+sends);
+          }
           public static void main(String[] args){
             var audio=dialog(10,AUDIO);var text=dialog(11,TEXT);var full=full(1);var lost=new Frame(null,List.of());
             var a=view(audio);var b=view(text);var f=view(full);var otherFull=view(full(2));
@@ -164,6 +176,27 @@ STUBS = {
             witness("KEY_DOWN_REFUSED_ONE_PAIR",A,P+"KEY_REFUSED",2,2,true,a);
             witness("CONNECTION_EXCEPTION",A,P+"UNAVAILABLE",0,0,false,lost);
             System.out.println("ACTUAL_WHOLEPROOF_CLOSE_LIFECYCLE "+cases+"/"+cases+"; Android stubs only");
+            var ready=full(1);ready.focus=ready.add("input-focus");ready.focus.focused=true;
+            var modal=full(1);modal.add("control");
+            var duplicates=full(1);duplicates.add("recycler");duplicates.add("recycler");
+            var nextFocus=full(1);nextFocus.focus=nextFocus.add("another-focus");nextFocus.focus.focused=true;
+            var wrongFocus=full(1);wrongFocus.focus=wrongFocus.add("focus");wrongFocus.focus.pkg="foreign";wrongFocus.focus.focused=true;
+            navigation("LIVE_NAV_READY","LIVE_NAV_READY",2,false,f,f,view(ready),view(ready));
+            navigation("LIVE_NAV_DELAYED_ROOT","LIVE_NAV_READY",2,false,lost,lost,f,f,view(ready),view(ready));
+            navigation("LIVE_NAV_PANEL_BLOCKED","LIVE_NAV_NOT_READY",0,false,view(modal));
+            navigation("LIVE_NAV_FOREIGN","LIVE_NAV_NOT_READY",0,false,ext);
+            navigation("LIVE_NAV_WINDOW_CHANGED","LIVE_NAV_CHANGED",0,false,f,otherFull);
+            navigation("LIVE_NAV_ACK_ONLY","LIVE_NAV_NOT_READY",2,false,f);
+            navigation("LIVE_NAV_PANEL_AFTER_KEY","LIVE_NAV_PANEL_CHANGED",2,false,f,f,view(modal));
+            navigation("LIVE_NAV_LOST_AFTER_KEY","LIVE_NAV_CHANGED",2,false,f,f,lost);
+            navigation("LIVE_NAV_KEY_REFUSED","LIVE_NAV_KEY_REFUSED",2,true,f);
+            navigation("LIVE_NAV_FOREIGN_FOCUS","LIVE_NAV_NOT_READY",2,false,f,f,view(wrongFocus));
+            navigation("LIVE_NAV_DUPLICATE_PANEL_BLOCKED","LIVE_NAV_NOT_READY",0,false,view(duplicates));
+            navigation("LIVE_NAV_DUPLICATE_PANEL_AFTER_KEY","LIVE_NAV_PANEL_CHANGED",2,false,f,f,view(duplicates));
+            navigation("LIVE_NAV_FOCUS_CHANGES_BEFORE_STABLE","LIVE_NAV_PANEL_CHANGED",2,false,f,f,view(ready),view(nextFocus),view(modal));
+            navigation("LIVE_NAV_FOCUS_REACQUIRES_AND_STABILIZES","LIVE_NAV_READY",2,false,f,f,view(ready),view(nextFocus),view(nextFocus));
+            System.out.println("ACTUAL_WHOLEPROOF_LIVE_NAVIGATION 14/14; Android stubs only");
+
           }
         }
     """,
@@ -179,4 +212,4 @@ with tempfile.TemporaryDirectory(prefix="tv-track-close-") as tmp:
                     *map(str, dst.rglob("*.java")),
                     *map(str, (SOURCE / n for n in ("WholeProof.java", "ChipStrip.java", "ForegroundWindow.java", "CuePixels.java")))],
                    check=True, timeout=30)
-    subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.CloseCases"], check=True, timeout=35)
+    subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.CloseCases"], check=True, timeout=52)

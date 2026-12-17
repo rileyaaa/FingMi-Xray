@@ -381,7 +381,7 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
         tv.get("cleanup_shell",sh)("am","force-stop",pkg,timeout=10)
 
 PACKAGE = "org.fingmi593.wholeproof"
-MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY")
+MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV")
 SUBTITLE_PRESELECTED = "TRACK_SUBTITLE_PRESELECTED"
 CLOSE_WITNESS = "TRACK_CLOSE_WITNESSED"
 CLOSE_REFUSALS = frozenset({"TRACK_CLOSE_WRONG_SURFACE", "TRACK_CLOSE_CHANGED", "TRACK_CLOSE_KEY_REFUSED",
@@ -422,7 +422,7 @@ def parse_control_output(mode, result):
     fields=[line.removeprefix("INSTRUMENTATION_") for line in lines if line.startswith("INSTRUMENTATION_")]
     track=mode in ("AUDIO","TEXT")
     close=mode in ("ACLOSE","TCLOSE")
-    cue={"CUEEMPTY":"TRACK_CUE_EMPTY","CUEOVERLAY":"TRACK_CUE_OVERLAY"}.get(mode)
+    cue={"CUEEMPTY":"TRACK_CUE_EMPTY","CUEOVERLAY":"TRACK_CUE_OVERLAY","LNAV":"LIVE_NAV_READY"}.get(mode)
     probe=None
     if (track or close or cue or mode=="TARM") and len(fields)==4 and fields[0].startswith("STATUS: probe=") and fields[1]=="STATUS_CODE: 1":
         probe=fields[0].removeprefix("STATUS: probe=")
@@ -433,7 +433,7 @@ def parse_control_output(mode, result):
     elif fields==["RESULT: signal=NO_MATCH","CODE: 0"]:
         if probe is None:
             return ControlEvidence(False,"NO_MATCH")
-        if (track and probe in TRACK_REFUSALS) or (close and probe in CLOSE_REFUSALS) or (cue and probe in ("TRACK_CUE_NOT_WITNESSED","TRACK_CUE_UNAVAILABLE")) or (mode=="TARM" and probe==SUBTITLE_PRESELECTED):
+        if (track and probe in TRACK_REFUSALS) or (close and probe in CLOSE_REFUSALS) or (cue and probe in ({"LIVE_NAV_CHANGED","LIVE_NAV_PANEL_CHANGED","LIVE_NAV_KEY_REFUSED","LIVE_NAV_NOT_READY","LIVE_NAV_UNAVAILABLE"} if mode=="LNAV" else {"TRACK_CUE_NOT_WITNESSED","TRACK_CUE_UNAVAILABLE"})) or (mode=="TARM" and probe==SUBTITLE_PRESELECTED):
             return ControlEvidence(False,probe)
     return ControlEvidence(False,"PROTOCOL")
 

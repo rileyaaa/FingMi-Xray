@@ -34,6 +34,7 @@ MODES = LANES["ANDROID_MODES"]
 MEDIA_MODES = LANES["MEDIA_MODES"]
 MEDIA = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-media.py")))
 CUE = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-cue.py")))
+XRAY_TEST = Path(__file__).resolve().parent.parent / "xray-android-repro"
 MEDIA_ASSETS = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-media-assets.py")))
 
 
@@ -538,6 +539,16 @@ def verify_same_process(before, stage):
                 if marker in data.stdout:
                     labels.append(code)
     print(stage, "OBSERVED app process changed; main-buffer markers", *(labels or ["NONE"]))
+    # Only the failed synthetic save/offline call, matched to the last owned PID.
+    # The renderer and real-source paths do not invoke this extra reader.
+    if stage in ("OFFLINE","SAVE") and re.fullmatch(r"[1-9][0-9]{0,9}",before):
+        try:
+            tomb=adb("logcat","-d","-b","crash","-v","threadtime","-t","220",timeout=6,check=False)
+            info=(runpy.run_path(str(XRAY_TEST / "native-crash-summary.py"))["classify"](tomb.stdout,before)
+                  if not tomb.returncode else ())
+        except (Stop,OSError,ValueError):
+            info=()
+        for line in info or ("NATIVE_TOMBSTONE_NOT_MATCHED",):print(stage,line)
     require(not now.returncode and now.stdout.strip(), stage + "_PROCESS_GONE")
     raise Stop(stage + "_PROCESS_RESTARTED")
 
@@ -948,24 +959,40 @@ def d07_initial(abi, server):
           "switching not yet proven")
 
 
-def live_switch(abi, server):
-    # Use the same public key path as a remote. A missing UI dump must not be
-    # mistaken for a hidden drawer; there is no forced key or fallback tap.
-    wait(lambda: focus("LiveActivity") and not list_visible(ui()), "LIVE_CONTROLS_VISIBLE", 12)
+def live_switch(abi, server, controls=None):
+    # Direct UiAutomation snapshots do not wait for an idle video UI. A scoped
+    # TAB pair first acquires navigation focus; only one actual channel key follows.
+    require(controls is not None, "LIVE_HELPER_NOT_STAGED")
+    require(focus("LiveActivity"), "LIVE_ACTIVITY_LOST")
+    pid=shell("pidof",PKG)
+    require(pid.isdecimal(),"LIVE_PROCESS_UNVERIFIED")
+    before=d07_session()
+    require(before is not None and before[:2]==("0",3),"D07_INITIAL_STATION_UNPROVEN")
+    ready=controls("LNAV",timeout=7)
+    if not ready:
+        # WholeProof payload is public finite evidence, never dump UI or command output.
+        reason=getattr(ready,"reason","NO_MATCH")
+        if reason in ("LIVE_NAV_CHANGED","LIVE_NAV_PANEL_CHANGED","LIVE_NAV_KEY_REFUSED",
+                      "LIVE_NAV_NOT_READY","LIVE_NAV_UNAVAILABLE","COMMAND_FAILED","PROTOCOL"):
+            print(abi,"D07 navigation refused",reason)
+        raise Stop("LIVE_NAVIGATION_NOT_READY")
     initial = d07_session()
     require(initial is not None and initial[:2] == ("0", 3) and 0 <= initial[2] < 20_000,
             "D07_INITIAL_STATION_UNPROVEN")
+    # Recheck the original owner after reading playback, immediately before the
+    # only channel action. Explicitly use Android's D-pad input source.
+    require(focus("LiveActivity") and shell("pidof",PKG)==pid,"LIVE_NAVIGATION_TARGET_CHANGED")
     journal = server.d07_requests
     cut = journal.before_key()
-    # A touch-mode transition may consume this key. No target evidence cannot
-    # distinguish a consumed key from a slow switch; never send a second DOWN.
-    key("DPAD_DOWN")
+    event=shell("input","dpad","keyevent","KEYCODE_DPAD_DOWN",check=False,timeout=6)
+    require(event.returncode==0 and not re.search(r"(?im)^\s*(?:error|exception)\b",event.stdout),
+            "LIVE_CHANNEL_KEY_REFUSED")
     progress = D07Progress("1")
 
     def verified():
         if time.monotonic() - cut >= 16 or not journal.target_after(cut):
             return False
-        require(focus("LiveActivity"), "LIVE_ACTIVITY_LOST")
+        require(focus("LiveActivity") and shell("pidof",PKG)==pid, "LIVE_ACTIVITY_LOST")
         sample = d07_session()
         now = time.monotonic()
         return now - cut < 16 and progress.witnessed(sample, now)
@@ -974,7 +1001,14 @@ def live_switch(abi, server):
     print(abi, "D07 DPAD_DOWN verified: new fixture title, matching post-key clip GET and advancing playback")
 
 
-def media_suite(abi, root, live, route=False):
+def direct_live_suite(abi, root, pair):
+    require(REPORT is not None, "LIVE_CI_IDENTITY_REQUIRED")
+    with MEDIA["helper"](dict(globals()),pair,REPORT.who) as controls:
+        require(controls is not None,"LIVE_HELPER_NOT_STAGED")
+        media_suite(abi,root,True,controls=controls)
+
+
+def media_suite(abi, root, live, route=False, *, controls=None):
     # Android's ADB reverse connects the guest loopback to this isolated namespace only.
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Clip) as server:
         addr = "http://127.0.0.1:" + str(server.server_port)
@@ -1002,7 +1036,7 @@ def media_suite(abi, root, live, route=False):
                     xray_switch(abi)
                     return
                 d07_initial(abi, server)
-                live_switch(abi, server)
+                live_switch(abi, server, controls)
                 print(abi, "D07 PASS synthetic channel switch; NOT_RUN rapid switch, catch-up and line switching")
                 exit_player(abi, "D07")
             else:
@@ -1093,7 +1127,7 @@ def batch(abi, apk, root, expected=None):
                             ("B01-B08", lambda: draft_suite(abi)),
                             ("C01-C02", lambda: qr_suite(abi)),
                             ("D08", lambda: media_suite(abi, root, False)),
-                            ("D07", lambda: media_suite(abi, root, True)),
+                            ("D07", lambda: direct_live_suite(abi, root, apk.parent)),
                             ("D09", lambda: media_suite(abi, root, True, route=True))):
             result = "VERIFIED"
             if REPORT is not None:
@@ -1265,9 +1299,22 @@ def stop_media_runner(proc):
     return emulator_stopped and adb_stopped
 
 
+def native_probe_mode(mode, report, project):
+    # The private systemd child does not inherit GitHub's process environment.
+    # Its identity was already verified from explicit --ci-* arguments above.
+    return mode=="full" and report is not None and LANES["xray_probe"](project)
+
+
 def isolated(root, sdk, pair, *, mode="full"):
     require(mode in MODES, "TV_TEST_MODE_REQUIRED")
     media = mode in MEDIA_MODES
+    # Read the existing explicit, path-filtered doorbell. Only the first
+    # hosted full-builder attempt may enter the alternate diagnostic batch.
+    project=Path(__file__).resolve().parents[2]
+    native=native_probe_mode(mode,REPORT,project)
+    if native:
+        require(REPORT.who["attempt"]=="1","XRAY_CALL_PROBE_SCOPE")
+        xray=runpy.run_path(str(XRAY_TEST / "call-probe/probe-runner.py"))
     deadline = time.monotonic() + 1120
     probe()
     sdk_tools(root, sdk)
@@ -1288,6 +1335,7 @@ def isolated(root, sdk, pair, *, mode="full"):
     else:
         try:
             pins = CI["signed_pair"](pair, REPORT.who) if REPORT is not None else None
+            if native:helper,helper_pin=xray["artifact"](CI,pair,REPORT.who)
         except (OSError, ValueError):
             raise Stop("APK_INPUT_REFUSED") from None
         for abi in ABIS:
@@ -1295,13 +1343,13 @@ def isolated(root, sdk, pair, *, mode="full"):
             require(file.is_file() and not file.is_symlink(), "MISSING_" + abi)
     emulator = sdk / "emulator/emulator"
     call("KVM_ACCEL", emulator, "-accel-check")
-    if not media:
+    if not media and not native:
         make_clip(root)
         adb("start-server")
     proc = None
     failures = []
     try:
-        if media:
+        if media or native:
             # Starting can time out after actually spawning the daemon.
             adb("start-server")
         proc = sp.Popen([emulator, "-avd", AVD, "-port", "5554", "-no-window", "-no-audio",
@@ -1331,11 +1379,13 @@ def isolated(root, sdk, pair, *, mode="full"):
                 continue
             if media:
                 failures.extend(media_batch(abi, media_file, media_pin, assets, deadline, mode=mode))
+            elif native:
+                xray["run"](dict(globals()),abi,pair/(abi+".apk"),pins[abi],helper,helper_pin,REPORT)
             else:
                 apk = pair / (abi + ".apk")
                 failures.extend(batch(abi, apk, root, pins[abi]) if pins else batch(abi, apk, root))
     finally:
-        if media:
+        if media or native:
             primary_failed = sys.exc_info()[0] is not None
             if not stop_media_runner(proc):
                 print("MEDIA_RUNNER_CLEANUP_UNVERIFIED")
@@ -1443,7 +1493,19 @@ def main():
             require(state["phase"] == "AVD_READY" and state["final"] is None, "AVD_NOT_PREPARED")
             require(root.is_dir() and len(opt.args) == 1 and opt.args[0] == pair_folder and not pair_folder.is_symlink(),
                     "PAIR_TEMP_PATH")
-            private("isolated", root, sdk, pair_folder, mode=opt.mode)
+            native=not media and LANES["xray_probe"](project)
+            try:
+                private("isolated", root, sdk, pair_folder, mode=opt.mode)
+            finally:
+                if native:
+                    # Disposable test pair only; receipts are stored separately.
+                    require(shutil.rmtree.avoids_symlink_attacks,"XRAY_CALL_PROBE_CLEANUP")
+                    CI["exact_dir"](pair_folder)
+                    shutil.rmtree(pair_folder)
+            if native:
+                print("XRAY_CALL_DIAGNOSTIC_ONLY; full_app_cases=NOT_RUN")
+                REPORT.finish()
+                return
             # The child provides facts, never a successful final verdict. Only accept
             # completion after systemd-run observed a zero exit (including cleanup).
             state = REPORT.load()

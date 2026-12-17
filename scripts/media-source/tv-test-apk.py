@@ -211,7 +211,7 @@ def catvod_alignment(project):
     return "\n".join(body + ["    }", "}", ""])
 
 
-def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False):
+def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False, xray_probe=False):
     unsigned = A["apks"](project, gate, pins)
     print("TV_TEST_UNSIGNED", json.dumps(unsigned, sort_keys=True))
     stage = work / "pair"
@@ -220,7 +220,13 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False)
     sdk = gate.tools.parents[1]
     helper_tool = module("ci-media-helper")
     helper_unsigned = None
-    if media and not hls_only:
+    helper_name="media-helper"
+    require(not xray_probe or (not media and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"),"XRAY_CALL_PROBE_SCOPE")
+    if xray_probe:
+        helper_name="bridge-call-helper"
+        helper_tool=runpy.run_path(str(HERE.parent / "xray-android-repro/call-probe/probe-apk.py"))
+        helper_unsigned=helper_tool["build"](gate,sdk,work)
+    if not xray_probe and not hls_only:
         try:
             helper_unsigned = helper_tool["build"](gate, sdk, work)
         except (OSError, ValueError, subprocess.SubprocessError):
@@ -261,7 +267,7 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False)
             print("TV_TEST_SIGNED", abi, len(data), signed[abi], "native", sum(a == abi for a, _ in pins),
                   "v2 verified, disposable key, no release")
         if helper_unsigned is not None:
-            helper = stage / "media-helper.apk"
+            helper = stage / (helper_name+".apk")
             gate.call("Sign synthetic track helper with the one-run key", gate.java, "-jar", gate.tools/"lib/apksigner.jar",
                       "sign","--key",k/"key.pk8","--cert",k/"cert.der",
                       "--v1-signing-enabled","false","--v2-signing-enabled","true",
@@ -270,11 +276,11 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False)
             gate.verify_alignment(helper)
             blob=read(helper)
             require(O["archive"](blob)==O["archive"](read(helper_unsigned)) and
-                    0<len(blob)<=helper_tool["MAX_HELPER"],"Synthetic helper changed when signing")
+                    0<len(blob)<=helper_tool["MAX_APK" if xray_probe else "MAX_HELPER"],"Synthetic helper changed when signing")
             helper.chmod(0o600)
     expected_files = {abi + ".apk" for abi in (("arm64-v8a",) if media else A["ABIS"])}
     if helper_unsigned is not None:
-        expected_files.add("media-helper.apk")
+        expected_files.add(helper_name+".apk")
     require({p.name for p in stage.iterdir()} == expected_files, "Wrong test pair")
     require(not os.path.lexists(output), "Previous test pair present")
     # Bind the later install to this exact tested, signed pair. Never export the APKs or this file.
@@ -283,13 +289,13 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False)
     with os.fdopen(os.open(stage / "signed-pair.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
         json.dump({"identity": ci_id, "sha256": signed}, f, sort_keys=True, separators=(",", ":"))
     if helper_unsigned is not None:
-        with os.fdopen(os.open(stage/"media-helper.json",os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w") as f:
+        with os.fdopen(os.open(stage/(helper_name+".json"),os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w") as f:
             json.dump(dict(identity=ci_id,size=len(blob),sha256=sha(blob)),f,sort_keys=True,separators=(",",":"))
-        print("TV_SYNTHETIC_UI_HELPER SIGNED_V2_ALIGNED",len(blob))
+        print("TV_XRAY_CALL_HELPER" if xray_probe else "TV_SYNTHETIC_UI_HELPER", "SIGNED_V2_ALIGNED",len(blob))
     stage.rename(output)
 
 
-def assemble(root, sdk, *, media=False, hls_only=False):
+def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False):
     tmp = root.parent
     java = root / "jbr"
     require(all(M["toolchain"](java, sdk).values()), "Toolchain changed")
@@ -337,7 +343,8 @@ def assemble(root, sdk, *, media=False, hls_only=False):
         extra = A["native_extras"](entries, project / "verified", selected)
         require(len(pins | extra | replacements) == len(pins) + len(extra) + len(replacements), "Native collision")
         sign_pair(project, work, gate, pins | extra | replacements,
-                  tmp / ("media-pair" if media else "test-pair"), media=media, hls_only=hls_only)
+                  tmp / ("media-pair" if media else "test-pair"), media=media, hls_only=hls_only,
+                  **({"xray_probe": True} if xray_probe else {}))
 
 
 if __name__ == "__main__":
@@ -350,4 +357,6 @@ if __name__ == "__main__":
     if args.stage == "prepare":
         prepare(temp / "test-inputs", sdk)
     else:
-        assemble(temp / "test-inputs", sdk, media=args.stage != "assemble", hls_only=args.stage == "assemble-hls")
+        probe=(args.stage=="assemble" and module("ci-lane")["xray_probe"](A["ROOT"]))
+        assemble(temp / "test-inputs", sdk, media=args.stage != "assemble", hls_only=args.stage == "assemble-hls",
+                 **({"xray_probe": True} if probe else {}))

@@ -28,6 +28,15 @@ class Test(ut.TestCase):
         self.addCleanup(ctx.stop)
         self.root = self.tmp / "avd-root"
 
+    def test_native_probe_selection_survives_private_child_environment(self):
+        report=Mock()
+        with patch.dict(G["LANES"],xray_probe=Mock(return_value=True)), patch.dict(os.environ,{},clear=True):
+            self.assertTrue(T["native_probe_mode"]("full",report,self.tmp))
+            self.assertFalse(T["native_probe_mode"]("synthetic-mkv",report,self.tmp))
+            self.assertFalse(T["native_probe_mode"]("full",None,self.tmp))
+        with patch.dict(G["LANES"],xray_probe=Mock(return_value=False)):
+            self.assertFalse(T["native_probe_mode"]("full",report,self.tmp))
+
     def test_sdk_paths(self):
         self.root.mkdir()
         T["sdk_tools"](self.root, self.tmp)
@@ -235,7 +244,9 @@ class Test(ut.TestCase):
                 contextlib.redirect_stdout(out):
             with self.assertRaisesRegex(Stop,"OFFLINE_PROCESS_GONE"):
                 T["verify_same_process"]("999","OFFLINE")
-            self.assertEqual(G["adb"].call_args.args[-1],"--pid=999")
+            self.assertEqual([x.args for x in G["adb"].call_args_list],
+                             [("logcat","-d","-b","main","--pid=999"),
+                              ("logcat","-d","-b","crash","-v","threadtime","-t","220")])
         self.assertIn("GO_FATAL",out.getvalue())
         self.assertIn("C_STACK",out.getvalue())
         self.assertNotIn("sentinel",out.getvalue())
@@ -245,7 +256,7 @@ class Test(ut.TestCase):
         with patch.dict(G, package_info=Mock(side_effect=[None, Stop("EXISTING_INSTALL_REFUSED")]),
                         manifest=Mock(), adb=Mock(return_value="Success"), shell=Mock(return_value=""),
                         resume_suite=Mock(), clean_activity=Mock(), start=Mock(),
-                        draft_suite=Mock(), qr_suite=Mock(), media_suite=Mock()) as mocked:
+                        draft_suite=Mock(), qr_suite=Mock(), media_suite=Mock(), direct_live_suite=Mock()) as mocked:
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(T["batch"]("a", self.tmp, self.tmp),["D09"])
             self.assertEqual(len([c for c in mocked["adb"].call_args_list if c.args == ("uninstall",PKG)]),1)
@@ -264,10 +275,11 @@ class Test(ut.TestCase):
             raise Stop("SYNTHETIC_INCOMPLETE")
         with patch.dict(G, package_info=Mock(), manifest=Mock(), adb=Mock(return_value="Success"),
                         shell=Mock(return_value=""), resume_suite=Mock(), clean_activity=Mock(), start=Mock(),
-                        draft_suite=fail, qr_suite=Mock(), media_suite=Mock()) as mocked:
+                        draft_suite=fail, qr_suite=Mock(), media_suite=Mock(), direct_live_suite=Mock()) as mocked:
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertTrue(T["batch"]("a", self.tmp, self.tmp))
-            self.assertEqual(mocked["media_suite"].call_count, 3)
+            self.assertEqual(mocked["media_suite"].call_count, 2)
+            mocked["direct_live_suite"].assert_called_once_with("a",self.tmp,self.tmp.parent)
             self.assertTrue(mocked["media_suite"].call_args.kwargs["route"])
             self.assertEqual(mocked["package_info"].call_count, 2)
             self.assertEqual(mocked["start"].call_count, 1)
@@ -320,20 +332,20 @@ class Test(ut.TestCase):
         self.assertIsNone(T["selected_row"]([{"text":"Fixture1"}],"1"))
 
     def test_known_drawer_never_dispatches_d07_key(self):
-        panel = Mock(return_value=[{"resource-id":PKG+":id/recycler"}])
-        def fake_wait(predicate, label, seconds):
-            self.assertEqual(label,"LIVE_CONTROLS_VISIBLE")
-            self.assertFalse(predicate())
-            raise Stop(label)
-        with patch.dict(G, wait=fake_wait, ui=panel, focus=Mock(return_value=True), key=Mock()):
-            with self.assertRaisesRegex(Stop,"LIVE_CONTROLS_VISIBLE"):
+        with patch.dict(G, focus=Mock(return_value=True), shell=Mock(return_value="9921"),
+                        d07_session=Mock(return_value=("0",3,555))):
+            controls=Mock(return_value=False)
+            with self.assertRaisesRegex(Stop,"LIVE_NAVIGATION_NOT_READY"):
+                T["live_switch"]("fixture", None, controls)
+            controls.assert_called_once_with("LNAV",timeout=7)
+            self.assertEqual([entry.args for entry in G["shell"].call_args_list],[("pidof",PKG)])
+            with self.assertRaisesRegex(Stop,"LIVE_HELPER_NOT_STAGED"):
                 T["live_switch"]("fixture", None)
-            G["key"].assert_not_called()
 
     def test_direct_d07_paired_playback(self):
         with contextlib.redirect_stdout(io.StringIO()) as receipt:
             runpy.run_path(str(SRC.with_name("test-tv-ci-d07.py")))
-        self.assertIn("D07_DIRECT_PROOF_FIXTURE_CASES 25", receipt.getvalue())
+        self.assertIn("D07_DIRECT_PROOF_FIXTURE_CASES 29", receipt.getvalue())
         self.assertIn("INITIAL_CLIP_BROKEN get broken LIVE_NOT_PLAYING KEYS 0", receipt.getvalue())
 
     def test_synthetic_bytes(self):
