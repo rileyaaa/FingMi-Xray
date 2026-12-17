@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 TITLE = "AtlasMKVProof"
 OTHER = "SecondSyntheticVideo"
-AUDIO = ("AUDIO","ASELECT","AUDIO","ACHECK","CLOSE")
-TEXT = ("TEXT","TSELECT","TEXT","TCHECK","CLOSE")
+AUDIO = ("AUDIO","ASELECT","AUDIO","ACHECK","ACLOSE")
+TEXT = ("TEXT","TSELECT","TEXT","TCHECK","TCLOSE")
 ALL = ("FULL",) + AUDIO + TEXT
 
 class Fake:
@@ -67,6 +67,8 @@ class Fake:
         self.controls.append(mode)
         opening=("INSTRUMENTATION_STATUS: probe=TRACK_CHIP_CLICKED\nINSTRUMENTATION_STATUS_CODE: 1\n"
                  if mode in ("AUDIO","TEXT") else "")
+        if mode in ("ACLOSE","TCLOSE"):
+            opening="INSTRUMENTATION_STATUS: probe=TRACK_CLOSE_WITNESSED\nINSTRUMENTATION_STATUS_CODE: 1\n"
         return commands["parse_control_output"](mode, SimpleNamespace(returncode=0,stdout=(
             opening+"INSTRUMENTATION_RESULT: signal=WITNESSED\nINSTRUMENTATION_CODE: -1\n")))
 
@@ -136,7 +138,7 @@ class Subtitle(Fake):
         return result
 
     def control(self,G,mode,*,timeout=13):
-        if mode not in {"TSELECT","TARM","TRESET","TOFF","TEXT","TCHECK","CLOSE"}:
+        if mode not in {"TSELECT","TARM","TRESET","TOFF","TEXT","TCHECK","TCLOSE"}:
             return super().instrument(G,mode)
         self.controls.append(mode)
         if "TEXT" not in self.controls:
@@ -173,9 +175,10 @@ class Subtitle(Fake):
         elif mode=="TCHECK":
             assert self.visible
             result=self.on and self.fail!="READBACK_REFUSED"
-        elif mode=="CLOSE":
+        elif mode=="TCLOSE":
             result=self.visible
             self.visible=False
+            if result:probe="TRACK_CLOSE_WITNESSED"
         marker=f"INSTRUMENTATION_STATUS: probe={probe}\nINSTRUMENTATION_STATUS_CODE: 1\n" if probe else ""
         raw=marker+f'INSTRUMENTATION_RESULT: signal={"WITNESSED" if result else "NO_MATCH"}\n'
         raw+=f"INSTRUMENTATION_CODE: {-1 if result else 0}\n"
@@ -196,21 +199,21 @@ class Subtitle(Fake):
 def subtitle_matrix(G):
     pre=("TEXT","TARM")
     reset=("TRESET","TEXT","TOFF")
-    on=("TARM","TEXT","TCHECK","CLOSE")
+    on=("TARM","TEXT","TCHECK","TCLOSE")
     tests=[
         ("OFF_NORMAL",True,dict(start_on=False),True,pre+on[1:],("VERIFIED","VERIFIED")),
         ("ON_NEEDS_OBSERVED_OFF_THEN_ON",True,{},True,pre+reset+on,("VERIFIED","VERIFIED")),
-        ("BROAD_UNCHANGED_ON",False,{},False,("TEXT","TSELECT","CLOSE"),(None,None)),
+        ("BROAD_UNCHANGED_ON",False,{},False,("TEXT","TSELECT","TCLOSE"),(None,None)),
         ("LOW_BUDGET_NO_RESET_OR_BACK",True,dict(seconds=79.99),False,pre,("NOT_RUN","NOT_RUN")),
         ("RETAG_BEFORE_RESET",True,dict(retag=("FULL",)+AUDIO+pre),False,pre,("NOT_RUN","NOT_RUN")),
         ("RETAG_AFTER_RESET_NO_MORE_KEYS",True,dict(retag=("FULL",)+AUDIO+pre+reset[:1]),
                  False,pre+reset[:1],("NOT_RUN","NOT_RUN")),
-        ("RESET_REFUSED",True,dict(fail="RESET_REFUSED"),False,pre+("TRESET","CLOSE"),("NOT_RUN","NOT_RUN")),
-        ("RESET_ACK_WITHOUT_OFF",True,dict(fail="RESET_NO_EFFECT"),False,pre+reset+("CLOSE",),("NOT_RUN","NOT_RUN")),
-        ("OFF_READBACK_REFUSED",True,dict(fail="OFF_REFUSED"),False,pre+reset+("CLOSE",),("NOT_RUN","NOT_RUN")),
-        ("ENABLE_REFUSED_NO_RETRY",True,dict(fail="ENABLE_REFUSED"),False,pre+reset+("TARM","CLOSE"),
+        ("RESET_REFUSED",True,dict(fail="RESET_REFUSED"),False,pre+("TRESET","TCLOSE"),("NOT_RUN","NOT_RUN")),
+        ("RESET_ACK_WITHOUT_OFF",True,dict(fail="RESET_NO_EFFECT"),False,pre+reset+("TCLOSE",),("NOT_RUN","NOT_RUN")),
+        ("OFF_READBACK_REFUSED",True,dict(fail="OFF_REFUSED"),False,pre+reset+("TCLOSE",),("NOT_RUN","NOT_RUN")),
+        ("ENABLE_REFUSED_NO_RETRY",True,dict(fail="ENABLE_REFUSED"),False,pre+reset+("TARM","TCLOSE"),
                  ("ASSERTION_NOT_MET","NOT_RUN")),
-        ("NO_PRESELECT_MARKER",True,dict(fail="NO_MARKER"),False,pre+("CLOSE",),("ASSERTION_NOT_MET","NOT_RUN")),
+        ("NO_PRESELECT_MARKER",True,dict(fail="NO_MARKER"),False,pre+("TCLOSE",),("ASSERTION_NOT_MET","NOT_RUN")),
         ("NO_READBACK_AFTER_SELECT",True,dict(fail="READBACK_REFUSED"),False,pre+reset+on,
                  ("VERIFIED","ASSERTION_NOT_MET")),
     ]
@@ -361,9 +364,9 @@ def main():
          ("ASSERTION_NOT_MET","NOT_RUN")),
         ("ERROR_AFTER_TEXT_READBACK",ALL[:-1],("7",TITLE),ALL[:-1],"TERMINAL",("VERIFIED","ASSERTION_NOT_MET")),
         ("STOPPED_BEFORE_FIRST_TRACK",("FULL",),("1",TITLE),("FULL",),"TERMINAL",("NOT_RUN","NOT_RUN")),
-        ("TEMPORARY_BUFFERING",("FULL","AUDIO"),("6",TITLE),("FULL","AUDIO","CLOSE")+TEXT,None,
+        ("TEMPORARY_BUFFERING",("FULL","AUDIO"),("6",TITLE),("FULL","AUDIO","ACLOSE")+TEXT,None,
          ("ASSERTION_NOT_MET","VERIFIED")),
-        ("TEMPORARY_PAUSE",("FULL","AUDIO"),("2",TITLE),("FULL","AUDIO","CLOSE")+TEXT,None,
+        ("TEMPORARY_PAUSE",("FULL","AUDIO"),("2",TITLE),("FULL","AUDIO","ACLOSE")+TEXT,None,
          ("ASSERTION_NOT_MET","VERIFIED")),
     ]
     failed=[]

@@ -427,14 +427,16 @@ class Scenario:
                     self.modal=None  # successful choice dismisses the product dialog
                 if selector=="TCHECK":
                     assert self.modal=="TEXT"
-                if selector=="CLOSE":
-                    ok=self.modal is not None and self.name!="AUDIO_MODAL_CLOSE_REFUSED"
+                if selector in ("ACLOSE","TCLOSE"):
+                    ok=self.modal==("AUDIO" if selector=="ACLOSE" else "TEXT") and self.name!="AUDIO_MODAL_CLOSE_REFUSED"
                     if ok:
                         self.modal=None
             if self.name=="NO_FULLSCREEN" and selector=="FULL":
                 ok=False
             opening = ("INSTRUMENTATION_STATUS: probe=TRACK_CHIP_CLICKED\n"
                        "INSTRUMENTATION_STATUS_CODE: 1\n") if ok and selector in ("AUDIO","TEXT") else ""
+            if ok and selector in ("ACLOSE","TCLOSE"):
+                opening="INSTRUMENTATION_STATUS: probe=TRACK_CLOSE_WITNESSED\nINSTRUMENTATION_STATUS_CODE: 1\n"
             return SimpleNamespace(returncode=0,stdout=opening+"INSTRUMENTATION_RESULT: signal="+
                                    ("WITNESSED\nINSTRUMENTATION_CODE: -1" if ok else
                                     "NO_MATCH\nINSTRUMENTATION_CODE: 0")+"\n")
@@ -511,8 +513,8 @@ def expected_trace(*, hls_only=False, extra_publications=1):
             out += [media,focus,pid,media,S("input","keyevent","KEYCODE_MEDIA_PAUSE"),media,media,
                     focus,pid,media,S("input","keyevent","KEYCODE_MEDIA_PLAY"),media,media,focus,pid]
             out += [media,ins("FULL")]
-            for group in (("AUDIO","ASELECT","AUDIO","ACHECK","CLOSE"),
-                          ("TEXT","TSELECT","TEXT","TCHECK","CLOSE")):
+            for group in (("AUDIO","ASELECT","AUDIO","ACHECK","ACLOSE"),
+                          ("TEXT","TSELECT","TEXT","TCHECK","TCLOSE")):
                 out += [media]
                 for mode in group:
                     out += [media,ins(mode)]
@@ -701,10 +703,10 @@ def run(name, *, hls_only=False):
             cases={
                 "AUDIO_MODAL_FAILED": (
                     ("ASSERTION_NOT_MET","VERIFIED","NOT_RUN"),
-                    ["FULL","AUDIO","ASELECT","CLOSE","TEXT","TSELECT","TEXT","TCHECK","CLOSE"]),
+                    ["FULL","AUDIO","ASELECT","ACLOSE","TEXT","TSELECT","TEXT","TCHECK","TCLOSE"]),
                 "AUDIO_MODAL_CLOSE_REFUSED": (
                     ("ASSERTION_NOT_MET","ASSERTION_NOT_MET","NOT_RUN"),
-                    ["FULL","AUDIO","ASELECT","CLOSE","TEXT"]),
+                    ["FULL","AUDIO","ASELECT","ACLOSE","TEXT"]),
                 "AUDIO_TITLE_CHANGED": (
                     ("ASSERTION_NOT_MET","NOT_RUN","NOT_RUN"),
                     ["FULL","AUDIO","ASELECT"]),

@@ -17,7 +17,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","CLOSE");
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
     static boolean own(AccessibilityNodeInfo n){return n!=null&&TARGET.contentEquals(n.getPackageName())&&n.isVisibleToUser();}
@@ -199,6 +199,53 @@ public final class WholeProof extends Instrumentation {
         };
     }
 
+    private boolean closeTrack(UiAutomation ui) throws InterruptedException {
+        TrackSurface expected="ACLOSE".equals(mode)?TrackSurface.AUDIO:TrackSurface.TEXT;
+        AccessibilityNodeInfo held=null;
+        int dialog=-1;
+        // A separate am instrument connection can initially have no window or
+        // only the Activity tree. Acquire the exact dialog on two observations.
+        for(int tries=0;tries<8;tries++){
+            Thread.sleep(125);
+            var view=foreground(ui);
+            var root=view.root();
+            var actual=trackSurface(root);
+            if(actual!=TrackSurface.UNKNOWN&&actual!=expected){
+                mark("TRACK_CLOSE_WRONG_SURFACE");return false;
+            }
+            var list=actual==expected?id(root,"recycler"):null;
+            boolean ready=own(list)&&list.refresh()&&own(list)&&list.getWindowId()==view.id()&&
+                    (row(root,ENGLISH)!=null||(expected==TrackSurface.AUDIO&&row(root,FRENCH)!=null));
+            if(held!=null){
+                if(!ready||view.id()!=dialog||!held.equals(list)){
+                    mark("TRACK_CLOSE_CHANGED");return false;
+                }
+                long t=SystemClock.uptimeMillis();
+                var down=new KeyEvent(t,t,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BACK,0,0,-1,0,0,InputDevice.SOURCE_DPAD);
+                var up=KeyEvent.changeAction(down,KeyEvent.ACTION_UP);
+                // Dispatch exactly one pair; an ACK is not evidence of dismissal.
+                boolean d=ui.injectInputEvent(down,true),u=ui.injectInputEvent(up,true);
+                if(!d||!u){mark("TRACK_CLOSE_KEY_REFUSED");return false;}
+                int resumed=-1;
+                for(int poll=0;poll<14;poll++){
+                    Thread.sleep(125);
+                    var next=foreground(ui);
+                    var player=next.root();
+                    boolean dialogGone=true;
+                    for(var w:ui.getWindows())if(w.getId()==dialog)dialogGone=false;
+                    if(dialogGone&&next.id()!=dialog&&fullscreenShape(player)&&
+                            trackSurface(player)==TrackSurface.UNKNOWN){
+                        if(resumed==next.id()){mark("TRACK_CLOSE_WITNESSED");return true;}
+                        resumed=next.id();
+                    }else resumed=-1;
+                }
+                mark("TRACK_CLOSE_UNCONFIRMED");return false;
+            }
+            if(ready){held=list;dialog=view.id();}
+        }
+        mark("TRACK_CLOSE_NOT_READY");return false;
+    }
+
     private boolean selectProof(AccessibilityNodeInfo r) {
         boolean audio=mode.startsWith("A");
         if (trackSurface(r)!=(audio?TrackSurface.AUDIO:TrackSurface.TEXT)) return false;
@@ -234,6 +281,7 @@ public final class WholeProof extends Instrumentation {
     }
     public void onStart() {
         boolean done=false;
+        boolean closing="ACLOSE".equals(mode)||"TCLOSE".equals(mode);
         try{
             must(Build.VERSION.SDK_INT==30&&mode!=null&&MODES.contains(mode));
             UiAutomation ui=getUiAutomation();
@@ -241,31 +289,22 @@ public final class WholeProof extends Instrumentation {
             svc.flags|=AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS|AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS|
                     AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
             ui.setServiceInfo(svc);
-            if("CLOSE".equals(mode)){
-                var a=foreground(ui);
-                TrackSurface surface=trackSurface(a.root());
-                var list=id(a.root(),"recycler");
-                var b=foreground(ui);
-                must(surface!=TrackSurface.UNKNOWN&&surface==trackSurface(b.root())&&
-                     own(list)&&a.id()==b.id()&&list.equals(id(b.root(),"recycler"))&&
-                     (row(b.root(),ENGLISH)!=null||row(b.root(),FRENCH)!=null));
-                long t=SystemClock.uptimeMillis();
-                var down=new KeyEvent(t,t,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BACK,0,0,-1,0,0,InputDevice.SOURCE_DPAD);
-                var up=KeyEvent.changeAction(down,KeyEvent.ACTION_UP);
-                boolean d=ui.injectInputEvent(down,true),u=ui.injectInputEvent(up,true);
-                done=d&&u;
-                if(!done)throw new IllegalStateException();
+            if(closing)done=closeTrack(ui);
+            else{
+                if("AUDIO".equals(mode)||"TEXT".equals(mode)){
+                    done=openTrack(ui);
+                    if(!done)throw new IllegalStateException();
+                }
+                for(int tick=0;tick<15&&!done&&!subtitleTerminal;tick++){
+                    Thread.sleep(180);
+                    AccessibilityNodeInfo root=foreground(ui).root();
+                    if(own(root))done=check(root);
+                }
             }
-            if("AUDIO".equals(mode)||"TEXT".equals(mode)){
-                done=openTrack(ui);
-                if(!done)throw new IllegalStateException();
-            }
-            for(int tick=0;tick<15&&!done&&!subtitleTerminal;tick++){
-                Thread.sleep(180);
-                AccessibilityNodeInfo root=foreground(ui).root();
-                if(own(root))done=check(root);
-            }
-        }catch(Throwable withheld){done=false;}
+        }catch(Throwable withheld){
+            done=false;
+            if(closing)mark("TRACK_CLOSE_UNAVAILABLE");
+        }
         Bundle out=new Bundle();
         out.putString("signal",done?"WITNESSED":"NO_MATCH");
         finish(done?Activity.RESULT_OK:Activity.RESULT_CANCELED,out);

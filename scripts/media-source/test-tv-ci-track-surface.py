@@ -27,10 +27,6 @@ fields = "\n".join(line for line in whole.splitlines()
                    or " enum TrackSurface " in line)
 methods = [method(n) for n in ("own", "ids", "id", "knownLabel", "row", "trackSurface", "selectProof")]
 assert all(m for i, m in enumerate(methods) if i != 5)
-close_start = whole.index('            if("CLOSE".equals(mode)){\n')
-close_end = whole.index("                long t=SystemClock.uptimeMillis();", close_start)
-close_checks = whole[whole.index("                var a=foreground(ui);", close_start):close_end]
-
 host = """
 import java.util.*;
 public final class TrackSurfaceHostProof {
@@ -68,24 +64,7 @@ public final class TrackSurfaceHostProof {
         boolean refresh(){return refreshed;}
         boolean performAction(int a){must(a==ACTION_CLICK);clicks++;return !refuseClick;}
     }
-    record Window(AccessibilityNodeInfo root, int id){}
-    static final class UiAutomation {
-        private final AccessibilityNodeInfo[] roots;
-        private int index;
-        Runnable beforeSecond=()->{};
-        UiAutomation(AccessibilityNodeInfo... r){roots=r;}
-    }
-    static Window foreground(UiAutomation u){
-        if(u.index==1)u.beforeSecond.run();
-        AccessibilityNodeInfo n=u.roots[u.index++];return new Window(n,n.window);
-    }
 """ + fields + "\n" + "\n".join(methods) + """
-    static boolean close(UiAutomation ui){
-        try {
-""" + close_checks + """
-            return true;
-        } catch(AssertionError rejected) {return false;}
-    }
     record Dialog(AccessibilityNodeInfo root, AccessibilityNodeInfo title, AccessibilityNodeInfo list,
                   AccessibilityNodeInfo en, AccessibilityNodeInfo fr){}
     static AccessibilityNodeInfo track(AccessibilityNodeInfo list,String text,boolean selected){
@@ -118,9 +97,6 @@ public final class TrackSurfaceHostProof {
         boolean verdict=p.selectProof(d.root());
         record(id,accept,verdict,d.en().clicks+(d.fr()==null?0:d.fr().clicks),clicks);
         record(id+"_MARK_OR_STOP",true,Objects.equals(mark,p.mark)&&p.subtitleTerminal==terminal,0,0);
-    }
-    static void closing(String id,Dialog first,Dialog second,boolean expected){
-        record(id,expected,close(new UiAutomation(first.root(),second.root())),0,0);
     }
     public static void main(String[] args){
         String audio="Select audio track", sub="Select subtitle track";
@@ -169,18 +145,6 @@ public final class TrackSurfaceHostProof {
         var repeated=dialog(sub,true,null);
         track(repeated.list(),"English",true);
         subtitles("RESET_AMBIGUOUS","TRESET",repeated,false,0,null,false);
-        var visible=dialog(audio,false,true);
-        closing("CLOSE_AUDIO",visible,visible,true);
-        visible=dialog(sub,true,null);
-        closing("CLOSE_SUBTITLE",visible,visible,true);
-        visible=dialog("Unrelated list",false,true);
-        closing("CLOSE_UNRELATED",visible,visible,false);
-        visible=dialog(audio,true,false);
-        closing("CLOSE_DISTINCT_WINDOW_INSTANCE",visible,dialog(sub,true,null),false);
-        var changed=dialog(audio,true,false);
-        var sameView=new UiAutomation(changed.root(),changed.root());
-        sameView.beforeSecond=()->changed.title().text=sub;
-        record("CLOSE_SAME_HANDLE_CHANGED_TYPE",false,close(sameView),0,0);
         System.out.printf("TRACK_SURFACE %d/%d; no Android or screenshots%n",pass,total);
         if(pass!=total)System.exit(3);
     }

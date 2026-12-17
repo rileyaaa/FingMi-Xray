@@ -25,8 +25,8 @@ PREFIX = "MEDIA_MKV_"
 CUE = PREFIX+"SUBTITLE_CUE"
 PAUSE = PREFIX+"PAUSE"
 RESUME = PREFIX+"RESUME"
-OPS = ["FULL","AUDIO","ASELECT","AUDIO","ACHECK","CLOSE",
-       "TEXT","TARM","TEXT","TCHECK","CLOSE"]
+OPS = ["FULL","AUDIO","ASELECT","AUDIO","ACHECK","ACLOSE",
+       "TEXT","TARM","TEXT","TCHECK","TCLOSE"]
 MARKER = b"mode=synthetic-mkv\nrun=20261216t093457z-01\n"
 
 def install_trace(t):
@@ -217,8 +217,8 @@ def hosted_cases(s,T,G,C,F,staged):
                 target="AUDIO" if op.startswith("A") else "TEXT"
                 assert self.modal==target
                 ok=getattr(self,target.lower())
-            elif op=="CLOSE":
-                assert self.modal in ("AUDIO","TEXT")
+            elif op in ("ACLOSE","TCLOSE"):
+                assert self.modal==("AUDIO" if op=="ACLOSE" else "TEXT")
                 ok=self.name!=self.modal+"_CLOSE_REFUSED"
                 if ok:self.modal=None
             finish = ("INSTRUMENTATION_RESULT: signal=WITNESSED\nINSTRUMENTATION_CODE: -1\n"
@@ -226,6 +226,8 @@ def hosted_cases(s,T,G,C,F,staged):
             opening = ""
             if ok and op in ("AUDIO","TEXT"):
                 opening = "INSTRUMENTATION_STATUS: probe=TRACK_CHIP_CLICKED\nINSTRUMENTATION_STATUS_CODE: 1\n"
+            if ok and op in ("ACLOSE","TCLOSE"):
+                opening="INSTRUMENTATION_STATUS: probe=TRACK_CLOSE_WITNESSED\nINSTRUMENTATION_STATUS_CODE: 1\n"
             if self.name == "AUDIO_RESULT_WITHOUT_OPEN" and op == "AUDIO":
                 opening=""
             if self.name == "TEXT_RESULT_BEFORE_OPEN" and op == "TEXT":

@@ -57,12 +57,22 @@ for mode in ("AUDIO","TEXT"):
         got=parse(mode,SimpleNamespace(returncode=0,stdout=wire))
         assert not got and got.reason=="PROTOCOL",(mode,wire,got)
         wire_checks+=1
-for mode in ("FULL","ASELECT","ACHECK","TSELECT","TCHECK","CLOSE"):
+for mode in ("FULL","ASELECT","ACHECK","TSELECT","TCHECK"):
     for wire,expected in ((R+C,True),("adb: harmless setup banner\n"+R+C,True),
                           (P+S+R+C,False),(R+"INSTRUMENTATION_RESULT: shortMsg=Process crashed.\n"+C,False),
                           (R+C+"onError: commandError=true message=Instrumentation failed\n",False)):
         got=parse(mode,SimpleNamespace(returncode=0,stdout=wire))
         assert (bool(got),got.reason)==(expected,"VERIFIED" if expected else "PROTOCOL"),(mode,got)
+        wire_checks+=1
+for mode in ("ACLOSE","TCLOSE"):
+    refuse="TRACK_CLOSE_UNCONFIRMED"
+    witness="TRACK_CLOSE_WITNESSED"
+    for ok, marks, expected in ((True,(),"PROTOCOL"),(True,(witness,),"VERIFIED"),
+                                (True,(refuse,),"PROTOCOL"),(False,(refuse,),refuse),
+                                (False,(witness,),"PROTOCOL"),(False,("TRACK_CHIP_CLICKED",),"PROTOCOL"),
+                                (False,("TRACK_CLOSE_PRIVATE_DATA",),"PROTOCOL")):
+        got=parse(mode,signal(ok,marks))
+        assert (bool(got),got.reason)==(expected=="VERIFIED",expected),(mode,got)
         wire_checks+=1
 print(f'TRACK_WIRE_BOUNDARY {wire_checks}/{wire_checks}; only ordered Android status + finish counts for track opening')
 
@@ -70,12 +80,13 @@ flow_checks=0
 for detailed in (False,True):
     for label in ('AUDIO','TEXT'):
         sel, check = ('ASELECT','ACHECK') if label=='AUDIO' else ('TSELECT','TCHECK')
-        full=[label,sel,label,check,'CLOSE']
+        close='ACLOSE' if label=='AUDIO' else 'TCLOSE'
+        full=[label,sel,label,check,close]
         for fail_idx, expected_calls, reads, expected in [
                 (-1,full,5,('COMPLETE','VERIFIED')),
                 (0,[label],1,('OPEN','TRACK_NO_TARGET')),
-                (1,[label,sel,'CLOSE'],3,('SELECT','NO_MATCH')),
-                (2,[label,sel,label,'CLOSE'],4,('REOPEN','TRACK_NO_TARGET')),
+                (1,[label,sel,close],3,('SELECT','NO_MATCH')),
+                (2,[label,sel,label,close],4,('REOPEN','TRACK_NO_TARGET')),
                 (3,full,5,('READBACK','NO_MATCH')),
                 (4,full,5,('CLOSE','NO_MATCH')),
                 (5,full[:-1],5,('CLOSE','TARGET_CHANGED')),
@@ -87,6 +98,7 @@ for detailed in (False,True):
                 i=len(calls);calls.append(mode)
                 fail=i==fail_idx or (i==1 and fail_idx==6)
                 probes=(('TRACK_NO_TARGET' if fail else 'TRACK_CHIP_CLICKED'),) if mode==label else ()
+                if mode==close and not fail:probes=('TRACK_CLOSE_WITNESSED',)
                 return parse(mode,signal(not fail,probes))
             def current():
                 curr.append(True)

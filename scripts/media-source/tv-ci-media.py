@@ -382,8 +382,11 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
         tv.get("cleanup_shell",sh)("am","force-stop",pkg,timeout=10)
 
 PACKAGE = "org.fingmi593.wholeproof"
-MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","CLOSE")
+MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE")
 SUBTITLE_PRESELECTED = "TRACK_SUBTITLE_PRESELECTED"
+CLOSE_WITNESS = "TRACK_CLOSE_WITNESSED"
+CLOSE_REFUSALS = frozenset({"TRACK_CLOSE_WRONG_SURFACE", "TRACK_CLOSE_CHANGED", "TRACK_CLOSE_KEY_REFUSED",
+                            "TRACK_CLOSE_UNCONFIRMED", "TRACK_CLOSE_NOT_READY", "TRACK_CLOSE_UNAVAILABLE"})
 SUBTITLE_RESET_RESERVE = 80  # Seven remaining commands, each with a <=5s read + <=6s helper.
 
 # These are the helper's literal marks, plus its bounded ChipStrip states. Do
@@ -419,17 +422,18 @@ def parse_control_output(mode, result):
         return ControlEvidence(False,"PROTOCOL")
     fields=[line.removeprefix("INSTRUMENTATION_") for line in lines if line.startswith("INSTRUMENTATION_")]
     track=mode in ("AUDIO","TEXT")
+    close=mode in ("ACLOSE","TCLOSE")
     probe=None
-    if (track or mode=="TARM") and len(fields)==4 and fields[0].startswith("STATUS: probe=") and fields[1]=="STATUS_CODE: 1":
+    if (track or close or mode=="TARM") and len(fields)==4 and fields[0].startswith("STATUS: probe=") and fields[1]=="STATUS_CODE: 1":
         probe=fields[0].removeprefix("STATUS: probe=")
         fields=fields[2:]
     if fields==["RESULT: signal=WITNESSED","CODE: -1"]:
-        if (track and probe=="TRACK_CHIP_CLICKED") or (not track and probe is None):
+        if (track and probe=="TRACK_CHIP_CLICKED") or (close and probe==CLOSE_WITNESS) or (not track and not close and probe is None):
             return ControlEvidence(True,"VERIFIED")
     elif fields==["RESULT: signal=NO_MATCH","CODE: 0"]:
         if probe is None:
             return ControlEvidence(False,"NO_MATCH")
-        if (track and probe in TRACK_REFUSALS) or (mode=="TARM" and probe==SUBTITLE_PRESELECTED):
+        if (track and probe in TRACK_REFUSALS) or (close and probe in CLOSE_REFUSALS) or (mode=="TARM" and probe==SUBTITLE_PRESELECTED):
             return ControlEvidence(False,probe)
     return ControlEvidence(False,"PROTOCOL")
 
@@ -471,7 +475,7 @@ def track_flow(controls,current,label,*,observed=None,prepare_reset=None):
     closed=False
     if opened:
         if current():
-            closed=visit("CLOSE","CLOSE")
+            closed=visit("CLOSE","ACLOSE" if label=="AUDIO" else "TCLOSE")
         elif first_failure is None:
             first_failure=("CLOSE","TARGET_CHANGED")
     return bool(confirmed and closed), first_failure or ("COMPLETE","VERIFIED")
