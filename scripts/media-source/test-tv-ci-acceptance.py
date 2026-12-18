@@ -34,10 +34,10 @@ class Acceptance(unittest.TestCase):
             self.assertFalse(L["tv_engine"](p))
             self.assertEqual(L["select_mode"](p),"full")
 
-    def prepare(self,dest):
+    def prepare(self,dest,*,profile=V):
         r=CI["Receipt"](dest,WHO)
-        r.start(regression=True,acceptance=True)
-        self.assertEqual(r.load()["v"],V)
+        r.start(regression=True,acceptance=profile==V,guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"])
+        self.assertEqual(r.load()["v"],profile)
         for step in ("RUNNER_READY","AVD_READY","ANDROID_READY"):r.advance(step)
         return r
 
@@ -66,7 +66,7 @@ class Acceptance(unittest.TestCase):
             failed=r.export(root/"failed-export","failure")
             self.assertEqual(failed["final"],"INCOMPLETE")
 
-    def rehearse(self, *, fails="", budget=900):
+    def rehearse(self, *, fails="", budget=900, profile=V, guide_skips=False):
         g=RUNNER["batch"].__globals__
         calls=[]
         names={}
@@ -74,7 +74,7 @@ class Acceptance(unittest.TestCase):
             def run(*a,**k):
                 calls.append(label)
                 if fails==label:raise g["Stop"]("TV_ENGINE_PLAY_POSITION_REWOUND")
-                return True
+                return not (label=="L06_GUIDE" and guide_skips)
             return run
         def adb(*a,**k):
             if a[:2]==("uninstall",RUNNER["PKG"]):
@@ -95,6 +95,7 @@ class Acceptance(unittest.TestCase):
             path=Path(path)
             if path.name=="tv-ci-vod.py":return {"run":operation("VOD_DETAIL")}
             if path.name=="tv-ci-engine.py":return {"run":operation("P03_ENGINE")}
+            if path.name=="tv-ci-live-guide.py":return {"run":operation("L06_GUIDE")}
             if path.name=="tv-ci-history.py":return {"run":operation("V06_HISTORY")}
             if path.name=="tv-ci-keep.py":return {"run":operation("V06_KEEP")}
             if path.name=="tv-ci-recovery.py":return {"cancel_buffer":operation("P13"),
@@ -117,7 +118,7 @@ class Acceptance(unittest.TestCase):
             qr_suite=lambda: (_ for _ in ()).throw(AssertionError("unexpected QR")))
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
-            r=self.prepare(root/"result")
+            r=self.prepare(root/"result") if profile==V else self.prepare(root/"result",profile=profile)
             names["REPORT"]=r
             (root/"sample.mp4").write_bytes(b"fixture sample (not real media)")
             assets={"MKV":{"/tracks.mkv":b"fixture tracks"},"HLS":{}}
@@ -148,6 +149,30 @@ class Acceptance(unittest.TestCase):
         self.assertEqual(trace,["INSTALL","A02","A03-A07","UNINSTALL"])
         self.assertEqual(body["final"],"INCOMPLETE")
         self.assertTrue(all(body["tests"]["arm64-v8a"]["cases"][x]=="NOT_RUN" for x in CASES[2:]))
+
+
+    def test_guide_sweep_extends_existing_screen_profile_without_legacy_calls(self):
+        version=CI["GUIDE_SWEEP_VERSION"]
+        order=(*CASES[:-1],"L06_GUIDE",CASES[-1])
+        failed,body,trace=self.rehearse(profile=version)
+        self.assertEqual(failed,[])
+        self.assertEqual(CI["case_order"](version),order)
+        self.assertEqual([i for i in trace if i not in {"INSTALL","UNINSTALL","FRESH","START"}],list(order))
+        self.assertEqual((trace[0],trace[-1],trace.count("FRESH")),("INSTALL","UNINSTALL",len(order)-2))
+        self.assertEqual(body["final"],"VERIFIED_TV_ARM64_GUIDE_SWEEP")
+        self.assertLessEqual(len(CI["encode"](body)),8192)
+        self.assertEqual(body["tests"]["arm64-v8a"]["apk_sha256"],APK)
+        self.assertEqual(CI["case_order"](V),CASES)
+
+    def test_guide_failure_or_skip_remains_incomplete_with_separate_engine_result(self):
+        for kwargs,result in (({"fails":"L06_GUIDE"},"ASSERTION_NOT_MET"),({"guide_skips":True},"NOT_RUN")):
+            with self.subTest(result=result):
+                failed,body,trace=self.rehearse(profile=CI["GUIDE_SWEEP_VERSION"],**kwargs)
+                self.assertEqual(failed,["L06_GUIDE"])
+                self.assertEqual(body["tests"]["arm64-v8a"]["cases"]["L06_GUIDE"],result)
+                self.assertEqual(body["tests"]["arm64-v8a"]["cases"]["P03_ENGINE"],"VERIFIED")
+                self.assertEqual(body["final"],"INCOMPLETE")
+                self.assertEqual(trace[-1],"UNINSTALL")
 
 
 if __name__=="__main__":

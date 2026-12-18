@@ -93,7 +93,7 @@ def observe_home_move(read, identity, expected):
     return sample
 
 
-def run(tv, vod, mp4, mkv, report, *, note=lambda _:None):
+def run(tv, vod, mp4, mkv, report, *, note=lambda _:None, controls=None):
     req, wait, shell = tv["require"], tv["wait"], tv["shell"]
     pkg=vod["PKG"]
     keep_window=re.compile(r"^[ \t]*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 "
@@ -126,7 +126,22 @@ def run(tv, vod, mp4, mkv, report, *, note=lambda _:None):
         return wait(lambda: token(destination) if shell("pidof",pkg)==pid else None,
                     "TV_KEEP_BACK_DESTINATION",10)
 
+    def observed(pid,activity,window,mode):
+        own(activity,pid,window)
+        result=controls(mode,timeout=8)
+        if not result:
+            reason=getattr(result,"reason","NO_MATCH")
+            if reason in {"KEEP_STATE_NOT_WITNESSED","KEEP_STATE_ACTION_REFUSED","KEEP_STATE_WINDOW_CHANGED","KEEP_STATE_UNAVAILABLE","COMMAND_FAILED","PROTOCOL","NO_MATCH"}:
+                note(reason)
+            raise tv["Stop"]("TV_KEEP_"+mode+"_UNWITNESSED")
+        # The expected result of clicking these two surfaces is a new window.
+        if mode not in ("KP_HOME_OPEN","KP_CARD_OPEN"):
+            own(activity,pid,window)
+
     def enter(pid,home_window):
+        if controls is not None:
+            observed(pid,"HomeActivity",home_window,"KP_HOME_OPEN")
+            return wait(lambda:token("KeepActivity") if shell("pidof",pkg)==pid else None,"TV_KEEP_SCREEN_NOT_OPEN",10)
         read=lambda:screen("HomeActivity",pid,home_window,vod["home_state"])
         state=ready(read,lambda x:x is not None and "keep" in x.roles,"TV_KEEP_HOME_MENU")
         identity=home_menu_identity(state)
@@ -191,6 +206,10 @@ def run(tv, vod, mp4, mkv, report, *, note=lambda _:None):
             raise
 
     def toggle(pid,window,expected):
+        if controls is not None:
+            observed(pid,"VideoActivity",window,"KP_REMOVE" if expected else "KP_ADD")
+            note("DETAIL_FAVORITE_REMOVAL_CONFIRMED" if expected else "DETAIL_FAVORITE_ADD_CONFIRMED")
+            return
         read=lambda: screen("VideoActivity",pid,window,lambda xml:detail_action(vod,xml))
         initial=ready(read,lambda x:isinstance(x,Target) and x.saved is expected,
                       "TV_KEEP_DETAIL_TOGGLE_OR_STATE_UNWITNESSED")
@@ -201,27 +220,36 @@ def run(tv, vod, mp4, mkv, report, *, note=lambda _:None):
         note("DETAIL_FAVORITE_REMOVAL_CONFIRMED" if expected else "DETAIL_FAVORITE_ADD_CONFIRMED")
 
     with vod["catalog_server"](tv,mp4,mkv) as (origin,journal):
-        owner=vod["show_catalog"](tv,origin,journal,lambda _:None)
+        if controls is not None:note("KEEP_CATALOG_SETUP_STARTED")
+        owner=vod["show_catalog"](tv,origin,journal,lambda phase:note("CATALOG_"+phase)
+                                   if controls is not None and phase in ("HOME_SOURCE_MENU","HOME_VOD_FOCUS","CATALOG_OPEN","CATEGORY_RESPONSE","CATEGORY_EXACT_CARD",
+                                                "CATEGORY_CARD_FOCUS","DETAIL_OPEN","DETAIL_RESPONSE") else None)
+        if controls is not None:note("KEEP_OWNED_DETAIL_READY")
         toggle(owner.pid,owner.window,False)
         catalog=back(owner.pid,"VideoActivity",owner.window,"VodActivity")
         home=back(owner.pid,"VodActivity",catalog,"HomeActivity")
         pane=enter(owner.pid,home)
-        must_show_collection_card(owner.pid,pane,"TV_KEEP_ADDED_CARD_MISSING")
+        if controls is None:must_show_collection_card(owner.pid,pane,"TV_KEEP_ADDED_CARD_MISSING")
+        else:observed(owner.pid,"KeepActivity",pane,"KP_CARD_PRESENT")
         report("ADDED_EXACT_SERIES_AND_SITE")
         pid,home=restart(owner.pid)
         pane=enter(pid,home)
-        saved=must_show_collection_card(pid,pane,"TV_KEEP_RESTART_CARD_MISSING")
+        if controls is None:saved=must_show_collection_card(pid,pane,"TV_KEEP_RESTART_CARD_MISSING")
+        else:observed(pid,"KeepActivity",pane,"KP_CARD_PRESENT")
         report("SAVED_CARD_IN_NEW_PROCESS")
         opened=journal.clock()
-        tap("KeepActivity",pid,pane,saved)
+        if controls is None:tap("KeepActivity",pid,pane,saved)
+        else:observed(pid,"KeepActivity",pane,"KP_CARD_OPEN")
         detail=wait(lambda: token("VideoActivity") if shell("pidof",pkg)==pid else None,"TV_KEEP_CARD_DID_NOT_OPEN",12)
         wait(lambda:journal.newly_completed("detail",opened),"TV_KEEP_FRESH_DETAIL_BODY_MISSING",15)
         report("SAVED_CARD_OPENED_NEW_DETAIL")
         toggle(pid,detail,True)
         pane=back(pid,"VideoActivity",detail,"KeepActivity")
         empty=lambda x:type(x) is tuple and x[0]=="EMPTY"
-        ready(favorites(pid,pane),empty,"TV_KEEP_REMOVED_CARD_NOT_EMPTY")
+        if controls is None:ready(favorites(pid,pane),empty,"TV_KEEP_REMOVED_CARD_NOT_EMPTY")
+        else:observed(pid,"KeepActivity",pane,"KP_EMPTY")
         pid,home=restart(pid)
         pane=enter(pid,home)
-        ready(favorites(pid,pane),empty,"TV_KEEP_REMOVAL_NOT_PERSISTED")
+        if controls is None:ready(favorites(pid,pane),empty,"TV_KEEP_REMOVAL_NOT_PERSISTED")
+        else:observed(pid,"KeepActivity",pane,"KP_EMPTY")
         report("REMOVED_CARD_STAYS_REMOVED_AFTER_RESTART")

@@ -145,11 +145,35 @@ class Fixture:
             if out:=probe():return out
         raise Stop(reason)
 
-    def run(self):
-        tv=dict(require=self.req,wait=self.wait,shell=self.shell,ui=self.ui,start=self.start,Stop=Stop)
+    def run(self,*,direct=False):
+        frames=[]
+        def control(mode,timeout):
+            assert timeout==8
+            frames.append(mode)
+            if mode in ("KP_ADD","KP_REMOVE"):
+                assert self.window=="VideoActivity" and self.saved==(mode=="KP_REMOVE")
+                old=self.saved
+                self.shell("input","tap",40,60)
+                return self.saved!=old
+            if mode=="KP_HOME_OPEN" and self.window=="HomeActivity":
+                self.window="KeepActivity"
+                return True
+            if mode=="KP_CARD_PRESENT" or mode=="KP_CARD_OPEN":
+                assert self.window=="KeepActivity"
+                if not self.saved or self.wrong_site:return False
+                if mode=="KP_CARD_OPEN":self.shell("input","tap",10,50)
+                return True
+            if mode=="KP_EMPTY":
+                return self.window=="KeepActivity" and not self.saved
+            raise AssertionError(mode)
+        def no_dump():
+            raise AssertionError("WholeProof path must not depend on legacy dump after the catalog opened")
+        self.frames=frames
+        tv=dict(require=self.req,wait=self.wait,shell=self.shell,ui=no_dump if direct else self.ui,start=self.start,Stop=Stop)
         vod=dict(V,catalog_server=self.catalog_server,
                  show_catalog=lambda *a:V["DetailOwner"](str(self.pid),"fa"))
-        K["run"](tv,vod,b"synthetic mp4",b"synthetic mkv",self.traces.append,note=self.notes.append)
+        K["run"](tv,vod,b"synthetic mp4",b"synthetic mkv",self.traces.append,note=self.notes.append,
+                 controls=control if direct else None)
 
 
 class Keep(unittest.TestCase):
@@ -177,6 +201,25 @@ class Keep(unittest.TestCase):
         self.assertIsNone(K["keep_state"](V,keep_view(present=True,other=True,flattened=True)))
         self.assertEqual(K["explain_card"](V,keep_view(present=True,other=True,flattened=True)),
                          "COLLECTION_EXACT_SITE_UNWITNESSED")
+
+    def test_direct_path_ordinary_add_card_restart_remove_without_idle_dump(self):
+        f=Fixture()
+        f.run(direct=True)
+        self.assertEqual((f.toggle,f.stop,f.saved),(2,2,False))
+        self.assertEqual(f.frames,["KP_ADD","KP_HOME_OPEN","KP_CARD_PRESENT","KP_HOME_OPEN","KP_CARD_PRESENT",
+                                 "KP_CARD_OPEN","KP_REMOVE","KP_EMPTY","KP_HOME_OPEN","KP_EMPTY"])
+        self.assertEqual(f.traces[-1],"REMOVED_CARD_STAYS_REMOVED_AFTER_RESTART")
+
+    def test_direct_candidate_refuses_without_fresh_data_or_exact_site(self):
+        for options,why in (({"ignored":True},"TV_KEEP_KP_ADD_UNWITNESSED"),
+                            ({"wrong_site":True},"TV_KEEP_KP_CARD_PRESENT_UNWITNESSED"),
+                            ({"no_fresh":True},"TV_KEEP_FRESH_DETAIL_BODY_MISSING"),
+                            ({"sticky":True},"TV_KEEP_KP_REMOVE_UNWITNESSED")):
+            with self.subTest(why=why):
+                f=Fixture(**options)
+                with self.assertRaisesRegex(Stop,why):f.run(direct=True)
+                self.assertNotIn("REMOVED_CARD_STAYS_REMOVED_AFTER_RESTART",f.traces)
+                self.assertNotIn("KP_EMPTY",f.frames)
 
     def test_two_detail_actions_not_actionable(self):
         self.assertIsNotNone(K["detail_action"](V,detail_view()))

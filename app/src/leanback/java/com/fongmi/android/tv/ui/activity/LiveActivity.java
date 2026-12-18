@@ -1024,13 +1024,17 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         if (active.getList().isEmpty() && isVisible(mBinding.recycler) && isVisible(mBinding.epgData)) {
             // Restore the channel picker without requesting focus under another window.
             hideEpg(hasWindowFocus() && !isFinishing() && !isDestroyed());
-        } else if (focused != null) {
-            // A later overnight row can move the focused programme without changing the replay.
+        } else if (focused != null && !active.getList().isEmpty()) {
+            // The focused airing can move after a refresh, or disappear
+            // entirely. Keep the exact airing when present; otherwise
+            // follow the active replay/live highlight, like opening the guide.
+            int selected = Math.max(0, active.getSelected());
             for (int i = 0; i < active.getList().size(); i++) {
                 if (!focused.sameAiring(active.getList().get(i))) continue;
-                if (i != position) mBinding.epgData.setSelectedPosition(i);
+                selected = i;
                 break;
             }
+            if (selected != position) mBinding.epgData.setSelectedPosition(selected);
         }
         mLive.onEpgChanged(active.getEpgData());
         setWidth(active);

@@ -82,7 +82,7 @@ def regression_version(mode):
     if LANES["tv_followup"](project):
         return CI["FOLLOWUP_VERSION"]
     if LANES["tv_acceptance"](project):
-        return CI["ACCEPTANCE_VERSION"]
+        return CI["GUIDE_SWEEP_VERSION"]
     if LANES["tv_engine"](project):
         return CI["ENGINE_VERSION"]
     if LANES["tv_history"](project):
@@ -126,6 +126,15 @@ def sdk_tools(root, sdk):
     os.environ.pop("ANDROID_SDK_HOME", None)
 
 
+def hosted_limits(action, mode, profile):
+    # Full acceptance only. A measured broad round took 1,083 s, then
+    # skipped P03 because the 180 s reservation did not fit. ARM64 P03
+    # separately took <116 s including installation; keep the cleanup reserve.
+    if action=="isolated" and mode=="full" and profile in CI["FULL_ARM64_TV_VERSIONS"]:
+        return 1620,1380  # 240 s strict outer reserve for the existing cleanup
+    return ((1230 if action=="isolated" else 90) if mode in MEDIA_MODES else 1500),1120
+
+
 def private(action, root, sdk, pair=None, *, mode="full"):
     require(Path("/run/systemd/system").is_dir(), "SYSTEMD_REQUIRED")
     require(Path("/dev/kvm").is_char_device(), "KVM_DEVICE_MISSING")
@@ -133,9 +142,8 @@ def private(action, root, sdk, pair=None, *, mode="full"):
     extra = []
     if Path("/dev/kvm").group() == "kvm":
         extra = ["-p", "SupplementaryGroups=kvm"]
-    # The media lane has fewer cases and an existing internal 1120 s guest
-    # deadline; retain time for process teardown, not legacy suites.
-    runtime = (1230 if action == "isolated" else 90) if mode in MEDIA_MODES else 1500
+    profile=regression_version(mode) if action=="isolated" else None
+    runtime,_=hosted_limits(action,mode,profile)
     args = ["sudo", "-n", "/usr/bin/systemd-run", "--quiet", "--wait", "--pipe",
             "--collect", "--service-type=exec", "--uid=" + str(os.getuid()),
             "--gid=" + str(os.getgid()), "--working-directory=" + str(root),
@@ -1179,9 +1187,9 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     ("MEDIA_DASH", lambda: playback("DASH")),
                     ("MKV_TRANSPORT", lambda: playback("MKV", transport_only=True)),
                     ("MKV_VISUAL", lambda: playback("MKV", visual=True)))
-            acceptance = profile == CI["ACCEPTANCE_VERSION"]
+            acceptance = profile in CI["FULL_ARM64_TV_VERSIONS"]
             followup = profile == CI["FOLLOWUP_VERSION"]
-            if profile in (CI["CATALOG_VERSION"],CI["CATALOG_FOCUS_VERSION"],CI["ACCEPTANCE_VERSION"]):
+            if profile in (CI["CATALOG_VERSION"],CI["CATALOG_FOCUS_VERSION"],*CI["FULL_ARM64_TV_VERSIONS"]):
                 def vod_detail():
                     if deadline-time.monotonic()<105:
                         print(abi,"VOD_DETAIL NOT_RUN_TIME")
@@ -1203,7 +1211,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     return True
                 # The distinct catalog receipt cannot imply other playback trials took place.
                 plan=(*(base[:1] if profile==CI["CATALOG_FOCUS_VERSION"] else plan),("VOD_DETAIL",vod_detail))
-            if profile in (CI["ENGINE_VERSION"],CI["ACCEPTANCE_VERSION"]):
+            if profile in (CI["ENGINE_VERSION"],*CI["FULL_ARM64_TV_VERSIONS"]):
                 def engine_switch():
                     if deadline-time.monotonic()<180:
                         print(abi,"P03_ENGINE","NOT_RUN_TIME")
@@ -1233,15 +1241,19 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     candidate=runpy.run_path(str(folder/"tv-ci-keep.py"))
                     catalog=runpy.run_path(str(folder/"tv-ci-vod.py"))
                     try:
-                        candidate["run"](dict(globals()),catalog,(root/"sample.mp4").read_bytes(),
-                                         assets["MKV"]["/tracks.mkv"],
-                                         lambda phase:print(abi,"V06_KEEP",phase,"VERIFIED"),
-                                         note=lambda phase:print(abi,"V06_KEEP","OBSERVATION",phase))
+                        env=dict(globals())
+                        option=MEDIA["helper"](env,apk.parent,REPORT.who) if profile==CI["GUIDE_SWEEP_VERSION"] else contextlib.nullcontext(None)
+                        with option as controls:
+                            require(profile!=CI["GUIDE_SWEEP_VERSION"] or controls is not None,"TV_KEEP_HELPER_NOT_STAGED")
+                            candidate["run"](env,catalog,(root/"sample.mp4").read_bytes(),
+                                             assets["MKV"]["/tracks.mkv"],
+                                             lambda phase:print(abi,"V06_KEEP",phase,"VERIFIED"),
+                                             note=lambda phase:print(abi,"V06_KEEP","OBSERVATION",phase),controls=controls)
                     except ValueError:
                         raise Stop("TV_KEEP_PROOF_NOT_MET") from None
                     return True
                 plan=(*plan[:3],("V06_KEEP",vod_keep),*plan[3:])
-            if profile in (CI["HISTORY_VERSION"],CI["ACCEPTANCE_VERSION"]):
+            if profile in (CI["HISTORY_VERSION"],*CI["FULL_ARM64_TV_VERSIONS"]):
                 def vod_history():
                     if deadline-time.monotonic()<145:
                         print(abi,"V06_HISTORY","NOT_RUN_TIME")
@@ -1301,6 +1313,25 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 names = (("P13","N01_HOME","N01_PLAYER","N01_EXTERNAL","X14_OFF","X14_ON") if acceptance else
                          ("N01_EXTERNAL","N01_PLAYER") if followup else CI["case_order"](profile)[1:])
                 plan=(*(plan if isolated_tv else base[:1]),*((label,lambda label=label:lifecycle_case(label)) for label in names))
+            if profile == CI["GUIDE_SWEEP_VERSION"]:
+                def live_guide():
+                    if deadline-time.monotonic()<110:
+                        print(abi,"L06_GUIDE","NOT_RUN_TIME")
+                        return False
+                    folder=Path(__file__).resolve().parent
+                    candidate=runpy.run_path(str(folder/"tv-ci-live-guide.py"))
+                    catalog=runpy.run_path(str(folder/"tv-ci-vod.py"))
+                    env=dict(globals())
+                    try:
+                        with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
+                            return candidate["run"](env,catalog,(root/"sample.mp4").read_bytes(),controls,
+                                    lambda phase:print(abi,"L06_GUIDE",phase,"VERIFIED"),abi=abi,deadline=deadline)
+                    except ValueError as failure:
+                        if str(failure)=="GUIDE_PROVIDER_DAY_TRANSITION_NOT_RUN":
+                            print(abi,"L06_GUIDE","NOT_RUN_PROVIDER_TIME")
+                            return False
+                        raise Stop("TV_GUIDE_FIXTURE_NOT_MET") from None
+                plan=(*plan,("L06_GUIDE",live_guide))
             order=CI["case_order"](profile)
             if isolated_tv:
                 by_case=dict(plan)
@@ -1319,6 +1350,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             result = "VERIFIED"
             if REPORT is not None:
                 REPORT.case(abi, label, "STARTED")
+            if profile in CI["FULL_ARM64_TV_VERSIONS"]:
+                print(abi,"TV_ACCEPTANCE_CASE_START",label)
             if isolated_tv and label not in ("A02", "A03-A07") and deadline-time.monotonic()<36:
                 REPORT.case(abi, label, "NOT_RUN")
                 print(abi, "TV_REGRESSION_CASE", label, "NOT_RUN")
@@ -1344,7 +1377,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 elif label not in ("A02", "A03-A07"):
                     clean_activity()
                 outcome = task()
-                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "V06_KEEP", "P03_ENGINE", "N01_EXTERNAL", *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
+                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "V06_KEEP", "P03_ENGINE", "L06_GUIDE", "N01_EXTERNAL", *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
                     failed.append(label)
                     result = "NOT_RUN"
                     print(abi, label, "NOT_RUN no completed playback control evidence")
@@ -1534,7 +1567,9 @@ def isolated(root, sdk, pair, *, mode="full"):
     if native:
         require(REPORT.who["attempt"]=="1","XRAY_CALL_PROBE_SCOPE")
         xray=runpy.run_path(str(XRAY_TEST / "call-probe/probe-runner.py"))
-    deadline = time.monotonic() + 1120
+    profile=REPORT.load()["v"] if regression else None
+    _,work_seconds=hosted_limits("isolated",mode,profile)
+    deadline = time.monotonic() + work_seconds
     probe()
     sdk_tools(root, sdk)
     if media:
@@ -1564,7 +1599,7 @@ def isolated(root, sdk, pair, *, mode="full"):
             require(file.is_file() and not file.is_symlink(), "MISSING_" + abi)
     emulator = sdk / "emulator/emulator"
     call("KVM_ACCEL", emulator, "-accel-check")
-    acceptance = regression and REPORT.load()["v"] in CI["ARM64_TV_VERSIONS"]
+    acceptance = profile in CI["ARM64_TV_VERSIONS"]
     if not media and not native:
         make_clip(root)
         if not acceptance:
@@ -1682,7 +1717,8 @@ def main():
                          catalog=profile==CI["CATALOG_VERSION"], catalog_focus=profile==CI["CATALOG_FOCUS_VERSION"],
                          lifecycle=profile==CI["LIFECYCLE_VERSION"], recovery=profile==CI["RECOVERY_VERSION"],
                          history=profile==CI["HISTORY_VERSION"], engine=profile==CI["ENGINE_VERSION"],
-                         acceptance=profile==CI["ACCEPTANCE_VERSION"], followup=profile==CI["FOLLOWUP_VERSION"])
+                         acceptance=profile==CI["ACCEPTANCE_VERSION"], followup=profile==CI["FOLLOWUP_VERSION"],
+                         guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

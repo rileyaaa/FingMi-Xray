@@ -214,7 +214,63 @@ def prefetch(src):
                "import androidx.media3.extractor.mkv.CueIndex;")
 
 
+def live_metadata_wake(src):
+    return one(src, """        MediaItem current = player.getCurrentMediaItem();
+        if (current != null) player.replaceMediaItem(player.getCurrentMediaItemIndex(), current.buildUpon().setMediaMetadata(metadata).build());""",
+               """        MediaItem current = player.getCurrentMediaItem();
+        if (current == null) return;
+        // An ordinary EPG title change can be applied in-place by Media3.
+        // Only hand the exact existing retry state to the exact replacement.
+        var before = wakeRetryScope();
+        MediaItem replacement = current.buildUpon().setMediaMetadata(metadata).build();
+        player.replaceMediaItem(player.getCurrentMediaItemIndex(), replacement);
+        if (before != null && before.item() == current &&
+                Objects.equals(current.localConfiguration, replacement.localConfiguration)) {
+            var after = wakeRetryScope();
+            if (after != null && after.item() == replacement) networkWakeRetry.metadataUpdated(before, after);
+        }""")
+
+
+def network_wake_retry(src):
+    src = one(src, """            return other != null && foregroundOwner == other.foregroundOwner && player == other.player && item == other.item && source == other.source &&
+                    Objects.equals(route, other.route) && occurrence.equals(other.occurrence) && attempt == other.attempt;
+        }""", """            return other != null && item == other.item && sameAttempt(other);
+        }
+
+        boolean sameAttempt(Scope other) {
+            return other != null && foregroundOwner == other.foregroundOwner && player == other.player && source == other.source &&
+                    Objects.equals(route, other.route) && occurrence.equals(other.occurrence) && attempt == other.attempt;
+        }""")
+    return one(src, "    record Pending(Scope scope, Object owner, PlaybackException failure) {}",
+        """    static final class Pending {
+        private Scope scope;
+        private final Object owner;
+        private final PlaybackException failure;
+
+        Pending(Scope scope, Object owner, PlaybackException failure) {
+            this.scope = scope;
+            this.owner = owner;
+            this.failure = failure;
+        }
+
+        Scope scope() { return scope; }
+        Object owner() { return owner; }
+        PlaybackException failure() { return failure; }
+    }
+
+    /** Transfer only after PlayerManager installed an exact metadata-only replacement. */
+    void metadataUpdated(Scope before, Scope after) {
+        if (!before.sameAttempt(after) || before.item() == after.item() ||
+                !before.item().mediaId.equals(after.item().mediaId)) return;
+        if (before.same(playing)) playing = after;
+        if (before.same(spent)) spent = after;
+        // Keep the already scheduled expiry token and the original failure.
+        if (pending != null && before.same(pending.scope())) pending.scope = after;
+    }""")
+
+
 def manager(src):
+    src = live_metadata_wake(src)
     src = one(src, "private final Player.Listener listener = new Player.Listener() {",
               "private final Player.Listener listener = new DiscMenuController.Listener() {")
     src = one(src, "return player.getCurrentMediaEditions();",
@@ -562,7 +618,8 @@ def stage(dest):
                EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,
                EXO / "ExoPlayerEngine.java": engine, EXO / "ExoMediaSourceFactory.java": media_source,
                EXO.parent / "subtitle/PrefetchedAudioSubtitleTranslation.java": prefetch,
-               EXO.parent / "PlayerManager.java": manager, EXO / "ExoPlayerEffect.java": effects}
+               EXO.parent / "PlayerManager.java": manager,
+               EXO.parent / "NetworkWakeRetry.java": network_wake_retry, EXO / "ExoPlayerEffect.java": effects}
     files = {}
     for path, convert in changed.items():
         files[path] = convert((original / path).read_text())

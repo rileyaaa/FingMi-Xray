@@ -20,7 +20,8 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO");
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS",
+        "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
     static boolean own(AccessibilityNodeInfo n){return n!=null&&TARGET.contentEquals(n.getPackageName())&&n.isVisibleToUser();}
@@ -603,6 +604,168 @@ public final class WholeProof extends Instrumentation {
         }
         return expected.performAction(AccessibilityNodeInfo.ACTION_CLICK);
     }
+    private static GuideRows.Box guideBox(AccessibilityNodeInfo node) {
+        Rect r=new Rect();
+        node.getBoundsInScreen(r);
+        return new GuideRows.Box(r.left,r.top,r.right,r.bottom);
+    }
+
+    private static Object liveGuideShape(AccessibilityNodeInfo root,int window,String mode) {
+        if(!own(root)||root.getWindowId()!=window||!fullscreenShape(root)||!ids(root,"control").isEmpty())return null;
+        var channels=ids(root,"channel");
+        var guides=ids(root,"epgData");
+        if("LG_PLAYER".equals(mode))return channels.isEmpty()&&guides.isEmpty()?guideBox(root):null;
+        if("LG_LIST".equals(mode)){
+            if(channels.size()!=1||!guides.isEmpty())return null;
+            var pane=channels.get(0);
+            AccessibilityNodeInfo label=null;
+            for(var n:ids(pane,"name")){
+                if(n.getText()==null||!"Fixture0".contentEquals(n.getText()))continue;
+                if(label!=null)return null;
+                label=n;
+            }
+            if(label==null||pane.getWindowId()!=window)return null;
+            var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            if(!own(focus)||focus.getWindowId()!=window||!focus.isEnabled()||!focus.isFocusable())return null;
+            for(int i=0;i<4&&own(label)&&!pane.equals(label)&&label.getWindowId()==window;i++,label=label.getParent()){
+                if(focus.equals(label)&&focus.isClickable()&&guideBox(pane).contains(guideBox(focus)))return guideBox(focus);
+            }
+            return null;
+        }
+        if(!"LG_ROWS".equals(mode)||guides.size()!=1||!channels.isEmpty())return null;
+        var pane=guides.get(0);
+        if(pane.getWindowId()!=window)return null;
+        var titles=ids(pane,"title");
+        var times=ids(pane,"time");
+        if(titles.size()!=2||times.size()!=2)return null;
+        var rows=new ArrayList<GuideRows.GuideRow>();
+        var owners=new HashSet<AccessibilityNodeInfo>();
+        for(var title:titles){
+            var row=title.getParent();
+            for(int i=0;i<3&&own(row)&&!pane.equals(row)&&row.getWindowId()==window;i++,row=row.getParent()){
+                var time=id(row,"time"); var only=id(row,"title");
+                if(!own(time)||!title.equals(only)||time.getWindowId()!=window)continue;
+                if(!owners.add(row))return null;
+                rows.add(new GuideRows.GuideRow(title.getText()==null?null:title.getText().toString(),
+                        time.getText()==null?null:time.getText().toString(),guideBox(row),guideBox(title),guideBox(time)));
+                break;
+            }
+        }
+        rows.sort(Comparator.comparingInt(r->r.row().y()));
+        return GuideRows.exact(guideBox(pane),rows)?List.copyOf(rows):null;
+    }
+
+    private boolean readLiveGuide(UiAutomation ui) throws InterruptedException {
+        Object previous=null;
+        int window=-1;
+        for(int tick=0;tick<18;tick++){
+            Thread.sleep(125);
+            var observed=foreground(ui);
+            var current=liveGuideShape(observed.root(),observed.id(),mode);
+            if(previous!=null&&current!=null&&window==observed.id()&&previous.equals(current)){
+                mark("LIVE_GUIDE_STATE_WITNESSED");return true;
+            }
+            window=observed.id();
+            previous=current;
+        }
+        mark("LIVE_GUIDE_STATE_NOT_WITNESSED");return false;
+    }
+
+    private static final Set<String> KEEP_MODES=Set.of("KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
+    private static final String KEEP_SERIES="Atlas Series 593", KEEP_SOURCE="Atlas TV Source";
+    private static final Set<String> KEEP_SAVED=Set.of("Keep, saved","收藏，已收藏");
+    private static final Set<String> KEEP_UNSAVED=Set.of("Keep, not saved","收藏，未收藏");
+    private static final Set<String> KEEP_BUTTON=Set.of("Keep","收藏");
+    private static final Set<String> KEEP_EMPTY=Set.of("Nothing here 👀","這裡什麼都沒有 👀","这里什麽都没有 👀");
+
+    private static boolean label(AccessibilityNodeInfo node,Set<String> names) {
+        return own(node)&&node.isEnabled()&&node.getText()!=null&&names.contains(node.getText().toString());
+    }
+
+    private static AccessibilityNodeInfo keepNode(AccessibilityNodeInfo root,int window,String mode,boolean after) {
+        if(!own(root)||root.getWindowId()!=window)return null;
+        if("KP_ADD".equals(mode)||"KP_REMOVE".equals(mode)){
+            var title=id(root,"name");var control=id(root,"keep");
+            if(!label(title,Set.of(KEEP_SERIES))||!label(control,KEEP_BUTTON)||!control.isClickable()||
+                    control.getWindowId()!=window||title.getWindowId()!=window||control.getContentDescription()==null)return null;
+            var desired=("KP_ADD".equals(mode)==after)?KEEP_SAVED:KEEP_UNSAVED;
+            return desired.contains(control.getContentDescription().toString())?control:null;
+        }
+        var grid=id(root,"recycler");
+        if("KP_EMPTY".equals(mode)){
+            var empty=id(root,"text");
+            return ids(root,"recycler").isEmpty()&&label(empty,KEEP_EMPTY)&&empty.getWindowId()==window?empty:null;
+        }
+        if(!own(grid)||grid.getWindowId()!=window)return null;
+        if("KP_HOME_OPEN".equals(mode)){
+            var title=id(root,"title");
+            if(!label(title,Set.of(KEEP_SOURCE))||title.getWindowId()!=window)return null;
+            AccessibilityNodeInfo exact=null;
+            for(var hit:ids(grid,"text"))if(label(hit,KEEP_BUTTON)){
+                if(exact!=null)return null;
+                exact=hit;
+            }
+            if(exact==null)return null;
+            AccessibilityNodeInfo target=null;
+            for(int i=0;i<7&&own(exact)&&!grid.equals(exact)&&exact.getWindowId()==window;i++,exact=exact.getParent()){
+                if(target==null&&exact.isEnabled()&&exact.isClickable()&&exact.isFocusable())target=exact;
+                var klass=exact.getClassName();
+                if("com.fongmi.android.tv:id/row_content".contentEquals(
+                        exact.getViewIdResourceName()==null?"":exact.getViewIdResourceName())||
+                        (klass!=null&&"androidx.leanback.widget.HorizontalGridView".contentEquals(klass)))
+                    return target!=null&&guideBox(exact).contains(guideBox(target))?target:null;
+            }
+            return null;
+        }
+        final var name=id(grid,"name");
+        if(!label(name,Set.of(KEEP_SERIES))||name.getWindowId()!=window)return null;
+        var row=name.getParent();
+        for(int i=0;i<6&&own(row)&&!grid.equals(row)&&row.getWindowId()==window;i++,row=row.getParent()){
+            final var site=id(row,"site");
+            if(label(site,Set.of(KEEP_SOURCE))&&site.getWindowId()==window&&row.isEnabled()&&
+                    row.isClickable()&&row.isFocusable()&&ids(row,"delete").isEmpty()&&
+                    guideBox(row).contains(guideBox(name))&&guideBox(row).contains(guideBox(site)))return row;
+        }
+        return null;
+    }
+
+    private boolean keepRead(UiAutomation ui) throws InterruptedException {
+        var change="KP_ADD".equals(mode)||"KP_REMOVE".equals(mode);
+        var action=change||"KP_HOME_OPEN".equals(mode)||"KP_CARD_OPEN".equals(mode);
+        AccessibilityNodeInfo held=null;int owner=-1;
+        for(int i=0;i<22;i++){
+            Thread.sleep(125);
+            var f=foreground(ui);
+            var selected=keepNode(f.root(),f.id(),mode,false);
+            if(held!=null&&owner!=f.id()){mark("KEEP_STATE_WINDOW_CHANGED");return false;}
+            if(selected!=null&&selected.equals(held)&&selected.refresh()&&own(selected)){
+                var settled=foreground(ui);
+                var exact=keepNode(settled.root(),settled.id(),mode,false);
+                if(!selected.equals(exact)||settled.id()!=f.id()){mark("KEEP_STATE_WINDOW_CHANGED");return false;}
+                if(action&&!exact.performAction(AccessibilityNodeInfo.ACTION_CLICK)){
+                    mark("KEEP_STATE_ACTION_REFUSED");return false;
+                }
+                if(change){
+                    boolean changed=false;
+                    for(int t=0;t<16;t++){
+                        Thread.sleep(125);
+                        var later=foreground(ui);
+                        if(later.id()!=owner){mark("KEEP_STATE_WINDOW_CHANGED");return false;}
+                        var after=keepNode(later.root(),owner,mode,true);
+                        if(after!=null&&after.equals(exact)&&after.refresh()&&own(after)){
+                            if(changed){mark("KEEP_STATE_WITNESSED");return true;}
+                            changed=true;
+                        }else changed=false;
+                    }
+                    mark("KEEP_STATE_NOT_WITNESSED");return false;
+                }
+                mark("KEEP_STATE_WITNESSED");return true;
+            }
+            held=selected;owner=f.id();
+        }
+        mark("KEEP_STATE_NOT_WITNESSED");return false;
+    }
+
     private void mark(String label) {
         Bundle b=new Bundle();b.putString("probe",label);sendStatus(1,b);
     }
@@ -614,6 +777,8 @@ public final class WholeProof extends Instrumentation {
         boolean ownedFullscreen="OWNED_FULLSCREEN".equals(mode);
         boolean vodDetail="VOD_DETAIL".equals(mode);
         boolean engine=mode!=null&&EngineRemote.MODES.contains(mode);
+        boolean keep=KEEP_MODES.contains(mode==null?"":mode);
+        boolean guide=Set.of("LG_PLAYER","LG_LIST","LG_ROWS").contains(mode==null?"":mode);
         try{
             must(Build.VERSION.SDK_INT==30&&mode!=null&&MODES.contains(mode));
             UiAutomation ui=getUiAutomation();
@@ -626,6 +791,8 @@ public final class WholeProof extends Instrumentation {
             else if(live)done=liveNavigation(ui);
             else if(ownedFullscreen)done=readOwnedFullscreen(ui);
             else if(vodDetail)done=readVodDetail(ui);
+            else if(guide)done=readLiveGuide(ui);
+            else if(keep)done=keepRead(ui);
             else if(engine){
                 String receipt=EngineRemote.android(ui,mode);
                 mark(receipt);
@@ -649,6 +816,8 @@ public final class WholeProof extends Instrumentation {
             if(live)mark("LIVE_NAV_UNAVAILABLE");
             if(ownedFullscreen)mark("OWNED_FULLSCREEN_UNAVAILABLE");
             if(vodDetail)mark("VOD_DETAIL_UNAVAILABLE");
+            if(guide)mark("LIVE_GUIDE_STATE_UNAVAILABLE");
+            if(keep)mark("KEEP_STATE_UNAVAILABLE");
             if(engine)mark("ENGINE_REMOTE_UNAVAILABLE");
         }
         Bundle out=new Bundle();

@@ -243,14 +243,16 @@ class TvEpgRows {
         renderChannelSelection(owner);showEpg(owner);
         check(before.equals(after) && mEpgDataAdapter.getItemCount()==2,"same show spans two midnights");
         Catchup controller=new Catchup();controller.state.setChannel(owner);
+        // Opening the guide can mark either airing as current, depending on the real clock.
+        int firstChanges = (before.isSelected() ? 0 : 1) + (after.isSelected() ? 1 : 0);
         controller.selectEpg(before,100);
-        check(before.isSelected() && !after.isSelected() && mEpgDataAdapter.updated==1,"only earlier date selected");
+        check(before.isSelected() && !after.isSelected() && mEpgDataAdapter.updated==firstChanges,"only earlier date selected");
         check(controller.last.getCatchupData()==before && controller.last.getPosition()==C.TIME_UNSET,"previous airing from start");
         controller.selectEpg(after,200);
-        check(!before.isSelected() && after.isSelected() && mEpgDataAdapter.updated==3,"only later date selected");
+        check(!before.isSelected() && after.isSelected() && mEpgDataAdapter.updated==firstChanges+2,"only later date selected");
         check(controller.last.getCatchupData()==after && controller.last.getPosition()==C.TIME_UNSET,"no resume from other date");
         controller.selectEpg(after,300);
-        check(controller.last.getPosition()==300 && mEpgDataAdapter.updated==3,"same airing may resume");
+        check(controller.last.getPosition()==300 && mEpgDataAdapter.updated==firstChanges+2,"same airing may resume");
         EpgData copy=day(1,-1,0).list.get(0);
         copy.start=before.start;copy.end=before.end;copy.startTime=before.startTime;copy.endTime=before.endTime;
         renderEpgSelection(copy);
@@ -538,6 +540,43 @@ class TvEpgRows {
         check(mEpgDataAdapter.get(0)==overnight && mEpgDataAdapter.get(2)==today.list.get(1)
             && replay.isSelected() && !cursor.isSelected(),"focus independent of replay highlight");
     }
+    void replacedAiring(String mode, boolean guideVisible) {
+        Channel owned=channel("same-epg-station");
+        Epg old=day(3,0,0), newest=day(2,0,0);
+        // Both have the same real provider local date and tvg ID, but
+        // the formerly cursor-selected airing is not in the new schedule.
+        long now=System.currentTimeMillis();
+        EpgData live=newest.list.get(0), replay=newest.list.get(1), removed=old.list.get(2);
+        for (EpgData r : old.list) {
+            r.startTime=now-400000-r.hashCode()%500;
+            r.endTime=r.startTime+120000;
+        }
+        removed.title="Repeated title";
+        live.title="Repeated title";
+        live.startTime=now-30000; live.endTime=now+(mode.equals("gap")?-1000:60000);
+        replay.title="Earlier replay";
+        replay.startTime=now-240000;replay.endTime=now-120000;
+        owned.setData(old);
+        mLive.state.setChannel(owned);
+        renderChannelSelection(owned);
+        showEpg(owned);
+        mBinding.epgData.setSelectedPosition(2);
+        if (!guideVisible) mBinding.epgData.setVisibility(View.GONE);
+        mLive.state.setPlayingRequest(mode.equals("replay")?LivePlayRequest.catchup(owned,replay,500)
+                :LivePlayRequest.live(owned,C.TIME_UNSET),"original");
+        int focusRequests=mBinding.epgData.focusRequests;
+        int knownPlayback=mLive.requests;
+        owned.setData(newest);
+        onEpgLoaded(newest);
+        int expected=!guideVisible?2:mode.equals("replay")?1:0;
+        check(mBinding.epgData.position==expected,
+              "removed airing refresh real non-empty rows mode="+mode+" visible="+guideVisible);
+        check(mBinding.epgData.focusRequests==focusRequests && mLive.requests==knownPlayback,
+              "guide refresh never steals input focus or starts another playback");
+        check(mEpgDataAdapter.get(0)==live && mEpgDataAdapter.get(1)==replay &&
+              live.isSelected()==mode.equals("live") && replay.isSelected()==mode.equals("replay"),
+              "current/replay highlight remains independent of obsolete cursor");
+    }
     void run(){
         overlap(false);
         overlap(true);
@@ -675,6 +714,8 @@ class TvEpgRows {
                 for(boolean session:List.of(true,false))for(boolean timeline:List.of(true,false))
                     new TvEpgRows().terminalReplay(mode,session,timeline);
             new TvEpgRows().refreshReplay(true,false);
+            for(String mode:List.of("live","replay","gap"))
+                for(boolean visible:List.of(false,true))new TvEpgRows().replacedAiring(mode,visible);
             new TvEpgRows().refreshReplay(false,true);
             new TvEpgRows().refreshReplay(false,false);
         }
