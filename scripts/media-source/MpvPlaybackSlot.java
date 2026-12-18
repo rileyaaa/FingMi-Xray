@@ -17,6 +17,11 @@ import java.util.function.BooleanSupplier;
 final class MpvPlaybackSlot implements AutoCloseable {
     interface Input {
         MpvProgressiveInput bind(String uri, BooleanSupplier owner) throws IOException;
+
+        default MpvProgressiveInput resume(String uri, MpvProgressiveInput initial, BooleanSupplier owner)
+                throws IOException { return initial; }
+
+        default void cancelProbe() { }
     }
 
     private record Request(Object output, String uri, Input input, long startMs, boolean play,
@@ -43,7 +48,9 @@ final class MpvPlaybackSlot implements AutoCloseable {
     }
 
     void retire() {
+        var old = wanted;
         wanted = null;
+        if (old != null) old.input.cancelProbe();
         if (worker != null) worker.close();
         capture.changeOutput(PlaybackPcmCapture.Status.PENDING);
     }
@@ -66,8 +73,9 @@ final class MpvPlaybackSlot implements AutoCloseable {
         BooleanSupplier current = () -> request == wanted;
         try {
             worker = MpvPlaybackWorker.open(request.output, request.uri,
-                    uri -> request.input.bind(uri, current), current, request.startMs, request.play,
-                    request.decoder, request.options, capture);
+                    uri -> request.input.bind(uri, current),
+                    initial -> request.input.resume(request.uri, initial, current),
+                    current, request.startMs, request.play, request.decoder, request.options, capture);
             bound = request;
             return worker;
         } catch (IOException | RuntimeException | LinkageError unavailable) {

@@ -54,7 +54,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
         Float gain;
     }
     private record Selection(MpvTrackSnapshot from, int audio, int primary, int secondary) { }
-    private interface Submit { int start(MpvOwnedBridge player); }
+    private interface Submit { int start(MpvOwnedBridge player) throws IOException; }
 
     // Pinned libmpv client.h values. The native poll rejects bad END_FILE receipts.
     private static final int END_FILE = 7, FILE_LOADED = 8, SEEK = 20, PLAYBACK_RESTART = 21,
@@ -82,6 +82,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     /** Bind a fresh, unopened input for this occurrence only. No native URI/file access. */
     interface Resolve { MpvProgressiveInput bind(String uri) throws IOException; }
+    interface PrepareResume { MpvProgressiveInput prepare(MpvProgressiveInput input) throws IOException; }
 
     static MpvOwnedBridge.Edl bindTimeline(String encoded, BooleanSupplier owner, Resolve resolve)
             throws IOException {
@@ -137,8 +138,8 @@ final class MpvPlaybackWorker implements AutoCloseable {
         return new MpvPlaybackWorker(surface, player -> player.loadEdlAt(item, REQUEST, startMs), item::ownerCurrent, playWhenReady, mode, options, startMs, new PlaybackPcmCapture());
     }
 
-    static MpvPlaybackWorker open(Object surface, String encoded, Resolve resolve, BooleanSupplier owner,
-                                  long startMs, boolean play, MpvDecoderMode mode, MpvAndroidOptions options,
+    static MpvPlaybackWorker open(Object surface, String encoded, Resolve resolve, PrepareResume resume,
+                                  BooleanSupplier owner, long startMs, boolean play, MpvDecoderMode mode, MpvAndroidOptions options,
                                   PlaybackPcmCapture capture) throws IOException {
         if (!owner.getAsBoolean()) throw new IOException("Item retired");
         Submit submit;
@@ -149,7 +150,14 @@ final class MpvPlaybackWorker implements AutoCloseable {
             var input = resolve.bind(encoded);
             if (input == null || !input.belongsTo(owner) || !input.maySubmitToNative())
                 throw new IOException("Unavailable input");
-            submit = player -> player.loadAt(input, REQUEST, startMs);
+            submit = player -> {
+                // The app's optional HTTP size probe belongs on this worker, not
+                // on the UI or in mpv's seek(0) probe before cancel is registered.
+                var source = startMs > 0 ? resume.prepare(input) : input;
+                if (!owner.getAsBoolean() || source == null || !source.belongsTo(owner)
+                        || !source.maySubmitToNative()) throw new IOException("Unavailable input");
+                return player.loadAt(source, REQUEST, startMs);
+            };
         }
         if (!owner.getAsBoolean()) throw new IOException("Item retired");
         return new MpvPlaybackWorker(surface, submit, owner, play, mode, options, startMs, capture);
@@ -543,7 +551,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
                     result = play(session, playWhenReady);
                 }
             }
-        } catch (RuntimeException | LinkageError failed) {
+        } catch (IOException | RuntimeException | LinkageError failed) {
             result = Phase.FAILED;
         } finally {
             if (!current()) result = Phase.RETIRED;

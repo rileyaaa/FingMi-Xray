@@ -473,6 +473,9 @@ class Test(ut.TestCase):
     def test_p03_exact_clean_tv_control_transfer(self):
         runpy.run_path(str(SRC.with_name("test-tv-ci-engine-transfer.py")))
 
+    def test_p03_actual_tv_resume_input(self):
+        runpy.run_path(str(SRC.with_name("test-tv-ci-mpv-resume.py")))
+
     def test_p03_engine_acceptance_rehearsal(self):
         with contextlib.redirect_stdout(io.StringIO()) as receipt:
             runpy.run_path(str(SRC.with_name("test-tv-ci-engine.py")))

@@ -171,7 +171,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             low,high=int(match[1]),min(high,int(match[2]) if match[2] else high)
             if low>high:
                 self.send_error(416);return
-        if body:
+        payload=body and (not limits or high>low)
+        if payload:
             self.server.journal.start_catalog(kind,begin)
             self.server.journal.start_media(kind,begin)
         self.send_response(206 if limits else 200)
@@ -187,7 +188,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(data[low:high+1])
         except (BrokenPipeError, ConnectionResetError):
             return
-        self.server.journal.complete(kind,begin)
+        if payload:
+            self.server.journal.complete(kind,begin)
 
 
 PKG="com.fongmi.android.tv"
