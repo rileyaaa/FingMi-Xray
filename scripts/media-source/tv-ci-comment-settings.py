@@ -47,9 +47,9 @@ def arm(tv,driver,report):
     home=exact("HomeActivity")
     tv["settings"]()
     settings=exact("SettingActivity")
-    driver.click(lambda n:n.get("resource-id")==PACKAGE+":id/player",cls="SettingActivity")
+    driver.click(lambda n:n.get("resource-id")==PACKAGE+":id/player",cls="SettingActivity",step="PLAYER")
     player=exact("SettingPlayerActivity")
-    driver.click(lambda n:n.get("resource-id")==PACKAGE+":id/danmaku",cls="SettingPlayerActivity")
+    driver.click(lambda n:n.get("resource-id")==PACKAGE+":id/danmaku",cls="SettingPlayerActivity",step="COMMENTS")
     sheet=exact("SettingDanmakuActivity")
     def selected(key,want):
         exact("SettingDanmakuActivity",sheet)
@@ -59,7 +59,7 @@ def arm(tv,driver,report):
     for field in FIELDS:
         req(wait(lambda:selected(field,False),"P09_SETTINGS_PREVIOUS_STATE_NOT_FRESH",5),
             "P09_SETTINGS_PREVIOUS_STATE_NOT_FRESH")
-        driver.click(lambda n:n.get("resource-id")==PACKAGE+":id/"+field,cls="SettingDanmakuActivity")
+        driver.click(lambda n:n.get("resource-id")==PACKAGE+":id/"+field,cls="SettingDanmakuActivity",step={"danmakuLoad":"LOAD","danmakuAuto":"AUTO"}[field])
         req(wait(lambda:selected(field,True),"P09_SETTINGS_OPTION_NOT_CONFIRMED",6),
             "P09_SETTINGS_OPTION_NOT_CONFIRMED")
     # Source import must already have installed the local synthetic API, or

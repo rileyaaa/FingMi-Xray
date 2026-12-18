@@ -135,9 +135,33 @@ def action_node(nodes,select):
 
 def axis(src,dst):
     l,t,r,b=src; L,T,R,B=dst
+    x_sep=max(L-r,l-R)
+    y_sep=max(T-b,t-B)
+    # Android takes directional beams, not center distance. A wide row
+    # below a short row is Down when they have a horizontal projection.
+    # The old center-distance-only rule could go Right to an unrelated
+    # sibling and then Left back, even with two correct snapshots.
+    if x_sep<0<=y_sep:
+        return "DPAD_DOWN" if T>=b else "DPAD_UP"
+    if y_sep<0<=x_sep:
+        return "DPAD_RIGHT" if L>=r else "DPAD_LEFT"
+    if x_sep<0 and y_sep<0:
+        return None  # do not try to select a competing overlapped action
     dx,dy=(L+R-l-r),(T+B-t-b)
     if not dx and not dy:return None
     return ("DPAD_RIGHT" if dx>0 else "DPAD_LEFT") if abs(dx)>abs(dy) else ("DPAD_DOWN" if dy>0 else "DPAD_UP")
+
+
+FOCUS_STEPS=frozenset(("CFG_OPEN","CFG_CLOSE","PICK_OPEN","PICK_CANCEL","DIR","SOURCE_FILE",
+                       "SITE_LIST","SITE_PICK","BACKUP","RESTORE","RESTORE_PICK","PLAYER",
+                       "COMMENTS","LOAD","AUTO"))
+
+
+def focused_action(surface,select):
+    if surface is None:return None
+    target=action_node(surface.nodes,select)
+    focus=unique(n for n in surface.nodes if n.get("focused")=="true" and n.get("focusable")=="true")
+    return (target,focus) if target is not None and focus is not None else None
 
 
 def permission_target(raw):
@@ -213,30 +237,43 @@ class Driver:
 
     def back(self,owner):self.key(owner,"BACK")
 
-    def click(self,select,*,pkg=PKG,cls=None,anchor=None):
+    def click(self,select,*,pkg=PKG,cls=None,anchor=None,step=None):
+        self.req(step is None or step in FOCUS_STEPS,"STORAGE_FOCUS_STAGE_SCOPE")
+        code=lambda base: ("STORAGE_"+step+"_"+base) if step else ("STORAGE_"+base)
         seen=set()
         for _ in range(10):
-            s=self.wait(lambda:self.snapshot(pkg,cls),"STORAGE_UI_NOT_WITNESSED",8)
-            self.req(anchor is None or s.owner==anchor,"STORAGE_PERMISSION_TARGET_CHANGED")
-            target=action_node(s.nodes,select)
-            focused=unique(n for n in s.nodes if n.get("focused")=="true"
-                           and n.get("focusable")=="true")
-            self.req(target is not None and focused is not None,"STORAGE_FOCUS_UNWITNESSED")
-            pair=sig(target),sig(focused)
-            self.req(pair not in seen,"STORAGE_FOCUS_CYCLE")
+            surface=self.wait(lambda:self.snapshot(pkg,cls),code("UI_NOT_WITNESSED"),8)
+            self.req(anchor is None or surface.owner==anchor,"STORAGE_PERMISSION_TARGET_CHANGED")
+            pair=focused_action(surface,select)
+            self.req(pair is not None,code("FOCUS_UNWITNESSED"))
+            target,focus=pair
+            footprint=sig(target),sig(focus)
+            self.req(footprint not in seen,code("FOCUS_CYCLE"))
             fresh=self.snapshot(pkg,cls)
-            f2=unique(n for n in fresh.nodes if n.get("focused")=="true" and n.get("focusable")=="true") if fresh else None
-            q2=action_node(fresh.nodes,select) if fresh else None
-            self.req(fresh is not None and fresh.owner==s.owner and f2 is not None and q2 is not None
-                     and (sig(q2),sig(f2))==pair,"STORAGE_FOCUS_CHANGED")
-            if target is focused:
-                self.key(s.owner,"DPAD_CENTER")
+            current=focused_action(fresh,select)
+            self.req(fresh is not None and fresh.owner==surface.owner and current is not None and
+                     (sig(current[0]),sig(current[1]))==footprint,code("FOCUS_CHANGED"))
+            if target is focus:
+                self.key(surface.owner,"DPAD_CENTER")
                 return
-            seen.add(pair)
-            key=axis(box(focused),box(target))
-            self.req(key is not None,"STORAGE_FOCUS_UNWITNESSED")
-            self.key(s.owner,key)
-        raise ValueError("STORAGE_FOCUS_BUDGET")
+            seen.add(footprint)
+            key=axis(box(focus),box(target))
+            self.req(key is not None,code("FOCUS_UNWITNESSED"))
+            self.key(surface.owner,key)
+            # An acknowledged key isn't a focus transition. Read a changed
+            # same-window focus without repeating a key or "clicking" it.
+            # A resource/text with only its bounds changed may be a scrolled
+            # view; that isn't enough to show focus reached another node.
+            def moved():
+                sample=self.snapshot(pkg,cls)
+                if sample is None:return False
+                self.req(sample.owner==surface.owner,code("FOCUS_OWNER_CHANGED"))
+                pair=focused_action(sample,select)
+                if pair is None:return False
+                candidate=sig(pair[1])
+                return candidate[:2]!=footprint[1][:2] or pair[0] is pair[1] and candidate!=footprint[1]
+            self.wait(moved,code("FOCUS_NO_PROGRESSION"),6)
+        raise ValueError(code("FOCUS_BUDGET"))
 
     def has(self,select,cls=None):
         a=self.snapshot(PKG,cls)
@@ -310,7 +347,7 @@ class Driver:
         # A blank TextView in Settings is not necessarily exposed to accessibility.
         # The actual ConfigDialog EditText is visible and is the value witness.
         self.screen("SettingActivity")
-        self.click(lambda n:rid(n,"vod"))
+        self.click(lambda n:rid(n,"vod"),step="CFG_OPEN")
         def read():
             s=self.snapshot(PKG)
             item=unique(n for n in s.nodes if rid(n,"text") and n.get("class")=="android.widget.EditText") if s else None
@@ -331,20 +368,20 @@ class Driver:
             return (value,) if value==SOURCE_URL else ("OTHER_SOURCE",)
         first=self.wait(read,"STORAGE_CONFIG_VALUE_UNWITNESSED",8)
         self.req(read()==first,"STORAGE_CONFIG_VALUE_CHANGED")
-        self.click(lambda n:rid(n,"negative"))
+        self.click(lambda n:rid(n,"negative"),step="CFG_CLOSE")
         self.screen("SettingActivity")
         return first
 
     def choose(self):
         self.screen("SettingActivity")
-        self.click(lambda n:rid(n,"vod"))
+        self.click(lambda n:rid(n,"vod"),step="CFG_OPEN")
         self.wait(lambda:self.has(lambda n:rid(n,"choose")),"STORAGE_CONFIG_DIALOG_UNWITNESSED",10)
-        self.click(lambda n:rid(n,"choose"))
+        self.click(lambda n:rid(n,"choose"),step="PICK_OPEN")
 
     def cancel(self):
         self.back(self.screen("FileActivity"))
         self.wait(lambda:self.has(lambda n:rid(n,"negative")),"STORAGE_CONFIG_RETURN_UNWITNESSED",8)
-        self.click(lambda n:rid(n,"negative"))
+        self.click(lambda n:rid(n,"negative"),step="PICK_CANCEL")
 
     def value(self):
         s=self.snapshot(PKG,"SettingActivity")
@@ -352,9 +389,9 @@ class Driver:
         return None if v is None else (name(v),)
 
     def site(self,index):
-        self.click(lambda n:rid(n,"vodHome"),cls="SettingActivity")
+        self.click(lambda n:rid(n,"vodHome"),cls="SettingActivity",step="SITE_LIST")
         self.wait(lambda:self.has(text(LABELS[index])),"STORAGE_SITE_DIALOG_UNWITNESSED",10)
-        self.click(text(LABELS[index]))
+        self.click(text(LABELS[index]),step="SITE_PICK")
         self.wait(lambda:not self.has(text(LABELS[index])),"STORAGE_SITE_DIALOG_NOT_CONSUMED",8)
         self.back(self.screen("SettingActivity"))
         self.screen("HomeActivity")
@@ -366,13 +403,13 @@ class Driver:
                   "STORAGE_COLD_SITE_CONTENT_UNWITNESSED",15)
 
     def restore(self,filename,*,expect_success):
-        self.click(lambda n:rid(n,"restore"),cls="SettingActivity")
+        self.click(lambda n:rid(n,"restore"),cls="SettingActivity",step="RESTORE")
         match=lambda n:rid(n,"text") and name(n)==filename
         self.wait(lambda:self.has(match),"STORAGE_RESTORE_ITEM_UNWITNESSED",10)
         def terminal():
             return restore_toast(self.sh("dumpsys","notification",timeout=3),self.pid,expect_success)
         self.req(not terminal(),"STORAGE_RESTORE_TOAST_PREEXISTING")
-        self.click(match)
+        self.click(match,step="RESTORE_PICK")
         # Without a terminal failure, restarting might cancel a still-queued
         # malformed backup read and fake proof that nothing was written.
         self.wait(terminal,"STORAGE_RESTORE_CALLBACK_UNWITNESSED",9)
@@ -426,8 +463,8 @@ def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240):
             report(RESTORED[0])
             d.choose()
             d.permit(True)
-            d.click(text("00-AtlasStorage593"),cls="FileActivity")
-            d.click(text(AJSON),cls="FileActivity")
+            d.click(text("00-AtlasStorage593"),cls="FileActivity",step="DIR")
+            d.click(text(AJSON),cls="FileActivity",step="SOURCE_FILE")
             d.wait(lambda:(s if (s:=d.value()) and s[0]==SOURCE_URL else None),"STORAGE_LOCAL_SOURCE_UNWITNESSED",15)
             saved=d.value()
             report(RESTORED[1])
@@ -449,7 +486,7 @@ def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240):
             clean=day+".tv"
             archive=BK+"/"+clean
             req(not exists(archive) and not exists(BK+"/"+BAD),"STORAGE_BACKUP_ALREADY_EXISTS")
-            d.click(lambda n:rid(n,"backup"),cls="SettingActivity")
+            d.click(lambda n:rid(n,"backup"),cls="SettingActivity",step="BACKUP")
             # Own exactly the new synthetic backup produced in this fresh guest.
             owned.append(archive)  # exact path was absent before the only app backup attempt
             d.wait(lambda:sh("test","-s",archive,timeout=4,check=False).returncode==0,"STORAGE_BACKUP_NOT_WRITTEN",12)

@@ -26,7 +26,7 @@ def stock(tv,vod,proof,codec,controls,tools,fixture,settings,trial,mkv,report,*,
     req,sh,adb=tv["require"],tv["shell"],tv["adb"]
     receipt=tv["REPORT"];checked=receipt.load()
     arm=checked["tests"].get("arm64-v8a",{})
-    req(version==32 and checked["v"]==version and checked["identity"]==receipt.who and
+    req(version in (32,33) and checked["v"]==version and checked["identity"]==receipt.who and
         receipt.who["attempt"]=="1" and checked["phase"]=="ANDROID_READY" and
         arm.get("install")=="VERIFIED" and arm.get("cases",{}).get("P09_COMMENTS")=="STARTED" and
         callable(controls) and {x[1] for x in socket.if_nameindex()}=={"lo"} and

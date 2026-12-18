@@ -1,0 +1,12 @@
+package org.fingmi593.wholeproof;
+
+public final class TestHostCue {
+    public static void main(String[] args) throws Exception {
+        byte[] p=System.in.readNBytes(640*360*3+1);
+        if(p.length!=640*360*3)throw new IllegalArgumentException();
+        System.out.println(CuePixels.judge((x,y)->{
+            int i=(y*640+x)*3;
+            return (p[i]&255)<<16|(p[i+1]&255)<<8|p[i+2]&255;
+        },640,360));
+    }
+}
