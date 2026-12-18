@@ -15,6 +15,7 @@ SUPPORT_COORD = "org/jupnp/org.jupnp.support/3.0.6/org.jupnp.support-3.0.6.jar"
 SLF4J_COORD = "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.jar"
 GSON_COORD = "com/google/code/gson/gson/2.15.0/gson-2.15.0.jar"
 OKHTTP_COORD = "com/squareup/okhttp3/okhttp-jvm/5.5.1/okhttp-jvm-5.5.1.jar"
+DOH_COORD = "com/squareup/okhttp3/okhttp-dnsoverhttps/5.5.1/okhttp-dnsoverhttps-5.5.1.jar"
 MAVEN_ONLY = {
     "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.pom":
         ("slf4j-api-2.0.18.pom", 2826, "6c2c7f2c02774cc2b7b619fbd2df7873cdad29718926e44754b87f70d1eb43cb"),
@@ -24,6 +25,8 @@ MAVEN_ONLY = {
         ("slf4j-bom-2.0.18.pom", 7874, "9219aab601575126c4e66e1331eb2b0c6c17a330ac4d5a07e3cd11d580a0c12d"),
 }
 CHECKOUT = {
+    DOH_COORD: ("okhttp-dnsoverhttps-5.5.1.jar", 21659,
+                "10ee7118a490e3b602fdbb2b07786b82a2c62d45bf315f5961bc3f1a6dfeb9ae"),
     OKHTTP_COORD: ("okhttp-jvm-5.5.1.jar", 963622,
                     "4039527bd1f2e40b66e20b0e52c689cf56074b938ea02678141495f5160f1047"),
     GSON_COORD: ("gson-2.15.0.jar", 316396,
@@ -49,28 +52,34 @@ OKHTTP_RIGHTS = {
 }
 
 
+DOH_RIGHTS = {
+    "LICENSE.txt": (11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
+    "THIRD-PARTY.md": (630, "57c6245eea1185d0cdbbe62914f0382939ea771241190dae01219f57a7cadf5a"),
+}
+
+
 class Refused(ValueError):
     pass
 
 
-def verify_okhttp_notices(folder):
-    # This exact binary embeds a data file with a different license. The
-    # source link and both original notices must follow the public checkout.
-    for name, (size, pin) in OKHTTP_RIGHTS.items():
+def verify_notices(folder, notices, refused):
+    # Each independent binary has its own package-specific notice closure.
+    # Never substitute the okhttp-jvm public-suffix notices for DoH.
+    for name, (size, pin) in notices.items():
         path=folder/name
         try:
             if path.resolve() != path:
-                raise Refused("OKHTTP_CHECKOUT_NOTICE_REFUSED")
+                raise Refused(refused)
             fd=os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
             with os.fdopen(fd,"rb") as f:
                 info=os.fstat(f.fileno())
                 if not stat.S_ISREG(info.st_mode) or not 1 <= info.st_size <= 32768 or info.st_size != size:
-                    raise Refused("OKHTTP_CHECKOUT_NOTICE_REFUSED")
+                    raise Refused(refused)
                 body=f.read(info.st_size+1)
             if len(body)!=info.st_size or hashlib.sha256(body).hexdigest()!=pin:
-                raise Refused("OKHTTP_CHECKOUT_NOTICE_REFUSED")
+                raise Refused(refused)
         except OSError:
-            raise Refused("OKHTTP_CHECKOUT_NOTICE_REFUSED") from None
+            raise Refused(refused) from None
 
 
 def compiler_coordinate(name, url):
@@ -113,7 +122,9 @@ def read_checkout(root, pin, size=None, *, coordinate=COORD):
         if hashlib.sha256(data).hexdigest() != fingerprint:
             raise Refused("JUPNP_CHECKOUT_SHA256_MISMATCH")
         if coordinate == OKHTTP_COORD:
-            verify_okhttp_notices(path.parent)
+            verify_notices(path.parent, OKHTTP_RIGHTS, "OKHTTP_CHECKOUT_NOTICE_REFUSED")
+        if coordinate == DOH_COORD:
+            verify_notices(path.parent, DOH_RIGHTS, "DOH_CHECKOUT_NOTICE_REFUSED")
         return data
     except FileNotFoundError:
         raise Refused("JUPNP_CHECKOUT_REQUIRED") from None

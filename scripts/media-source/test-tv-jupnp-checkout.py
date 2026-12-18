@@ -19,6 +19,10 @@ V = runpy.run_path(str(S / "tv-jupnp-checkout.py"))
 PLAN, _, _ = D["load_plan"]()
 MAVEN = M["parse"](M["read"](S / "assemble-maven.lock", M["LOCK"]))
 COMPILER = P["plan"]()
+RIGHTS = {
+    V["OKHTTP_COORD"]: (V["OKHTTP_RIGHTS"], "OKHTTP_CHECKOUT_NOTICE_REFUSED"),
+    V["DOH_COORD"]: (V["DOH_RIGHTS"], "DOH_CHECKOUT_NOTICE_REFUSED"),
+}
 # Gson is uploaded by the owner and must use the same locked checkout route
 # for compiler, dependency-only and Maven assembly, never a network fallback.
 assert V["GSON_COORD"] in V["CHECKOUT"]
@@ -43,7 +47,7 @@ def verify(coord, where, variant, work):
     root = work / "checkout"
     local = root / "m2" / coord
     local.parent.mkdir(parents=True)
-    if variant in ("good", "lock"):
+    if variant in ("good", "lock", "notice_missing", "notice_sha", "notice_link"):
         shutil.copyfile(source, local)
     elif variant == "sha":
         data = bytearray(source.read_bytes())
@@ -55,6 +59,20 @@ def verify(coord, where, variant, work):
         local.symlink_to(source)
     else:
         assert variant == "missing"
+    approved, rights_error = RIGHTS.get(coord, ({}, None))
+    for notice in approved:
+        shutil.copyfile(source.parent / notice, local.parent / notice)
+    if variant.startswith("notice_"):
+        assert approved and variant in ("notice_missing", "notice_sha", "notice_link")
+        notice = local.parent / "THIRD-PARTY.md"
+        if variant == "notice_missing":
+            notice.unlink()
+        elif variant == "notice_sha":
+            body = notice.read_bytes()
+            notice.write_bytes(body[:-1] + bytes((body[-1] ^ 1,)))
+        else:
+            notice.unlink()
+            notice.symlink_to(source.parent / notice.name)
     seed = work / "seed"
     seed_file = seed / coord
     # An unrelated exact seed must not bypass the approved checkout paths.
@@ -65,6 +83,8 @@ def verify(coord, where, variant, work):
         ("missing", "REQUIRED"), ("sha", "SHA256_MISMATCH"), ("size", "SIZE_MISMATCH"),
         ("link", "PATH_REFUSED"))}
     outcomes["lock"] = "JUPNP_LOCK_FINGERPRINT_MISMATCH"
+    if variant.startswith("notice_"):
+        outcomes[variant] = rights_error
     slot = row if variant != "lock" else ("0" * 64, row[1], row[2])
     pins = compiler if variant != "lock" or not compiler else [("0" * 64, *compiler[0][1:])]
     if where == "compiler":
@@ -139,7 +159,8 @@ with patch.object(socket, "socket", denied), patch.object(socket, "create_connec
         assert source.stat().st_size == size and hashlib.sha256(source.read_bytes()).hexdigest() == pin
         for where in (("dependency-only", "assemble") if coord in V["MAVEN_ONLY"]
                       else ("compiler", "dependency-only", "assemble")):
-            for variant in ("good", "missing", "size", "sha", "link", "lock"):
+            notices = ("notice_missing", "notice_sha", "notice_link") if coord in RIGHTS else ()
+            for variant in ("good", "missing", "size", "sha", "link", "lock", *notices):
                 with tempfile.TemporaryDirectory(prefix="tv-checked-dependency-") as temp:
                     verify(coord, where, variant, Path(temp))
         for other in V["CHECKOUT"]:
@@ -194,5 +215,5 @@ with patch.object(socket,"socket",denied), patch.object(subprocess,"Popen",denie
             wrong_compiler_identity(coord,Path(temp))
 count = len(V["CHECKOUT"])
 meta = len(V["MAVEN_ONLY"])
-print(f"{(3*count-meta)*6} CHECKOUT LOADER CASES; {count*(count-1)} CROSS-COORDINATE + "
+print(f"{(3*count-meta)*6} CHECKOUT LOADER CASES + {9*len(RIGHTS)} NOTICE REFUSALS; {count*(count-1)} CROSS-COORDINATE + "
       f"{6*(count-meta)+2*meta} LOCK ALIAS REFUSALS; ZERO NETWORK OR JAR EXECUTION")
