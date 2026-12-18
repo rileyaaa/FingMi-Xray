@@ -191,8 +191,9 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     }
 
     @Override protected State getState() {
+        // Media3's session only republishes the current item's metadata when this read is available.
         var commands = new Commands.Builder().addAll(COMMAND_SET_MEDIA_ITEM, COMMAND_PLAY_PAUSE,
-                COMMAND_GET_TIMELINE, COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_SET_VIDEO_SURFACE,
+                COMMAND_GET_TIMELINE, COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_GET_METADATA, COMMAND_SET_VIDEO_SURFACE,
                 COMMAND_PREPARE, COMMAND_STOP, COMMAND_RELEASE, COMMAND_SET_SPEED_AND_PITCH,
                 COMMAND_SET_TRACK_SELECTION_PARAMETERS, COMMAND_GET_VOLUME, COMMAND_SET_VOLUME,
                 COMMAND_SET_REPEAT_MODE);

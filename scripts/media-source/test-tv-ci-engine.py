@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+import re
 import runpy
 import tempfile
 from types import SimpleNamespace
@@ -17,6 +18,16 @@ Read=P["Read"]
 PKG=v["PKG"]
 TITLE=v["SHOW"]
 episode=v["EPISODES"][1]
+
+# The installed TV player, not its private per-item delegate, owns Media3's
+# public capability. PlayerWrapper returns empty metadata without this read.
+outer=(here/"MpvTvSession.java").read_text(encoding="utf-8").split("protected State getState()",1)[1]
+outer=outer.split("protected ListenableFuture<?> handleSetMediaItems",1)[0]
+published=outer.split("Commands.Builder().addAll(",1)[1].split(");",1)[0]
+assert "COMMAND_GET_METADATA" in {c.strip() for c in published.split(",")}
+assert re.search(r"return state.buildUpon\(\).setAvailableCommands\(commands.build\(\)\)",outer)
+assert "new State.Builder().setAvailableCommands(commands.build())" in outer
+assert "if (media != null) state.setPlaylist(" in outer and ".setMediaItem(media)" in outer
 def timed(position,when,state="PLAYING",*,pid=2244,tag="TV"):
     return Read("TITLE_MATCH",state,position,1.0 if state=="PLAYING" else None,
                 when,(pid,10001,0),True,False,tag)
@@ -54,6 +65,12 @@ got=v["observed_episode"](wire,episode,P,paused=True)
 assert got is not None and got.position==22333 and got.speed is None
 assert v["observed_episode"](wire,episode,P) is None
 assert v["observed_episode"](wire,v["EPISODES"][0],P,paused=True) is None
+
+# A playing session with no Media3 title can never prove the active episode.
+missing_title=wire.replace(f"size=2, description={TITLE}, {episode}","size=0, description=, , ")
+missing_title=missing_title.replace("state=PAUSED(2)","state=PLAYING(3)").replace("speed=0.0","speed=1.0")
+assert P["parse"](missing_title,TITLE).status=="PLAYING"
+assert v["observed_episode"](missing_title,episode,P) is None
 def receipt(mode,mark,*,ok):
     raw=f"""INSTRUMENTATION_STATUS: probe={mark}
 INSTRUMENTATION_STATUS_CODE: 1
