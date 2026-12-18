@@ -121,6 +121,13 @@ class Tests(unittest.TestCase):
             self.assertEqual(body["tests"][ABI]["cases"][c],"ASSERTION_NOT_MET")
             self.assertEqual(body["final"],"INCOMPLETE")
 
+    def test_comments_budget_does_not_steal_last_storage(self):
+        seen,fail,body=self.plan(budget=570)
+        self.assertEqual(fail,["P09_COMMENTS"])
+        self.assertNotIn("P09_COMMENTS",seen)
+        self.assertIn("A05_A07_STORAGE",seen)
+        self.assertEqual(body["tests"][ABI]["cases"]["P09_COMMENTS"],"NOT_RUN")
+
     def test_budget_and_unverified_chains(self):
         seen,fail,body=self.plan(budget=150)
         self.assertEqual(fail,list(GROUP))

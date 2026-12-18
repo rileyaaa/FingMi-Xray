@@ -18,6 +18,7 @@ class Driver:
         self.reads=0
         self.pid=""
         self.public=[]
+        self.engine_reads=0
 
     def screen(self,name):
         assert name==self.window
@@ -30,6 +31,17 @@ class Driver:
     def settings(self):
         assert self.window==NAMES[0]
         self.window=NAMES[1]
+
+    def open_option(self,name):
+        assert self.window==NAMES[1] and name=="player"
+        self.history.append(("CENTER",NAMES[1]))
+        self.window=NAMES[2]
+
+    def wait(self,read,reason,timeout):
+        for _ in range(4):
+            observed=read()
+            if observed:return observed
+        raise ValueError(reason)
 
     def click(self,check,*,cls):
         assert self.window==cls
@@ -61,13 +73,16 @@ class Driver:
 
     def control(self,name,timeout):
         assert self.window==NAMES[2] and name=="ENGINE_SETTING"
+        self.engine_reads+=1
+        if self.case=="unwitnessed-engine" or self.case=="fresh-token" and self.engine_reads==1:
+            return None
         return SimpleNamespace(engine="MPV" if self.case=="wrong-engine" else "EXO")
 
     def requirement(self,b,f):
         if not b:raise ValueError(f)
 
     def run(self):
-        tv={"require":self.requirement,"wait":None,"shell":self.shell,"settings":self.settings}
+        tv={"require":self.requirement,"wait":self.wait,"shell":self.shell,"settings":self.settings,"open_option":self.open_option}
         try:return M["read"](tv,self,self.control,report=lambda k,v:self.public.append((k,v)))
         except ValueError as why:return str(why)
 
@@ -78,8 +93,9 @@ assert good.window==NAMES[0] and good.reads==2
 assert good.history==[("CENTER",NAMES[1]),("CENTER",NAMES[2]),
     ("BACK",PRE),("BACK",NAMES[2]),("BACK",NAMES[1])]
 assert good.public==[("SRT_ENGINE_AND_PRELOAD_UI","VERIFIED")]
-for case in ("duplicate","owner","wrong-engine","wrong-child","shift","change","on"):
+assert Driver("fresh-token").run()==(True,True)
+for case in ("duplicate","owner","wrong-engine","unwitnessed-engine","wrong-child","shift","change","on"):
     actual=Driver(case)
     assert isinstance(actual.run(),str) and not actual.public
     assert not any(key=="CENTER" and at==PRE for key,at in actual.history)
-print("P08_NORMAL_PRELOAD_READBACK=8/8; fake Android, no setting writes")
+print("P08_NORMAL_PRELOAD_READBACK=10/10; fake Android, no setting writes")

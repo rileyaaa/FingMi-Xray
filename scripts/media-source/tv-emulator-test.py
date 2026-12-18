@@ -1656,7 +1656,12 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             if visual_followup or settings_subtitle:
                 def comments():
                     remaining=deadline-time.monotonic()
-                    if remaining<214:
+                    # Actual v35 normal setup took roughly 130 s. Preserve
+                    # the 95 s minimum playback window and reserve the
+                    # separate last storage case plus existing cleanup.
+                    quota=270 if settings_subtitle else 208
+                    minimum=(quota+320) if settings_subtitle else 214
+                    if remaining<minimum:
                         print(abi,"P09_COMMENTS","NOT_RUN_TIME")
                         return False
                     folder=Path(__file__).resolve().parent
@@ -1675,7 +1680,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
                             return candidate["stock"](env,vod,MEDIA["MEDIA"],codec,controls,storage,fixture,settings,
                                       trial,data,lambda step:stage("P09_COMMENTS",step),
-                                      deadline=min(deadline-8,time.monotonic()+208),version=profile)
+                                      deadline=min(deadline-8,time.monotonic()+quota),version=profile)
                     except (OSError,ValueError,sp.SubprocessError):
                         raise Stop("P09_SYNTHETIC_EVIDENCE_REFUSED") from None
                 plan=(*plan,("P09_COMMENTS",comments))

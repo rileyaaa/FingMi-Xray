@@ -344,33 +344,49 @@ class Driver:
         return self.screen("SettingActivity")
 
     def editor_value(self):
-        # A blank TextView in Settings is not necessarily exposed to accessibility.
-        # The actual ConfigDialog EditText is visible and is the value witness.
+        # The same source editor's values must bracket its own read and the
+        # existing test-only UiAutomation check. An unknown read has no
+        # semantic value (and must not win wait simply by being a tuple).
         self.screen("SettingActivity")
         self.click(lambda n:rid(n,"vod"),step="CFG_OPEN")
-        def read():
+        assertion=self.tv.get("storage_empty_editor")
+        known={"","Please enter the config…","請輸入配置…","请输入配置…"}
+        def observe():
             s=self.snapshot(PKG)
             item=unique(n for n in s.nodes if rid(n,"text") and n.get("class")=="android.widget.EditText") if s else None
-            if item is None:
-                return None
-            value=name(item)
-            assertion=self.tv.get("storage_empty_editor")
-            if assertion is None:
-                return (value,)
-            # UIAutomator's text field can report the placeholder for an
-            # empty EditText. Only the attested AccessibilityNodeInfo's
-            # separate showing-hint flag can certify that state.
-            if value in ("","Please enter the config…","請輸入配置…","请输入配置…"):
-                witnessed=assertion("STORAGE_EMPTY_EDITOR",timeout=5)
-                if self.owns(PKG,"SettingActivity")!=s.owner:
-                    return None
-                return ("",) if witnessed else ("EMPTY_UNWITNESSED",)
-            return (value,) if value==SOURCE_URL else ("OTHER_SOURCE",)
-        first=self.wait(read,"STORAGE_CONFIG_VALUE_UNWITNESSED",8)
-        self.req(read()==first,"STORAGE_CONFIG_VALUE_CHANGED")
+            return (s.owner,name(item)) if item is not None else None
+        if assertion is None:
+            first=self.wait(observe,"STORAGE_CONFIG_VALUE_UNWITNESSED",8)
+            self.req(observe()==first,"STORAGE_CONFIG_VALUE_CHANGED")
+        else:
+            held=None
+            def checked():
+                nonlocal held
+                before=observe()
+                if before is None:
+                    held=None;return None
+                owner,value=before
+                if value in known:
+                    # One successful helper receipt already checks the same
+                    # owned editor twice and reads the explicit showing-hint
+                    # flag. Never normalize an unwitnessed or typed hint.
+                    if not assertion("STORAGE_EMPTY_EDITOR",timeout=5):
+                        held=None;return None
+                    after=observe()
+                    if after is None or after[0]!=owner or after[1] not in known or self.owns(PKG,"SettingActivity")!=owner:
+                        held=None;return None
+                    return owner,""
+                # A non-empty value is never promoted by the hint helper.
+                # Recheck the exact raw value in memory, but report only its
+                # scoped classification below (not the value).
+                if before!=held:
+                    held=before;return None
+                return before
+            first=self.wait(checked,"STORAGE_EDITOR_STATE_UNWITNESSED",16)
+        value=first[1]
         self.click(lambda n:rid(n,"negative"),step="CFG_CLOSE")
         self.screen("SettingActivity")
-        return first
+        return (value,) if assertion is None or value in ("",SOURCE_URL) else ("OTHER_SOURCE",)
 
     def choose(self):
         self.screen("SettingActivity")

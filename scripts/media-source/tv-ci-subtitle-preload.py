@@ -35,11 +35,18 @@ def read(tv,driver,control,*,report):
     home=direct("HomeActivity")
     tv["settings"]()
     settings=direct("SettingActivity")
-    driver.click(lambda n:n.get("resource-id")==PKG+":id/player",cls="SettingActivity")
+    # Use precisely the normal entry used by the engine control case. Do
+    # it from clean Home before entering a VOD source or opening its editor.
+    tv["open_option"]("player")
     player=direct("SettingPlayerActivity")
-    got=control("ENGINE_SETTING",timeout=6)
-    req(bool(got) and getattr(got,"engine",None)=="EXO","SRT_SETTING_EXO_NOT_WITNESSED")
-    direct("SettingPlayerActivity",player)
+    def engine():
+        direct("SettingPlayerActivity",player)
+        got=control("ENGINE_SETTING",timeout=5)
+        direct("SettingPlayerActivity",player)
+        value=getattr(got,"engine",None)
+        return value if got and value in ("EXO","MPV") else None
+    got=tv["wait"](engine,"SRT_SETTING_ENGINE_UNWITNESSED",10)
+    req(got=="EXO","SRT_SETTING_MPV_INSTEAD_OF_EXO")
     driver.click(lambda n:n.get("resource-id")==PKG+":id/preload",cls="SettingPlayerActivity")
     preload=direct(SCREEN)
     # Read-only setting: if preloading is enabled this new test is not

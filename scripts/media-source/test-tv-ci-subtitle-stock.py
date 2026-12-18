@@ -52,15 +52,14 @@ class Fixture:
     def stop(self):
         return False
 
-    def show(self,tv,origin,journal,report,before_catalog):
+    def show(self,tv,origin,journal,report):
         self.log.append("normal-catalog")
         assert T["request"](origin+V["CONFIG"])[0]==200
-        if self.error!="unread_settings":before_catalog()
         return "owned"
 
     def read(self,*args,report):
         self.log.append("normal-settings-read")
-        return (True,True)
+        return (True,False) if self.error=="unread_settings" else (True,True)
 
     def proof(self,*args,**kwargs):
         assert kwargs["preload_off"] is True and kwargs["engine_exo"] is True
@@ -80,14 +79,14 @@ class Fixture:
 
 good=Fixture("positive")
 assert good.run() is True and not good.links and good.log==[
-    "sdk","--list","--no-rebind","--list","normal-catalog","normal-settings-read","episode",
+    "sdk","normal-settings-read","--list","--no-rebind","--list","normal-catalog","episode",
     "--list","--remove","--list"],good.log
 for name in ("pending_install","wrong_identity","wrong_apk","wrong_sdk","uplink","budget",
              "wrong_case","unread_settings","case_raised"):
     t=Fixture(name)
     out=t.run()
     assert isinstance(out,str) and not t.links,(name,out,t.log,t.links)
-    leaves_before_setup=name not in ("unread_settings","case_raised")
+    leaves_before_setup=name!="case_raised"
     assert ("--no-rebind" not in t.log)==leaves_before_setup,(name,out,t.log)
     assert ("episode" in t.log)==(name=="case_raised")
 print("P08_STOCK_SCOPE_AND_CLEANUP=10/10; exact controls not yet on Android")

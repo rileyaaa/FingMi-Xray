@@ -57,15 +57,10 @@ def run(tv,vod,proof,codec,cue,pack,trial,settings,tools,controls,inputs,report,
         arm.get("cases",{}).get(CASE)=="STARTED","SRT_STOCK_APK_CASE_NOT_ATTESTED")
     req(sh("getprop","ro.build.version.sdk",timeout=3)=="30","SRT_ANDROID_SCOPE")
     driver=tools["Driver"](tv,deadline-12)
+    settings_ready=settings["read"](tv,driver,controls,report=report)
+    req(settings_ready==(True,True),"SRT_SETTING_RECEIPT_INVALID")
     with server(tv,vod,pack,inputs) as (origin,gate,journal):
-        checked=[]
-        def before_catalog():
-            pair=settings["read"](tv,driver,controls,report=report)
-            req(pair==(True,True) and not checked,"SRT_SETTING_RECEIPT_INVALID")
-            checked.append(pair)
-
-        owner=vod["show_catalog"](tv,origin,journal,lambda _:None,before_catalog=before_catalog)
-        req(checked==[(True,True)],"SRT_SETTING_RECEIPT_ABSENT")
+        owner=vod["show_catalog"](tv,origin,journal,lambda _:None)
         inspect,key=vod["direct_detail"](tv,owner,controls)
         return trial["run"](tv,vod,proof,codec,cue,pack,owner,inspect,key,controls,gate,report,
                             deadline=min(deadline-8,clock()+170.),
