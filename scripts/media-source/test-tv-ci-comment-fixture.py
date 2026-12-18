@@ -90,6 +90,26 @@ class Tests(unittest.TestCase):
             self.assertFalse(s.script.arm_next(first_playing=True,exact_episode_focused=True))
             self.assertFalse(s.script.prove(**Q))
 
+    def test_opt_in_uses_unique_ordered_fixed_top_cues_for_each_episode(self):
+        with self.server() as (s,get):
+            fixed=M["Catalogue"](s.catalog.origin,timed=True)
+            for i,colour in enumerate((0xFF0000,0x00FF00)):
+                with self.subTest(episode=i):
+                    address=M["XML"][i]
+                    rows=ET.fromstring(fixed.route(address).body).findall("d")
+                    self.assertEqual([row.get("p").split(",") for row in rows],
+                        [[str(t),"5",str(sz),str(colour),"0","0","A593",str(j)]
+                         for j,(t,sz) in enumerate(((12,16),(17,36),(22,56)),1)])
+                    self.assertEqual([r.text for r in rows],[M["TIMED_LABELS"][i]]*3)
+                    old=ET.fromstring(s.catalog.route(address).body).findall("d")
+                    self.assertEqual([(r.text,r.get("p").split(",")[:3]) for r in old],
+                                     [(M["LABELS"][i],["3.5","5","25"])])
+            s.catalog=fixed
+            self.assertTrue(s.script.begin(fixed.route(fixed.lookup[0])))
+            self.assertTrue(s.script.arm_next(first_playing=True,exact_episode_focused=True))
+            self.assertIn(b"ATLAS NEW B",get(fixed.lookup[1]))
+            self.assertEqual(get(M["XML"][1]),fixed.route(M["XML"][1]).body)
+
     def test_no_external_or_foreign_catalogue_and_no_special_path(self):
         for wrong in ("https://127.0.0.1:12345","http://outside.invalid:12345",
                       "http://127.0.0.1:70000","http://127.0.0.1:923/a"):

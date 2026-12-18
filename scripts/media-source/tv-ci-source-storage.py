@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -41,6 +42,16 @@ RESTORE_MESSAGES={
     True:("Restore successful","還原成功","恢复成功"),
     False:("Restore failed","還原失敗","恢复失败"),
 }
+
+A05_MIN_ACTIVE=500
+A05_ACTIVE=540
+A05_HELPER_RESERVE=55
+A05_OUTER_RESERVE=25
+# Forecast checkpoints, not new evidence. Keep both full cold readbacks.
+A05_BACKUP_TAIL=265
+A05_NORMAL_TAIL=205
+A05_BAD_TAIL=120
+BAD_BODY=b"Atlas synthetic invalid ordinary backup\n"
 
 
 def solid(cond,label):
@@ -524,18 +535,37 @@ class Driver:
         self.check()
         self.wait(lambda:self.owns(PKG,"HomeActivity")==home,"STORAGE_COLD_HOME_RETURN_UNWITNESSED",10)
 
-    def restore(self,filename,*,expect_success):
-        self.click(lambda n:rid(n,"restore"),cls="SettingActivity",step="RESTORE")
+    def restore(self,filename,*,expect_success,strict=False):
+        owner=self.screen("SettingActivity") if strict else None
+        self.click(lambda n:rid(n,"restore"),cls="SettingActivity",step="RESTORE",anchor=owner)
         match=lambda n:rid(n,"text") and name(n)==filename
-        self.wait(lambda:self.has(match),"STORAGE_RESTORE_ITEM_UNWITNESSED",10)
+        if strict:
+            def known_dialog():
+                ui=self.snapshot(PKG,"SettingActivity")
+                return ui.owner if ui is not None and ui.owner!=owner and unique(n for n in ui.nodes if match(n)) is not None else None
+            dialog=self.wait(known_dialog,"STORAGE_RESTORE_ITEM_UNWITNESSED",10)
+        else:
+            dialog=None
+            self.wait(lambda:self.has(match),"STORAGE_RESTORE_ITEM_UNWITNESSED",10)
         def terminal():
-            return restore_toast(self.sh("dumpsys","notification",timeout=3),self.pid,expect_success)
+            if strict:
+                self.check()
+                self.req(self.sh("pidof",PKG,timeout=3)==self.pid,"STORAGE_RESTORE_PID_CHANGED")
+            evidence=self.sh("dumpsys","notification",timeout=3)
+            if strict:
+                self.req(self.sh("pidof",PKG,timeout=3)==self.pid,"STORAGE_RESTORE_PID_CHANGED")
+                self.check()
+            return restore_toast(evidence,self.pid,expect_success)
         self.req(not terminal(),"STORAGE_RESTORE_TOAST_PREEXISTING")
-        self.click(match,step="RESTORE_PICK")
+        self.click(match,step="RESTORE_PICK",cls="SettingActivity" if strict else None,anchor=dialog)
         # Without a terminal failure, restarting might cancel a still-queued
         # malformed backup read and fake proof that nothing was written.
         self.wait(terminal,"STORAGE_RESTORE_CALLBACK_UNWITNESSED",9)
         self.wait(lambda:self.value() is not None and not self.has(match),"STORAGE_RESTORE_NOT_CONSUMED",12)
+        if strict:
+            self.req(self.owns(PKG,"SettingActivity")==owner,"STORAGE_RESTORE_WINDOW_CHANGED")
+            self.check()
+
 
 @contextmanager
 def files(tv,scratch,origin):
@@ -564,13 +594,33 @@ def files(tv,scratch,origin):
         sh("rmdir",ROOT,timeout=4,check=False)
 
 
-def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240,only_a05=False):
+def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240,only_a05=False,deadline=None):
     """To be called only by the signed, fresh, private hosted Android lane."""
     req=tv["require"]; sh=tv["shell"]
-    req(type(only_a05) is bool and confirmed_isolated is True and abi=="arm64-v8a" and 100<=seconds<=300 and
-        {name for _,name in socket.if_nameindex()}=={"lo"} and sh("getprop","ro.build.version.sdk")=="30"
+    req(type(only_a05) is bool and type(seconds) is int and confirmed_isolated is True and abi=="arm64-v8a",
+        "STORAGE_RUNTIME_SCOPE")
+    now=time.monotonic()
+    if only_a05:
+        # The caller supplies its authentic whole-run monotonic cutoff.
+        # Leave file/reverse/permission cleanup separate from the active gate,
+        # and still leave the caller's uninstall/emulator shutdown margin.
+        req(A05_MIN_ACTIVE<=seconds<=A05_ACTIVE and type(deadline) is float and
+            now+seconds+A05_HELPER_RESERVE+A05_OUTER_RESERVE<=deadline<=now+1120,
+            "STORAGE_A05_START_BUDGET_NOT_RUN")
+    else:
+        req(100<=seconds<=300 and deadline is None,"STORAGE_RUNTIME_SCOPE")
+    active=now+seconds
+    cleanup_end=active+A05_HELPER_RESERVE
+    req({name for _,name in socket.if_nameindex()}=={"lo"} and sh("getprop","ro.build.version.sdk")=="30"
         and sh("getprop","ro.kernel.qemu")=="1","STORAGE_RUNTIME_SCOPE")
-    d=Driver(tv,time.monotonic()+seconds)
+    d=Driver(tv,active)
+    def witness(stage):
+        if only_a05:d.check()
+        report(stage)
+    def remaining(minimum,reason):
+        if only_a05:
+            d.check()
+            req(active-time.monotonic()>=minimum,reason)
     d.pid=sh("pidof",PKG)
     req(PID.fullmatch(d.pid),"STORAGE_PID_UNWITNESSED")
     completed=False
@@ -600,11 +650,11 @@ def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240,only_a05=Fa
                 report(RESTORED[2])
             d.site(0)
             d.cold_site(0,seen)
-            report(RESTORED[3])
+            witness(RESTORED[3])
             d.settings()
             d.site(1)
             d.cold_site(1,seen)
-            report(RESTORED[4])
+            witness(RESTORED[4])
             d.settings()
             day=sh("date","+%F",timeout=4)
             req(DATE.fullmatch(day),"STORAGE_BACKUP_CLOCK")
@@ -615,27 +665,38 @@ def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240,only_a05=Fa
             # Own exactly the new synthetic backup produced in this fresh guest.
             owned.append(archive)  # exact path was absent before the only app backup attempt
             d.wait(lambda:sh("test","-s",archive,timeout=4,check=False).returncode==0,"STORAGE_BACKUP_NOT_WRITTEN",12)
-            def digest():
-                got=sh("sha256sum",archive,timeout=4)
-                m=re.fullmatch(r"([0-9a-f]{64})[ \t]+\*?"+re.escape(archive),got)
+            def digest(path=archive):
+                got=sh("sha256sum",path,timeout=4)
+                m=re.fullmatch(r"([0-9a-f]{64})[ \t]+\*?"+re.escape(path),got)
                 return m[1] if m is not None else None
             original=digest()
-            req(original is not None,"STORAGE_BACKUP_DIGEST_UNWITNESSED")
-            report(RESTORED[5])
+            req(original is not None and (not only_a05 or digest()==original),"STORAGE_BACKUP_DIGEST_UNWITNESSED")
+            witness(RESTORED[5])
+            remaining(A05_BACKUP_TAIL,"STORAGE_A05_RESTORE_TAIL_BUDGET_UNWITNESSED")
             d.site(0)
             d.cold_site(0,seen)
+            remaining(A05_NORMAL_TAIL,"STORAGE_A05_NORMAL_TAIL_BUDGET_UNWITNESSED")
             d.settings()
             req(digest()==original,"STORAGE_BACKUP_REPLACED")
-            d.restore(clean,expect_success=True)
+            if only_a05:d.restore(clean,expect_success=True,strict=True)
+            else:d.restore(clean,expect_success=True)
             d.back(d.screen("SettingActivity"))
             d.cold_site(1,seen)
-            report(RESTORED[6])
-            put(BK+"/"+BAD,b"Atlas synthetic invalid ordinary backup\n")
+            if only_a05:req(digest()==original,"STORAGE_BACKUP_REPLACED_AFTER_RESTORE")
+            witness(RESTORED[6])
+            remaining(A05_BAD_TAIL,"STORAGE_A05_BAD_TAIL_BUDGET_UNWITNESSED")
+            bad=BK+"/"+BAD
+            put(bad,BAD_BODY)
+            if only_a05:
+                req(digest(bad)==hashlib.sha256(BAD_BODY).hexdigest(),"STORAGE_BAD_FIXTURE_DIGEST_UNWITNESSED")
+                req(digest()==original,"STORAGE_BACKUP_REPLACED_BEFORE_BAD")
             d.settings()
-            d.restore(BAD,expect_success=False)
+            if only_a05:d.restore(BAD,expect_success=False,strict=True)
+            else:d.restore(BAD,expect_success=False)
             d.back(d.screen("SettingActivity"))
             d.cold_site(1,seen)
-            report(RESTORED[7])
+            if only_a05:req(digest()==original,"STORAGE_BACKUP_REPLACED_AFTER_BAD")
+            witness(RESTORED[7])
         completed=True
     finally:
         # Standard uninstall still runs immediately after this last case,
@@ -643,7 +704,8 @@ def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240,only_a05=Fa
         if getattr(d,"grant_possible",False):
             note=tv.get("storage_cleanup_note",lambda _:None)
             try:
-                d.until=min(d.until+18,time.monotonic()+18)
+                d.until=min(cleanup_end if only_a05 else d.until+18,time.monotonic()+18)
+                if only_a05:d.check()
                 revoked=d.revoke()
             except (OSError,ValueError,tv.get("Stop",ValueError)):
                 revoked=False
@@ -656,6 +718,7 @@ def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240,only_a05=Fa
     return True
 
 
-def run_a05(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240):
-    """A fresh A05 lane needs one normal fixture file grant/pick, not the prior A07 acceptance cases."""
-    return run(tv,scratch,report,abi=abi,confirmed_isolated=confirmed_isolated,seconds=seconds,only_a05=True)
+def run_a05(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=A05_ACTIVE,deadline=None):
+    """Fresh, independently timed A05. No credit from an earlier Android run."""
+    return run(tv,scratch,report,abi=abi,confirmed_isolated=confirmed_isolated,seconds=seconds,
+               only_a05=True,deadline=deadline)

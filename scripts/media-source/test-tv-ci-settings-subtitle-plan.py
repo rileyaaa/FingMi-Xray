@@ -23,7 +23,8 @@ def req(v,m):
     if not v:raise Stop(m)
 
 class Tests(unittest.TestCase):
-    def plan(self,fail=None,*,budget=800,bare=False,narrow=False):
+    def plan(self,fail=None,*,budget=None,bare=False,narrow=False):
+        budget=(1040 if narrow else 800) if budget is None else budget
         seen=[]
         group=NARROW if narrow else GROUP
         exact=C["COMMENTS_STORAGE_STEPS"] if narrow else STEPS
@@ -60,12 +61,18 @@ class Tests(unittest.TestCase):
                 if name=="tv-ci-comment-catalog.py":
                     def comments(env,vod,proof,codec,controls,store,fixture,settings,trial,data,report,**kw):
                         req(data==b"H264" and kw["version"]==version,"EXPECTED_SYNTHETIC_COMMENTS")
-                        req(bool(env.get("p09_compact_optical_diagnostic"))==narrow,"OPTICAL_SCOPE_MISMATCH")
+                        req(bool(env.get("p09_compact_optical_diagnostic"))==narrow and
+                            bool(env.get("p09_timed_comment_cues"))==narrow,"OPTICAL_SCOPE_MISMATCH")
                         return emit("P09_COMMENTS",report)
                     return {"stock":comments}
                 if name=="tv-ci-format-pin.py":return {"load":lambda folder,mode:mode.encode()}
                 if name=="tv-ci-source-storage.py":
-                    def storage(env,path,report,*,abi,confirmed_isolated,seconds):
+                    def storage(env,path,report,*,abi,confirmed_isolated,seconds,deadline=None):
+                        if narrow:
+                            req(seconds==540 and type(deadline) is float and
+                                621<=deadline-time.monotonic()<=budget,"A05_AUTHENTIC_OUTER_DEADLINE")
+                        else:
+                            req(deadline is None and 240<=seconds<=285,"OLDER_STORAGE_BOUND")
                         req(abi==ABI and confirmed_isolated and callable(env.get("storage_empty_editor")),
                             "EXACT_STOCK_SETTING_HINT_REQUIRED")
                         return emit(group[-1],report)
@@ -150,6 +157,17 @@ class Tests(unittest.TestCase):
         seen,_,body=self.plan(bare=True)
         self.assertEqual(body["final"],"INCOMPLETE")
         self.assertEqual(seen[-1],"stock-removed")
+
+    def test_narrow_reserves_both_restores_and_cleanup_before_other_case(self):
+        seen,fail,body=self.plan(narrow=True,budget=900)
+        self.assertEqual(fail,["P09_COMMENTS"])
+        self.assertNotIn("P09_COMMENTS",seen)
+        self.assertIn("A05_SOURCE_BACKUP",seen)
+        self.assertEqual(body["tests"][ABI]["cases"]["P09_COMMENTS"],"NOT_RUN")
+        seen,fail,body=self.plan(narrow=True,budget=619)
+        self.assertEqual(fail,list(NARROW))
+        self.assertNotIn("helper-open",seen)
+        self.assertEqual(body["tests"][ABI]["cases"],{case:"NOT_RUN" for case in NARROW})
 
     def test_narrow_only_comments_and_a05_distinct_seal(self):
         seen,fail,body=self.plan(narrow=True)

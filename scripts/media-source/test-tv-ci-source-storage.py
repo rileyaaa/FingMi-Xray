@@ -1,4 +1,7 @@
 from contextlib import contextmanager
+from hashlib import sha256
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile, BadZipFile
 from pathlib import Path
 import runpy
 import json
@@ -345,32 +348,50 @@ class Tests(TestCase):
                     raw(node(enabled="false"))):
             self.assertFalse(S["clean_nodes"](bad,PKG))
 
-    def use(self, anomaly=None, *, only_a05=False):
-        present=set(); ops=[]; emitted=[]; scene=["HomeActivity"]; state=[""]; active=[-1]; backup=[None]; attempts=[]
-        date="2026-12-18"
+    def use(self, anomaly=None, *, only_a05=False, seconds=None, headroom=800):
+        ops=[]; emitted=[]; scene=["HomeActivity"]; state=[""]; active=[-1]; attempts=[]
+        date="2026-12-18"; now=[1000.]
+        cold=[0]
+        folder=TemporaryDirectory(prefix="synthetic-local-restore-")
+        self.addCleanup(folder.cleanup)
+        real=Path(folder.name)
+        archive=BK+"/"+date+".tv"
+        def item(remote):
+            req(remote in (archive,BK+"/"+S["BAD"]), "NON_DISPOSABLE_FAKE_IO")
+            return real/Path(remote).name
         def shell(*a,**kw):
             ops.append(a)
             if a==("getprop","ro.build.version.sdk"):return "31" if anomaly=="api" else "30"
             if a==("getprop","ro.kernel.qemu"):return "1"
             if a==("pidof",PKG):return "42"
             if a==("date","+%F"):return date
-            if a[:2]==("test","-s"):return N(returncode=0 if a[2] in present else 1)
+            if a[:2]==("test","-s"):
+                f=item(a[2])
+                return N(returncode=0 if f.is_file() and f.stat().st_size>0 else 1)
             if a[0]=="sha256sum":
-                return ("b" if anomaly=="backup_replaced" and active[0]==0 else "a")*64+"  "+a[1]
+                f=item(a[1])
+                return sha256(f.read_bytes()).hexdigest()+"  "+a[1] if f.is_file() else ""
             raise AssertionError(a)
         @contextmanager
         def serve(_):
             ops.append(("serve",))
-            yield "http://127.0.0.1:8333",lambda i,t:active[0]==i
-            ops.append(("ended",))
+            try:yield "http://127.0.0.1:8333",lambda i,t:active[0]==i
+            finally:ops.append(("ended",))
         @contextmanager
         def files(tv,scratch,origin):
-            def exists(p):return p in present
-            def put(p,b):present.add(p);ops.append(("put",p))
-            try:yield exists,put,[]
-            finally:ops.append(("cleanup",))
+            owned=[]
+            def exists(p):return item(p).exists()
+            def put(p,b):
+                req(not item(p).exists(),"FAKE_OVERWRITE")
+                item(p).write_bytes(b);owned.append(p);ops.append(("put",p))
+                if anomaly=="wrong_bad_bytes":item(p).write_bytes(b"other fixture")
+            try:yield exists,put,owned
+            finally:
+                for f in owned:item(f).unlink(missing_ok=True)
+                ops.append(("cleanup",))
         class Fake:
-            def __init__(self,*a):self.wait=wait;self.until=99999999;self.grant_possible=False
+            def __init__(self,_tv,until):self.wait=wait;self.until=until;self.grant_possible=False
+            def check(self):req(now[0]<self.until,"STORAGE_TIME_EXPIRED")
             def settings(self):scene[0]="SettingActivity"
             def screen(self,what):req(scene[0]==what,"UNEXPECTED_SCENE");return ("ff",PKG,what)
             def value(self):return tuple(state)
@@ -386,6 +407,7 @@ class Tests(TestCase):
                 if anomaly=="unsupported":raise ValueError("STORAGE_PERMISSION_SURFACE_NOT_RUN")
             def revoke(self):
                 ops.append(("visible-revoke",))
+                self.check()
                 return anomaly!="revoke-unwitnessed"
             def cancel(self):
                 self.screen("FileActivity")
@@ -399,31 +421,55 @@ class Tests(TestCase):
                     state[0]=S["SOURCE_URL"];active[0]=0
                     scene[0]="SettingActivity";ops.append(("local-file",));return
                 req(select(node(**{"resource-id":PKG+":id/backup"})),"UNEXPECTED_CHOOSE")
-                backup[0]=active[0]
-                if anomaly!="no_backup":present.add(BK+"/"+date+".tv")
+                if anomaly!="no_backup":
+                    with ZipFile(item(archive),"x") as package:package.writestr("synthetic.readback",str(active[0]))
+                if only_a05:now[0]+=110.75 if anomaly=="stage_budget" else 44.975
                 ops.append(("backup",))
             def site(self,i):
                 self.screen("SettingActivity")
                 active[0]=i;scene[0]="HomeActivity";ops.append(("site",i))
+                if anomaly=="backup_replaced" and i==0 and item(archive).is_file():
+                    item(archive).write_bytes(b"changed fixture")
             def cold_site(self,i,seen):
                 self.screen("HomeActivity")
                 req(active[0]==i and seen(i,0),"STORAGE_COLD_SITE_CONTENT_UNWITNESSED")
                 ops.append(("cold",i))
-            def restore(self,filename,*,expect_success):
-                req(BK+"/"+filename in present,"STORAGE_RESTORE_ITEM_UNWITNESSED")
-                req(expect_success==(filename!=S["BAD"]),"BAD_RESTORE_CALLBACK_DEMAND")
+                if only_a05:
+                    cold[0]+=1
+                    n=cold[0]
+                    if (anomaly=="late_good" and n==4) or (anomaly=="late_bad" and n==5):
+                        now[0]=self.until+1. # deliberately late evidence, but still cleanup time
+                    else:now[0]+=(119.0,46.258,46.258,42.0,48.0)[n-1]
+            def restore(self,filename,*,expect_success,strict=False):
+                f=item(BK+"/"+filename)
+                req(f.is_file(),"STORAGE_RESTORE_ITEM_UNWITNESSED")
+                req(expect_success==(filename!=S["BAD"]) and strict==only_a05,"BAD_RESTORE_CALLBACK_DEMAND")
                 if filename==S["BAD"] and anomaly=="late_bad_restore":
                     raise ValueError("STORAGE_RESTORE_CALLBACK_UNWITNESSED")
-                if filename==date+".tv":active[0]=backup[0] if anomaly!="restore_did_not_apply" else 0
-                elif anomaly=="bad_backup_mutates":active[0]=0
+                try:
+                    with ZipFile(f) as z: recovered=int(z.read("synthetic.readback"))
+                except BadZipFile:
+                    req(not expect_success,"STORAGE_RESTORE_CALLBACK_UNWITNESSED")
+                    if anomaly=="bad_backup_mutates":active[0]=0
+                    if anomaly=="bad_replaces_good":item(archive).write_bytes(b"changed fixture from bad path")
+                else:
+                    req(expect_success,"STORAGE_WRONG_BAD_FIXTURE")
+                    if anomaly!="restore_did_not_apply":active[0]=recovered
+                    if anomaly=="normal_replaces_good":item(archive).write_bytes(b"changed fixture from good path")
+                if only_a05:now[0]+=55. if expect_success else 72.
                 attempts.append(filename)
                 ops.append(("restore",filename))
             def back(self,_):
                 self.screen("SettingActivity");scene[0]="HomeActivity"
-        with patch.dict(G,Driver=Fake,serve=serve,files=files),patch.object(G["socket"],"if_nameindex",return_value=[(1,"lo")]):
+        opts={"abi":"arm64-v8a","confirmed_isolated":True}
+        if only_a05:opts.update(deadline=now[0]+headroom)
+        if seconds is not None:opts["seconds"]=seconds
+        with patch.dict(G,Driver=Fake,serve=serve,files=files,time=N(monotonic=lambda:now[0])), \
+                patch.object(G["socket"],"if_nameindex",return_value=[(1,"lo")]):
             try:
-                result=S["run_a05" if only_a05 else "run"]({"shell":shell,"require":req},Path("."),emitted.append,abi="arm64-v8a",confirmed_isolated=True)
+                result=S["run_a05" if only_a05 else "run"]({"shell":shell,"require":req},real,emitted.append,**opts)
             except ValueError as error:result=str(error)
+        self.assertEqual(tuple(real.iterdir()),())
         return result,emitted,ops,attempts
 
     def test_actual_orchestration_all_stages_and_both_restore_attempts(self):
@@ -448,6 +494,90 @@ class Tests(TestCase):
         self.assertEqual(outcome,"STORAGE_CLEANUP_REVOCATION_UNWITNESSED")
         self.assertEqual(stages,list(STAGES[3:]))
         self.assertEqual(ops[-1],("visible-revoke",))
+
+    def test_real_driver_uses_one_owned_dialog_and_a_new_same_live_pid_toast(self):
+        owner=("a2",PKG,".ui.activity.SettingActivity")
+        dialog=("b3",PKG,".ui.activity.SettingActivity")
+        for success,issue in ((True,""),(False,""),(True,"preexisting"),(False,"missing"),
+                              (True,"replaced_pid"),(False,"foreign_dialog"),(True,"replaced_window"),
+                              (False,"wrong_kind")):
+            with self.subTest(success=success,issue=issue):
+                fname="2026-12-18.tv" if success else S["BAD"]
+                state=["closed"]; taps=[]; pid_reads=[0]
+                def screen(which):
+                    req(which=="SettingActivity" and state[0]=="closed","BAD_RESTORE_SCREEN")
+                    return owner
+                def snap(pkg,kind):
+                    if state[0]!="dialog":return None
+                    the=owner if issue=="foreign_dialog" else dialog
+                    return S["Surface"](the,[node(text=fname,**{"resource-id":PKG+":id/text"})])
+                def click(selector,*,step,cls=None,anchor=None):
+                    req(cls=="SettingActivity","UNSCOPED_RESTORE_CLICK")
+                    if step=="RESTORE":
+                        req(anchor==owner and state[0]=="closed" and selector(node(**{"resource-id":PKG+":id/restore"})),
+                            "WRONG_RESTORE_BUTTON")
+                        state[0]="dialog"
+                    else:
+                        req(step=="RESTORE_PICK" and anchor==dialog and state[0]=="dialog" and
+                            selector(node(text=fname,**{"resource-id":PKG+":id/text"})),
+                            "WRONG_RESTORE_FILE")
+                        state[0]="callback"
+                    taps.append(step)
+                def sh(*args,**_):
+                    if args==("pidof",PKG):
+                        pid_reads[0]+=1
+                        if issue=="replaced_pid" and state[0]=="callback" and pid_reads[0]>=4:
+                            return "89"
+                        return "43"
+                    req(args==("dumpsys","notification"),"WRONG_TOAST_SOURCE")
+                    if ((state[0]=="dialog" and issue!="preexisting") or issue=="missing"):
+                        return ""
+                    wanted=not success if issue=="wrong_kind" else success
+                    return f"TextToastRecord{{ff 43:{PKG}/u0a123 token=dead text={S['RESTORE_MESSAGES'][wanted][0]} duration=1}}"
+                scope=N(pid="43",screen=screen,snapshot=snap,click=click,sh=sh,req=req,wait=wait,
+                        value=lambda:("safe",),has=lambda *_:state[0]=="dialog",check=lambda:None,
+                        owns=lambda *_:dialog if issue=="replaced_window" else owner)
+                reasons={"preexisting":"TOAST_PREEXISTING","missing":"CALLBACK_UNWITNESSED",
+                         "replaced_pid":"PID_CHANGED","foreign_dialog":"ITEM_UNWITNESSED",
+                         "replaced_window":"WINDOW_CHANGED","wrong_kind":"CALLBACK_UNWITNESSED"}
+                if not issue:S["Driver"].restore(scope,fname,expect_success=success,strict=True)
+                else:
+                    with self.assertRaisesRegex(ValueError,reasons[issue]):
+                        S["Driver"].restore(scope,fname,expect_success=success,strict=True)
+                self.assertEqual(taps,["RESTORE"] if issue in ("preexisting","foreign_dialog") else ["RESTORE","RESTORE_PICK"])
+
+    def test_a05_rejects_v39_cap_or_missing_cleanup_margin_before_guest_access(self):
+        for kw in ({"seconds":285},{"seconds":541},{"headroom":619.9},{"headroom":1121}):
+            with self.subTest(kw=kw):
+                code,stages,ops,attempts=self.use(only_a05=True,**kw)
+                self.assertEqual(code,"STORAGE_A05_START_BUDGET_NOT_RUN")
+                self.assertFalse(stages or ops or attempts)
+
+    def test_a05_budget_minimum_uses_real_owned_file_bytes_and_preserves_both_restores(self):
+        ok,stages,ops,attempts=self.use(only_a05=True,seconds=500,headroom=580)
+        self.assertIs(ok,True)
+        self.assertEqual(stages,list(STAGES[3:]))
+        self.assertEqual(attempts,["2026-12-18.tv",S["BAD"]])
+        self.assertIn(("cleanup",),ops)
+        self.assertEqual(ops[-1],("visible-revoke",))
+        self.assertGreaterEqual(sum(k[0]=="sha256sum" and k[1].endswith(".tv") for k in ops),7)
+
+    def test_a05_late_or_rewritten_restore_never_scores_that_phase(self):
+        cases=(("stage_budget","STORAGE_A05_RESTORE_TAIL_BUDGET_UNWITNESSED",3,0),
+               ("late_good","STORAGE_TIME_EXPIRED",3,1),
+               ("late_bad","STORAGE_TIME_EXPIRED",4,2),
+               ("wrong_bad_bytes","STORAGE_BAD_FIXTURE_DIGEST_UNWITNESSED",4,1),
+               ("normal_replaces_good","STORAGE_BACKUP_REPLACED_AFTER_RESTORE",3,1),
+               ("bad_replaces_good","STORAGE_BACKUP_REPLACED_AFTER_BAD",4,2),
+               ("late_bad_restore","STORAGE_RESTORE_CALLBACK_UNWITNESSED",4,1))
+        for anomaly,label,count,actions in cases:
+            with self.subTest(anomaly=anomaly):
+                code,stages,ops,attempts=self.use(anomaly,only_a05=True)
+                self.assertEqual(code,label)
+                self.assertEqual(stages,list(STAGES[3:3+count]))
+                self.assertEqual(len(attempts),actions)
+                self.assertIn(("cleanup",),ops)
+                self.assertEqual(ops[-1],("visible-revoke",))
 
     def test_failures_never_receive_later_phase_credit(self):
         for (anomaly,error,count) in (("api","STORAGE_RUNTIME_SCOPE",0),

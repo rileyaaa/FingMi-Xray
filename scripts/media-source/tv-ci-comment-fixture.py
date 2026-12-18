@@ -12,6 +12,8 @@ TITLE="Atlas Series 593"
 COLORS=0xFF0000,0x00FF00
 LABELS="ATLAS OLD A","ATLAS NEW B"
 XML=("/atlas-comments-1.xml","/atlas-comments-2.xml")
+TIMED_ROWS=((12000,16),(17000,36),(22000,56))
+TIMED_LABELS="ATLAS OLD 593 CUE","ATLAS NEW 593 CUE"
 ORIGIN=re.compile(r"http://127[.]0[.]0[.]1:([1-9][0-9]{3,4})\Z")
 
 
@@ -19,14 +21,16 @@ def wire(value):
     return json.dumps(value,separators=(",",":"),ensure_ascii=True).encode("ascii")
 
 
-def comments(index):
+def comments(index,*,timed=False):
     if type(index) is not int or index not in (0,1):
         raise ValueError("COMMENT_AUTHOR_SCOPE")
     root=ET.Element("i")
     # Fixed top screen comment, distinct color; no text or media exported from
     # the emulator. Render proof must later independently bracket visible time.
-    row=ET.SubElement(root,"d",p=f"3.5,5,25,{COLORS[index]},0,0,A593,1")
-    row.text=LABELS[index]
+    rows=TIMED_ROWS if timed is True else ((3500,25),)
+    for sequence,(at,size) in enumerate(rows,1):
+        row=ET.SubElement(root,"d",p=f"{at/1000:g},5,{size},{COLORS[index]},0,0,A593,{sequence}")
+        row.text=(TIMED_LABELS if timed is True else LABELS)[index]
     return ET.tostring(root,encoding="utf-8",xml_declaration=True)
 
 
@@ -39,11 +43,12 @@ class Reply:
 
 
 class Catalogue:
-    def __init__(self,origin):
+    def __init__(self,origin,*,timed=False):
         match=ORIGIN.fullmatch(origin)
         if match is None or not 1024<=int(match[1])<=65535:
             raise ValueError("COMMENT_LOOPBACK_ONLY")
         self.origin=origin
+        self.timed=timed is True
         self.lookup=tuple("/atlas-comments/"+quote(TITLE,safe="")+"/"+quote(ep,safe="") for ep in CANDIDATES)
 
     def config(self,raw):
@@ -62,7 +67,7 @@ class Catalogue:
             if path==self.lookup[i]:
                 return Reply(i,"lookup","application/json",wire([{"name":LABELS[i],"url":self.origin+XML[i]}]))
             if path==XML[i]:
-                return Reply(i,"xml","text/xml",comments(i))
+                return Reply(i,"xml","text/xml",comments(i,timed=self.timed))
         return None
 
 
@@ -122,6 +127,10 @@ class Script:
                 self.complete_lookup=True
             if self.next and r.episode==1 and r.kind=="xml" and self.complete_lookup:
                 self.complete_new=True
+
+    def new_wire_ready(self):
+        with self.lock:
+            return self.complete_lookup and self.complete_new and not self.stale
 
     def wire_snapshot(self):
         with self.lock:

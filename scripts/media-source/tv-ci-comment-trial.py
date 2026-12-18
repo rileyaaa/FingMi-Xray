@@ -4,14 +4,92 @@ Only the pure fixture and helper are staged. A hosted caller must separately
 attest Android, an exact signed stock APK, private namespace, and the case.
 """
 import time
-from types import SimpleNamespace
 
 
-def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report,*,deadline,now=time.monotonic,natural_since=None,note=lambda _:None,detailed_colours=False):
+# Authored top comments start at 12, 17 and 22 seconds in the exact 36s clip.
+# Bound the entire observed screenshot interval, with time on both sides where
+# the marker must not exist. Do not change Java glyph size/colour thresholds.
+TIMED_WINDOWS=((5200,11600,"EMPTY",15),(12000,27500,"NEW_BAND",23),
+               (28700,34500,"EMPTY",17))
+STALE_COLOURS={"OLD_BAND", "TWO_BANDS", "RED_UNSCOPED", "MIXED_UNSCOPED"}
+
+
+def timed_overlay(tv,proof,codec,read,control,script,second,*,now,deadline,note):
+    req,wait,sh=tv["require"],tv["wait"],tv["shell"]
+    last=second
+    started=now()
+    for idx,(lo,hi,want,limit) in enumerate(TIMED_WINDOWS):
+        cap=min(deadline-29,now()+limit)
+        green_only=False
+        reason=("P09_LEAD_CLEAR_UNWITNESSED","P09_TIMED_NEW_ONLY_OVERLAY_UNWITNESSED",
+                "P09_TAIL_CLEAR_UNWITNESSED")[idx]
+        def wire():
+            current=script.wire_snapshot()
+            if current!="P09_WIRE_NO_OLD_XML_AT_SAMPLE":
+                note(current)
+                raise tv["Stop"]("P09_OLD_XML_AFTER_EPISODE_CHANGE")
+        def sample():
+            nonlocal green_only
+            wire()
+            if now()>=cap:return None
+            before=read()
+            if before is None or not codec["same"](last,before) or not script.new_wire_ready():
+                return None
+            first=codec["guest_tick"](sh)
+            if type(first) is not int or not 0<=first-before.updated<=4000 or now()>=cap:
+                return None
+            low=before.position+(first-before.updated)-750
+            if low<lo or low+1510>hi:return None
+            probe=control("COMMENT_TINT_DETAIL")
+            end=codec["guest_tick"](sh)
+            after=read()
+            wire()
+            if (after is None or not codec["same"](before,after) or type(end) is not int or now()>=cap or
+                not 0<=end-first<=3300 or not before.updated<=after.updated<=end+10 or
+                abs(after.position-before.position-(after.updated-before.updated))>750):
+                return None
+            high=before.position+(end+10-before.updated)+750
+            if not lo<=low<=high<=hi:return None
+            # This image is tied to the same actual playback clock; a nonmoving
+            # or retimed publication cannot satisfy multiple phases.
+            if proof["publication_pair"](last,after,now()-started)!="POSITION_ADVANCED":
+                # API30 can skip >1 publish between the authored windows.
+                # A continuously paced publication arriving during this image
+                # may bridge that gap, but it must be independently later.
+                elapsed=after.updated-last.updated
+                moved=after.position-last.position
+                if not (1000<=elapsed<=21500 and 1000<=moved and abs(elapsed-moved)<=1000 and
+                        abs(1000*(now()-started)-elapsed)<=3800):return None
+            raw=getattr(probe,"observation",None)
+            code=raw.removeprefix("COMMENT_TINT_DETAIL_") if isinstance(raw,str) and raw.startswith("COMMENT_TINT_DETAIL_") else None
+            if code in STALE_COLOURS:
+                note(script.wire_snapshot())
+                raise tv["Stop"]("P09_OPTICAL_"+code)
+            if want=="EMPTY" and code in ("NEW_BAND","GREEN_UNSCOPED"):
+                raise tv["Stop"](("P09_LEAD_COLOURED","","P09_TAIL_COLOURED")[idx])
+            if want=="NEW_BAND" and code=="GREEN_UNSCOPED":
+                green_only=True
+            if code!=want:return None
+            return after
+        try:
+            hit=wait(sample,reason,max(0.,cap-now()))
+        except tv["Stop"] as failed:
+            if str(failed)==reason:
+                note(script.wire_snapshot())
+                if green_only:raise tv["Stop"]("P09_OPTICAL_GREEN_UNSCOPED") from None
+            raise
+        req(hit is not None and now()<cap,reason)
+        last=hit
+        started=now()
+    return last
+
+
+def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report,*,deadline,now=time.monotonic,natural_since=None,note=lambda _:None,detailed_colours=False,timed_colours=False):
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
     e1,e2=vod["EPISODES"][:2]
     p1,p2=vod["MEDIA"][:2]
     req(95<=deadline-now()<=170,"P09_PLAYBACK_BUDGET_SCOPE")
+    req(not timed_colours or detailed_colours is True,"P09_TIMED_COLOUR_SCOPE")
 
     def owned():
         req(now()<deadline-8,"P09_PLAYBACK_DEADLINE")
@@ -120,7 +198,11 @@ def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report
             return after
         return None
 
-    wait(rendered,"P09_TIMED_NEW_ONLY_OVERLAY_UNWITNESSED",15)
+    if timed_colours is True:
+        timed_overlay(tv,proof,codec,lambda:read(e2),control,script,second,
+                      now=now,deadline=deadline,note=note)
+    else:
+        wait(rendered,"P09_TIMED_NEW_ONLY_OVERLAY_UNWITNESSED",15)
     report("P09_SCOPED_NEW_COLOUR_ON_ADVANCING_SECOND")
     req(bool(control("OWNED_FULLSCREEN")),"P09_EXIT_SURFACE_NOT_WITNESSED")
     key("BACK")

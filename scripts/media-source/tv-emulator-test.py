@@ -1667,7 +1667,10 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     # the 95 s minimum playback window and reserve the
                     # separate last storage case plus existing cleanup.
                     quota=270 if settings_subtitle or comments_storage else 208
-                    minimum=(quota+320) if settings_subtitle or comments_storage else 214
+                    # The narrow successor reserves 540s active + 80s
+                    # combined cleanup/overhead for the subsequent A05.
+                    minimum=(quota+635 if comments_storage else
+                             quota+320 if settings_subtitle else 214)
                     if remaining<minimum:
                         print(abi,"P09_COMMENTS","NOT_RUN_TIME")
                         return False
@@ -1680,6 +1683,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             known.update(("P09_WIRE_NO_OLD_XML_AT_SAMPLE","P09_WIRE_OLD_XML_REQUESTED",
                                           "P09_WIRE_OLD_XML_COMPLETED"))
                             env["p09_compact_optical_diagnostic"]=True
+                            env["p09_timed_comment_cues"]=True
                         env["p09_natural_note"]=lambda code:(
                             print(abi,"P09_COMMENTS",code) if code in known else None)
                     candidate=load("tv-ci-comment-catalog.py")
@@ -1722,7 +1726,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 storage_case="A05_SOURCE_BACKUP" if comments_storage else "A05_A07_STORAGE"
                 def storage():
                     enough=int(deadline-time.monotonic())-25
-                    if enough<240:
+                    if enough<(605 if comments_storage else 240):
                         print(abi,storage_case,"NOT_RUN_TIME")
                         return False
                     env=dict(globals())
@@ -1733,15 +1737,21 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
                                 require(controls is not None,"STORAGE_EMPTY_EDITOR_NOT_STAGED")
                                 env["storage_empty_editor"]=controls
-                                entry="run_a05" if comments_storage else "run"
-                                return candidate[entry](env,root,lambda p:stage(storage_case,p),
+                                if comments_storage:
+                                    if deadline-time.monotonic()<621:
+                                        print(abi,storage_case,"NOT_RUN_TIME")
+                                        return False
+                                    return candidate["run_a05"](env,root,lambda p:stage(storage_case,p),
+                                                abi=abi,confirmed_isolated=True,seconds=540,deadline=deadline)
+                                return candidate["run"](env,root,lambda p:stage(storage_case,p),
                                             abi=abi,confirmed_isolated=True,seconds=min(285,enough))
                         return candidate["run"](env,root,lambda p:stage(storage_case,p),
                                     abi=abi,confirmed_isolated=True,seconds=min(285,enough))
                     except (Stop,ValueError) as problem:
                         code=str(problem)
                         if code in {"STORAGE_PERMISSION_SURFACE_NOT_RUN","STORAGE_PERMISSION_TARGET_NOT_RUN",
-                                    "STORAGE_PERMISSION_SWITCH_NOT_RUN"} and not REPORT.load()["tests"][abi]["proof"].get(storage_case):
+                                    "STORAGE_PERMISSION_SWITCH_NOT_RUN",
+                                    "STORAGE_A05_START_BUDGET_NOT_RUN"} and not REPORT.load()["tests"][abi]["proof"].get(storage_case):
                             print(abi,storage_case,code)
                             return False
                         raise Stop(code if re.fullmatch(r"STORAGE_[A-Z_]{4,56}",code) else "STORAGE_EVIDENCE_REFUSED") from None

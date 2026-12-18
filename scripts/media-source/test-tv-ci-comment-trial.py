@@ -24,6 +24,7 @@ class Probe:
         self.result=[]
         self.requests=set()
         self.notes=[]
+        self.visual=[]
         if why in ("natural-first","natural-frozen","natural-before-home"):
             self.current=NAME[0]
             self.since=self.time
@@ -87,8 +88,17 @@ class Probe:
 
     def sample(self,_raw,episode,*a,**k):
         if self.current!=episode:return None
-        position=0 if self.why=="natural-frozen" and episode==NAME[0] else round(1000*(self.time-self.since))
-        return N(position=position,owner=(42,101,0),record_tag="fixture-only",updated=round(self.time*1000),
+        relative=round(1000*(self.time-self.since))
+        position=0 if (self.why=="natural-frozen" and episode==NAME[0] or
+                       self.why=="timed-frozen" and episode==NAME[1]) else relative
+        record="other" if self.why=="timed-new-owner" and episode==NAME[1] and relative>=12000 else "fixture-only"
+        tick=round(self.time*1000)
+        if self.why=="timed-android30-publications":
+            position=relative//3000*3000
+            tick=round(self.since*1000)+position
+        if self.why=="timed-position-jump" and episode==NAME[1] and relative>=12000:
+            position+=5100
+        return N(position=position,owner=(42,101,0),record_tag=record,updated=tick,
                  title="TITLE_MATCH",status="PLAYING",speed=1.)
 
     def control(self,key,*,timeout):
@@ -96,6 +106,23 @@ class Probe:
         if key in ("COMMENT_TINT","COMMENT_TINT_DETAIL"):
             self.time+=.25
             if key=="COMMENT_TINT_DETAIL":
+                if self.why.startswith("timed-"):
+                    if self.why=="timed-android30-publications":self.time+=1.
+                    pos=self.time-self.since
+                    self.visual.append(round(pos,2))
+                    code="EMPTY"
+                    if 12<=pos<25:
+                        code="GREEN_UNSCOPED" if pos<18 or self.why=="timed-never-strict" else "NEW_BAND"
+                    if self.why=="timed-lead-colour" and pos<12:code="GREEN_UNSCOPED"
+                    if self.why=="timed-old" and 12<=pos<25:code="RED_UNSCOPED"
+                    if self.why=="timed-tail-colour" and pos>=28:code="NEW_BAND"
+                    if self.why=="timed-late-result" and 12<=pos<25:
+                        self.time+=9
+                        code="NEW_BAND"
+                    if self.why=="timed-old-wire" and 12<=pos<25:
+                        route=self.catalog.route(M["XML"][0])
+                        self.script.begin(route);self.script.body_sent(route)
+                    return N(observation=key+"_"+code)
                 code={"green-only":"GREEN_UNSCOPED","old-band":"OLD_BAND",
                       "mix":"TWO_BANDS","old-wire-complete":"TWO_BANDS"}.get(self.why,"NEW_BAND")
                 return N(observation=key+"_"+code)
@@ -103,11 +130,12 @@ class Probe:
             return N(observation=key+"_"+code)
         raise AssertionError(key)
 
-    def run(self,*,natural_since=None,detailed_colours=False):
+    def run(self,*,natural_since=None,detailed_colours=False,timed_colours=False):
         tv={"require":self.req,"wait":self.wait,"shell":self.sh,"Stop":ValueError}
         owner=N(pid="42",verify=lambda *_:None)
         codec={"scope":lambda item,pid:item is not None and item.owner[0]==pid,
-               "same":lambda a,b:a.owner==b.owner and a.record_tag==b.record_tag}
+               "same":lambda a,b:a.owner==b.owner and a.record_tag==b.record_tag,
+               "guest_tick":lambda sh:None if self.why=="timed-invalid-clock" else int(self.time*1000)}
         vod={"PKG":"com.fongmi.android.tv","EPISODES":NAME,"MEDIA":MEDIA,"SHOW":"Atlas Series 593",
              "choose_dpad":self.focus,"prime_detail":lambda *a:None,"observed_episode":self.sample,
              "current_window":lambda tv,name:self.phase=="HOME"}
@@ -123,7 +151,8 @@ class Probe:
                   full_file_after=lambda item,cut:item in self.requests and self.why!="natural-before-home")
         return T["exercise"](tv,vod,proof,codec,owner,self.inspect,self.choose,self.control,
                              self.script,journal,self.result.append,deadline=132.,now=lambda:self.time,
-                             natural_since=natural_since,note=self.notes.append,detailed_colours=detailed_colours)
+                             natural_since=natural_since,note=self.notes.append,detailed_colours=detailed_colours,
+                             timed_colours=timed_colours)
 
 
 class Proof(unittest.TestCase):
@@ -199,5 +228,48 @@ class DetailedColourProof(unittest.TestCase):
         self.assertTrue(p.run(detailed_colours=True))
         self.assertFalse(p.notes)
         self.assertEqual(p.result[-1],"P09_NORMAL_BACK_RELEASE")
+
+class TimedCueProof(unittest.TestCase):
+    def test_distinct_times_empty_strict_green_empty_and_back(self):
+        p=Probe("timed-ordinary")
+        self.assertTrue(p.run(detailed_colours=True,timed_colours=True))
+        self.assertTrue(any(t<12 for t in p.visual))
+        self.assertTrue(any(12<=t<18 for t in p.visual),"unscoped first cue cannot pass")
+        self.assertTrue(any(18<=t<25 for t in p.visual),"later strict band needed")
+        self.assertTrue(any(28<t<35 for t in p.visual))
+        self.assertEqual(p.result[-2:],["P09_SCOPED_NEW_COLOUR_ON_ADVANCING_SECOND","P09_NORMAL_BACK_RELEASE"])
+        self.assertEqual(p.command,["DPAD_CENTER","DPAD_CENTER","DPAD_CENTER","BACK","BACK"])
+
+    def test_api30_stored_publication_model_and_slow_helper(self):
+        p=Probe("timed-android30-publications")
+        self.assertTrue(p.run(detailed_colours=True,timed_colours=True))
+        self.assertTrue(any(t>28 for t in p.visual))
+        self.assertEqual(p.result[-1],"P09_NORMAL_BACK_RELEASE")
+
+    def test_bounded_timed_failures_cannot_emit_optical_or_release_pass(self):
+        cases={"timed-never-strict":"P09_OPTICAL_GREEN_UNSCOPED",
+               "timed-lead-colour":"P09_LEAD_COLOURED",
+               "timed-tail-colour":"P09_TAIL_COLOURED",
+               "timed-old":"P09_OPTICAL_RED_UNSCOPED",
+               "timed-old-wire":"P09_OLD_XML_AFTER_EPISODE_CHANGE",
+               "timed-late-result":"P09_TIMED_NEW_ONLY_OVERLAY_UNWITNESSED",
+               "timed-new-owner":"P09_TIMED_NEW_ONLY_OVERLAY_UNWITNESSED",
+               "timed-position-jump":"P09_TIMED_NEW_ONLY_OVERLAY_UNWITNESSED",
+               "timed-frozen":"P09_LEAD_CLEAR_UNWITNESSED",
+               "timed-invalid-clock":"P09_LEAD_CLEAR_UNWITNESSED"}
+        for issue,code in cases.items():
+            with self.subTest(issue=issue):
+                p=Probe(issue)
+                with self.assertRaisesRegex(ValueError,"^"+code+"$"):
+                    p.run(detailed_colours=True,timed_colours=True)
+                self.assertEqual(len(p.result),2)
+                self.assertNotIn("BACK",p.command)
+                if issue=="timed-old-wire":self.assertEqual(p.notes,["P09_WIRE_OLD_XML_COMPLETED"])
+
+    def test_no_timed_optical_without_v39_detailed_owner_probe(self):
+        p=Probe("timed-ordinary")
+        with self.assertRaisesRegex(ValueError,"^P09_TIMED_COLOUR_SCOPE$"):
+            p.run(timed_colours=True)
+        self.assertFalse(p.command)
 
 if __name__=="__main__":unittest.main(verbosity=2)

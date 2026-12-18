@@ -32,6 +32,7 @@ def stock(tv,vod,proof,codec,controls,tools,fixture,settings,trial,mkv,report,*,
         callable(controls) and {x[1] for x in socket.if_nameindex()}=={"lo"} and
         sh("getprop","ro.build.version.sdk",timeout=3)=="30","P09_STOCK_SCOPE")
     if deadline-time.monotonic()<122:return False
+    timed=version==34 and tv.get("p09_timed_comment_cues") is True
     mp4=mp4_copy(mkv)
     driver=tools["Driver"](tv,deadline-10)
     class Handler(vod["Handler"]):
@@ -45,7 +46,7 @@ def stock(tv,vod,proof,codec,controls,tools,fixture,settings,trial,mkv,report,*,
 
     with http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler) as srv:
         origin="http://127.0.0.1:"+str(srv.server_port)
-        srv.catalogueComments=srv.catalog=fixture["Catalogue"](origin)
+        srv.catalogueComments=srv.catalog=fixture["Catalogue"](origin,timed=timed)
         srv.script=fixture["Script"]()
         srv.fixture=vod["Fixture"](origin,mp4,mkv,vod["synthetic_poster"]())
         srv.fixture.config=srv.catalog.config(srv.fixture.config)
@@ -81,7 +82,8 @@ def stock(tv,vod,proof,codec,controls,tools,fixture,settings,trial,mkv,report,*,
                                     srv.journal,report,deadline=allotted,
                                     natural_since=natural_since if version in (33,34) else None,
                                     note=tv.get("p09_natural_note",lambda _:None),
-                                    detailed_colours=version==34 and tv.get("p09_compact_optical_diagnostic") is True)
+                                    detailed_colours=version==34 and tv.get("p09_compact_optical_diagnostic") is True,
+                                    timed_colours=timed)
         finally:
             srv.script.release.set()
             if work is not None:
