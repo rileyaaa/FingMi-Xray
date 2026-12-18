@@ -66,7 +66,7 @@ class Acceptance(unittest.TestCase):
             failed=r.export(root/"failed-export","failure")
             self.assertEqual(failed["final"],"INCOMPLETE")
 
-    def rehearse(self, *, fails="", budget=900, profile=V, guide_skips=False):
+    def rehearse(self, *, fails="", budget=900, profile=V, guide_skips=False, number_skips=False):
         g=RUNNER["batch"].__globals__
         calls=[]
         names={}
@@ -101,8 +101,15 @@ class Acceptance(unittest.TestCase):
             if path.name=="tv-ci-recovery.py":return {"cancel_buffer":operation("P13"),
                 "wifi_home":operation("N01_HOME"),
                 "wifi_player":lambda *a,external=False,**kw:operation("N01_EXTERNAL" if external else "N01_PLAYER")()}
+            if path.name=="tv-ci-live-number.py":
+                return {"make_target":lambda:b"only a fake test-source witness",
+                        "run":lambda *a,**kw:operation("L05_NUMBER")() and not number_skips}
             if path.name=="tv-ci-background.py":
-                return {"run":lambda *a,enabled,**kw:operation("X14_ON" if enabled else "X14_OFF")()}
+                def bg(*a,enabled,**kw):
+                    if profile==CI["STOCK_REMOTE_VERSION"]:
+                        assert not enabled and callable(kw.get("x14_note"))
+                    return operation("X14_ON" if enabled else "X14_OFF")()
+                return {"run":bg}
             raise AssertionError(path.name)
         def media(_abi, _pair, _assets, family, _deadline, *, tracks_only, **kw):
             return operation("MEDIA_"+family if family!="MKV" else "MKV_VISUAL" if tracks_only else "MKV_TRANSPORT")()

@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -716,7 +716,7 @@ public final class WholeProof extends Instrumentation {
         StringJoiner samples=new StringJoiner("/","BG_CLOCK_PRIVATE;","");
         long until=SystemClock.elapsedRealtime()+3500;
         int count=0;
-        for(int i=0;i<9&&SystemClock.elapsedRealtime()<until;i++){
+        for(int i=0;i<14&&count<9&&SystemClock.elapsedRealtime()<until;i++){
             var target=bgTarget(ui);
             if(target==null){if(bound!=null)return false;}
             else{
@@ -740,7 +740,7 @@ public final class WholeProof extends Instrumentation {
                     }finally{if(pic!=raw)pic.recycle();}
                 }finally{raw.recycle();}
             }
-            if(i<8)Thread.sleep(200);
+            if(i<13&&count<9)Thread.sleep(200);
         }
         if(count<3)return false;
         mark(samples.toString());return true; // Private pipe; host publishes only a finite interpretation.
@@ -867,6 +867,11 @@ public final class WholeProof extends Instrumentation {
             else if(ownedFullscreen)done=readOwnedFullscreen(ui);
             else if(vodDetail)done=readVodDetail(ui);
             else if("BG_CLOCK".equals(mode))done=bgClock(ui);
+            else if("NUMERIC_12".equals(mode)){
+                var trial=NumericRemote.android(ui);
+                done="TV_NUMERIC_INPUT_WITNESSED".equals(trial.status());
+                if(done)mark("TV_NUMERIC_PRIVATE;"+trial.firstDown()+","+trial.okUpSent()+","+trial.okAck());
+            }
             else if(guide)done=readLiveGuide(ui);
             else if(keep)done=keepRead(ui);
             else if(engine){

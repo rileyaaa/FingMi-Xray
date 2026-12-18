@@ -1,0 +1,141 @@
+from contextlib import contextmanager
+from http.client import HTTPConnection
+from pathlib import Path
+from types import SimpleNamespace
+import runpy
+import subprocess
+import time
+import unittest
+from unittest.mock import patch
+from urllib.parse import urlsplit
+
+D=Path(__file__).resolve().parent
+NUM=runpy.run_path(str(D/"tv-ci-live-number.py"))
+RUNNER=runpy.run_path(str(D/"tv-emulator-test.py"))
+K=NUM["PATHS"]
+F="org.fingmi593.wholeproof/.WholeProof"
+VALID=NUM["PREFIX"]+"250500,251050,251090\n"+"\n".join(NUM["END"])+"\n"
+
+
+class Stop(Exception):
+    pass
+
+
+def req(ok,note):
+    if not ok:raise Stop(note)
+
+
+def local_wait(fn):
+    cut=time.monotonic()+0.4
+    while time.monotonic()<cut:
+        if fn():return True
+        time.sleep(0.005)
+    return False
+
+
+def fixture(color):
+    return subprocess.check_output(["ffmpeg","-v","error","-nostdin","-f","lavfi","-i",f"color=c={color}:s=96x64:r=8:d=12",
+      "-c:v","libx264","-threads","1","-pix_fmt","yuv420p","-movflags","+empty_moov+frag_keyframe","-f","mp4","pipe:1"],timeout=12)
+
+
+class Contract(unittest.TestCase):
+    def test_real_loopback_clip_journal_accepts_only_full_clip(self):
+        tv={"Clip":RUNNER["Clip"],"adb":lambda *k,**_:calls.append(k)}
+        calls=[]
+        f,t=fixture("red"),fixture("blue")
+        self.assertNotEqual(f,t)
+        with NUM["server"](tv,f,t) as (origin,host,trail):
+            def fetch(name,method="GET",headers={}):
+                p=urlsplit(origin)
+                c=HTTPConnection("127.0.0.1",p.port,timeout=2)
+                try:
+                    c.request(method,name,headers=headers)
+                    r=c.getresponse()
+                    return r.status,r.read()
+                finally:c.close()
+            self.assertEqual(fetch(K[2])[0],200)
+            self.assertIn(b'tvg-chno="12"',host.files[K[2]])
+            self.assertEqual(fetch(K[0],headers={"Range":"bytes=0-8"}),(206,f[:9]))
+            self.assertTrue(local_wait(trail.initial_media))
+            self.assertEqual(fetch(K[1],"HEAD"),(200,b""))
+            self.assertEqual(trail.target(),(None,False))
+            self.assertEqual(fetch(K[1],headers={"Range":"bytes=10-20"}),(206,t[10:21]))
+            self.assertTrue(local_wait(lambda:trail.target()[0] is not None))
+            first_partial,_=trail.target()
+            self.assertIsNotNone(first_partial)
+            self.assertFalse(trail.target()[1])
+            self.assertEqual(fetch(K[1],headers={"Range":"bytes=0-"}),(206,t))
+            self.assertTrue(local_wait(lambda:trail.target()==(first_partial,True)))
+        self.assertEqual(calls[0][:2],("reverse","--no-rebind"))
+        self.assertEqual(calls[-1][:2],("reverse","--remove"))
+
+    def test_clock_bounds_and_owner_independently_fail_closed(self):
+        qual=NUM["qualifies"]
+        first,after=(500.00,500.05,250.0),(502.0,502.04,252.0)
+        trip=NUM["private_trip"](SimpleNamespace(returncode=0,stdout=VALID))
+        self.assertEqual(trip,(250.5,251.05,251.09))
+        self.assertEqual(qual(first,after,trip,501.160,True),"NUMERIC_BODY_AFTER_OK")
+        self.assertEqual(qual(first,after,trip,501.005,True),"NUMERIC_REQUEST_MAY_PREDATE_OK")
+        self.assertEqual(qual(first,after,trip,502.300,True),"NUMERIC_AUTO_WINDOW_NOT_EXCLUDED")
+        self.assertEqual(qual(first,after,trip,501.160,False),"NUMERIC_TARGET_BODY_UNWITNESSED")
+        self.assertEqual(qual(first,(502.0,502.04,253.0),trip,501.160,True),"NUMERIC_CLOCK_UNWITNESSED")
+        self.assertIsNone(NUM["private_trip"](SimpleNamespace(returncode=0,stdout=VALID.replace("251090","252100"))))
+        self.assertIsNone(NUM["private_trip"](SimpleNamespace(returncode=0,stdout=VALID+"extra\n")))
+
+    def exercise(self,*,began=501.160,owner_final=True):
+        recorded=[]; ops=[]; got=0; inhome=False; reads=0; elapsed=[500.00,500.05,500.25,502.0,502.04]+[503.5+i*.55 for i in range(8)]
+        synthetic=SimpleNamespace(target=lambda:(None,False) if got==0 else (began,True))
+        @contextmanager
+        def server(*_):
+            yield "http://127.0.0.1:15057",object(),synthetic
+        def shell(*a,**_):
+            nonlocal got
+            if a==("pidof",RUNNER["PKG"]):
+                return "101" if owner_final or not inhome else "999"
+            if a==("cat","/proc/uptime"):
+                return "250.00 600.00" if got==0 else "252.00 615.00"
+            if a==("am","instrument","-w","-r","-e","mode","NUMERIC_12",F):
+                got+=1;ops.append("REMOTE_12_OK")
+                return SimpleNamespace(returncode=0,stdout=VALID)
+            raise AssertionError(a)
+        def key(k):
+            nonlocal inhome
+            assert k=="BACK" and not inhome
+            inhome=True;ops.append("BACK")
+        def wait(fn,label,_):
+            for n in range(6):
+                found=fn()
+                if found:return found
+            raise Stop(label)
+        def media():
+            nonlocal reads
+            reads+=1
+            return "1",3,500+reads*300
+        tv=dict(require=req,wait=wait,shell=shell,PKG=RUNNER["PKG"], focus=lambda view:inhome==(view=="HomeActivity"),
+                select_playlist=lambda *_:ops.append("PLAYLIST"),d07_initial=lambda *_:ops.append("STATION_1"),
+                D07Progress=RUNNER["D07Progress"],d07_session=media,key=key,media_state=lambda:(2,4))
+        app=NUM["run"]
+        module=app.__globals__
+        with patch.dict(module,server=server),patch.object(module["socket"],"if_nameindex",lambda:[(1,"lo")]),patch.dict(module["os"].environ,GITHUB_RUN_ATTEMPT="1"):
+            try:
+                out=app(tv,b"",b"x",recorded.append,abi="arm64-v8a",helper=lambda:None,deadline=595,clock=lambda:elapsed.pop(0))
+            except Stop as error:
+                out=str(error)
+        return out,recorded,ops
+
+    def test_only_one_remote_sequence_and_real_observable_path_required(self):
+        got,p,ops=self.exercise()
+        self.assertTrue(got is True)
+        self.assertEqual(ops,["PLAYLIST","STATION_1","REMOTE_12_OK","BACK"])
+        self.assertEqual(p,["NUMERIC_ORIGINAL_STATION_PLAYING","NUMERIC_EXACT_UI_SHORT_OK","NUMERIC_BODY_AFTER_OK",
+                            "NUMERIC_TARGET_PLAYING_ADVANCING","NUMERIC_NORMAL_EXIT"])
+        got,p,ops=self.exercise(began=501.005)
+        self.assertEqual(got,"NUMERIC_REQUEST_MAY_PREDATE_OK")
+        self.assertEqual(ops.count("REMOTE_12_OK"),1)
+        self.assertNotIn("NUMERIC_TARGET_PLAYING_ADVANCING",p)
+        got,p,ops=self.exercise(owner_final=False)
+        self.assertEqual(got,"NUMERIC_NORMAL_EXIT_UNWITNESSED")
+        self.assertNotIn("NUMERIC_NORMAL_EXIT",p)
+
+if __name__=="__main__":
+    unittest.main(verbosity=2)

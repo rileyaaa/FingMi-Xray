@@ -13,6 +13,11 @@ UNAVAILABLE="X14_OPTICAL_FIXTURE_UNAVAILABLE"
 UNWITNESSED="X14_OPTICAL_UNWITNESSED"
 CONTINUOUS="X14_OPTICAL_FRAME_CONTINUOUS"
 GAP="X14_OPTICAL_FRAME_FORWARD_GAP"
+OWNER_UNWITNESSED="X14_OPTICAL_OWNER_UNWITNESSED"
+PROBE_UNWITNESSED="X14_OPTICAL_HELPER_FRAMES_UNWITNESSED"
+CLOCK_UNWITNESSED="X14_OPTICAL_GUEST_CLOCK_UNWITNESSED"
+TIMELINE_UNWITNESSED="X14_OPTICAL_CLOCK_PAIR_UNWITNESSED"
+OBSERVER_UNAVAILABLE="X14_OPTICAL_OBSERVER_UNAVAILABLE"
 PREFIX="INSTRUMENTATION_STATUS: probe=BG_CLOCK_PRIVATE;"
 FINISH=("INSTRUMENTATION_STATUS_CODE: 1",
         "INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1")
@@ -104,31 +109,53 @@ def classify(a,b,frames):
 
 
 class Observation:
-    def __init__(self,shell,verify,note,clock=monotonic):
+    def __init__(self,shell,verify,note,clock=monotonic,*,lead=None):
         self.shell,self.verify,self.note,self.clock=shell,verify,note,clock
+        self.lead=lead
         self.thread=None
         self.frames=()
         self.pair=None
         self.closed=Event()
+        self.armed=Event()
+        self.reason=OBSERVER_UNAVAILABLE
+        self.owner=None
 
     def read_private(self):
-        # One opt-in read-only observation in the pre-installed, attested helper.
-        # No screenshot files, raw dump, private URI, user content, or extra input.
+        # Host verifies the same paused PID first. In pre-arm mode the
+        # foreground VideoActivity is not visible until the normal Return.
+        # The attested helper does not capture any screenshot before that
+        # exact synthetic Activity and window are independently identified.
         try:
-            owner=self.verify()
+            self.reason=OWNER_UNWITNESSED
+            owner=self.verify() if self.lead is None else self.lead()
             if owner is None or self.closed.is_set():
                 return
+            self.reason=CLOCK_UNWITNESSED
             before=offset(self.shell,self.clock)
             if before is None or self.closed.is_set():
                 return
+            self.reason=PROBE_UNWITNESSED
+            self.armed.set()
             result=self.shell("am","instrument","-w","-r","-e","mode","BG_CLOCK",TARGET,check=False,timeout=5.0)
             pixels=private_samples(result)
-            interval=combine(before,offset(self.shell,self.clock)) if pixels and not self.closed.is_set() else None
-            if interval is not None and not self.closed.is_set() and self.verify()==owner:
-                lo,hi=interval
-                self.frames=tuple((a+lo,b+hi,t) for a,b,t in pixels)
+            if not pixels or self.closed.is_set():
+                return
+            self.reason=CLOCK_UNWITNESSED
+            interval=combine(before,offset(self.shell,self.clock))
+            if interval is None or self.closed.is_set():
+                return
+            self.reason=OWNER_UNWITNESSED
+            after=self.verify()
+            if after is None or (after!=owner if self.lead is None else after[1]!=owner):
+                return
+            self.owner=after
+            lo,hi=interval
+            self.frames=tuple((a+lo,b+hi,t) for a,b,t in pixels)
+            self.reason=TIMELINE_UNWITNESSED
         except Exception:
-            self.frames=()  # Diagnostics cannot substitute for an existing gate.
+            self.frames=()  # Diagnostic exceptions cannot substitute for an existing gate.
+        finally:
+            self.armed.set()
 
     def start(self):
         self.thread=Thread(target=self.read_private,name="x14-optical-private",daemon=True)
@@ -136,22 +163,31 @@ class Observation:
             self.thread.start()
         except RuntimeError:
             self.thread=None
+        # Do not delay normal entry more than one short settling window.
+        # Job time limits and existing visual/MediaSession gates stay intact.
+        if self.lead is not None and self.thread is not None:
+            self.armed.wait(timeout=0.35)
 
     def observe_failure(self,reference,failed):
         self.pair=(reference,failed)
 
     def finish(self):
-        # Original acceptance has already returned or raised. Do not extend
-        # its budget or the quick-return timer. The child's command is bounded.
         if self.thread is not None:
-            # On the success path do not launch a late observer into the next gate.
             if self.pair is None:
                 self.closed.set()
             self.thread.join(timeout=6.0)
             self.closed.set()
         if self.pair is not None:
             try:
-                code=classify(*self.pair,self.frames) if self.thread is not None and not self.thread.is_alive() else UNWITNESSED
+                code=self.reason if self.thread is not None and not self.thread.is_alive() else OBSERVER_UNAVAILABLE
+                if self.frames:
+                    a,b=self.pair
+                    if self.lead is not None and (self.owner is None or
+                            a.witness_window!=b.witness_window or a.witness_window!=self.owner[0][0]):
+                        code=OWNER_UNWITNESSED
+                    else:
+                        interpreted=classify(a,b,self.frames)
+                        code=TIMELINE_UNWITNESSED if interpreted==UNWITNESSED else interpreted
                 self.note(code)
             except Exception:
                 pass

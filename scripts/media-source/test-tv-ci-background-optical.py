@@ -52,6 +52,7 @@ class Tests(unittest.TestCase):
             def __init__(self):
                 self.events=[]
             def start(self):
+                assert f.ops==["HOME"]
                 self.events.append("start")
             def finish(self):
                 self.events.append("finish")
@@ -90,7 +91,40 @@ class Tests(unittest.TestCase):
                               ("cat","/proc/uptime")])
         observer.observe_failure(a,b)
         observer.finish()
-        self.assertEqual(notes,[S["UNWITNESSED"]])
+        self.assertEqual(notes,[S["OBSERVER_UNAVAILABLE"]])
+
+    def test_prearms_with_same_pid_then_accepts_only_matching_foreground_window(self):
+        raw=S["PREFIX"]+"100,120,41/650,670,43/1200,1220,45\n"+"\n".join(S["FINISH"])+"\n"
+        owner=(("video-token","VideoActivity"),"19")
+        calls=[]; notes=[]
+        times=iter((1.0,1.015,2.0,2.015))
+        def shell(*args,**opts):
+            calls.append(args)
+            if args==("cat","/proc/uptime"):
+                return "0.10 4.20" if len(calls)==1 else "1.10 9.20"
+            assert args[:3]==("am","instrument","-w")
+            return N(returncode=0,stdout=raw)
+        o=S["Observation"](shell,lambda:owner,notes.append,clock=lambda:next(times),lead=lambda:"19")
+        o.read_private()
+        self.assertEqual(o.owner,owner)
+        self.assertEqual(len(o.frames),3)
+        self.assertEqual(o.reason,S["TIMELINE_UNWITNESSED"])
+        o.thread=N(join=lambda **_:None,is_alive=lambda:False)
+        wrong=BG["Point"](b.media,b.at,b.wire,"other-window")
+        o.observe_failure(BG["Point"](a.media,a.at,a.wire,"video-token"),wrong)
+        o.finish()
+        self.assertEqual(notes,[S["OWNER_UNWITNESSED"]])
+
+    def test_bad_clock_and_helper_are_distinct_without_raw_result(self):
+        outcomes=[]
+        for clock_raw,helper in (("not-a-clock",None),("0.50 6.00",N(returncode=0,stdout="not-a-frame"))):
+            o=S["Observation"](lambda *a,**k:clock_raw if a[0]=="cat" else helper,lambda:None,
+                               outcomes.append,clock=lambda:1.0,lead=lambda:"11")
+            o.read_private()
+            o.thread=N(join=lambda **_:None,is_alive=lambda:False)
+            o.observe_failure(a,b)
+            o.finish()
+        self.assertEqual(outcomes,[S["CLOCK_UNWITNESSED"],S["PROBE_UNWITNESSED"]])
 
 if __name__=="__main__":
     unittest.main(verbosity=2)

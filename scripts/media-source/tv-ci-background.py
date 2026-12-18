@@ -218,6 +218,7 @@ class Point:
     media: object
     at: float
     wire: tuple | None = None
+    witness_window: str | None = None
 
 
 class WarmPublications:
@@ -305,6 +306,7 @@ class Lifecycle:
         self.task,self.record,self.service=None,None,None
         self.launcher=None
         self.return_window=None
+        self.witness_window=None
         self.optical=None
 
     def read_activity(self):
@@ -332,8 +334,15 @@ class Lifecycle:
                 return None
             if self.return_window is not None:
                 self.req(window[0]==self.return_window,"BG_ON_RETURN_WINDOW_CHANGED")
+            self.witness_window=window[0]
             return active
         return active if scene=="launcher" and active.component==self.launcher else None
+
+    def optical_launch_pid(self):
+        # The caller just verified the original paused Activity in its
+        # launcher task. Merely attest that same PID before arming.
+        pid=self.sh("pidof",PKG,timeout=0.8)
+        return pid if pid==self.owner.pid else None
 
     def optical_owner(self):
         win=window_owner(self.sh("dumpsys","window",timeout=0.8))
@@ -343,6 +352,7 @@ class Lifecycle:
     def read(self,scene,*,enroll=False):
         self.req(self.detect(scene),"BG_SURFACE_UNWITNESSED")
         began=round(self.clock()*1000) if self.optical is not None and scene=="foreground" else None
+        clock_window=self.witness_window if began is not None else None
         raw=self.sh("dumpsys","media_session",timeout=5)
         wire=(began,round(self.clock()*1000)) if began is not None else None
         point=episode_read(self.proof,raw)
@@ -363,7 +373,7 @@ class Lifecycle:
         if enroll and self.record is None:
             self.record,self.service=ident,held
         self.req((ident,held)==(self.record,self.service),"BG_RECORD_CHANGED")
-        return Point(point,self.clock(),wire)
+        return Point(point,self.clock(),wire,clock_window if self.witness_window==clock_window else None)
 
     def advance(self,scene,*,after=None,accept=lambda _: True,seconds=10,off_return_note=None):
         anchor=last=None
@@ -484,11 +494,11 @@ class Lifecycle:
             return point
         held=self.wait(hold,"BG_OFF_POSITION_NOT_HELD",3)
         report("OFF_PAUSED_HELD")
-        self.back()
         self.optical=optical
         try:
             if optical is not None:
                 optical.start()
+            self.back()
             restored=self.advance("foreground",after=held,accept=lambda p:self.follows(held,p,5200),
                                   off_return_note=report)
         finally:
@@ -605,6 +615,6 @@ def run(tv,proof,mp4,mkv,report,*,controls,enabled,x14_note=None):
         elif capture is None:
             trial.disabled(baseline,report)
         else:
-            trial.disabled(baseline,report,optical=capture(trial.sh,trial.optical_owner,x14_note))
+            trial.disabled(baseline,report,optical=capture(trial.sh,trial.optical_owner,x14_note,lead=trial.optical_launch_pid))
         trial.stop(controls,report)
     return True
