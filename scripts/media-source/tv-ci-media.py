@@ -517,7 +517,7 @@ ENGINE_MODES = ("ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGI
 ENGINE_REFUSALS = frozenset("ENGINE_MODE_REFUSED ENGINE_FULLSCREEN_UNWITNESSED ENGINE_MENU_KEY_REFUSED ENGINE_CURRENT_CHIP_UNWITNESSED ENGINE_STRIP_FOCUS_REFUSED ENGINE_STRIP_KEY_REFUSED ENGINE_STRIP_MOVE_UNWITNESSED ENGINE_PICKER_OPEN_KEY_REFUSED ENGINE_PICKER_UNWITNESSED ENGINE_MPV_OPTION_UNWITNESSED ENGINE_PICKER_MOVE_KEY_REFUSED ENGINE_TARGET_FOCUS_UNWITNESSED ENGINE_APPLY_KEY_REFUSED ENGINE_READBACK_CLOSE_KEY_REFUSED ENGINE_RETURN_UNWITNESSED ENGINE_REMOTE_UNAVAILABLE".split())
 GUIDE_MODES = ("LG_PLAYER","LG_LIST","LG_ROWS")
 KEEP_MODES = ("KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY")
-MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","VOD_PAGER","ENGINE_SETTING",*GUIDE_MODES,*KEEP_MODES,*ENGINE_MODES)
+MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE",*GUIDE_MODES,*KEEP_MODES,*ENGINE_MODES)
 SUBTITLE_PRESELECTED = "TRACK_SUBTITLE_PRESELECTED"
 CLOSE_WITNESS = "TRACK_CLOSE_WITNESSED"
 CLOSE_REFUSALS = frozenset({"TRACK_CLOSE_WRONG_SURFACE", "TRACK_CLOSE_CHANGED", "TRACK_CLOSE_KEY_REFUSED",
@@ -540,6 +540,32 @@ class ControlEvidence(NamedTuple):
 
     def __bool__(self):
         return self.verified
+
+
+class SpeedActionEvidence(NamedTuple):
+    verified: bool
+    reason: str
+    guest_ms: int | None = None
+
+    def __bool__(self):
+        return self.verified
+
+
+def speed_action_packet(result):
+    if result.returncode!=0:return SpeedActionEvidence(False,"COMMAND_FAILED")
+    raw=result.stdout
+    if not isinstance(raw,str) or len(raw)>512:return SpeedActionEvidence(False,"PROTOCOL")
+    lines=raw.replace("\r\n","\n").removesuffix("\n").split("\n")
+    if len(lines)!=4 or lines[1]!="INSTRUMENTATION_STATUS_CODE: 1":
+        return SpeedActionEvidence(False,"PROTOCOL")
+    if lines[2:]==["INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"]:
+        bounded=lines[0].removeprefix("INSTRUMENTATION_STATUS: probe=")
+        if lines[0].startswith("INSTRUMENTATION_STATUS: probe=") and bounded in TRACK_REFUSALS:
+            return SpeedActionEvidence(False,"SPEED_CHIP_NOT_WITNESSED")
+    if lines[2:]!=["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
+        return SpeedActionEvidence(False,"PROTOCOL")
+    m=re.fullmatch(r"INSTRUMENTATION_STATUS: probe=SPEED_PRIVATE;([1-9][0-9]{0,10})",lines[0])
+    return SpeedActionEvidence(True,"VERIFIED",int(m[1])) if m else SpeedActionEvidence(False,"PROTOCOL")
 
 
 class DetailSnapshot(NamedTuple):
@@ -702,6 +728,8 @@ def engine_setting_packet(result):
 def parse_control_output(mode, result):
     if mode=="ENGINE_SETTING":
         return engine_setting_packet(result)
+    if mode=="SPEED_TOGGLE":
+        return speed_action_packet(result)
     if mode=="VOD_PAGER":
         return pager_packet(result)
     if mode=="VOD_DETAIL":

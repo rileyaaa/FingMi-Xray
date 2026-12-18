@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","VOD_PAGER","ENGINE_SETTING",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -96,9 +96,11 @@ public final class WholeProof extends Instrumentation {
         Collections.sort(seen);return String.join(",",seen);
     }
     private boolean openTrack(UiAutomation ui) throws InterruptedException {
+        final boolean speed="SPEED_TOGGLE".equals(mode);
+        final int clickAction=speed?AccessibilityNodeInfo.ACTION_LONG_CLICK:AccessibilityNodeInfo.ACTION_CLICK;
         ChipStrip.Plan plan=new ChipStrip.Plan();
         String last="WAIT";
-        String target=mode.equals("AUDIO")?"audio":"text";
+        String target=speed?"speed":mode.equals("AUDIO")?"audio":"text";
         int trackWindow=-1;
         AccessibilityNodeInfo scrollingStrip=null;
         for(int round=0;round<18;round++) {
@@ -116,7 +118,8 @@ public final class WholeProof extends Instrumentation {
                 mark("TRACK_STRIP_CHANGED");return false;
             }
             var chip=id(strip,target);
-            boolean valid=own(chip)&&chip.isClickable()&&chip.isEnabled()&&chip.getWindowId()==initial.id();
+            boolean valid=own(chip)&&chip.isEnabled()&&chip.getWindowId()==initial.id()&&
+                    (speed?chip.isLongClickable()&&actionAvailable(chip,clickAction):chip.isClickable());
             int scrollRight=AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.getId();
             int scrollLeft=AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.getId();
             boolean r=actionAvailable(strip,scrollRight)||actionAvailable(strip,AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
@@ -132,11 +135,13 @@ public final class WholeProof extends Instrumentation {
                  var currentStrip=id(id(fresh.root(),"control"),"action");
                  var current=id(currentStrip,target);
                  if(!own(currentStrip)||!currentStrip.equals(strip)||!own(current)||!current.equals(chip)
-                         ||!current.isEnabled()||!current.isClickable()) {
+                         ||!current.isEnabled()||
+                         (speed?current.getWindowId()!=fresh.id()||!current.isLongClickable()||!actionAvailable(current,clickAction):!current.isClickable())) {
                      mark("TRACK_CHIP_CHANGED");return false;
                  }
-                 if(current.performAction(AccessibilityNodeInfo.ACTION_CLICK)){
-                     mark("TRACK_CHIP_CLICKED");return true;
+                 long issued=speed?SystemClock.elapsedRealtime():0;
+                 if(current.performAction(clickAction)){
+                     mark(speed?"SPEED_PRIVATE;"+issued:"TRACK_CHIP_CLICKED");return true;
                  }
                  mark("TRACK_CHIP_CLICK_REFUSED");return false;
                case SHOW_PANEL:
@@ -977,6 +982,7 @@ public final class WholeProof extends Instrumentation {
             }
             else if(guide)done=readLiveGuide(ui);
             else if(keep)done=keepRead(ui);
+            else if("SPEED_TOGGLE".equals(mode))done=openTrack(ui);
             else if(palette)done=readPalette(ui);
             else if(pager)done=readPager(ui);
             else if(engineSettingMode)done=readEngineSetting(ui);
