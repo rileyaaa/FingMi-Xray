@@ -11,13 +11,15 @@ PACK=(*T["MP"],T["OLD"].read_bytes())
 
 
 class Fixture:
-    def __init__(self,error):
+    def __init__(self,error,*,setup=0.,budget=None):
         self.error=error
         self.links=[]
         self.log=[]
         self.who={"attempt":"1","run":"7"};self.sdk="30"
         self.namespace=((1,"lo"),)
         self.deadline=205.
+        self.elapsed=0.
+        self.setup=setup
         self.record={"v":33,"identity":self.who.copy(),"phase":"ANDROID_READY","tests":{
                      "arm64-v8a":{"install":"VERIFIED","cases":{case:"STARTED"},"apk_sha256":"a"*64}}}
         if error=="wrong_identity":self.record["identity"]={"run":"9","attempt":"1"}
@@ -27,6 +29,7 @@ class Fixture:
         if error=="wrong_sdk":self.sdk="28"
         if error=="uplink":self.namespace=((1,"lo"),(2,"eth0"))
         if error=="budget":self.deadline=155.
+        if budget is not None:self.deadline=budget
 
     def sh(self,*command,timeout):
         assert command==("getprop","ro.build.version.sdk")
@@ -54,6 +57,7 @@ class Fixture:
 
     def show(self,tv,origin,journal,report):
         self.log.append("normal-catalog")
+        self.elapsed+=self.setup
         assert T["request"](origin+V["CONFIG"])[0]==200
         return "owned"
 
@@ -64,6 +68,7 @@ class Fixture:
     def proof(self,*args,**kwargs):
         assert kwargs["preload_off"] is True and kwargs["engine_exo"] is True
         self.log.append("episode")
+        assert 125<=kwargs["deadline"]-self.elapsed<=170
         if self.error=="case_raised":raise ValueError("MEDIA")
         return True
 
@@ -73,7 +78,7 @@ class Fixture:
         v={**V,"show_catalog":self.show,"direct_detail":lambda *_:(lambda:None,lambda _:None)}
         try:return R["run"](tv,v,{}, {},{},F,{"run":self.proof},{"read":self.read},{"Driver":lambda *_:None},
                           self.stop,PACK,lambda *_:None,deadline=self.deadline,version=33,
-                          clock=lambda:0.,network=lambda:self.namespace)
+                          clock=lambda:self.elapsed,network=lambda:self.namespace)
         except ValueError as problem:return str(problem)
 
 
@@ -89,4 +94,13 @@ for name in ("pending_install","wrong_identity","wrong_apk","wrong_sdk","uplink"
     leaves_before_setup=name!="case_raised"
     assert ("--no-rebind" not in t.log)==leaves_before_setup,(name,out,t.log)
     assert ("episode" in t.log)==(name=="case_raised")
-print("P08_STOCK_SCOPE_AND_CLEANUP=10/10; exact controls not yet on Android")
+# Exact 97-second observed v36 setup bound: its former 216-second
+# allocation cannot start the existing 125-second proof. Newly reserved
+# wall budget neither weakens playback nor preserves a late fake success.
+old=Fixture("positive",setup=97.,budget=216.)
+assert old.run()=="SRT_POST_SETUP_PLAYBACK_WINDOW_SHORT" and "episode" not in old.log and not old.links
+new=Fixture("positive",setup=97.,budget=258.)
+assert new.run() is True and "episode" in new.log and not new.links
+late=Fixture("positive",setup=131.,budget=258.)
+assert late.run()=="SRT_POST_SETUP_PLAYBACK_WINDOW_SHORT" and "episode" not in late.log and not late.links
+print("P08_STOCK_SCOPE_AND_CLEANUP=13/13; 97-second predecessor reproduced offline, device playback unverified")

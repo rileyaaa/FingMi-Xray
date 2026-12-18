@@ -1,6 +1,10 @@
 from contextlib import contextmanager
 from pathlib import Path
 import runpy
+import json
+import time
+from urllib.error import HTTPError
+from urllib.request import ProxyHandler, build_opener
 from types import SimpleNamespace as N
 from unittest import TestCase, main
 from unittest.mock import patch
@@ -27,6 +31,42 @@ class Tests(TestCase):
         r=json.loads(S["source"]("http://127.0.0.1:8238"))
         self.assertEqual(tuple(x["name"] for x in r["sites"]),S["LABELS"])
         self.assertEqual([x["api"] for x in r["sites"]],["http://127.0.0.1:8238/site/0","http://127.0.0.1:8238/site/1"])
+
+    def test_real_type_one_site_homes_have_owned_poster_without_fake_detail(self):
+        transfers=[]
+        http=build_opener(ProxyHandler({}))
+        def only_reverse(*args,**_):
+            self.assertEqual(args[0],"reverse")
+            transfers.append(args)
+        with S["serve"]({"adb":only_reverse}) as (origin,seen):
+            for i in range(2):
+                self.assertFalse(seen(i,0))
+                before=time.monotonic()
+                exact=origin+"/site/"+str(i)
+                with http.open(exact,timeout=2) as f:
+                    self.assertEqual(f.status,200)
+                    album=json.load(f)
+                card=album["list"][0]
+                self.assertEqual(card["vod_name"],S["MEDIA_TITLES"][i])
+                self.assertEqual(card["vod_pic"],origin+S["POSTER"])
+                with http.open(card["vod_pic"],timeout=2) as f:
+                    self.assertEqual(f.headers["Content-Type"],"image/png")
+                    self.assertTrue(f.read().startswith(bytes.fromhex("89504e470d0a1a0a")))
+                end=time.monotonic()+1
+                while not seen(i,before) and time.monotonic()<end:
+                    time.sleep(.005)
+                self.assertTrue(seen(i,before))
+                # A missing poster in the previous type-1 metadata caused
+                # SiteApi.fetchPic to require this unsupported detail route.
+                with self.assertRaises(HTTPError) as old:
+                    http.open(exact+"?ac=detail&ids="+card["vod_id"],timeout=2).close()
+                self.assertEqual(old.exception.code,404)
+            with self.assertRaises(HTTPError) as scope:
+                http.open(origin+S["POSTER"]+"?other=1",timeout=2).close()
+            self.assertEqual(scope.exception.code,404)
+        self.assertEqual(len(transfers),2)
+        self.assertEqual(transfers[0][2],transfers[0][3])
+        self.assertEqual(transfers[1],("reverse","--remove",transfers[0][2]))
 
     def test_settings_only_exact_app_target(self):
         act=S["SYSTEM_ACTION"]

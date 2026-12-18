@@ -1619,7 +1619,11 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 plan=(*plan,("L06_GUIDE",live_guide))
             if settings_subtitle:
                 def sidecar():
-                    if deadline-time.monotonic()<228:
+                    # v36 actually needed 97 s for normal EXO/preload and
+                    # synthetic catalogue/detail; the unchanged playback
+                    # proof itself needs at least 125 s after that.
+                    proof_window=258
+                    if deadline-time.monotonic()<proof_window+20:
                         print(abi,"P08_SRT_SIDECAR","NOT_RUN_TIME")
                         return False
                     folder=Path(__file__).resolve().parent
@@ -1647,7 +1651,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             result=load("tv-ci-subtitle-stock.py")["run"](env,load("tv-ci-vod.py"),MEDIA["MEDIA"],
                                      load("tv-ci-vod-codec.py"),cue,pack,load("tv-ci-subtitle-episode.py"),
                                      load("tv-ci-subtitle-preload.py"),load("tv-ci-source-storage.py"),
-                                     controls,fixtures,report,deadline=min(deadline-8,time.monotonic()+216),version=profile)
+                                     controls,fixtures,report,deadline=min(deadline-8,time.monotonic()+proof_window),version=profile)
                             require(result is True,"SRT_PLAYBACK_PHASE_NOT_WITNESSED")
                     except (OSError,ValueError,sp.SubprocessError):
                         raise Stop("SRT_SYNTHETIC_EVIDENCE_REFUSED") from None

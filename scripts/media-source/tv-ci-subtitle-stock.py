@@ -47,7 +47,7 @@ def run(tv,vod,proof,codec,cue,pack,trial,settings,tools,controls,inputs,report,
     req,sh=tv["require"],tv["shell"]
     r=tv.get("REPORT")
     req(r is not None and callable(controls) and callable(report) and vod["PKG"]==PKG and
-        type(version) is int and version>=33 and type(deadline) is float and 160<=deadline-clock()<=235 and
+        type(version) is int and version>=33 and type(deadline) is float and 160<=deadline-clock()<=270 and
         {name for _,name in network()}=={"lo"},"SRT_SCOPE_NOT_APPROVED")
     loaded=r.load()
     arm=loaded.get("tests",{}).get("arm64-v8a",{})
@@ -62,6 +62,11 @@ def run(tv,vod,proof,codec,cue,pack,trial,settings,tools,controls,inputs,report,
     with server(tv,vod,pack,inputs) as (origin,gate,journal):
         owner=vod["show_catalog"](tv,origin,journal,lambda _:None)
         inspect,key=vod["direct_detail"](tv,owner,controls)
+        remaining_start=clock()
+        play_until=min(deadline-8,remaining_start+170.)
+        # This is a measurable guard, not a subtitle failure. Never shrink
+        # the controlled E01/E02 request, visual cue, or Back proof window.
+        req(play_until-remaining_start>=125.,"SRT_POST_SETUP_PLAYBACK_WINDOW_SHORT")
         return trial["run"](tv,vod,proof,codec,cue,pack,owner,inspect,key,controls,gate,report,
-                            deadline=min(deadline-8,clock()+170.),
+                            deadline=play_until,
                             preload_off=True,engine_exo=True,now=clock)

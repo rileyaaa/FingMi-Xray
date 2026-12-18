@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import runpy
 import socket
 import tempfile
 from threading import Lock, Thread
@@ -18,6 +19,7 @@ BK="/sdcard/TV/backup"
 AJSON="atlas-settings.json"
 ALTERNATE="atlas-canceled.json"
 BAD="atlas-invalid.tv"
+POSTER="/atlas-storage-qa.png"
 LABELS=("Atlas Storage One","Atlas Storage Two")
 MEDIA_TITLES=("Atlas Storage One Card","Atlas Storage Two Card")
 RESTORED=("A07_PERMISSION_DENIED_UNCHANGED","A07_PERMISSION_GRANTED_AND_LOCAL_PICK",
@@ -54,36 +56,54 @@ def source(origin,other=False):
                            "searchable":0,"quickSearch":0} for i,name in enumerate(tags)]})
 
 
+def site_response(i,origin):
+    # Stock type-1 SiteApi.fetchPic requests extra details if the first
+    # home card has no photo. The fixture must provide its fixed, valid
+    # same-origin poster; a bare list with missing metadata is not ready.
+    solid(type(i) is int and i in (0,1) and
+          re.fullmatch(r"http://127[.]0[.]0[.]1:[1-9][0-9]{3,4}",origin) and
+          int(origin.rsplit(":",1)[1])<=65535,"STORAGE_FIXTURE_SITE_SCOPE")
+    return wire({"class":[{"type_id":"1","type_name":LABELS[i]}],
+                 "list":[{"vod_id":f"atlas_storage_{i}","vod_name":MEDIA_TITLES[i],"type_id":"1",
+                          "vod_pic":origin+POSTER}],
+                 "page":1,"pagecount":1,"limit":1,"total":1})
+
+
 @contextmanager
 def serve(tv):
     seen=[]; lock=Lock()
+    picture=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-vod.py")))["synthetic_poster"]()
     class Synth(BaseHTTPRequestHandler):
         def log_message(self,*a):pass
         def do_GET(self):
-            found=re.fullmatch(r"/site/([01])",self.path)
-            if found is None:
-                self.send_error(404)
-                return
-            i=int(found[1])
-            body=wire({"class":[{"type_id":"1","type_name":LABELS[i]}],
-                       "list":[{"vod_id":f"atlas_storage_{i}","vod_name":MEDIA_TITLES[i],"type_id":"1"}],
-                       "page":1,"pagecount":1,"limit":1,"total":1})
+            if self.path==POSTER:
+                i=None
+                body,mime=picture,"image/png"
+            else:
+                found=re.fullmatch(r"/site/([01])",self.path)
+                if found is None:
+                    self.send_error(404)
+                    return
+                i=int(found[1])
+                body,mime=site_response(i,origin),"application/json"
             self.send_response(200)
-            self.send_header("Content-Type","application/json")
+            self.send_header("Content-Type",mime)
             self.send_header("Content-Length",str(len(body)))
             self.end_headers()
             try:
                 self.wfile.write(body); self.wfile.flush()
             except (BrokenPipeError,ConnectionResetError):
                 return
-            with lock:seen.append((i,time.monotonic()))
+            if i is not None:
+                with lock:seen.append((i,time.monotonic()))
     with ThreadingHTTPServer(("127.0.0.1",0),Synth) as server:
         port=f"tcp:{server.server_port}"
+        origin=f"http://127.0.0.1:{server.server_port}"
         tv["adb"]("reverse","--no-rebind",port,port,timeout=5)
-        t=Thread(target=server.serve_forever,daemon=True);t.start()
+        t=Thread(target=server.serve_forever,kwargs={"poll_interval":.08},daemon=True);t.start()
         def completed(i,since):
             with lock:return any(k==i and at>=since for k,at in seen)
-        try:yield f"http://127.0.0.1:{server.server_port}",completed
+        try:yield origin,completed
         finally:
             server.shutdown(); t.join(timeout=1)
             tv["adb"]("reverse","--remove",port,timeout=5,check=False)

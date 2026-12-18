@@ -10,8 +10,9 @@ def run(tv,vod,proof,codec,cue,fixture,owner,inspect,key,controls,gate,report,
         *,deadline,preload_off,engine_exo,now=time.monotonic,sleep=time.sleep):
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
     e1,e2,e3=vod["EPISODES"]
-    req(fixture["TITLE"]==(e1,e2,e3) and preload_off is True and engine_exo is True and
-        125<=deadline-now()<=175,"SRT_FIXTURE_BUDGET_OR_SETTINGS")
+    req(fixture["TITLE"]==(e1,e2,e3),"SRT_EPISODE_FIXTURE_SCOPE")
+    req(preload_off is True and engine_exo is True,"SRT_PLAYBACK_SETTINGS_UNVERIFIED")
+    req(125<=deadline-now()<=175,"SRT_PLAYBACK_WINDOW_OUT_OF_SCOPE")
 
     def owned():
         req(now()<deadline-4,"SRT_DEADLINE")

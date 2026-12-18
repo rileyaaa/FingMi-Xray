@@ -41,8 +41,9 @@ class Tests(unittest.TestCase):
                 name=Path(path).name
                 if name=="tv-ci-subtitle-stock.py":
                     def sidecar(env,vod,proof,codec,cue,pack,trial,setting,tools,ctrl,files,report,**kw):
-                        req(kw["version"]==33 and files==(b"intro",b"neutral",b"fixture"),
-                            "EXPECTED_STOCK_SRT_ONLY")
+                        req(kw["version"]==33 and files==(b"intro",b"neutral",b"fixture") and
+                            257.<=kw["deadline"]-time.monotonic()<=258.,
+                            "EXPECTED_STOCK_SRT_AND_WALL_WINDOW")
                         return emit(GROUP[0],lambda phase:report(phase,"VERIFIED"))
                     return {"run":sidecar}
                 if name=="tv-ci-subtitle-sidecar.py":
@@ -127,6 +128,13 @@ class Tests(unittest.TestCase):
         self.assertNotIn("P09_COMMENTS",seen)
         self.assertIn("A05_A07_STORAGE",seen)
         self.assertEqual(body["tests"][ABI]["cases"]["P09_COMMENTS"],"NOT_RUN")
+
+    def test_sidecar_does_not_take_unsafe_remaining_window(self):
+        seen,fail,body=self.plan(budget=270)
+        self.assertNotIn(GROUP[0],seen)
+        self.assertIn(GROUP[2],seen)
+        self.assertEqual(body["tests"][ABI]["cases"][GROUP[0]],"NOT_RUN")
+        self.assertIn(GROUP[0],fail)
 
     def test_budget_and_unverified_chains(self):
         seen,fail,body=self.plan(budget=150)

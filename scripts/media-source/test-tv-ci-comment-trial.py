@@ -97,7 +97,13 @@ class Probe:
              "choose_dpad":self.focus,"prime_detail":lambda *a:None,"observed_episode":self.sample,
              "current_window":lambda tv,name:self.phase=="HOME"}
         proof={"parse":lambda r,t:N(status="SESSION_MISSING" if self.why!="failed-release" else "PLAYING",active=True)}
-        journal=N(untouched_media_gate=lambda _:self.time,newly_started=lambda item,_:item in self.requests)
+        def before_key(k):
+            if self.why=="early-first" and k==MEDIA[0] or self.why=="early-second" and k==MEDIA[1]:
+                raise ValueError("VOD_MEDIA_ALREADY_REQUESTED")
+            if self.why=="untrusted-message":
+                raise ValueError("data the receipt is not allowed to output")
+            return self.time
+        journal=N(untouched_media_gate=before_key,newly_started=lambda item,_:item in self.requests)
         return T["exercise"](tv,vod,proof,codec,owner,self.inspect,self.choose,self.control,
                              self.script,journal,self.result.append,deadline=132.,now=lambda:self.time)
 
@@ -121,5 +127,18 @@ class Proof(unittest.TestCase):
             self.assertNotIn("P09_NORMAL_BACK_RELEASE",p.result,why)
             if why=="wrong-media":self.assertNotIn("P09_SECOND_PLAYING_AND_DELAYED_FIRST_RELEASED",p.result)
             if why in ("no-new-comment","old-photo","no-colour"):self.assertNotIn("P09_SCOPED_NEW_COLOUR_ON_ADVANCING_SECOND",p.result)
+
+class PreKeyProof(unittest.TestCase):
+    def test_never_relabels_requested_media_as_user_started(self):
+        for issue,label,centers in (("early-first","P09_E01_MEDIA_PRECEDES_KEY",0),
+                                    ("early-second","P09_E02_MEDIA_PRECEDES_KEY",1),
+                                    ("untrusted-message","P09_E01_MEDIA_GATE_UNAVAILABLE",0)):
+            with self.subTest(issue=issue):
+                p=Probe(issue)
+                with self.assertRaisesRegex(ValueError,"^"+label+"$"):
+                    p.run()
+                self.assertEqual(p.command.count("DPAD_CENTER"),centers)
+                self.assertEqual(p.result,[] if not centers else ["P09_OLD_LOOKUP_HELD_AND_FIRST_PLAYING"])
+                self.assertFalse(p.script.release.is_set())
 
 if __name__=="__main__":unittest.main(verbosity=2)

@@ -30,10 +30,20 @@ def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report
         owned()
         return result
 
+    def fresh_before_key(path,when):
+        # Distinguish earlier delivery from a general synthetic refusal;
+        # this never grants credit for preloading, even if video would play.
+        try:
+            return journal.untouched_media_gate(path)
+        except ValueError as denied:
+            if str(denied)=="VOD_MEDIA_ALREADY_REQUESTED":
+                raise tv["Stop"]("P09_"+when+"_MEDIA_PRECEDES_KEY") from None
+            raise tv["Stop"]("P09_"+when+"_MEDIA_GATE_UNAVAILABLE") from None
+
     initial=wait(inspect,"P09_VIDEO_DETAIL_NOT_VISIBLE",8)
     vod["prime_detail"](tv,initial,inspect,key,lambda _:None)
     vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{e1})
-    first_gate=journal.untouched_media_gate(p1)
+    first_gate=fresh_before_key(p1,"E01")
     key("DPAD_CENTER")
     wait(lambda:read(e1) if script.held.is_set() and journal.newly_started(p1,first_gate) else None,
          "P09_OLD_LOOKUP_OR_INITIAL_PLAYBACK_NOT_WITNESSED",13)
@@ -41,7 +51,7 @@ def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report
     vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{e2})
     req(read(e1) is not None and script.arm_next(first_playing=True,exact_episode_focused=True),
         "P09_OLD_LOOKUP_NOT_ISOLATED")
-    second_gate=journal.untouched_media_gate(p2)
+    second_gate=fresh_before_key(p2,"E02")
     key("DPAD_CENTER")
     req(script.key_result(True),"P09_NEW_EPISODE_DISPATCH_UNWITNESSED")
     second=wait(lambda:read(e2) if journal.newly_started(p2,second_gate) else None,

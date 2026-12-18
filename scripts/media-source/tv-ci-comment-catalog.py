@@ -61,9 +61,15 @@ def stock(tv,vod,proof,codec,controls,tools,fixture,settings,trial,mkv,report,*,
             req(mappings()==[port],"P09_REVERSE_NOT_CONFIRMED")
             work=Thread(target=srv.serve_forever,kwargs={"poll_interval":.1},daemon=True)
             work.start()
-            owner=vod["show_catalog"](tv,origin,srv.journal,lambda _:None,
-               before_catalog=lambda:settings["arm"](tv,driver,report))
-            inspect,key=vod["direct_detail"](tv,owner,controls)
+            try:
+                owner=vod["show_catalog"](tv,origin,srv.journal,lambda _:None,
+                   before_catalog=lambda:settings["arm"](tv,driver,report))
+            except ValueError:
+                raise tv["Stop"]("P09_CATALOG_EVIDENCE_REFUSED") from None
+            try:
+                inspect,key=vod["direct_detail"](tv,owner,controls)
+            except ValueError:
+                raise tv["Stop"]("P09_DETAIL_EVIDENCE_REFUSED") from None
             allotted=min(deadline-8,time.monotonic()+165)
             if allotted-time.monotonic()<95:
                 raise tv["Stop"]("P09_BUDGET_AFTER_SETTINGS")
