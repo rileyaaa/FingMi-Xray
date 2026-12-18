@@ -199,24 +199,11 @@ def player_surface(nodes,owner):
     return Player(owner,top,rect(video),None)
 
 
-def snapshot(tv):
-    # One normal, bounded UiAutomator read. No idle retry tree, stdout
-    # archive, external network, or test-side action inside this command.
-    # Exit and ordinary hangup clean only this command's fresh file.
-    path="/data/local/tmp/fm593-offset-"+str(time.monotonic_ns())+".xml"
-    script=(f"""umask 077; f={path}; trap 'rm -f -- "$f"' EXIT; """
-            "trap 'exit 1' HUP INT TERM; "
-            'uiautomator dump "$f" >/dev/null && cat -- "$f"')
-    reply=tv["shell"]("sh","-c",script,timeout=12,check=False)
-    body=reply.stdout.strip()
-    if (reply.returncode!=0 or not 0<len(body)<=180000 or
-            not body.startswith(("<?xml","<hierarchy")) or not body.endswith("</hierarchy>") or "<!" in body):
-        return ()
-    try:
-        root=ET.fromstring(body)
-    except ET.ParseError:
-        return ()
-    return tuple(root.iter("node")) if root.tag=="hierarchy" else ()
+def snapshot(view):
+    # No shell UiAutomator idle wait, raw tree, screenshot or device XML.
+    side=view("OFFSET_READ_ONLY",8)
+    nodes=getattr(side,"nodes",())
+    return nodes if bool(side) and isinstance(nodes,tuple) and len(nodes)<=96 else ()
 
 
 class OffsetRemote:
@@ -233,29 +220,57 @@ class OffsetRemote:
         hit=FOCUS.fullmatch(rows[0]) if len(rows)==1 else None
         return hit[1] if hit else None
     def surface(self):
+        self.surface_rejection="OFFSET_PLAYER_WINDOW_OWNER_NOT_WITNESSED"
         first=self.window()
         if first!=self.owner.window:return None
         self.budget(21)
-        found=player_surface(snapshot(self.tv),first)
-        return found if first==self.window() else None
-    def ready_surface(self):
+        nodes=snapshot(self.view)
+        if not nodes:
+            self.surface_rejection="OFFSET_PLAYER_PROJECTION_NOT_WITNESSED"
+            return None
+        found=player_surface(nodes,first)
+        if first!=self.window():return None
+        if found is None:self.surface_rejection="OFFSET_PLAYER_STRUCTURE_NOT_WITNESSED"
+        else:self.surface_rejection="OFFSET_PLAYER_NOT_STABLE"
+        return found
+    def hidden_surface(self):
+        owner=self.window()
+        if owner is None or owner!=self.owner.window:return None
+        self.budget(17)
+        # The existing healthy Android mode already checks full geometry,
+        # higher app windows, exact input focus, and unique absence of rail.
+        if not self.view("OWNED_FULLSCREEN",5) or self.window()!=owner:return None
+        if not self.codec["scope"](self.sample(),self.pid):return None
+        return Player(owner,(),(),None)
+    def ready_surface(self,context="ENTRY"):
+        need(context in ("ENTRY","TEXT_RAIL","REPLAY_RAIL","AFTER_SETTINGS"),"OFFSET_SURFACE_CONTEXT")
         held=None
         def check():
             nonlocal held
-            sight=self.surface()
-            if sight is not None and sight.strip is None:
-                # The existing read-only helper also rejects higher app
-                # windows even when the popup no longer has input focus.
-                self.budget(17)
-                if not self.view("OWNED_FULLSCREEN",5) or self.window()!=sight.owner:
+            sight=self.hidden_surface()
+            if sight is None:
+                sight=self.surface()
+                if sight is not None and sight.strip is None:
+                    # A bare projected video is not proof MENU would open
+                    # rather than close something: require the direct gate.
+                    self.surface_rejection="OFFSET_HIDDEN_OWNER_NOT_WITNESSED"
                     sight=None
-            if sight is None or not self.codec["scope"](self.sample(),self.pid):
+                if sight is not None and not self.codec["scope"](self.sample(),self.pid):
+                    self.surface_rejection="OFFSET_PLAYER_CLOCK_NOT_WITNESSED"
+                    sight=None
+            else:
+                self.surface_rejection="OFFSET_PLAYER_NOT_STABLE"
+            if sight is None:
                 held=None
                 return None
             if sight==held:return sight
             held=sight
             return None
-        return self.wait(check,"OFFSET_PLAYER_SURFACE_NOT_WITNESSED",12)
+        try:
+            return self.wait(check,"OFFSET_PLAYER_SURFACE_NOT_WITNESSED",20)
+        except Exception as error:
+            if str(error)!="OFFSET_PLAYER_SURFACE_NOT_WITNESSED":raise
+            raise ValueError("OFFSET_"+context+"_"+self.surface_rejection.removeprefix("OFFSET_")) from None
     def inspect(self,kind):
         if kind=="STRIP":
             sight=self.surface()
@@ -263,7 +278,7 @@ class OffsetRemote:
         first=self.window()
         if first is None or first==self.owner.window:return None
         self.budget(21)
-        candidate=read(snapshot(self.tv),first,kind)
+        candidate=read(snapshot(self.view),first,kind)
         return candidate if first==self.window() else None
     def stable(self,kind,expect=lambda _:True):
         held=None
@@ -300,12 +315,13 @@ class OffsetRemote:
         need(start.focus==want,"OFFSET_REMOTE_BUDGET")
         return start
     def strip(self,want):
-        current=self.ready_surface()
+        need(want in ("text","replay"),"OFFSET_CHIP_SCOPE")
+        current=self.ready_surface("TEXT_RAIL" if want=="text" else "REPLAY_RAIL")
         if current.strip is not None:
             return self.target("STRIP",current.strip,want)
         # MENU toggles, it is not a show command. Recheck the same clean
         # owner immediately before the only permitted opening key.
-        need(self.surface()==current and self.window()==current.owner,"OFFSET_HIDDEN_SURFACE_CHANGED")
+        need(self.hidden_surface()==current and self.window()==current.owner,"OFFSET_HIDDEN_SURFACE_CHANGED")
         self.send("MENU")
         return self.target("STRIP",self.stable("STRIP",lambda x:x.owner==current.owner),want)
     def replay(self):
@@ -337,4 +353,4 @@ class OffsetRemote:
         self.key(stage,"BACK")
         # A normal Back can return to either owned player surface. Do not
         # touch the rail just to make it hidden before the next action.
-        self.ready_surface()
+        self.ready_surface("AFTER_SETTINGS")

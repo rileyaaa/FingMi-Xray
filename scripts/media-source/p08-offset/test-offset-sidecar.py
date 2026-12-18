@@ -14,6 +14,7 @@ C=runpy.run_path(str(HERE/"offset-case.py"))
 # the same fixtures and test assertions.
 REMOTE=Path(sys.argv.pop(1)) if len(sys.argv)>1 and not sys.argv[1].startswith("-") and sys.argv[1].endswith(".py") else HERE/"offset-remote.py"
 R=runpy.run_path(str(REMOTE))
+WIRE=runpy.run_path(str(HERE/"offset-wire.py"))
 V=runpy.run_path(str(SRC/"tv-ci-vod-codec.py"))
 PKG=R["PKG"]
 def req(value,code):
@@ -76,7 +77,41 @@ class Device:
     def controls(self,mode,**kw):
         if mode=="OWNED_FULLSCREEN":
             self.hidden_reads+=1
-            return self.state=="FULL" and self.fail!="listed_overlay"
+            if self.fail=="hidden_changed" and self.hidden_reads==3 and self.snapshots==0:
+                self.state="STRIP";self.focus="text"
+            return self.state=="FULL" and self.fail not in ("listed_overlay","foreign_tree")
+        if mode=="OFFSET_READ_ONLY":
+            req(kw=={"timeout":8},"NONFIXED_HELPER_SCOPE")
+            if self.fail=="foreign_tree":
+                return WIRE["Snapshot"]((),"OFFSET_PACKET_UNWITNESSED")
+            self.snapshots+=1
+            if self.fail=="hidden_changed" and self.snapshots==3:
+                self.state="STRIP";self.focus="text"
+            source=self.ui()
+            if self.fail=="ambiguous_visible" and self.state=="STRIP":
+                target=next(n for n in source if R["ident"](n)=="action")
+                ET.SubElement(target,"node",{"resource-id":PKG+":id/action","package":PKG,
+                               "bounds":"[0,490][1250,600]","enabled":"true"})
+                source=list(source[0].iter("node")) if len(source)==1 else [
+                    n for root in source if R["ident"](root)=="progressLayout" for n in root.iter("node")]
+            ids={};rows=[]
+            parents={child:n for n in source for child in n}
+            for node in source:
+                if node.tag!="node":continue
+                role=R["ident"](node)
+                if role not in WIRE["IDS"]:role="_"
+                geom=R["rect"](node)
+                if geom is None:continue
+                flags=sum((node.get(key)=="true")<<i for i,key in enumerate(("enabled","focusable","clickable","focused")))
+                def lab(value,numeric=False):
+                    if value in WIRE["TERMS"]:return str(WIRE["TERMS"].index(value))
+                    if numeric and value and WIRE["VALUE"].fullmatch(value):return value
+                    return "_"
+                row=(ids.get(parents.get(node),0),role,*geom,flags,lab(node.get("text"),role=="value"),lab(node.get("content-desc")))
+                rows.append(",".join(map(str,row)));ids[node]=len(rows)
+            frame="INSTRUMENTATION_STATUS: probe=OFFSET_READ_ONLY;"+";".join(rows)
+            return WIRE["parse"](N(returncode=0,stdout=frame+"\nINSTRUMENTATION_STATUS_CODE: 1\n"
+                "INSTRUMENTATION_RESULT: signal=WITNESSED\nINSTRUMENTATION_CODE: -1\n"))
         return False
     def shell(self,*a,**k):
         if a==("pidof",PKG):return "42"
@@ -89,6 +124,8 @@ class Device:
             self._expect_readonly_scope(a[2],k)
             root=ET.Element("hierarchy")
             self.snapshots+=1
+            if self.fail=="idle_dump_missing":
+                return N(returncode=1,stdout="")
             if self.fail=="hidden_changed" and self.snapshots==3:
                 self.state="STRIP";self.focus="text"
             for n in self.ui():
@@ -191,12 +228,12 @@ class Test(unittest.TestCase):
         for raw,code in (("ignored",0),("<!DOCTYPE hierarchy><hierarchy></hierarchy>",0),
                          ("<hierarchy></hierarchy>",1),("<hierarchy></other></hierarchy>",0),
                          ("<hierarchy></hierarchy>"+"x"*180_000,0)):
-            self.assertEqual(R["snapshot"]({"shell":lambda *_a,**_k:N(returncode=code,stdout=raw)}),())
+            self.assertEqual(R["snapshot"](lambda *_a:WIRE["parse"](N(returncode=code,stdout=raw))),())
     def test_visible_stable_strip_never_sends_menu(self):
         d=Device();d.state="STRIP";d.focus="replay"
         d.io.replay()
         self.assertEqual(d.keys,[("STRIP","replay","DPAD_CENTER",False)])
-        self.assertEqual(d.hidden_reads,0)
+        self.assertGreaterEqual(d.hidden_reads,2)
     def test_clean_hidden_strip_has_one_menu_after_two_witnesses(self):
         d=Device()
         d.io.replay()
@@ -207,7 +244,10 @@ class Test(unittest.TestCase):
             with self.subTest(failure=failure):
                 d=Device(failure)
                 if failure=="ambiguous_visible":d.state="STRIP";d.focus="text"
-                with self.assertRaisesRegex(ValueError,"SURFACE_NOT_WITNESSED"):
+                wanted={"ambiguous_visible":"PLAYER_STRUCTURE","foreign_tree":"PLAYER_PROJECTION",
+                        "foreign_window":"PLAYER_WINDOW_OWNER","duplicate_window":"PLAYER_WINDOW_OWNER",
+                        "listed_overlay":"HIDDEN_OWNER"}[failure]
+                with self.assertRaisesRegex(ValueError,"OFFSET_TEXT_RAIL_"+wanted+"_NOT_WITNESSED"):
                     d.io.strip("text")
                 self.assertEqual(d.keys,[])
     def test_clean_player_that_changes_before_menu_rejects_the_key(self):
@@ -242,6 +282,37 @@ class Test(unittest.TestCase):
             C["observe"](op,V,phase,42,sample(100,1000),op.records.append)
             self.assertEqual(op.asks,["CUEEMPTY","CUEOVERLAY","CUEEMPTY"])
             self.assertEqual(op.records,[C["STAGES"][index]])
+    def test_broken_idle_dump_no_longer_prevents_known_owned_rail(self):
+        d=Device("idle_dump_missing")
+        d.io.setting(0,(),0)
+        self.assertEqual(sum(k[2]=="MENU" for k in d.keys),1)
+        self.assertEqual(d.value,0)
+    def test_known_hidden_state_does_not_depend_on_any_independent_projection(self):
+        d=Device()
+        normal=d.controls
+        def with_no_projection(mode,**kw):
+            if mode=="OFFSET_READ_ONLY" and d.state=="FULL":
+                raise AssertionError("hidden state must rely on directly witnessed fullscreen")
+            return normal(mode,**kw)
+        d.io.controls=with_no_projection
+        d.io.setting(0,(),0)
+        self.assertEqual(sum(k[2]=="MENU" for k in d.keys),1)
+        self.assertGreaterEqual(d.hidden_reads,3)
+    def test_surface_fault_is_classified_without_claiming_it_reached_settings(self):
+        d=Device("foreign_tree")
+        with self.assertRaisesRegex(ValueError,"OFFSET_TEXT_RAIL_PLAYER_PROJECTION_NOT_WITNESSED"):
+            d.io.strip("text")
+        self.assertFalse(d.keys)
+    def test_instrumentation_projection_rejects_malformed_or_arbitrary_fields(self):
+        good="0,progressLayout,0,0,1280,720,1,_,_;1,video,0,0,1280,720,11,_,_"
+        def packet(wire):
+            return N(returncode=0,stdout="INSTRUMENTATION_STATUS: probe=OFFSET_READ_ONLY;"+wire+
+                "\nINSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_RESULT: signal=WITNESSED\nINSTRUMENTATION_CODE: -1\n")
+        self.assertTrue(WIRE["parse"](packet(good)))
+        for bad in (good.replace("video","foreign"),good.replace("11,_,_","11,https://example.invalid,_"),
+                    good.replace("1,video","2,video"),good.replace("720,11","5000,11"),
+                    good.replace("11,_,_","31,_,_"),good+";"+"9,x"*6000):
+            self.assertFalse(WIRE["parse"](packet(bad)))
     def test_mismatched_visual_or_old_playback_is_no_credit(self):
         for reason in ("wrong_pixels","different_owner","slow"):
             ops=Band("DELAY",reason)

@@ -19,7 +19,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","OWNED_FULLSCREEN","VOD_DETAIL",
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","OWNED_FULLSCREEN","VOD_DETAIL","OFFSET_READ_ONLY",
         "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
@@ -1410,6 +1410,11 @@ public final class WholeProof extends Instrumentation {
             else if("LIVE_LINE_SELECT_DPAD".equals(mode)||"LIVE_LINE_READ_DPAD".equals(mode))
                 done=liveLineDpad(ui,"LIVE_LINE_SELECT_DPAD".equals(mode));
             else if(ownedFullscreen)done=readOwnedFullscreen(ui);
+            else if("OFFSET_READ_ONLY".equals(mode)) {
+                String snapshot=OffsetUi.stable(ui);
+                mark(snapshot);
+                done=snapshot.startsWith(OffsetUi.READY);
+            }
             else if(vodDetail)done=readVodDetail(ui);
             else if("BG_CLOCK".equals(mode))done=bgClock(ui);
             else if("SPEED_CLOCK".equals(mode))done=speedClock(ui);
@@ -1465,6 +1470,7 @@ public final class WholeProof extends Instrumentation {
             if(live)mark("LIVE_NAV_UNAVAILABLE");
             if(liveExit)mark("LIVE_EXIT_UNAVAILABLE");
             if(ownedFullscreen)mark("OWNED_FULLSCREEN_UNAVAILABLE");
+            if("OFFSET_READ_ONLY".equals(mode))mark("OFFSET_READ_ONLY_UNWITNESSED");
             if(vodDetail)mark("VOD_DETAIL_UNAVAILABLE");
             if(queue)mark("QUEUE_HELPER_UNAVAILABLE");
             if(palette)mark("PALETTE_CAPTURE_UNAVAILABLE");
