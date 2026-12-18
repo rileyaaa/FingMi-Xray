@@ -116,7 +116,13 @@ class Checks(unittest.TestCase):
 
     def test_no_title_or_position_is_never_a_transport_failure_or_pass(self):
         w=Journal()
-        self.assertEqual(r["decline"](w,(0,0,0,0,0),"rtsp"),"RTSP_FIXTURE_DESCRIPTION_NOT_SENT")
+        self.assertEqual(r["decline"](w,(0,0,0,0,0),"rtsp"),"RTSP_FIXTURE_NO_NEW_TCP_CONNECTION")
+        w.accepted_tcp=1
+        self.assertEqual(r["decline"](w,(0,0,0,0,0),"rtsp"),"RTSP_FIXTURE_TCP_WITHOUT_VALID_METHOD")
+        w.options_replied=1
+        self.assertEqual(r["decline"](w,(0,0,0,0,0),"rtsp"),"RTSP_FIXTURE_OPTIONS_ONLY")
+        w.describe_seen=1
+        self.assertEqual(r["decline"](w,(0,0,0,0,0),"rtsp"),"RTSP_FIXTURE_DESCRIBE_WITHOUT_VALID_REPLY")
         w.described=w.setup=1
         self.assertEqual(r["decline"](w,(0,0,0,0,0),"rtsp"),"RTSP_FIXTURE_PLAY_NOT_WITNESSED")
         w.played=1;w.frames=25

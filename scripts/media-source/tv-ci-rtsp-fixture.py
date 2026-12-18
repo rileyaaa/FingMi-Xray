@@ -56,6 +56,9 @@ def packetize(nal):
 @dataclass
 class Journal:
     lock: object = field(default_factory=threading.Lock)
+    accepted_tcp: int = 0
+    options_replied: int = 0
+    describe_seen: int = 0
     described: int = 0
     setup: int = 0
     played: int = 0
@@ -73,6 +76,7 @@ class Client(socketserver.StreamRequestHandler):
     timeout = 22
     def handle(self):
         journal = self.server.journal
+        journal.bump("accepted_tcp")
         origin = self.server.origin + PATH
         io = threading.Lock()
         finish = threading.Event()
@@ -132,8 +136,11 @@ class Client(socketserver.StreamRequestHandler):
                 seq = headers.get("cseq", "")
                 if not re.fullmatch(r"[0-9]{1,8}", seq) or headers.get("content-length", "0") != "0":
                     return
+                if method == "DESCRIBE":
+                    journal.bump("describe_seen")
                 if method == "OPTIONS":
                     respond(seq, fields=("Public: " + METHODS,))
+                    journal.bump("options_replied")
                 elif method == "DESCRIBE" and uri.rstrip("/") == origin:
                     sps, pps = self.server.parameter_sets
                     parameters = b",".join(map(b64encode, (sps, pps))).decode("ascii")

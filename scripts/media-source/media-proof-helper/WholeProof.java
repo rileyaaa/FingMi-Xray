@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -813,6 +813,38 @@ public final class WholeProof extends Instrumentation {
         }finally{scratch.recycle();}
     }
 
+    private boolean readFrameGrid(UiAutomation ui) throws InterruptedException {
+        var anchor=ownedVod(ui);
+        if(anchor==null){mark("GRID_OWNER_UNWITNESSED");return false;}
+        Thread.sleep(125);
+        if(!anchor.equals(ownedVod(ui))){mark("GRID_OWNER_UNWITNESSED");return false;}
+        Bitmap raw=ui.takeScreenshot();
+        if(raw==null){mark("GRID_CAPTURE_UNAVAILABLE");return false;}
+        try{
+            if(!anchor.equals(ownedVod(ui))){mark("GRID_OWNER_UNWITNESSED");return false;}
+            Rect box=new Rect(anchor.player());
+            if(raw.getWidth()>4096||raw.getHeight()>4096||box.left<0||box.top<0||box.right>raw.getWidth()||
+                    box.bottom>raw.getHeight()||box.width()<96||box.height()<54){
+                mark("GRID_CAPTURE_UNAVAILABLE");return false;
+            }
+            // Read only the same owned 16:9 player region as the prior
+            // test. Do not broaden the crop after a mismatch.
+            int w=Math.min(box.width(),box.height()*16/9),h=Math.min(box.height(),box.width()*9/16);
+            if(w<96||h<54){mark("GRID_CAPTURE_UNAVAILABLE");return false;}
+            int l=box.centerX()-w/2,t=box.centerY()-h/2;
+            Bitmap pic=raw.getConfig()==Bitmap.Config.HARDWARE?raw.copy(Bitmap.Config.ARGB_8888,false):raw;
+            if(pic==null){mark("GRID_CAPTURE_UNAVAILABLE");return false;}
+            try{
+                String phase=FrameGrid.phase((x,y)->pic.getPixel(l+x*w/160,t+y*h/90),160,90);
+                if(!anchor.equals(ownedVod(ui))){mark("GRID_OWNER_UNWITNESSED");return false;}
+                if(!mode.equals(phase)){
+                    mark(FrameGrid.NONE.equals(phase)?FrameGrid.NONE:"GRID_ALTERNATE_PHASE");return false;
+                }
+                mark(phase);return true;
+            }finally{if(pic!=raw)pic.recycle();}
+        }finally{raw.recycle();}
+    }
+
     private boolean bgClock(UiAutomation ui) throws InterruptedException {
         BgTarget bound=null;
         StringJoiner samples=new StringJoiner("/","BG_CLOCK_PRIVATE;","");
@@ -959,6 +991,7 @@ public final class WholeProof extends Instrumentation {
         boolean palette="PALETTE_EARLY".equals(mode)||"PALETTE_LATE".equals(mode);
         boolean pager="VOD_PAGER".equals(mode);
         boolean engineSettingMode="ENGINE_SETTING".equals(mode);
+        boolean gridPhase=FrameGrid.FIRST.equals(mode)||FrameGrid.SECOND.equals(mode);
         boolean keep=KEEP_MODES.contains(mode==null?"":mode);
         boolean guide=Set.of("LG_PLAYER","LG_LIST","LG_ROWS").contains(mode==null?"":mode);
         try{
@@ -984,6 +1017,7 @@ public final class WholeProof extends Instrumentation {
             else if(keep)done=keepRead(ui);
             else if("SPEED_TOGGLE".equals(mode))done=openTrack(ui);
             else if(palette)done=readPalette(ui);
+            else if(gridPhase)done=readFrameGrid(ui);
             else if(pager)done=readPager(ui);
             else if(engineSettingMode)done=readEngineSetting(ui);
             else if(queue){
@@ -1017,6 +1051,7 @@ public final class WholeProof extends Instrumentation {
             if(vodDetail)mark("VOD_DETAIL_UNAVAILABLE");
             if(queue)mark("QUEUE_HELPER_UNAVAILABLE");
             if(palette)mark("PALETTE_CAPTURE_UNAVAILABLE");
+            if(gridPhase)mark("GRID_CAPTURE_UNAVAILABLE");
             if(pager)mark("VOD_PAGER_UNAVAILABLE");
             if(engineSettingMode)mark("ENGINE_SETTING_UNAVAILABLE");
             if(guide)mark("LIVE_GUIDE_STATE_UNAVAILABLE");

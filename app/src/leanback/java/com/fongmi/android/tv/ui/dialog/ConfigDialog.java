@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
 import android.net.Uri;
@@ -51,6 +52,7 @@ public class ConfigDialog extends BaseAlertDialog {
     private byte[] editSource;
     private String url;
     private int type = NO_TYPE;
+    private long fileChoiceVersion;
 
     public static ConfigDialog create() {
         ConfigDialog dialog = new ConfigDialog();
@@ -192,7 +194,9 @@ public class ConfigDialog extends BaseAlertDialog {
     }
 
     private void onChoose(View view) {
-        if (canApply(getUrl(), true)) FileChooser.from(launcher).show();
+        if (!canApply(getUrl(), true)) return;
+        fileChoiceVersion++;
+        FileChooser.from(launcher).show();
     }
 
     private void detect(String s) {
@@ -250,7 +254,12 @@ public class ConfigDialog extends BaseAlertDialog {
     }
 
     private final ActivityResultLauncher<Intent> launcher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
-        if (canApply()) FileChooser.getFileUri(result, this::setConfig);
+        Intent data = result.getData();
+        if (result.getResultCode() != Activity.RESULT_OK || data == null || !canApply()) return;
+        long version = fileChoiceVersion;
+        DialogConfigBinding owner = binding;
+        FileChooser.getFileUri(data.getData(), () -> fileChoiceVersion == version && binding == owner && canApply(),
+                this::setConfig, () -> {});
     });
 
     private void setConfig(Uri uri) {

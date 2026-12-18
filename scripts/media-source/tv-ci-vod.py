@@ -213,6 +213,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if payload:
             self.server.journal.complete(kind,begin)
+            if bounded:
+                optional_span=getattr(self.server.journal,"complete_span",None)
+                if optional_span is not None:
+                    optional_span(kind,begin,low,high+1,len(data))
             if low==0 and high+1==len(data):
                 self.server.journal.complete_media_file(kind,begin)
 

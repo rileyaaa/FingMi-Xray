@@ -43,7 +43,11 @@ def decline(journal,before,scheme):
     with journal.lock:
         setup,play,frames,udp,described=(journal.setup-before[0],journal.played-before[1],
             journal.frames-before[2],journal.refused_udp-before[3],journal.described-before[4])
-        if described<1:return "RTSP_FIXTURE_DESCRIPTION_NOT_SENT"
+        if described<1:
+            if journal.accepted_tcp==0:return "RTSP_FIXTURE_NO_NEW_TCP_CONNECTION"
+            if journal.describe_seen>0:return "RTSP_FIXTURE_DESCRIBE_WITHOUT_VALID_REPLY"
+            if journal.options_replied>0:return "RTSP_FIXTURE_OPTIONS_ONLY"
+            return "RTSP_FIXTURE_TCP_WITHOUT_VALID_METHOD"
         if setup!=1:return "RTSP_FIXTURE_TCP_SETUP_NOT_WITNESSED"
         if play!=1:return "RTSP_FIXTURE_PLAY_NOT_WITNESSED"
         if frames<24:return "RTSP_FIXTURE_RTP_FRAMES_INCOMPLETE"
@@ -147,7 +151,9 @@ def run(tv, vod, proof, mp4, mkv, report, *, scheme, controls, finish_at, versio
             label = vod["EPISODES"][PLAY_EPISODE]
             vod["choose_dpad"]({**tv, "key":key}, inspect, "episode", {label})
             before=media_snapshot(wire)
-            req(before == (0,0,0,0,0), "RTSP_PREPLAY_PRESENT")
+            with wire.lock:
+                attempted=wire.accepted_tcp or wire.options_replied or wire.describe_seen
+            req(before == (0,0,0,0,0) and not attempted, "RTSP_PREPLAY_PRESENT")
             req(finish_at-time.monotonic() >= 26, "RTSP_CASE_BUDGET")
             key("DPAD_CENTER")
             report("USER_EPISODE_SELECTED")

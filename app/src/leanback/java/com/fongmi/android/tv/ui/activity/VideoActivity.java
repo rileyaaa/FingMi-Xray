@@ -27,6 +27,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.DiscMenuState;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
+import androidx.media3.exoplayer.source.TvMediaPolicy;
 import androidx.media3.ui.PlayerSeekView;
 import androidx.media3.ui.PlayerView;
 import androidx.recyclerview.widget.RecyclerView;
@@ -790,7 +791,17 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         }
         fingmiPipe.stop();
         if (startWebPlayback(mBinding.video, result)) return;
+        selectDirectRtspForTypeOne(result, useParse);
         startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, metadata);
+    }
+
+    private void selectDirectRtspForTypeOne(Result result, boolean useParse) {
+        // The type-1 TV catalog only inferred this parse flag from a web URL
+        // sniffer. An explicitly selected parser or non-direct route still wins.
+        if (useParse || getSite().getType() != 1 || result.getParse() != 1 || result.getJx() != 0
+                || !result.getPlayUrl().isEmpty() || result.getDrm() != null) return;
+        Uri uri = result.getUrl().uri();
+        if (TvMediaPolicy.rtsp(uri.getScheme()) && !TextUtils.isEmpty(uri.getHost())) result.setParse(0);
     }
 
     @Override
