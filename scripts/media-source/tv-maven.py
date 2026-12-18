@@ -160,6 +160,8 @@ def layout(seed, output, inventory, fetch=False):
             coord = JUPNP["maven_coordinate"](path, repo)
             if coord is not None:
                 body = JUPNP["read_checkout"](ROOT, pin, size, coordinate=coord)
+                if coord == JUPNP["OKHTTP_COORD"]:
+                    print("OKHTTP_PINNED_CHECKOUT MAVEN", len(body), pin, flush=True)
             elif local.exists() or local.is_symlink() or not fetch:
                 body = read(local, pin)
             elif (ROOT / "m2" / path).is_file():

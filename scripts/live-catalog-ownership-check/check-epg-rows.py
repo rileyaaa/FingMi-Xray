@@ -78,11 +78,23 @@ class TvEpgRows {
 """ + methods(tv / "adapter/EpgDataAdapter.java", "get", "addAll", "clear", "getItemCount", "setSelected", "updateSelection") + """
     }
     static class View {
-        static final int VISIBLE=0,GONE=8; int visible=GONE,position=-2;
-        void setVisibility(int n){visible=n;} int getVisibility(){return visible;} void requestFocus(){}
+        static final int VISIBLE=0,GONE=8; int visible=GONE,position=-2,focusRequests;
+        void setVisibility(int n){visible=n;} int getVisibility(){return visible;} void requestFocus(){focusRequests++;}
         void setSelectedPosition(int i){position=i;} int getSelectedPosition(){return position;}
     }
-    static class Binding { View epgData=new View(),channel=new View(),group=new View(); }
+    static class Widget { final View digital=new View(); }
+    static class Binding {
+        final View epgData=new View(),channel=new View(),group=new View(),recycler=new View();
+        final Widget widget=new Widget();
+    }
+    static class Input {
+        int callbacks,stationChanges;
+        void onChannelSelection(boolean changed){callbacks++;if(changed)stationChanges++;}
+    }
+    static class Rows {
+        int size=1;
+        int getItemCount(){return size;}
+    }
     static class App { static void post(Runnable r,long delay){} }
     static class PlayerManager {
         int reads;
@@ -137,6 +149,11 @@ class TvEpgRows {
     EpgData getNextEpgData(Channel c){return ((Catchup)mLive).getNextEpgData(c);}
     EpgData getCurrentEpgData(Channel c){return ((Catchup)mLive).getCurrentEpgData(c);}
     Group mGroup=new Group(); Channel mChannel;
+    final Input mInput=new Input();
+    final Rows mChannelAdapter=new Rows(),mGroupAdapter=new Rows();
+    boolean windowFocus=true;
+    boolean hasWindowFocus(){return windowFocus;}
+    static boolean isVisible(View v){return v.getVisibility()==View.VISIBLE;}
     List<Channel> drawerRows;
     int currentChannelRow(Channel channel){
         if(drawerRows==null)return 0;
@@ -155,7 +172,7 @@ class TvEpgRows {
 """ + methods(base / "ui/activity/PlaybackActivity.java", "player", "isPlaybackCurrent", "isBindingOwner",
               "isOwner", "getActivePlaybackPosition") + "\n" + methods(
         activity, "isPlayerLive", "renderChannelSelection", "renderEpgSelection", "getPlayerPosition", "hasPlaybackSession", "getPlaybackKey", "showEpg",
-        "onEpgLoaded", r"onItemClick(?=\(EpgData )", *extra,
+        "onEpgLoaded", "hideEpg", r"onItemClick(?=\(EpgData )", *extra,
         *(("isPlayingChannelRow",) if "boolean isPlayingChannelRow(" in activity.read_text() else ())) + """
 
     Channel channel(String id) {
@@ -599,11 +616,46 @@ class TvEpgRows {
         mChannel=null;mLive.selected=null;onItemClick(overlap);
         check(mLive.selected==null,"detached channel");
     }
+    void emptyGuideDismissal(boolean foreground, boolean finishing, boolean hasChannels){
+        Channel owner=channel("emptied");
+        Epg initial=day(1,0,0), empty=day(0,-1,0);
+        owner.setData(initial);
+        renderChannelSelection(owner);
+        mLive.state.setChannel(owner);
+        mBinding.recycler.setVisibility(View.VISIBLE);
+        showEpg(owner);
+        check(isVisible(mBinding.epgData) && !isVisible(mBinding.channel),"guide visible before an empty refresh");
+        windowFocus=foreground;this.finishing=finishing;
+        mChannelAdapter.size=hasChannels?1:0;
+        owner.setData(empty);
+        onEpgLoaded(empty);
+        int expect=foreground&&!finishing?1:0;
+        check(!isVisible(mBinding.epgData) && isVisible(mBinding.channel) && isVisible(mBinding.group),
+              "empty refresh restores drawer surfaces");
+        check(mBinding.channel.focusRequests==(hasChannels?expect:0)
+           && mBinding.group.focusRequests==(hasChannels?0:expect),
+              "only an active window restores channel/group focus");
+    }
+    void stationChangeHidesPriorNumber(){
+        Channel first=channel("One"),second=channel("Two");
+        renderChannelSelection(first);
+        mBinding.widget.digital.setVisibility(View.VISIBLE);
+        renderChannelSelection(first);
+        check(isVisible(mBinding.widget.digital)&&mInput.stationChanges==1,
+              "same channel retains in-progress input hint");
+        renderChannelSelection(second);
+        check(!isVisible(mBinding.widget.digital)&&mInput.callbacks==3&&mInput.stationChanges==2,
+              "new channel clears the stale number hint only once");
+    }
     public static void main(String[] args){
         for(String zone:List.of("UTC","Asia/Taipei","America/New_York")){
             TimeZone.setDefault(TimeZone.getTimeZone(zone));
             new TvEpgRows().run();
             new TvEpgRows().midnightReplay();
+            new TvEpgRows().stationChangeHidesPriorNumber();
+            for(boolean foreground:List.of(false,true))
+                for(boolean finishing:List.of(false,true))
+                    for(boolean rows:List.of(false,true))new TvEpgRows().emptyGuideDismissal(foreground,finishing,rows);
             new TvEpgRows().sameStart();
             for(boolean visible:List.of(false,true))for(boolean replace:List.of(false,true))
                 new TvEpgRows().progressiveFocus(visible,replace);
