@@ -275,6 +275,9 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
             gate.verify_signature(helper,cert)
             gate.verify_alignment(helper)
             blob=read(helper)
+            if not xray_probe:
+                require(0<len(blob)<=helper_tool["MAX_HELPER"],
+                        "Synthetic UI helper exceeds its fixed size limit")
             require(O["archive"](blob)==O["archive"](read(helper_unsigned)) and
                     0<len(blob)<=helper_tool["MAX_APK" if xray_probe else "MAX_HELPER"],"Synthetic helper changed when signing")
             helper.chmod(0o600)

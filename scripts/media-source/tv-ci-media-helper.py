@@ -15,6 +15,7 @@ def verify(tree, members):
     check(PACKAGE in tree and not re.search(r"\bE: (activity|service|receiver|provider|uses-permission)\b",tree) and
           re.search(r":testOnly\(0x[0-9a-f]+\)=true\b",tree) and
           re.search(r":allowBackup\(0x[0-9a-f]+\)=false\b",tree) and
+          re.search(r":useEmbeddedDex\b",tree) is None and
           'E: instrumentation ' in tree and ".WholeProof" in tree and
           len(members)==len(set(members)) and "classes.dex" in members and
           not any(k.endswith(".so") for k in members),"MEDIA_HELPER_MANIFEST")
@@ -23,6 +24,15 @@ def verify_code(code, generated):
     check(code == generated and all(x in code for x in (b"AtlasMKVProof", b"TRACK_CHIP_CLICKED")) and
           all(x not in code for x in (b"vless://", b"trojan://", b"https://", b"ACTION_SET_TEXT")),
           "MEDIA_HELPER_CODE")
+
+
+def pack_dex(apk, dex):
+    # APKs can store compressed bytecode unless the manifest requests
+    # embedded DEX. This normal test-only UI helper never does, and has
+    # no native payload. Keep the one-run signed APK below the fixed cap.
+    with zipfile.ZipFile(apk,"a") as z:
+        check("classes.dex" not in z.namelist(),"MEDIA_HELPER_DUPLICATE_DEX")
+        z.write(dex,"classes.dex",compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
 
 
 def build(gate, sdk, work):
@@ -41,8 +51,7 @@ def build(gate, sdk, work):
     run(t/"d8","--release","--min-api","30","--lib",sdkjar,"--output",dex,scratch/"helper.jar")
     raw=scratch/"unsigned.apk"
     run(t/"aapt2","link","-I",sdkjar,"-o",raw,"--manifest",SOURCE/"AndroidManifest.xml")
-    with zipfile.ZipFile(raw,"a") as z:
-        z.write(dex/"classes.dex","classes.dex",compress_type=zipfile.ZIP_STORED)
+    pack_dex(raw,dex/"classes.dex")
     aligned=scratch/"aligned.apk"
     run(t/"zipalign","-P","16","4",raw,aligned)
     tree=sp.check_output([t/"aapt2","dump","xmltree",aligned,"--file","AndroidManifest.xml"],timeout=15).decode()

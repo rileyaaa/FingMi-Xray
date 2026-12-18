@@ -5,7 +5,7 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as N
-import re,runpy,subprocess,time,unittest
+import re,runpy,subprocess,time,unittest,zipfile
 D=Path(__file__).resolve().parent
 R=D/'tv-emulator-test.py'; C=runpy.run_path(str(D/'tv-ci-receipt.py')); L=runpy.run_path(str(D/'tv-ci-lane.py'))
 P=runpy.run_path(str(D/'p08-offset/offset-case.py'))
@@ -91,6 +91,39 @@ class Proof(unittest.TestCase):
             self.assertEqual(failed,[CASE]);self.assertEqual(body['tests'][ABI]['cases'],{CASE:'NOT_RUN'})
             self.assertEqual(body['tests'][ABI]['proof'],{});self.assertEqual(seen[-1],'uninstalled')
             if v=='good':self.assertNotIn('controls',seen)
+
+    def test_helper_compact_archive_unchanged_or_rejected(self):
+        helper=runpy.run_path(str(D/'tv-ci-media-helper.py'))
+        self.assertEqual(helper['MAX_HELPER'],128*1024)
+        # Identical synthetic generated DEX bytes at the packaging boundary.
+        # This exercises real ZIP readers, not Android, D8 or the signer.
+        body=b'dex\n035\x00'+(b'public synthetic menu fixture constant\x00'*4100)
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp); dex=root/'classes.dex'; dex.write_bytes(body)
+            old=root/'stored.apk'; anew=root/'compact.apk'
+            for apk in (old,anew):
+                with zipfile.ZipFile(apk,'x') as z:z.writestr('AndroidManifest.xml',b'fixture manifest')
+            with zipfile.ZipFile(old,'a') as z:z.write(dex,'classes.dex',compress_type=zipfile.ZIP_STORED)
+            helper['pack_dex'](anew,dex)
+            self.assertGreater(old.stat().st_size,helper['MAX_HELPER'])
+            self.assertLess(anew.stat().st_size+4096,helper['MAX_HELPER'])
+            with zipfile.ZipFile(old) as left, zipfile.ZipFile(anew) as right:
+                self.assertEqual({k:left.read(k) for k in left.namelist()},
+                                 {k:right.read(k) for k in right.namelist()})
+                self.assertEqual(right.getinfo('classes.dex').compress_type,zipfile.ZIP_DEFLATED)
+                self.assertEqual(right.testzip(),None)
+                self.assertEqual(right.read('classes.dex'),body)
+            frozen=anew.read_bytes()
+            with self.assertRaisesRegex(ValueError,'^MEDIA_HELPER_DUPLICATE_DEX$'):
+                helper['pack_dex'](anew,dex)
+            self.assertEqual(anew.read_bytes(),frozen)
+        manifest=('org.fingmi593.wholeproof\n'
+                  'A: android:testOnly(0x01010272)=true\n'
+                  'A: android:allowBackup(0x01010280)=false\nE: instrumentation .WholeProof')
+        helper['verify'](manifest,['AndroidManifest.xml','classes.dex'])
+        with self.assertRaisesRegex(ValueError,'^MEDIA_HELPER_MANIFEST$'):
+            helper['verify'](manifest+'\nA: android:useEmbeddedDex(0x01010592)=true',
+                             ['AndroidManifest.xml','classes.dex'])
 
     def test_existing_single_trigger_and_exact_new_gate(self):
         raw=b'mode=full\nscope=tv-subtitle-offset\nrun=20261218t181201z-01\n'
