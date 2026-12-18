@@ -39,7 +39,7 @@ def xray_probe_marker(raw):
 
 
 def tv_regression_marker(raw):
-    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search|tv-local-sources)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search|tv-local-sources|tv-live-import)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
     if match is None:
         return False
     try:
@@ -192,6 +192,14 @@ def tv_local_sources(folder):
         return False
 
 
+def tv_live_import(folder):
+    try:
+        raw=marker_bytes(folder)
+        return tv_regression_marker(raw) and raw.startswith(b"mode=full\nscope=tv-live-import\n")
+    except ValueError:
+        return False
+
+
 def tv_external_search(folder):
     try:
         raw=marker_bytes(folder)
@@ -280,7 +288,9 @@ def select_mode(folder, *, record=False):
     raw=marker_bytes(folder)
     if tv_regression_marker(raw):
         if record:
-            if raw.startswith(b"mode=full\nscope=tv-local-sources\n"):
+            if raw.startswith(b"mode=full\nscope=tv-live-import\n"):
+                name="TV_TEST_ARM64_L04_PLAYLIST_IMPORT"
+            elif raw.startswith(b"mode=full\nscope=tv-local-sources\n"):
                 name="TV_TEST_ARM64_L04_LINES_AND_LOCAL_STRM"
             elif raw.startswith(b"mode=full\nscope=tv-lifecycle\n"):
                 name="TV_TEST_DUAL_ABI_LIFECYCLE_ONLY"

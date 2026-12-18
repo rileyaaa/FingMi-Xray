@@ -39,12 +39,13 @@ def own(ci, work, who):
     need(ci["read_fixed"](work/STAMP, 512) == ci["canonical"](who), "L04_STAGE_OWNER")
 
 
-def verify(ci, pair, who):
+def verify(ci, pair, who, *, stock_only=False):
     work = exact(ci, pair.parent.parent, who)
     need(pair == work/PAIR, "L04_STAGE_PAIR")
     own(ci, work, who)
-    apk, fingerprint = ci["staged_media"](pair, who)
-    need({x.name for x in pair.iterdir()} == LEAVES, "L04_STAGE_HELPER")
+    apk, fingerprint = ci["staged_media"](pair, who, hls_only=stock_only)
+    leaves = {"arm64-v8a.apk", "signed-pair.json"} if stock_only else LEAVES
+    need({x.name for x in pair.iterdir()} == leaves, "L04_STAGE_HELPER")
     return apk, fingerprint
 
 
@@ -71,7 +72,7 @@ if __name__ == "__main__":
     lanes=runpy.run_path(str(HERE/"tv-ci-lane.py"))
     need(len(sys.argv)==2 and sys.argv[1]=="cleanup" and os.environ.get("GITHUB_ACTIONS")=="true"
          and os.environ.get("GITHUB_JOB")=="android-test"
-         and lanes["tv_local_sources"](HERE.parents[1]), "L04_STAGE_SCOPE")
+         and (lanes["tv_local_sources"](HERE.parents[1]) or lanes["tv_live_import"](HERE.parents[1])), "L04_STAGE_SCOPE")
     ci=runpy.run_path(str(HERE/"tv-ci-receipt.py"))
     cleanup(ci, Path(os.environ["RUNNER_TEMP"]).absolute(), ci["identity"](os.environ))
     print("L04_OWNED_SIGNATURE_AND_APK_WORKSPACE_CLEAN")

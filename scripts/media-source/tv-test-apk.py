@@ -212,7 +212,9 @@ def catvod_alignment(project):
 
 
 def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False, xray_probe=False,
-              p10_test_companion=False):
+              p10_test_companion=False, stock_only=False):
+    require(not stock_only or (media and not hls_only and not xray_probe and not p10_test_companion),
+            "L04_SIGN_SCOPE")
     if p10_test_companion:
         require(not media and not hls_only and not xray_probe and os.environ.get("GITHUB_ACTIONS")=="true"
                 and os.environ.get("GITHUB_RUN_ATTEMPT")=="1", "P10_SYNTHETIC_PACKAGE_SCOPE")
@@ -222,7 +224,7 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
     stage.mkdir(mode=0o700)
     signed = {}
     sdk = gate.tools.parents[1]
-    helper_tool = module("ci-media-helper")
+    helper_tool = None if stock_only else module("ci-media-helper")
     helper_unsigned = None
     helper_name="media-helper"
     require(not xray_probe or (not media and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"),"XRAY_CALL_PROBE_SCOPE")
@@ -230,7 +232,7 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
         helper_name="bridge-call-helper"
         helper_tool=runpy.run_path(str(HERE.parent / "xray-android-repro/call-probe/probe-apk.py"))
         helper_unsigned=helper_tool["build"](gate,sdk,work)
-    if not xray_probe and not hls_only:
+    if not xray_probe and not hls_only and not stock_only:
         try:
             helper_unsigned = helper_tool["build"](gate, sdk, work)
         except (OSError, ValueError, subprocess.SubprocessError):
@@ -311,7 +313,7 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
     stage.rename(output)
 
 
-def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_test_companion=False, local_sources=False):
+def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_test_companion=False, local_sources=False, live_import=False):
     tmp = root.parent
     java = root / "jbr"
     require(all(M["toolchain"](java, sdk).values()), "Toolchain changed")
@@ -320,11 +322,12 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
     pin, = re.findall(r"^OPEN_TV_UNSIGNED_INPUT_SHA256 ([0-9a-f]{64})$", read(root / "attribution").decode(), re.M)
     scratch = tmp
     require(not hls_only or media, "HLS requires the media signing lane")
-    if local_sources:
+    require(not (local_sources and live_import), "L04_SIGN_SCOPE")
+    if local_sources or live_import:
         require(media and not hls_only and not xray_probe and not p10_test_companion
                 and os.environ.get("GITHUB_ACTIONS")=="true"
                 and os.environ.get("GITHUB_JOB")=="android-test"
-                and module("ci-lane")["tv_local_sources"](A["ROOT"]), "L04_SIGN_SCOPE")
+                and module("ci-lane")["tv_live_import" if live_import else "tv_local_sources"](A["ROOT"]), "L04_SIGN_SCOPE")
         ci=module("ci-receipt")
         who=ci["identity"](os.environ)
         scratch=module("ci-local-sources-stage")["scratch"](ci,tmp,who)
@@ -381,16 +384,17 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
         extra = A["native_extras"](entries, project / "verified", selected)
         require(len(pins | extra | replacements) == len(pins) + len(extra) + len(replacements), "Native collision")
         sign_pair(project, work, gate, pins | extra | replacements,
-                  (scratch/"pair" if local_sources else tmp/("media-pair" if media else "test-pair")), media=media, hls_only=hls_only,
+                  (scratch/"pair" if local_sources or live_import else tmp/("media-pair" if media else "test-pair")), media=media, hls_only=hls_only,
                   **({"xray_probe": True} if xray_probe else {}),
-                  **({"p10_test_companion": True} if p10_test_companion else {}))
-        if local_sources:
-            module("ci-local-sources-stage")["verify"](ci,scratch/"pair",who)
+                  **({"p10_test_companion": True} if p10_test_companion else {}),
+                  **({"stock_only": True} if live_import else {}))
+        if local_sources or live_import:
+            module("ci-local-sources-stage")["verify"](ci,scratch/"pair",who,stock_only=live_import)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=["prepare", "assemble", "assemble-media", "assemble-hls", "assemble-l04"])
+    parser.add_argument("stage", choices=["prepare", "assemble", "assemble-media", "assemble-hls", "assemble-l04", "assemble-import"])
     args = parser.parse_args()
     temp = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     require(not temp.is_relative_to(A["ROOT"]), "Use a separate test workspace")
@@ -402,8 +406,11 @@ if __name__ == "__main__":
         probe=(args.stage=="assemble" and lanes["xray_probe"](A["ROOT"]))
         companion=(args.stage=="assemble" and lanes["tv_external_search"](A["ROOT"]))
         l04 = args.stage == "assemble-l04"
-        require(l04 == lanes["tv_local_sources"](A["ROOT"]), "L04_SIGN_SCOPE")
+        imports = args.stage == "assemble-import"
+        require(l04 == lanes["tv_local_sources"](A["ROOT"]) and
+                imports == lanes["tv_live_import"](A["ROOT"]), "L04_SIGN_SCOPE")
         assemble(temp / "test-inputs", sdk, media=args.stage != "assemble", hls_only=args.stage == "assemble-hls",
                  **({"local_sources": True} if l04 else {}),
+                 **({"live_import": True} if imports else {}),
                  **({"xray_probe": True} if probe else {}),
                  **({"p10_test_companion": True} if companion else {}))

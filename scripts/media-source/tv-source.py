@@ -601,6 +601,14 @@ def local_strm(src):
         return target.startsWith("\uFEFF") ? target.substring(1) : target;''')
 
 
+def live_config(src):
+    # A blank body is a failed download, like a zero-byte body. Do not
+    # turn it into an empty successful catalog. Leave declared formats alone.
+    anchor = "        String json = content.text();\n"
+    return one(src, anchor, anchor +
+               "        if (json.trim().isEmpty()) throw new IOException();\n")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -608,6 +616,7 @@ def stage(dest):
     original = REPO / "app/src/main/java"
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
+               app / "api/config/LiveConfig.java": live_config,
                app / "player/extractor/Strm.java": local_strm,
                app / "model/ModuleViewModel.java": module_health,
                EXO.parent / "engine/PlayerEngineFactory.java": player_engine,
