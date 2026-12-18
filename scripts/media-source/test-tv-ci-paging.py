@@ -45,8 +45,7 @@ class Rig:
         hide=(self.pos>=self.width or self.fault=="hidden initial")
         if self.fault=="unanchored hide" and not self.do and self.reads>=2:hide=True
         top=80 if not hide or self.fault=="no relayout" else 4
-        window=8 if hide and self.fault=="new helper window" else 3
-        return M["PagerSnapshot"](window,not hide,top,cards)
+        return M["PagerSnapshot"](not hide,top,cards)
 
     def cmd(self,key):
         self.do.append(key);self.t+=.25
@@ -111,25 +110,40 @@ class Tests(unittest.TestCase):
                 if flaw in ("first input stays","post-key no view","post-key mixed"):self.assertEqual(trial.do,["DPAD_DOWN"])
 
     def test_known_wire_only_never_resource_text_or_window(self):
-        for value,ok in (("17;H;72;1,2,2,35",True),("17;N;0;1,2,2,35",True),("1,2,2,35",False),
-                         ("17;N;4097;1,2,2,35",False),("2147483648;N;4;1,2,2,35",False),
-                         ("17;N;0;2,2,1,30",False),("17;N;0;1,2,2,36",False),
-                         ("17;N;0;1,2,2,035",False),("17;N;0;1,3,2,02",False),
-                         ("17;I;0;1,2,2,1",False),("17;N;0;1,2,2,1;other",False)):
+        for value,ok in (("H;72;1,2,2,35",True),("N;0;1,2,2,35",True),("1,2,2,35",False),
+                         ("17;H;72;1,2,2,35",False),("N;4097;1,2,2,35",False),
+                         ("N;0;2,2,1,30",False),("N;0;1,2,2,36",False),
+                         ("N;0;1,2,2,035",False),("N;0;1,3,2,02",False),
+                         ("I;0;1,2,2,1",False),("N;0;1,2,2,1;other",False)):
             reply=SimpleNamespace(returncode=0,stdout="INSTRUMENTATION_STATUS: probe=VOD_PAGER_FIXED;"+value+
                "\nINSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_RESULT: signal=WITNESSED\nINSTRUMENTATION_CODE: -1\n")
             got=M["parse_control_output"]("VOD_PAGER",reply)
             self.assertEqual(bool(got),ok)
             if ok:
-                w,h,top,_=value.split(";")
-                self.assertEqual(got.snapshot,M["PagerSnapshot"](int(w),h=="H",int(top),(1,2,2,35)))
+                h,top,_=value.split(";")
+                self.assertEqual(got.snapshot,M["PagerSnapshot"](h=="H",int(top),(1,2,2,35)))
         self.assertIsNone(V["rank"]((1,2,3,11)))
+
+    def test_actual_activity_token_or_pid_may_not_change_while_reading(self):
+        for stale in (False,True):
+            owner=["real-tv-activity",42]
+            report=M["PagerSnapshot"](True,72,(1,1,1,0))
+            def bound():
+                if owner!=["real-tv-activity",42]:raise Stop("V02_WINDOW_REPLACED")
+            def controls(mode,timeout):
+                self.assertEqual((mode,timeout),("VOD_PAGER",4))
+                if stale:owner[0]="other-activity-token"
+                return M["PagerControlEvidence"](True,"VERIFIED",report)
+            if stale:
+                with self.assertRaisesRegex(Stop,"V02_WINDOW_REPLACED"):V["cursor"](controls,bound)
+            else:
+                self.assertEqual(V["cursor"](controls,bound),report)
 
     def test_hidden_header_requires_initial_category_down_same_window_and_relayout(self):
         for fault,reason,actions in (("hidden initial","V02_FIRST_PAGE_NOT_WITNESSED",[]),
             ("unanchored hide","V02_FOCUS_REPLACED",[]),
             ("no relayout","V02_POST_KEY_READBACK_UNAVAILABLE",["DPAD_DOWN"]),
-            ("new helper window","V02_CONTENT_WINDOW_REPLACED",["DPAD_DOWN"])):
+            ("window swap","V02_WINDOW_REPLACED",["DPAD_DOWN"])):
             with self.subTest(fault=fault):
                 trial=Rig(6,fault)
                 with self.assertRaisesRegex(Stop,reason):trial.run()

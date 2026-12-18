@@ -59,11 +59,12 @@ class Checks(unittest.TestCase):
             self.assertIs(witness,owner)
             self.assertEqual(label,"E02")
             self.assertEqual(keys,["DPAD_CENTER"])
+            wire.described=1
             wire.setup=wire.played=1 if fresh else 0
             wire.refused_udp=rejects
             wire.frames=24 if body else 0
             wire.playback_closed=1 if already_closed else 0
-            require(causal(),"RTSP_RTP_NOT_ESTABLISHED")
+            require(causal(),"VOD_EPISODE_NOT_ADVANCING")
         vod["advance_episode"]=prove
         def shell(*a,**kw):
             if a==("pidof",vod["PKG"]):return "42"
@@ -72,7 +73,7 @@ class Checks(unittest.TestCase):
         who={"attempt":"2" if bad_lane else "1","source":"c"*40,"run":"300","job":"android-test"}
         source={"identity":who,"phase":"ANDROID_READY","v":26,"tests":{"arm64-v8a":{
             "install":"VERIFIED","cases":{"P04_RTSP" if scheme=="rtsp" else "P04_RTSPT":"STARTED"}}}}
-        tv={"require":require,"wait":wait,"shell":shell,"REPORT":SimpleNamespace(who=who,load=lambda:source)}
+        tv={"require":require,"wait":wait,"shell":shell,"Stop":Stop,"REPORT":SimpleNamespace(who=who,load=lambda:source)}
         proof={"parse":lambda *_:SimpleNamespace(active=False,status="SESSION_MISSING" if wants_exit else "PAUSED")}
         network=[(1,"lo"),(2,"eth0")] if net else [(1,"lo")]
         with patch.object(socket,"if_nameindex",return_value=network):
@@ -95,9 +96,11 @@ class Checks(unittest.TestCase):
                 self.assertEqual(closed,["tcp","reverse","unreverse","tcp_closed"])
 
     def test_no_transport_or_incompatible_fallback_cannot_report_playing(self):
-        for options in (dict(rejects=1),dict(body=False),dict(fresh=False)):
+        for options,why in ((dict(rejects=1),"RTSP_FIXTURE_TRANSPORT_POLICY_UNWITNESSED"),
+                            (dict(body=False),"RTSP_FIXTURE_RTP_FRAMES_INCOMPLETE"),
+                            (dict(fresh=False),"RTSP_FIXTURE_TCP_SETUP_NOT_WITNESSED")):
             status,seen,keys,_=self.scenario("rtspt",**options)
-            self.assertEqual(status,"RTSP_RTP_NOT_ESTABLISHED")
+            self.assertEqual(status,why)
             self.assertEqual(seen,["USER_EPISODE_SELECTED"])
             self.assertEqual(keys,["DPAD_CENTER"])
 
@@ -110,6 +113,14 @@ class Checks(unittest.TestCase):
             self.assertNotIn("NORMAL_BACK_AND_OWNED_RTP_RELEASE",seen)
             self.assertEqual(done[-2:],["unreverse","tcp_closed"])
             self.assertEqual(keys,["DPAD_CENTER"] if options.get("already_closed") else ["DPAD_CENTER","BACK"])
+
+    def test_no_title_or_position_is_never_a_transport_failure_or_pass(self):
+        w=Journal()
+        self.assertEqual(r["decline"](w,(0,0,0,0,0),"rtsp"),"RTSP_FIXTURE_DESCRIPTION_NOT_SENT")
+        w.described=w.setup=1
+        self.assertEqual(r["decline"](w,(0,0,0,0,0),"rtsp"),"RTSP_FIXTURE_PLAY_NOT_WITNESSED")
+        w.played=1;w.frames=25
+        self.assertEqual(r["decline"](w,(0,0,0,0,0),"rtsp"),"RTSP_FIXTURE_RTP_SENT_BUT_STOCK_CLOCK_UNWITNESSED")
 
     def test_invalid_identity_and_namespace_stop_before_bind_or_key(self):
         for options,why in ((dict(bad_lane=True),"RTSP_CASE_SCOPE"),

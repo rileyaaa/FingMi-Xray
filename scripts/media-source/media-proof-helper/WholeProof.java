@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","VOD_PAGER",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","VOD_PAGER","ENGINE_SETTING",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -734,14 +734,42 @@ public final class WholeProof extends Instrumentation {
         return new BgTarget(window,video,new Rect(x,y,x+width,y+height));
     }
 
+
+    private record EngineSettingRead(int window, AccessibilityNodeInfo row,String engine) {}
+
+    private static EngineSettingRead engineSetting(UiAutomation ui) {
+        var owner=foreground(ui);var root=owner.root();int window=owner.id();
+        if(!"ACTIVE_TARGET".equals(owner.status())||window<0||!own(root))return null;
+        var row=id(root,"engine");var label=id(row,"engineText");
+        var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if(!own(row)||!own(label)||!own(focus)||row.getWindowId()!=window||label.getWindowId()!=window||
+                !row.isEnabled()||!row.isClickable()||!row.isFocusable()||
+                !focus.equals(row)||!focus.isFocused()||!under(label,row,window))return null;
+        Rect inside=new Rect(),outer=new Rect();
+        row.getBoundsInScreen(outer);label.getBoundsInScreen(inside);
+        if(inside.isEmpty()||!outer.contains(inside)||label.getText()==null)return null;
+        String answer=label.getText().toString();
+        return ("EXO".equals(answer)||"MPV".equals(answer))?new EngineSettingRead(window,row,answer):null;
+    }
+
+    private boolean readEngineSetting(UiAutomation ui) throws InterruptedException {
+        var first=engineSetting(ui);
+        Thread.sleep(125);
+        if(first!=null&&first.equals(engineSetting(ui))){
+            mark("ENGINE_SETTING_"+first.engine());return true;
+        }
+        mark("ENGINE_SETTING_NOT_WITNESSED");return false;
+    }
+
     private boolean readPager(UiAutomation ui) throws InterruptedException {
         PagerSurface.Seen previous=null;
         for(int i=0;i<11;i++){
             var next=PagerSurface.read(ui);
             if(PagerSurface.stable(previous,next)){
-                // Private bounded host-only receipt. Public logs contain
-                // only the fixed phases, never the window or the offset.
-                mark("VOD_PAGER_FIXED;"+next.window()+";"+(next.header()?"H":"N")+";"+next.pagerTop()+";"+
+                // Private bounded host-only receipt. Across short-lived UI
+                // automation connections the host binds the real Activity by
+                // WindowManager token; only intra-call stability uses this ID.
+                mark("VOD_PAGER_FIXED;"+(next.header()?"H":"N")+";"+next.pagerTop()+";"+
                         next.first()+","+next.last()+","+next.itemPage()+","+next.itemNumber());
                 return true;
             }
@@ -773,8 +801,7 @@ public final class WholeProof extends Instrumentation {
             if(!mode.equals(val)){
                 if("PALETTE_EARLY".equals(val)||"PALETTE_LATE".equals(val))
                     mark("PALETTE_ALTERNATE_PHASE");
-                else if(VisiblePalette.dark(pixels,160,90))mark("PALETTE_DARK_SAMPLE");
-                else mark("PALETTE_NOT_WITNESSED");
+                else mark(VisiblePalette.refusalDetail(pixels,160,90));
                 return false;
             }
             mark(val);return true;
@@ -926,6 +953,7 @@ public final class WholeProof extends Instrumentation {
         boolean queue="QUEUE_NEXT".equals(mode)||"QUEUE_PREV".equals(mode);
         boolean palette="PALETTE_EARLY".equals(mode)||"PALETTE_LATE".equals(mode);
         boolean pager="VOD_PAGER".equals(mode);
+        boolean engineSettingMode="ENGINE_SETTING".equals(mode);
         boolean keep=KEEP_MODES.contains(mode==null?"":mode);
         boolean guide=Set.of("LG_PLAYER","LG_LIST","LG_ROWS").contains(mode==null?"":mode);
         try{
@@ -951,6 +979,7 @@ public final class WholeProof extends Instrumentation {
             else if(keep)done=keepRead(ui);
             else if(palette)done=readPalette(ui);
             else if(pager)done=readPager(ui);
+            else if(engineSettingMode)done=readEngineSetting(ui);
             else if(queue){
                 String receipt=EngineRemote.androidQueue(ui,mode);
                 mark(receipt);
@@ -983,6 +1012,7 @@ public final class WholeProof extends Instrumentation {
             if(queue)mark("QUEUE_HELPER_UNAVAILABLE");
             if(palette)mark("PALETTE_CAPTURE_UNAVAILABLE");
             if(pager)mark("VOD_PAGER_UNAVAILABLE");
+            if(engineSettingMode)mark("ENGINE_SETTING_UNAVAILABLE");
             if(guide)mark("LIVE_GUIDE_STATE_UNAVAILABLE");
             if(keep)mark("KEEP_STATE_UNAVAILABLE");
             if(engine)mark("ENGINE_REMOTE_UNAVAILABLE");

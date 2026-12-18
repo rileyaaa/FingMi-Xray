@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 import re
+import runpy
 import socket
 import time
 
@@ -111,11 +112,14 @@ def distinct_clock(early,late,elapsed,*,max_elapsed=17.):
             abs(delta-1000*elapsed)<=3600)
 
 
-CAPTURED=frozenset(("PALETTE_ALTERNATE_PHASE","PALETTE_DARK_SAMPLE","PALETTE_NOT_WITNESSED"))
+CAPTURED=frozenset(("PALETTE_ALTERNATE_PHASE","PALETTE_DARK_SAMPLE","PALETTE_NOT_WITNESSED",
+                    "PALETTE_ONLY_CENTER_INSET","PALETTE_COMPONENTS_PERMUTED"))
 TRACE_ORDER=(
     ("FRAME_OBSERVED_BUT_TIME_OR_OWNER_UNCORRELATED",frozenset(("ACCEPTED_BUT_UNCORRELATED",))),
     ("CAPTURED_ALTERNATE_FIXED_PHASE",frozenset(("PALETTE_ALTERNATE_PHASE",))),
     ("CAPTURED_DARK_FIXED_SAMPLES",frozenset(("PALETTE_DARK_SAMPLE",))),
+    ("CAPTURED_PATTERN_ONLY_IN_CENTERED_CROP",frozenset(("PALETTE_ONLY_CENTER_INSET",))),
+    ("CAPTURED_PRIMARY_ORDER_VARIANT",frozenset(("PALETTE_COMPONENTS_PERMUTED",))),
     ("CAPTURED_PATTERN_NOT_RECOGNIZED",frozenset(("PALETTE_NOT_WITNESSED",))),
     ("OWNED_CAPTURE_NOT_ALIGNED_TO_GUEST_CLOCK",frozenset(("PACED_CLOCK_UNCORRELATED",))),
     ("NO_OWNED_CAPTURE_AVAILABLE",frozenset(("PALETTE_OWNER_UNWITNESSED","PALETTE_CAPTURE_UNAVAILABLE"))),
@@ -192,19 +196,27 @@ def run(tv,vod,proof,case,mp4,controls,report,*,deadline,note=lambda label:None)
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
     now=time.monotonic
     receipt=tv.get("REPORT")
-    req(case in CODECS and receipt is not None and callable(controls)
-        and type(deadline) is float and deadline-now()>=105
+    variant={"P05_AV1_EXO":"EXO","P05_AV1_MPV":"MPV"}.get(case)
+    req((case in CODECS or variant is not None) and receipt is not None and callable(controls)
+        and type(deadline) is float and deadline-now()>=(155 if variant else 105)
         and {x for _,x in socket.if_nameindex()}=={"lo"},"CODEC_SCOPE")
     state=receipt.load()
     row=state["tests"].get("arm64-v8a",{})
-    req(state["identity"]==receipt.who and receipt.who["attempt"]=="1"
-        and state["v"] in (tv["CI"]["COVERAGE_VERSION"],tv["CI"]["PAGING_VERSION"])
+    version=tv["CI"].get("AV1_AB_VERSION")
+    valid=(type(version) is int and state["v"]==version) if variant else (
+        state["v"] in (tv["CI"]["COVERAGE_VERSION"],tv["CI"]["PAGING_VERSION"]))
+    req(state["identity"]==receipt.who and receipt.who["attempt"]=="1" and valid
         and state["phase"]=="ANDROID_READY"
         and row.get("install")=="VERIFIED" and row["cases"].get(case)=="STARTED","CODEC_SCOPE")
     # Legacy coverage remains byte-for-byte; only the same paging lane
     # gets this deliberately paced, phase-correlated AV1 repeat.
-    paced=case=="P05_AV1" and state["v"]==tv["CI"]["PAGING_VERSION"]
+    paced=variant is not None or case=="P05_AV1" and state["v"]==tv["CI"]["PAGING_VERSION"]
     data=paced_av1() if paced else fixture(case)
+    pair=None
+    if variant is not None:
+        pair=runpy.run_path(str(Path(__file__).with_name("tv-ci-av1-engine-ab.py")))
+        req(pair["AB"].get(case)==variant and pair["choose"](tv,vod,controls,variant)==variant,"AV1_AB_ENGINE_SCOPE")
+        report("FRESH_PROCESS_USER_ENGINE_SETTING_VERIFIED")
     label,path=vod["EPISODES"][1],vod["MEDIA"][1]
     with vod["catalog_server"](tv,mp4,data) as (origin,journal):
         owner=vod["show_catalog"](tv,origin,journal,lambda _stage:None)
@@ -235,6 +247,9 @@ def run(tv,vod,proof,case,mp4,controls,report,*,deadline,note=lambda label:None)
         vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{label})
         key("DPAD_CENTER")
         req(view("OWNED_FULLSCREEN",timeout=5),"CODEC_FULLSCREEN_NOT_WITNESSED")
+        if pair is not None:
+            req(pair["active"](variant,view,sample,same,req),"AV1_AB_ENGINE_NOT_OBSERVED")
+            report("OWNED_PLAYER_ENGINE_MENU_READBACK_VERIFIED")
         def clock_probe():
             try:
                 return guest_tick(sh)
@@ -242,7 +257,7 @@ def run(tv,vod,proof,case,mp4,controls,report,*,deadline,note=lambda label:None)
                 return None  # No trustworthy guest clock: do not affirm a frame.
         check_frames(SimpleNamespace(require=req,wait=wait,sample=sample,controls=view,now=now,pid=pid,Stop=tv["Stop"],
                                      guest_tick=clock_probe),
-                     report,deadline=deadline,note=note if case=="P05_AV1" else lambda label:None,paced=paced)
+                     report,deadline=deadline,note=note if case=="P05_AV1" or variant else lambda label:None,paced=paced)
 
         verify()
         req(view("OWNED_FULLSCREEN",timeout=4),"CODEC_EXIT_SURFACE_UNWITNESSED")

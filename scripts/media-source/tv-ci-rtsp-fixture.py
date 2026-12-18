@@ -56,6 +56,7 @@ def packetize(nal):
 @dataclass
 class Journal:
     lock: object = field(default_factory=threading.Lock)
+    described: int = 0
     setup: int = 0
     played: int = 0
     refused_udp: int = 0
@@ -143,6 +144,7 @@ class Client(socketserver.StreamRequestHandler):
                            f"a=fmtp:96 packetization-mode=1;profile-level-id={sps[1:4].hex()};sprop-parameter-sets={parameters}\r\n"
                            "a=control:trackID=0\r\n").encode("ascii")
                     respond(seq, fields=("Content-Type: application/sdp", "Content-Base: " + origin + "/"), payload=sdp)
+                    journal.bump("described")
                 elif method == "SETUP" and uri == origin + TRACK and not setup:
                     proposed = headers.get("transport", "")
                     tcp = re.fullmatch(r"RTP/AVP/TCP;unicast;interleaved=([0-9]{1,2})-([0-9]{1,2})", proposed, re.I)

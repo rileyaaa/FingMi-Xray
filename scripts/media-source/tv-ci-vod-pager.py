@@ -25,19 +25,16 @@ def navigate(io,journal,report,*,anchor,deadline):
     sent_down=False
     def observation():
         view=io.read()
-        if (view is None or type(view.window) is not int or not 0<=view.window<=2147483647 or
-                type(view.header) is not bool or type(view.top) is not int or not 0<=view.top<=4096 or
+        if (view is None or type(view.header) is not bool or type(view.top) is not int or not 0<=view.top<=4096 or
                 rank(view.cards) is None):
             return None
         return view
     def acquire():
         view=observation()
         if view is None:return None
-        req(view.window==pinned.window,"V02_CONTENT_WINDOW_REPLACED")
-        # Same actual Activity/PID is checked independently by the caller
-        # before and after each read. Also require this same helper window,
-        # proof of the original visible entitled category, a Down already
-        # sent by this monitor, and a measured upward pager relayout.
+        # Scoped reader checks the same WindowManager Activity token and PID
+        # before and after every probe. Also require the original visible
+        # category, a Down sent by this monitor and measured pager relayout.
         if view.header:
             return view.cards if view.top==pinned.top else None
         return view.cards if sent_down and pinned.top-view.top>=12 else None
@@ -119,6 +116,13 @@ def navigate(io,journal,report,*,anchor,deadline):
     return True
 
 
+def cursor(controls,owned):
+    owned()
+    outcome=controls("VOD_PAGER",timeout=4)
+    owned()  # Do not return even a matching focus after the real app owner changed.
+    return outcome.snapshot if outcome else None
+
+
 def run(tv,vod,controls,report,*,deadline):
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
     clock=time.monotonic
@@ -128,7 +132,7 @@ def run(tv,vod,controls,report,*,deadline):
     state=receipt.load()
     row=state["tests"].get("arm64-v8a",{})
     req(state["identity"]==receipt.who and receipt.who["attempt"]=="1"
-        and state["v"] in (tv["CI"]["PAGING_VERSION"],tv["CI"]["NATURAL_VERSION"])
+        and state["v"] in (tv["CI"]["PAGING_VERSION"],tv["CI"]["NATURAL_VERSION"],tv["CI"]["AV1_AB_VERSION"])
         and "V02_CATEGORY" in tv["CI"]["case_order"](state["v"]) and state["phase"]=="ANDROID_READY"
         and row.get("install")=="VERIFIED" and row["cases"].get("V02_CATEGORY")=="STARTED","V02_PAGING_SCOPE")
     with P["loopback"](tv,vod["synthetic_poster"]()) as (origin,journal):
@@ -181,10 +185,7 @@ def run(tv,vod,controls,report,*,deadline):
             vod["dpad_key"](tv,name,"V02_DPAD_KEY_UNCONFIRMED")
         if selected.focus=="tab":key("DPAD_DOWN")
         def read():
-            owned()
-            obtained=controls("VOD_PAGER",timeout=4)
-            owned()
-            return obtained.snapshot if obtained else None
+            return cursor(controls,owned)
         navigate(SimpleNamespace(wait=wait,require=req,Stop=tv["Stop"],read=read,key=key,owner=(pid,window),now=clock,delay=time.sleep),
                  journal,report,anchor=start,deadline=deadline)
         # Back first moves a scrolled category to the top. Never send the

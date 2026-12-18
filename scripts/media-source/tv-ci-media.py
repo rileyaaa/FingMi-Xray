@@ -517,7 +517,7 @@ ENGINE_MODES = ("ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGI
 ENGINE_REFUSALS = frozenset("ENGINE_MODE_REFUSED ENGINE_FULLSCREEN_UNWITNESSED ENGINE_MENU_KEY_REFUSED ENGINE_CURRENT_CHIP_UNWITNESSED ENGINE_STRIP_FOCUS_REFUSED ENGINE_STRIP_KEY_REFUSED ENGINE_STRIP_MOVE_UNWITNESSED ENGINE_PICKER_OPEN_KEY_REFUSED ENGINE_PICKER_UNWITNESSED ENGINE_MPV_OPTION_UNWITNESSED ENGINE_PICKER_MOVE_KEY_REFUSED ENGINE_TARGET_FOCUS_UNWITNESSED ENGINE_APPLY_KEY_REFUSED ENGINE_READBACK_CLOSE_KEY_REFUSED ENGINE_RETURN_UNWITNESSED ENGINE_REMOTE_UNAVAILABLE".split())
 GUIDE_MODES = ("LG_PLAYER","LG_LIST","LG_ROWS")
 KEEP_MODES = ("KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY")
-MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","VOD_PAGER",*GUIDE_MODES,*KEEP_MODES,*ENGINE_MODES)
+MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","VOD_PAGER","ENGINE_SETTING",*GUIDE_MODES,*KEEP_MODES,*ENGINE_MODES)
 SUBTITLE_PRESELECTED = "TRACK_SUBTITLE_PRESELECTED"
 CLOSE_WITNESS = "TRACK_CLOSE_WITNESSED"
 CLOSE_REFUSALS = frozenset({"TRACK_CLOSE_WRONG_SURFACE", "TRACK_CLOSE_CHANGED", "TRACK_CLOSE_KEY_REFUSED",
@@ -641,7 +641,6 @@ def parse_detail_control_output(result):
 
 
 class PagerSnapshot(NamedTuple):
-    window:int
     header:bool
     top:int
     cards:tuple[int,int,int,int]
@@ -666,15 +665,43 @@ def pager_packet(result):
             if lines[0]=="INSTRUMENTATION_STATUS: probe="+label:
                 return PagerControlEvidence(False,label)
     if lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
-        found=re.fullmatch(r"INSTRUMENTATION_STATUS: probe=VOD_PAGER_FIXED;(0|[1-9][0-9]{0,9});([HN]);(0|[1-9][0-9]{0,3});([12]),([12]),([12]),([0-9]|[12][0-9]|3[0-5])",lines[0])
+        found=re.fullmatch(r"INSTRUMENTATION_STATUS: probe=VOD_PAGER_FIXED;([HN]);(0|[1-9][0-9]{0,3});([12]),([12]),([12]),([0-9]|[12][0-9]|3[0-5])",lines[0])
         if found is not None:
-            window,header,top,*items=found.groups()
+            header,top,*items=found.groups()
             q=tuple(map(int,items))
-            if q[0]<=q[2]<=q[1] and int(window)<=2147483647 and int(top)<=4096:
-                return PagerControlEvidence(True,"VERIFIED",PagerSnapshot(int(window),header=="H",int(top),q))
+            if q[0]<=q[2]<=q[1] and int(top)<=4096:
+                return PagerControlEvidence(True,"VERIFIED",PagerSnapshot(header=="H",int(top),q))
     return PagerControlEvidence(False,"PROTOCOL")
 
+class EngineSettingEvidence(NamedTuple):
+    verified:bool
+    reason:str
+    engine:str|None=None
+
+    def __bool__(self):return self.verified
+
+def engine_setting_packet(result):
+    raw=getattr(result,"stdout",None)
+    if getattr(result,"returncode",None)!=0:
+        return EngineSettingEvidence(False,"COMMAND_FAILED")
+    if not isinstance(raw,str) or len(raw)>300:
+        return EngineSettingEvidence(False,"PROTOCOL")
+    lines=raw.splitlines()
+    if len(lines)!=4 or lines[1]!="INSTRUMENTATION_STATUS_CODE: 1":
+        return EngineSettingEvidence(False,"PROTOCOL")
+    entry=lines[0]
+    if lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
+        for value in ("EXO","MPV"):
+            if entry=="INSTRUMENTATION_STATUS: probe=ENGINE_SETTING_"+value:
+                return EngineSettingEvidence(True,"VERIFIED",value)
+    elif lines[2:]==["INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"] and entry in (
+        "INSTRUMENTATION_STATUS: probe=ENGINE_SETTING_NOT_WITNESSED","INSTRUMENTATION_STATUS: probe=ENGINE_SETTING_UNAVAILABLE"):
+        return EngineSettingEvidence(False,"NOT_WITNESSED")
+    return EngineSettingEvidence(False,"PROTOCOL")
+
 def parse_control_output(mode, result):
+    if mode=="ENGINE_SETTING":
+        return engine_setting_packet(result)
     if mode=="VOD_PAGER":
         return pager_packet(result)
     if mode=="VOD_DETAIL":
@@ -719,7 +746,7 @@ def parse_control_output(mode, result):
         refusals=ENGINE_REFUSALS
     if mode in ("PALETTE_EARLY","PALETTE_LATE"):
         refusals={"PALETTE_OWNER_UNWITNESSED","PALETTE_CAPTURE_UNAVAILABLE","PALETTE_NOT_WITNESSED",
-                  "PALETTE_ALTERNATE_PHASE","PALETTE_DARK_SAMPLE"}
+                  "PALETTE_ALTERNATE_PHASE","PALETTE_DARK_SAMPLE","PALETTE_ONLY_CENTER_INSET","PALETTE_COMPONENTS_PERMUTED"}
     if mode in ("QUEUE_NEXT","QUEUE_PREV"):
         refusals={"QUEUE_MODE_REFUSED","QUEUE_FULLSCREEN_UNWITNESSED","QUEUE_MENU_KEY_REFUSED",
                   "QUEUE_ACTIONS_UNWITNESSED","QUEUE_FOCUS_UNWITNESSED","QUEUE_ARROW_REFUSED",

@@ -37,7 +37,18 @@ def media_observed(journal, before, scheme):
 
 def media_snapshot(journal):
     with journal.lock:
-        return journal.setup, journal.played, journal.frames, journal.refused_udp
+        return journal.setup, journal.played, journal.frames, journal.refused_udp, journal.described
+
+def decline(journal,before,scheme):
+    with journal.lock:
+        setup,play,frames,udp,described=(journal.setup-before[0],journal.played-before[1],
+            journal.frames-before[2],journal.refused_udp-before[3],journal.described-before[4])
+        if described<1:return "RTSP_FIXTURE_DESCRIPTION_NOT_SENT"
+        if setup!=1:return "RTSP_FIXTURE_TCP_SETUP_NOT_WITNESSED"
+        if play!=1:return "RTSP_FIXTURE_PLAY_NOT_WITNESSED"
+        if frames<24:return "RTSP_FIXTURE_RTP_FRAMES_INCOMPLETE"
+        if udp not in {"rtsp":(0,1),"rtspt":(0,)}.get(scheme,()):return "RTSP_FIXTURE_TRANSPORT_POLICY_UNWITNESSED"
+        return "RTSP_FIXTURE_RTP_SENT_BUT_STOCK_CLOCK_UNWITNESSED"
 
 
 @contextmanager
@@ -66,13 +77,16 @@ def reverse_owned(tv, number):
 
 @contextmanager
 def catalog(tv, vod, mp4, mkv, target):
+    expected=re.fullmatch(r"rtspt?://127[.]0[.]0[.]1:([1-9][0-9]{0,4})"+re.escape(PATH),target)
+    if expected is None or not 1024<=int(expected[1])<=65535:
+        raise ValueError("RTSP_CATALOG_TARGET_SCOPE")
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), vod["Handler"]) as server:
         origin = f"http://127.0.0.1:{server.server_port}"
         f = vod["Fixture"](origin, mp4, mkv, vod["synthetic_poster"]())
-        # Standard type-1 catalog: use the real stock episode-selection path
-        # for both schemes. Every other episode is deliberately unserved.
-        f.media.clear()
-        f.detail["vod_play_url"] = "#".join(label+"$"+(target if index==PLAY_EPISODE else origin+"/not-selected")
+        # Keep the ordinary stock preview playable; only the selected item
+        # changes scheme. Never intentionally trigger a preceding 404.
+        f.media.pop(vod["MEDIA"][PLAY_EPISODE])
+        f.detail["vod_play_url"] = "#".join(label+"$"+(target if index==PLAY_EPISODE else origin+vod["MEDIA"][index])
                      for index,label in enumerate(vod["EPISODES"]))
         server.fixture, server.journal = f, vod["Journal"]()
         with reverse_owned(tv, server.server_port):
@@ -123,16 +137,25 @@ def run(tv, vod, proof, mp4, mkv, report, *, scheme, controls, finish_at, versio
         with reverse_owned(tv, int(server.rsplit(":",1)[-1])), catalog(tv, vod, mp4, mkv, target) as (origin, journal):
             owner=vod["show_catalog"](tv, origin, journal, lambda _:None)
             inspect,key=vod["direct_detail"](tv, owner, controls)
-            first=tv["wait"](inspect, "RTSP_DETAIL_NOT_READY", 12)
+            try:
+                first=tv["wait"](inspect,"RTSP_DETAIL_NOT_READY",12)
+            except tv["Stop"] as failure:
+                if str(failure)!="RTSP_DETAIL_NOT_READY":raise
+                preview="RTSP_DETAIL_NOT_READY_WITH_MP4_PREVIEW" if journal.has(vod["MEDIA"][0]) else "RTSP_DETAIL_NOT_READY_BEFORE_MEDIA"
+                raise tv["Stop"](preview) from None
             vod["prime_detail"](tv, first, inspect, key, lambda _:None)
             label = vod["EPISODES"][PLAY_EPISODE]
             vod["choose_dpad"]({**tv, "key":key}, inspect, "episode", {label})
             before=media_snapshot(wire)
-            req(before == (0,0,0,0), "RTSP_PREPLAY_PRESENT")
+            req(before == (0,0,0,0,0), "RTSP_PREPLAY_PRESENT")
             req(finish_at-time.monotonic() >= 26, "RTSP_CASE_BUDGET")
             key("DPAD_CENTER")
             report("USER_EPISODE_SELECTED")
-            vod["advance_episode"](tv, proof, label, owner, lambda:media_observed(wire, before, scheme))
+            try:
+                vod["advance_episode"](tv, proof, label, owner, lambda:media_observed(wire, before, scheme))
+            except tv["Stop"] as failure:
+                if str(failure)!="VOD_EPISODE_NOT_ADVANCING":raise
+                raise tv["Stop"](decline(wire,before,scheme)) from None
             report("OWNED_TITLE_NEW_RTP_AND_CLOCK_ADVANCING")
             # This normal test backs out of its own VideoActivity, not an
             # external intent. Confirm socket was live before sending one key.

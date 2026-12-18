@@ -59,6 +59,8 @@ class EmulatorStub:
             "dark":Response(False,"PALETTE_DARK_SAMPLE"),
             "unknown":Response(False,"unexpected network-shaped text not echoed"),
             "unknown pattern":Response(False,"PALETTE_NOT_WITNESSED"),
+            "center inset":Response(False,"PALETTE_ONLY_CENTER_INSET"),
+            "primary order":Response(False,"PALETTE_COMPONENTS_PERMUTED"),
             "capture denied":Response(False,"PALETTE_CAPTURE_UNAVAILABLE"),
         }.get(self.mode,Response(True,"VERIFIED"))
     def guest_tick(self):
@@ -94,6 +96,8 @@ class Proof(unittest.TestCase):
             ("wrong phase","CAPTURED_ALTERNATE_FIXED_PHASE",True),
             ("dark","CAPTURED_DARK_FIXED_SAMPLES",True),
             ("unknown pattern","CAPTURED_PATTERN_NOT_RECOGNIZED",True),
+            ("center inset","CAPTURED_PATTERN_ONLY_IN_CENTERED_CROP",True),
+            ("primary order","CAPTURED_PRIMARY_ORDER_VARIANT",True),
             ("capture denied","NO_OWNED_CAPTURE_AVAILABLE",True),
             ("window lost","OWNED_PLAYING_WINDOW_ALREADY_PASSED",False),
             ("before window","OWNED_PLAYING_WINDOW_NOT_REACHED",False),
@@ -176,7 +180,7 @@ class Proof(unittest.TestCase):
             self.assertEqual(center(frame),[6,5,3,4])
 
     def test_report_wire_strict_alternate_and_dark_never_success(self):
-        for mark in ("PALETTE_DARK_SAMPLE","PALETTE_ALTERNATE_PHASE"):
+        for mark in ("PALETTE_DARK_SAMPLE","PALETTE_ALTERNATE_PHASE","PALETTE_ONLY_CENTER_INSET","PALETTE_COMPONENTS_PERMUTED"):
             p=f"INSTRUMENTATION_STATUS: probe={mark}\nINSTRUMENTATION_STATUS_CODE: 1\n"
             se=SimpleNamespace(returncode=0,stdout=p+"INSTRUMENTATION_RESULT: signal=NO_MATCH\nINSTRUMENTATION_CODE: 0\n")
             self.assertEqual(P["parse_control_output"]("PALETTE_EARLY",se).reason,mark)
