@@ -5,7 +5,7 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as N
-import re,runpy,subprocess,time,unittest,zipfile
+import hashlib,os,re,runpy,stat,subprocess,time,unittest,zipfile
 D=Path(__file__).resolve().parent
 R=D/'tv-emulator-test.py'; C=runpy.run_path(str(D/'tv-ci-receipt.py')); L=runpy.run_path(str(D/'tv-ci-lane.py'))
 P=runpy.run_path(str(D/'p08-offset/offset-case.py'))
@@ -124,6 +124,69 @@ class Proof(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'^MEDIA_HELPER_MANIFEST$'):
             helper['verify'](manifest+'\nA: android:useEmbeddedDex(0x01010592)=true',
                              ['AndroidManifest.xml','classes.dex'])
+
+    def test_only_exact_local_fribidi_archive_can_replace_official_fetch(self):
+        producer=D/'build-mpv.py'
+        names={'locked_checkout','inputs'}
+        projection=[n for n in parse(producer.read_text()).body
+                    if isinstance(n,FunctionDef) and n.name in names]
+        self.assertEqual(len(projection),2)
+        pin=lambda b:hashlib.sha256(b).hexdigest()
+        class End(Exception):pass
+        def checked(data,checksum,name):
+            if pin(data)!=checksum:raise ValueError(name)
+            return data
+        body=b'tiny ordinary synthetic source marker'
+        name='fribidi-1.0.18.tar.xz'
+        url='https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz'
+        row=(pin(body),name,url)
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp); stash=root/'locked-upstream'; stash.mkdir(); source=stash/name
+            (root/'mpv.lock').write_text(' '.join(row)+'\n'); (root/'disc.lock').write_text('')
+            calls=[]
+            def run(args):
+                calls.append(args)
+                if args[0]=='curl':return body
+                if args[0]=='dpkg-deb':raise End()
+                self.fail('unexpected command')
+            g=dict(HERE=root,FONT='font',LOCK=root/'mpv.lock',os=os,stat=stat,re=re,
+                   FRIBIDI_CHECKOUT=row,FRIBIDI_BYTES=len(body),require=req,checked=checked,
+                   subprocess=N(check_output=run))
+            exec(compile(Module(projection,[]),'EXACT_MPV_LOCAL_INPUT','exec'),g)
+            take=g['locked_checkout']
+            self.assertIsNone(take(*row))
+            self.assertIsNone(take(row[0],name,'https://other.invalid/not-allowed'))
+            source.write_bytes(body)
+            self.assertEqual(take(*row),body)
+            def collect(label,offline=None):
+                dest=root/label;dest.mkdir()
+                with redirect_stdout(StringIO()):
+                    with self.assertRaises(End):g['inputs'](dest,offline)
+                self.assertEqual((dest/'inputs'/name).read_bytes(),body)
+            collect('checkout')
+            self.assertEqual([a[0] for a in calls],['dpkg-deb'])
+            source.write_bytes(b'x'*len(body))
+            with self.assertRaises(ValueError):take(*row)
+            (root/'bad').mkdir()
+            with self.assertRaises(ValueError):g['inputs'](root/'bad',None)
+            self.assertEqual([a[0] for a in calls],['dpkg-deb'])
+            offline=root/'offline';offline.mkdir();(offline/name).write_bytes(body)
+            collect('offline-priority',offline) # A malformed checkout cannot override explicit offline inputs.
+            source.unlink()
+            source.symlink_to(offline/name)
+            with self.assertRaisesRegex(ValueError,'FRIBIDI_CHECKOUT_FILE'):take(*row)
+            source.unlink()
+            os.mkfifo(source)
+            with self.assertRaisesRegex(Stop,'FRIBIDI_CHECKOUT_SIZE'):take(*row)
+            source.unlink()
+            stash.rmdir()
+            stash.symlink_to(offline,target_is_directory=True)
+            with self.assertRaisesRegex(ValueError,'FRIBIDI_CHECKOUT_DIRECTORY'):take(*row)
+            stash.unlink()
+            collect('no-checkout')
+            self.assertEqual([a[0] for a in calls],['dpkg-deb','dpkg-deb','curl','dpkg-deb'])
+            self.assertEqual(calls[-2][-1],url)
+            self.assertIn('=https',calls[-2]);self.assertIn('--max-filesize',calls[-2])
 
     def test_existing_single_trigger_and_exact_new_gate(self):
         raw=b'mode=full\nscope=tv-subtitle-offset\nrun=20261218t181201z-01\n'

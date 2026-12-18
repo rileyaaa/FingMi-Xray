@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import runpy
 import shutil
+import stat
 import subprocess
 import tarfile
 from zipfile import ZipFile
@@ -22,6 +23,12 @@ archive, checked, require = FF["archive"], FF["checked"], FF["require"]
 ABIS = FF["ABIS"]
 FONT = "fonts-dejavu-core_2.37-8_all.deb"
 LOCK = HERE / "mpv.lock"
+FRIBIDI_CHECKOUT = (
+    "1de5e8073d035388b71d0b2d452b1da1f8caeea8a7702997b401fe1b6250727f",
+    "fribidi-1.0.18.tar.xz",
+    "https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz",
+)
+FRIBIDI_BYTES = 1_222_656
 OWNER = "com/fingmi593/tv/"
 TEXT = "androidx/media3/common/text/"
 TEXT_TYPES = ("SubtitleOffsets", "SubtitleContent", "WebvttWriter")
@@ -136,6 +143,34 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def locked_checkout(pin, name, url):
+    # An optional exact upstream archive, only for this one checkout input.
+    # Unrelated sources and full offline input mode retain their old policy.
+    if (pin, name, url) != FRIBIDI_CHECKOUT:
+        return None
+    try:
+        parent = os.open(HERE / "locked-upstream", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise ValueError("FRIBIDI_CHECKOUT_DIRECTORY") from None
+    try:
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=parent)
+        except FileNotFoundError:
+            return None
+        except OSError:
+            raise ValueError("FRIBIDI_CHECKOUT_FILE") from None
+        with os.fdopen(fd, "rb") as file:
+            info = os.fstat(file.fileno())
+            require(stat.S_ISREG(info.st_mode) and info.st_size == FRIBIDI_BYTES, "FRIBIDI_CHECKOUT_SIZE")
+            data = file.read(FRIBIDI_BYTES + 1)
+        require(len(data) == FRIBIDI_BYTES, "FRIBIDI_CHECKOUT_SIZE")
+        return checked(data, pin, name)
+    finally:
+        os.close(parent)
+
+
 def inputs(root, source):
     dest = root / "inputs"
     dest.mkdir()
@@ -145,9 +180,13 @@ def inputs(root, source):
         if source:
             body = (source / name).read_bytes()
         else:
-            body = subprocess.check_output(["curl", "-q", "--proto", "=https", "--proto-redir", "=https",
-                                            "--fail", "--silent", "--show-error", "--location",
-                                            "--max-time", "120", "--max-filesize", "32000000", url])
+            body = locked_checkout(pin, name, url)
+            if body is None:
+                body = subprocess.check_output(["curl", "-q", "--proto", "=https", "--proto-redir", "=https",
+                                                "--fail", "--silent", "--show-error", "--location",
+                                                "--max-time", "120", "--max-filesize", "32000000", url])
+            else:
+                print("MPV_SOURCE_CHECKOUT", name, len(body), pin, flush=True)
         (dest / name).write_bytes(checked(body, pin, name))
     # Read one pinned fixture from Debian's public package; never install it or ship its font.
     raw = subprocess.check_output(["dpkg-deb", "--fsys-tarfile", dest / FONT])
