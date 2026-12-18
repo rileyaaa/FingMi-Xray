@@ -89,6 +89,7 @@ jobs:
             export PATH="$JAVA_HOME/bin:$PATH"
             python3 -I -B -u scripts/media-source/test-tv-ci-live-line.py
             python3 -I -B -u scripts/media-source/test-tv-ci-live-line-entry.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-line-role.py
             python3 -I -B -u scripts/media-source/test-tv-ci-local-strm.py
             python3 -I -B -u scripts/media-source/test-tv-ci-local-sources.py
             exit 0

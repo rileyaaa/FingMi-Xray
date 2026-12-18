@@ -168,17 +168,22 @@ class Fake:
             who = "android/.Other" if self.fault=="wrong_resolver" else L["COMPONENT"]+"ExternalActivity"
             return result("priority=0 preferredOrder=0 match=0x608000 specificIndex=-1 isDefault=true\n"+who)
         if a[:3] == ("am","start","-W"):
-            if a[4] == S["SYSTEM_ACTION"]:
-                assert a == ("am","start","-W","-a",S["SYSTEM_ACTION"],"-d","package:"+PKG)
-                self.where = "Settings"
-                return result("Status: ok")
-            assert "-n" not in a and a[3:6] == ("-a",L["ACTION"],"-d")
-            assert a[7:11] == ("-t", "text/plain", "-p", PKG)
-            self.views.append(a[6])
+            assert a == ("am","start","-W","-a",S["SYSTEM_ACTION"],"-d","package:"+PKG)
+            self.where = "Settings"
+            return result("Status: ok")
+        if a[:2] == ("am","start"):
+            assert "-n" not in a and a[2:5] == ("-a",L["ACTION"],"-d")
+            assert a[6:10] == ("-t", "text/plain", "-p", PKG)
+            self.views.append(a[5])
             self.index += 1
             self.pub = 0
+            started="Starting: Intent { act=android.intent.action.VIEW typ=text/plain pkg="+PKG+" (has extras) }"
             if self.fault=="bad_ack":
                 return result("Status: timeout")
+            if self.fault=="android_error_zero":
+                return result(started+"\nError: Activity not started, you do not have permission to access it.")
+            if self.fault=="no_forward":
+                return result(started)
             if not self.checked:
                 self.where = "Settings"
                 if self.fault=="early_get":
@@ -186,7 +191,7 @@ class Fake:
             else:
                 self.where = "VideoActivity"
                 self.request()
-            return result("Status: ok")
+            return result(started)
         if a[0] == "test":
             assert a[1] in ("-e","-L")
             return result(code=0 if a[1]=="-e" and (a[2] in self.remotes or a[2] in self.dirs) else 1)
@@ -289,8 +294,18 @@ class Scenario(unittest.TestCase):
     def test_wrong_resolver_no_activity_send(self):
         self.assertEqual(self.fault("wrong_resolver","STRM_VIEW_RESOLVER_NOT_WITNESSED").views,[])
     def test_activity_ack_failed_never_grant(self):
-        d=self.fault("bad_ack","STRM_VIEW_NOT_ACKNOWLEDGED")
+        d=self.fault("bad_ack","STRM_VIEW_DISPATCH_UNWITNESSED")
         self.assertNotIn(("key","KEYCODE_DPAD_CENTER"),d.flags)
+    def test_android_can_report_error_with_zero_exit_and_starting_prefix(self):
+        d=self.fault("android_error_zero","STRM_VIEW_DISPATCH_REJECTED")
+        self.assertEqual(len(d.views),1)
+        self.assertFalse(any(op[0]=="key" for op in d.flags))
+
+    def test_shell_dispatched_not_enough_to_claim_actual_forward(self):
+        d=self.fault("no_forward","STORAGE_PERMISSION_SURFACE_NOT_RUN")
+        self.assertEqual(len(d.views),1)
+        self.assertFalse(any(op[0]=="key" for op in d.flags))
+
     def test_wrong_permissions_screen_zero_keys(self):
         d=self.fault("wrong_permission_target","STORAGE_PERMISSION_TARGET_NOT_RUN")
         self.assertFalse(any(op[0]=="key" for op in d.flags))
@@ -325,6 +340,11 @@ class Scenario(unittest.TestCase):
             self.assertEqual(fetch(port,path,headers={"Range":f"bytes=0-{e-1}"}),(206,raw[:e]))
             self.assertFalse(j.witness(0,time.monotonic()))
             self.assertEqual(fetch(port,path,headers={"Range":f"bytes={e}-"}),(206,raw[e:]))
+            # The client can consume Content-Length before the server completes
+            # flush() and records the last range. Wait for that actual event.
+            end=time.monotonic()+1.
+            while not j.witness(0,time.monotonic()) and time.monotonic()<end:
+                time.sleep(.005)
             self.assertTrue(j.witness(0,time.monotonic()))
             self.assertFalse(j.witness(1,time.monotonic()))
         self.assertFalse(d.active_map)

@@ -327,12 +327,19 @@ def send_view(d, source, title, nonce, fence=lambda: None):
     check(len(only) == 1 and only[0] in candidates, "STRM_VIEW_RESOLVER_NOT_WITNESSED")
     check(d.owns(PKG, "HomeActivity") is not None, "STRM_VIEW_WRONG_WINDOW")
     fence()
-    ack = d.sh("am", "start", "-W", *args, "--es", "android.intent.extra.TITLE", title,
-               timeout=10, check=False)
-    lines = ack.stdout.splitlines()
-    check(ack.returncode == 0 and len(ack.stdout) <= 2048 and lines.count("Status: ok") == 1
-          and not any(x.startswith(("Warning:", "Error:", "Exception:")) for x in lines),
-          "STRM_VIEW_NOT_ACKNOWLEDGED")
+    # ExternalActivity has Theme.NoDisplay and finishes immediately after
+    # forwarding to Home. -W measures Activity launch visibility, not the
+    # in-app handoff. This is one normal implicit dispatch, not evidence of
+    # playback or permission: grant_for_pending_view/play enforce those next.
+    ack = d.sh("am", "start", *args, "--es", "android.intent.extra.TITLE", title,
+               timeout=5, check=False)
+    check(ack.returncode == 0, "STRM_VIEW_DISPATCH_RC")
+    lines = [line.strip() for line in ack.stdout.splitlines() if line.strip()]
+    check(not any(x.startswith(("Warning:", "Error:", "Exception:")) for x in lines),
+          "STRM_VIEW_DISPATCH_REJECTED")
+    check(len(ack.stdout) <= 2048 and len(lines) == 1 and
+          lines[0].startswith("Starting: Intent {") and lines[0].endswith("}"),
+          "STRM_VIEW_DISPATCH_UNWITNESSED")
 
 
 @dataclass(frozen=True)

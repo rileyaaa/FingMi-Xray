@@ -313,19 +313,51 @@ public final class WholeProof extends Instrumentation {
         mark("LIVE_EXIT_NOT_READY");return false;
     }
 
-    private record LineRead(AccessibilityNodeInfo node,LiveLineFacts.State state) {}
+    private record LineRead(AccessibilityNodeInfo target,AccessibilityNodeInfo strip,LiveLineFacts.State state) {
+        AccessibilityNodeInfo node() {return state==LiveLineFacts.State.READY?target:null;}
+    }
+
+    // The Leanback layout gives both the fullscreen frame and the Video
+    // track button id "video". The latter exists only in the visible tray.
+    // Distinguish roles by ancestry, never by a first/last result or its text.
+    private static AccessibilityNodeInfo lineFrame(AccessibilityNodeInfo root,int window,
+            AccessibilityNodeInfo panel,AccessibilityNodeInfo strip) {
+        var widget=id(root,"widget");
+        if(!under(widget,root,window))return null;
+        var videos=ids(root,"video");
+        if(videos.isEmpty()||videos.size()>2)return null;
+        Rect viewport=new Rect();root.getBoundsInScreen(viewport);
+        if(viewport.isEmpty())return null;
+        AccessibilityNodeInfo frame=null;
+        for(var video:videos){
+            if(!under(video,root,window)||!under(widget,video,window))continue;
+            Rect bounds=new Rect();video.getBoundsInScreen(bounds);
+            if(!fills(viewport,bounds))continue;
+            if(frame!=null)return null;
+            frame=video;
+        }
+        if(frame==null)return null;
+        if(videos.size()==2){
+            if(!under(panel,frame,window)||!under(strip,panel,window))return null;
+            var track=id(strip,"video");
+            if(track==null||track.equals(frame)||!under(track,strip,window)||
+                    !videos.stream().anyMatch(track::equals))return null;
+        }
+        return frame;
+    }
 
     private static LineRead readLine(AccessibilityNodeInfo root,int window,String expected) {
         boolean owner=own(root)&&window>=0&&root.getWindowId()==window;
-        boolean player=owner&&fullscreenShape(root)&&ids(root,"channel").isEmpty()&&ids(root,"error").isEmpty();
         var panel=id(root,"control");var strip=id(panel,"action");var line=id(strip,"line");
-        boolean panelOwned=under(panel,root,window)&&under(strip,panel,window);
+        var frame=owner?lineFrame(root,window,panel,strip):null;
+        boolean player=frame!=null&&ids(root,"channel").isEmpty()&&ids(root,"error").isEmpty();
+        boolean panelOwned=frame!=null&&under(panel,frame,window)&&under(strip,panel,window);
         boolean nodeOwned=panelOwned&&under(line,strip,window);
         var found=LiveLineFacts.classify(owner,player,panelOwned,nodeOwned,nodeOwned?line.getText():null,expected,
                 nodeOwned&&line.isEnabled(),nodeOwned&&line.isClickable(),
                 nodeOwned&&actionAvailable(line,AccessibilityNodeInfo.ACTION_CLICK),
                 nodeOwned&&guideBox(strip).contains(guideBox(line)));
-        return new LineRead(found==LiveLineFacts.State.READY?line:null,found);
+        return new LineRead(nodeOwned?line:null,panelOwned?strip:null,found);
     }
 
     private static AccessibilityNodeInfo liveLineNode(AccessibilityNodeInfo root,int window,String expected) {
@@ -374,7 +406,7 @@ public final class WholeProof extends Instrumentation {
 
     private static final List<String> LIVE_STRIP=List.of("config","home","playPause","line","player",
         "fingmiXray","decoder","speed","scale","invert","across","change","text","audio","video");
-    private record LineKeyRead(int window,LiveLineNav.Key key,AccessibilityNodeInfo target,
+    private record LineKeyRead(int window,AccessibilityNodeInfo root,LiveLineNav.Key key,AccessibilityNodeInfo target,
                                AccessibilityNodeInfo focus,AccessibilityNodeInfo expected) {}
 
     private static LineKeyRead lineKeyRead(UiAutomation ui,String label,boolean select) {
@@ -382,9 +414,9 @@ public final class WholeProof extends Instrumentation {
         var found=readLine(root,w,label);
         if(found.state()!=LiveLineFacts.State.READY && found.state()!=LiveLineFacts.State.CHIP_ACTION_UNAVAILABLE)
             return null;
-        var panel=id(root,"control");var strip=id(panel,"action");var line=id(strip,"line");
-        if(!own(line)||!guideBox(strip).contains(guideBox(line)))return null;
-        if(!select)return new LineKeyRead(w,LiveLineNav.Key.CENTER,line,null,null);
+        var strip=found.strip();var line=found.target();
+        if(!own(strip)||!own(line)||!guideBox(strip).contains(guideBox(line)))return null;
+        if(!select)return new LineKeyRead(w,root,LiveLineNav.Key.CENTER,line,null,null);
         var focused=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         if(!under(focused,strip,w)||!focused.isFocused())return null;
         var slots=new ArrayList<LiveLineNav.Slot>();
@@ -410,7 +442,7 @@ public final class WholeProof extends Instrumentation {
             next=named.get(dest.id());
         }
         if(next==null||!next.isEnabled())return null;
-        return new LineKeyRead(w,plan,line,focused,next);
+        return new LineKeyRead(w,root,plan,line,focused,next);
     }
 
     private boolean liveLineDpad(UiAutomation ui,boolean select) throws InterruptedException {
@@ -436,7 +468,7 @@ public final class WholeProof extends Instrumentation {
             boolean currentControl=facts!=LiveLineFacts.State.SURFACE_NOT_WITNESSED&&
                 facts!=LiveLineFacts.State.PANEL_UNWITNESSED&&facts!=LiveLineFacts.State.WRONG_WINDOW;
             if(currentControl)sawControl=true;
-            if(entry.entered()||currentControl)failures.read(facts,window);
+            if(entry.entered()||currentControl||!mayOpen)failures.read(facts,window);
             if(mode==LiveLineNav.Entry.Step.MENU){
                 var fresh=foreground(ui);
                 if(fresh.id()!=window||!liveExitClear(fresh.root(),window)){
@@ -474,7 +506,7 @@ public final class WholeProof extends Instrumentation {
             expected=current.expected();
             prior=null;
         }
-        var result=entry.entered()||sawControl?failures.result():"LIVE_LINE_SURFACE_NOT_WITNESSED";
+        var result=entry.entered()||sawControl||!mayOpen?failures.result():"LIVE_LINE_SURFACE_NOT_WITNESSED";
         mark(expected!=null||sawMissingFocus&&result.equals("LIVE_LINE_SNAPSHOT_UNSTABLE")?
             "LIVE_LINE_DPAD_FOCUS_UNWITNESSED":result);
         return false;
