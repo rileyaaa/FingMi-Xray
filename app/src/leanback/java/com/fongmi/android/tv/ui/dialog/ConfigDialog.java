@@ -27,6 +27,7 @@ import com.fongmi.android.tv.impl.ConfigListener;
 import com.fongmi.android.tv.ui.custom.CustomTextListener;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -221,6 +222,27 @@ public class ConfigDialog extends BaseAlertDialog {
         if (!canApply(currentUrl, true)) return;
         String name = binding.name.getText().toString().trim();
         String text = binding.text.getText().toString().trim();
+        // Editing an existing row has a persistent side effect before the
+        // SettingActivity loader runs. Obtain permission before that side effect.
+        long revision = ++fileChoiceVersion;
+        if (edit && text.startsWith("file")) {
+            DialogConfigBinding owner = binding;
+            java.util.function.BooleanSupplier current = () -> binding == owner && fileChoiceVersion == revision
+                    && canApply() && TextUtils.equals(currentUrl, getUrl())
+                    && TextUtils.equals(name, owner.name.getText().toString().trim())
+                    && TextUtils.equals(text, owner.text.getText().toString().trim());
+            PermissionUtil.requestFile(requireActivity(), current, granted -> {
+                if (!current.getAsBoolean()) return;
+                fileChoiceVersion++;
+                if (granted) commit(currentUrl, name, text);
+                else Notify.show(R.string.error_file_open);
+            });
+            return;
+        }
+        commit(currentUrl, name, text);
+    }
+
+    private void commit(String currentUrl, String name, String text) {
         if (edit) Config.find(currentUrl, type).url(text).update();
         if (text.isEmpty()) Config.delete(edit ? currentUrl : url, type);
         if (name.isEmpty()) ((ConfigListener) requireActivity()).setConfig(Config.find(text, type));

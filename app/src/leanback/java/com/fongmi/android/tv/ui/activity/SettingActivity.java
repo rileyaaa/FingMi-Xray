@@ -54,6 +54,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     private ActivitySettingBinding mBinding;
     private String[] size;
     private long cacheSizeRevision;
+    private final Object[] fileConfigOwner = new Object[3];
 
     private Runnable cancelXrayMeasurement;
 
@@ -141,8 +142,23 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
 
     @Override
     public void setConfig(Config config) {
-        if (config.getUrl().startsWith("file")) PermissionUtil.requestFile(this, allGranted -> load(config));
-        else load(config);
+        int type = config.getType();
+        if (type < 0 || type >= fileConfigOwner.length || isFinishing() || isDestroyed()) return;
+        Object request = new Object();
+        fileConfigOwner[type] = request;
+        if (!config.getUrl().startsWith("file")) {
+            fileConfigOwner[type] = null;
+            load(config);
+            return;
+        }
+        java.util.function.BooleanSupplier current = () -> fileConfigOwner[type] == request
+                && !isFinishing() && !isDestroyed();
+        PermissionUtil.requestFile(this, current, granted -> {
+            if (!current.getAsBoolean()) return;
+            fileConfigOwner[type] = null;
+            if (granted) load(config);
+            else Notify.show(R.string.error_file_open);
+        });
     }
 
     private void load(Config config) {

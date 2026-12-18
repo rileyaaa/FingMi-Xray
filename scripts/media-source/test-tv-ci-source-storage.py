@@ -1,0 +1,220 @@
+from contextlib import contextmanager
+from pathlib import Path
+import runpy
+from types import SimpleNamespace as N
+from unittest import TestCase, main
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+S=runpy.run_path(str(Path(__file__).with_name("tv-ci-source-storage.py")))
+G=S["run"].__globals__
+PKG,ROOT,BK,STAGES,FILES=(S["PKG"],S["ROOT"],S["BK"],S["RESTORED"],(S["AJSON"],S["ALTERNATE"]))
+def req(x,why):
+    if not x:raise ValueError(why)
+def wait(f,label,_timeout):
+    r=f(); req(r,label); return r
+def node(**a):
+    return ET.Element("node",{"package":PKG,"enabled":"true","focusable":"true",
+                            "clickable":"true","bounds":"[10,10][100,65]",**a})
+
+class Tests(TestCase):
+    def test_fixed_fixture(self):
+        import json
+        for url in ("https://127.0.0.1:443","http://127.0.0.1:9","http://127.0.0.1:66000","http://example.invalid:8333","http://127.0.0.1:8000/"):
+            with self.subTest(url=url),self.assertRaisesRegex(ValueError,"STORAGE_FIXTURE_LOOPBACK_ONLY"):
+                S["source"](url)
+        self.assertEqual(S["SOURCE_URL"],"file://00-AtlasStorage593/atlas-settings.json")
+        r=json.loads(S["source"]("http://127.0.0.1:8238"))
+        self.assertEqual(tuple(x["name"] for x in r["sites"]),S["LABELS"])
+        self.assertEqual([x["api"] for x in r["sites"]],["http://127.0.0.1:8238/site/0","http://127.0.0.1:8238/site/1"])
+
+    def test_settings_only_exact_app_target(self):
+        act=S["SYSTEM_ACTION"]
+        ok=f"  Intent {{ act={act} dat=package:{PKG} cmp=com.android.settings/.Settings$AppManageExternalStorageActivity }}"
+        self.assertTrue(S["permission_target"](ok))
+        self.assertTrue(S["permission_target"](ok+"\n"+ok))
+        for raw in (ok.replace(PKG,"example.else"),ok+"\n"+ok.replace(PKG,"example.else"),"free text "+ok,
+                    ok.replace(act,"android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION"),ok.replace("dat=package:","dat=https://")):
+            self.assertFalse(S["permission_target"](raw))
+
+    def test_owned_row_focus_and_no_delayed_key(self):
+        wanted=lambda n:n.get("resource-id")==PKG+":id/vod"
+        owner=("aa",PKG,".ui.activity.SettingActivity")
+        row=node(**{"resource-id":PKG+":id/vod","focused":"true"})
+        label=ET.SubElement(row,"node",{"text":"Atlas"})
+        self.assertIs(S["action_node"]([row],wanted),row)
+        self.assertIsNone(S["action_node"]([row,node(**{"resource-id":PKG+":id/vod"})],wanted))
+        self.assertIs(S["action_node"]([row,label],S["text"]("Atlas")),row)
+        for changed in (False,True):
+            d=S["Driver"]({"shell":None,"wait":wait,"require":req},99999999)
+            frames=iter((S["Surface"](owner,[row]),S["Surface"](("bb",*owner[1:]) if changed else owner,[row])))
+            d.snapshot=lambda *args:next(frames)
+            sends=[]
+            d.key=lambda who,key:sends.append((who,key))
+            if changed:
+                with self.assertRaisesRegex(ValueError,"STORAGE_FOCUS_CHANGED"):d.click(wanted)
+                self.assertEqual(sends,[])
+            else:
+                d.click(wanted);self.assertEqual(sends,[(owner,"DPAD_CENTER")])
+
+    def test_permission_control_refuses_another_settings_surface(self):
+        d=S["Driver"]({"shell":None,"wait":wait,"require":req},99999999)
+        sys=S["SYS"]
+        other=("12",sys,"SyntheticOtherSettings")
+        target=("a2",sys,"Settings$AppManageExternalStorageActivity")
+        d.snapshot=lambda *args:S["Surface"](other,[node(**{"focused":"true"})])
+        d.key=lambda *_:self.fail("Never toggle an unrelated settings surface")
+        with self.assertRaisesRegex(ValueError,"STORAGE_PERMISSION_TARGET_CHANGED"):
+            d.click(lambda _:True,pkg=sys,anchor=target)
+
+    def test_only_visible_owned_switch_is_toggled_for_revocation(self):
+        sys=S["SYS"]
+        owner=("aa",sys,"Settings$AppManageExternalStorageActivity")
+        observed=[]
+        for checked in ("false","true"):
+            for needs_open in (False,True):
+                d=S["Driver"]({"shell":None,"wait":wait,"require":req},99999999)
+                d.owns=lambda _: None if needs_open else owner
+                def opened(*args,**_):
+                    self.assertEqual(args,("am","start","-W","-a",S["SYSTEM_ACTION"],"-d","package:"+PKG))
+                    observed.append("visible-system-screen")
+                    return N(returncode=0,stdout="Status: ok\n")
+                d.sh=opened
+                switch=node(**{"checked":checked})
+                d.permission_switch=lambda:(owner,lambda:(None,switch,None))
+                def click(select,*,pkg,anchor):
+                    self.assertEqual((pkg,anchor),(sys,owner))
+                    observed.append("exact-target-toggle")
+                    switch.set("checked","false")
+                d.click=click
+                d.back=lambda wh:self.assertEqual(wh,owner)
+                self.assertIs(d.revoke(),True)
+        self.assertEqual(observed.count("exact-target-toggle"),2)
+        self.assertEqual(observed.count("visible-system-screen"),2)
+
+    def test_bad_backup_requires_exact_owned_callback(self):
+        good=f"    TextToastRecord{{b10b 42:{PKG}/u0a194 token=Binder@abc text=Restore failed duration=1}}"
+        self.assertTrue(S["restore_toast"](good,"42",False))
+        self.assertFalse(S["restore_toast"](good,"42",True))
+        for raw in (good.replace(PKG,"com.other.app"),good.replace("text=Restore failed","text=Load failed"),
+                    good.replace("42:","43:"),good+"\n"+good,"UNRELATED "+good):
+            self.assertFalse(S["restore_toast"](raw,"42",False))
+
+    def test_ui_never_accepts_foreign_xml_or_entity(self):
+        valid=node(text="Known")
+        foreign=node(package="com.synthetic.other",text="Known")
+        raw=lambda *x:"<hierarchy>"+''.join(ET.tostring(y,encoding="unicode") for y in x)+"</hierarchy>"
+        self.assertEqual(len(S["clean_nodes"](raw(valid,foreign),PKG)),1)
+        for bad in ("<!DOCTYPE x>\n"+raw(valid),raw(valid)+raw(valid),raw(node(bounds="[5,5][0,0]")),
+                    raw(node(enabled="false"))):
+            self.assertFalse(S["clean_nodes"](bad,PKG))
+
+    def use(self, anomaly=None):
+        present=set(); ops=[]; emitted=[]; scene=["HomeActivity"]; state=[""]; active=[-1]; backup=[None]; attempts=[]
+        date="2026-12-18"
+        def shell(*a,**kw):
+            ops.append(a)
+            if a==("getprop","ro.build.version.sdk"):return "31" if anomaly=="api" else "30"
+            if a==("getprop","ro.kernel.qemu"):return "1"
+            if a==("pidof",PKG):return "42"
+            if a==("date","+%F"):return date
+            if a[:2]==("test","-s"):return N(returncode=0 if a[2] in present else 1)
+            if a[0]=="sha256sum":
+                return ("b" if anomaly=="backup_replaced" and active[0]==0 else "a")*64+"  "+a[1]
+            raise AssertionError(a)
+        @contextmanager
+        def serve(_):
+            ops.append(("serve",))
+            yield "http://127.0.0.1:8333",lambda i,t:active[0]==i
+            ops.append(("ended",))
+        @contextmanager
+        def files(tv,scratch,origin):
+            def exists(p):return p in present
+            def put(p,b):present.add(p);ops.append(("put",p))
+            try:yield exists,put,[]
+            finally:ops.append(("cleanup",))
+        class Fake:
+            def __init__(self,*a):self.wait=wait;self.until=99999999;self.grant_possible=False
+            def settings(self):scene[0]="SettingActivity"
+            def screen(self,what):req(scene[0]==what,"UNEXPECTED_SCENE");return ("ff",PKG,what)
+            def value(self):return tuple(state)
+            def editor_value(self):return tuple(state)
+            def choose(self):
+                req(scene[0]=="SettingActivity","SETTING_FIRST")
+                scene[0]="FileActivity";ops.append(("choose",))
+            def permit(self,grant):
+                self.screen("FileActivity")
+                ops.append(("grant" if grant else "deny",))
+                self.grant_possible=grant
+                if not grant and anomaly=="denial_mutation":state[0]="changed"
+                if anomaly=="unsupported":raise ValueError("STORAGE_PERMISSION_SURFACE_NOT_RUN")
+            def revoke(self):
+                ops.append(("visible-revoke",))
+                return True
+            def cancel(self):
+                self.screen("FileActivity")
+                scene[0]="SettingActivity";ops.append(("cancel",))
+                if anomaly=="cancel_mutation" and state[0]:state[0]="changed"
+            def click(self,select,**kw):
+                if scene[0]=="FileActivity":
+                    if select(node(text="00-AtlasStorage593")):
+                        ops.append(("folder",));return
+                    req(select(node(text=FILES[0])),"UNEXPECTED_FILE")
+                    state[0]=S["SOURCE_URL"];active[0]=0
+                    scene[0]="SettingActivity";ops.append(("local-file",));return
+                req(select(node(**{"resource-id":PKG+":id/backup"})),"UNEXPECTED_CHOOSE")
+                backup[0]=active[0]
+                if anomaly!="no_backup":present.add(BK+"/"+date+".tv")
+                ops.append(("backup",))
+            def site(self,i):
+                self.screen("SettingActivity")
+                active[0]=i;scene[0]="HomeActivity";ops.append(("site",i))
+            def cold_site(self,i,seen):
+                self.screen("HomeActivity")
+                req(active[0]==i and seen(i,0),"STORAGE_COLD_SITE_CONTENT_UNWITNESSED")
+                ops.append(("cold",i))
+            def restore(self,filename,*,expect_success):
+                req(BK+"/"+filename in present,"STORAGE_RESTORE_ITEM_UNWITNESSED")
+                req(expect_success==(filename!=S["BAD"]),"BAD_RESTORE_CALLBACK_DEMAND")
+                if filename==S["BAD"] and anomaly=="late_bad_restore":
+                    raise ValueError("STORAGE_RESTORE_CALLBACK_UNWITNESSED")
+                if filename==date+".tv":active[0]=backup[0] if anomaly!="restore_did_not_apply" else 0
+                elif anomaly=="bad_backup_mutates":active[0]=0
+                attempts.append(filename)
+                ops.append(("restore",filename))
+            def back(self,_):
+                self.screen("SettingActivity");scene[0]="HomeActivity"
+        with patch.dict(G,Driver=Fake,serve=serve,files=files),patch.object(G["socket"],"if_nameindex",return_value=[(1,"lo")]):
+            try:
+                result=S["run"]({"shell":shell,"require":req},Path("."),emitted.append,abi="arm64-v8a",confirmed_isolated=True)
+            except ValueError as error:result=str(error)
+        return result,emitted,ops,attempts
+
+    def test_actual_orchestration_all_stages_and_both_restore_attempts(self):
+        ok,stages,ops,attempts=self.use()
+        self.assertIs(ok,True)
+        self.assertEqual(stages,list(STAGES))
+        self.assertEqual([op for op in ops if op[:1] in (("grant",),("deny",),("cold",))],
+                         [("deny",),("grant",),("cold",0),("cold",1),("cold",0),("cold",1),("cold",1)])
+        self.assertEqual(attempts,["2026-12-18.tv",S["BAD"]])
+        self.assertEqual(ops[-1],("visible-revoke",))
+
+    def test_failures_never_receive_later_phase_credit(self):
+        for (anomaly,error,count) in (("api","STORAGE_RUNTIME_SCOPE",0),
+            ("unsupported","STORAGE_PERMISSION_SURFACE_NOT_RUN",0),
+            ("denial_mutation","STORAGE_DENIAL_CHANGED_SOURCE",0),
+            ("cancel_mutation","STORAGE_CANCEL_CHANGED_SOURCE",2),
+            ("no_backup","STORAGE_BACKUP_NOT_WRITTEN",5),
+            ("backup_replaced","STORAGE_BACKUP_REPLACED",6),
+            ("restore_did_not_apply","STORAGE_COLD_SITE_CONTENT_UNWITNESSED",6),
+            ("bad_backup_mutates","STORAGE_COLD_SITE_CONTENT_UNWITNESSED",7),
+            ("late_bad_restore","STORAGE_RESTORE_CALLBACK_UNWITNESSED",7)):
+            with self.subTest(anomaly=anomaly):
+                actual,stages,ops,attempts=self.use(anomaly)
+                self.assertEqual(actual,error)
+                self.assertEqual(stages,list(STAGES[:count]))
+                self.assertEqual(("cleanup",) in ops,anomaly!="api")
+                self.assertEqual(("visible-revoke",) in ops,count>=2)
+
+if __name__=="__main__":
+    main(verbosity=2)

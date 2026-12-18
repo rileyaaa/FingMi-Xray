@@ -1,0 +1,474 @@
+"""Leanback A05/A07: cold, isolated API30, ordinary settings and file-picker actions only."""
+from contextlib import contextmanager
+from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import re
+import socket
+import tempfile
+from threading import Lock, Thread
+import time
+import xml.etree.ElementTree as ET
+
+PKG="com.fongmi.android.tv"
+SYS="com.android.settings"
+ROOT="/sdcard/00-AtlasStorage593"
+BK="/sdcard/TV/backup"
+AJSON="atlas-settings.json"
+ALTERNATE="atlas-canceled.json"
+BAD="atlas-invalid.tv"
+LABELS=("Atlas Storage One","Atlas Storage Two")
+MEDIA_TITLES=("Atlas Storage One Card","Atlas Storage Two Card")
+RESTORED=("A07_PERMISSION_DENIED_UNCHANGED","A07_PERMISSION_GRANTED_AND_LOCAL_PICK",
+          "A07_PICKER_CANCEL_RETAINS_SOURCE","A05_SITE_ONE_COLD_READBACK",
+          "A05_SITE_TWO_COLD_READBACK","A05_GOOD_BACKUP_CREATED","A05_RESTORE_COLD_READBACK",
+          "A05_BAD_BACKUP_RETAINS_RESTORED_STATE")
+PID=re.compile(r"[1-9][0-9]{0,9}")
+DATE=re.compile(r"20[2-9][0-9]-[01][0-9]-[0-3][0-9]")
+WIN=re.compile(r"^[ \t]*mCurrentFocus=Window\{([0-9a-f]{1,16}) u0 ([a-zA-Z0-9_.]+)/(\.?[a-zA-Z0-9_.$]+)\}[ \t]*$",re.M)
+BOUND=re.compile(r"\[([0-9]{1,4}),([0-9]{1,4})\]\[([0-9]{1,4}),([0-9]{1,4})\]")
+# UrlUtil.toLocalUrl strips Path.root() on the widget's normal file result.
+SOURCE_URL=f"file://00-AtlasStorage593/{AJSON}"
+LABEL_FILES={"FongMi-Xray","FingMi-Xray","影視","影视"}
+SYSTEM_LABELS={"Allow access to manage all files","允許管理所有檔案","允许管理所有文件"}
+SYSTEM_ACTION="android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION"
+RESTORE_MESSAGES={
+    True:("Restore successful","還原成功","恢复成功"),
+    False:("Restore failed","還原失敗","恢复失败"),
+}
+
+
+def solid(cond,label):
+    if not cond: raise ValueError(label)
+
+
+def wire(x):return json.dumps(x,separators=(",",":")).encode("ascii")
+
+
+def source(origin,other=False):
+    solid(re.fullmatch(r"http://127[.]0[.]0[.]1:[1-9][0-9]{3,4}",origin) and int(origin.rsplit(":",1)[1])<=65535,
+          "STORAGE_FIXTURE_LOOPBACK_ONLY")
+    tags=("Canceled One","Canceled Two") if other else LABELS
+    return wire({"sites":[{"key":f"atlas_storage_{i}", "name":name,"type":1,"api":origin+f"/site/{i}",
+                           "searchable":0,"quickSearch":0} for i,name in enumerate(tags)]})
+
+
+@contextmanager
+def serve(tv):
+    seen=[]; lock=Lock()
+    class Synth(BaseHTTPRequestHandler):
+        def log_message(self,*a):pass
+        def do_GET(self):
+            found=re.fullmatch(r"/site/([01])",self.path)
+            if found is None:
+                self.send_error(404)
+                return
+            i=int(found[1])
+            body=wire({"class":[{"type_id":"1","type_name":LABELS[i]}],
+                       "list":[{"vod_id":f"atlas_storage_{i}","vod_name":MEDIA_TITLES[i],"type_id":"1"}],
+                       "page":1,"pagecount":1,"limit":1,"total":1})
+            self.send_response(200)
+            self.send_header("Content-Type","application/json")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers()
+            try:
+                self.wfile.write(body); self.wfile.flush()
+            except (BrokenPipeError,ConnectionResetError):
+                return
+            with lock:seen.append((i,time.monotonic()))
+    with ThreadingHTTPServer(("127.0.0.1",0),Synth) as server:
+        port=f"tcp:{server.server_port}"
+        tv["adb"]("reverse","--no-rebind",port,port,timeout=5)
+        t=Thread(target=server.serve_forever,daemon=True);t.start()
+        def completed(i,since):
+            with lock:return any(k==i and at>=since for k,at in seen)
+        try:yield f"http://127.0.0.1:{server.server_port}",completed
+        finally:
+            server.shutdown(); t.join(timeout=1)
+            tv["adb"]("reverse","--remove",port,timeout=5,check=False)
+
+
+def box(n):
+    hit=BOUND.fullmatch(n.get("bounds",""))
+    if hit is None:return None
+    l,t,r,b=map(int,hit.groups())
+    return (l,t,r,b) if 0<=l<r<=4096 and 0<=t<b<=4096 else None
+
+
+def unique(ls):
+    a=list(ls)
+    return a[0] if len(a)==1 else None
+
+
+def name(n):return n.get("text","")
+def rid(n,x,pkg=PKG):return n.get("resource-id")==f"{pkg}:id/{x}"
+def text(x):return lambda n:name(n)==x
+
+
+def clean_nodes(raw,pkg):
+    if not isinstance(raw,str) or len(raw)>400_000 or "<!DOCTYPE" in raw or "<!ENTITY" in raw:
+        return []
+    s=raw.find("<hierarchy")
+    e=raw.find("</hierarchy>",s+1)
+    if s<0 or e<0 or raw.find("<hierarchy",s+1)>=0:return []
+    try: root=ET.fromstring(raw[s:e+len("</hierarchy>")])
+    except ET.ParseError:return []
+    return [n for n in root.iter("node") if n.get("package")==pkg and n.get("enabled")=="true"
+            and n.get("visible-to-user","true")=="true" and box(n)]
+
+
+def sig(node):
+    return (node.get("resource-id"),name(node),box(node))
+
+
+def descendant(parent,node):return any(n is node for n in parent.iter("node"))
+
+
+def action_node(nodes,select):
+    exact=unique(n for n in nodes if select(n))
+    if exact is None:return None
+    # Nested TXT labels are never clicked directly; require one deepest owned focusable row.
+    owners=[n for n in nodes if n.get("focusable")=="true" and n.get("clickable")=="true" and descendant(n,exact)]
+    return unique(n for n in owners if not any(n is not q and descendant(n,q) for q in owners))
+
+
+def axis(src,dst):
+    l,t,r,b=src; L,T,R,B=dst
+    dx,dy=(L+R-l-r),(T+B-t-b)
+    if not dx and not dy:return None
+    return ("DPAD_RIGHT" if dx>0 else "DPAD_LEFT") if abs(dx)>abs(dy) else ("DPAD_DOWN" if dy>0 else "DPAD_UP")
+
+
+def permission_target(raw):
+    if not isinstance(raw,str) or len(raw)>1024*1024:
+        return False
+    targets=re.findall(r"(?im)^[ \t]*(?:Intent |intent=)\{[^\n}]*act="+re.escape(SYSTEM_ACTION)+
+                       r"[ \t][^\n}]*?dat=package:([A-Za-z0-9_.]+)(?=[ }])",raw)
+    return set(targets)=={PKG}
+
+
+def restore_toast(raw,pid,success):
+    if not isinstance(raw,str) or len(raw)>512_000 or not isinstance(pid,str) or not PID.fullmatch(pid):
+        return False
+    # API30 TextToastRecord prints the app PID/package and one visible message.
+    # Never export the token, notification dump, UID or any other toast text.
+    options="|".join(re.escape(x) for x in RESTORE_MESSAGES[success])
+    hits=re.findall(r"(?m)^[ \t]*TextToastRecord\{[0-9a-f]+ "+pid+":"+re.escape(PKG)+
+                    r"/u0a[0-9]+ token=[^\n]{1,180}? text=("+options+r") duration=1\}[ \t]*$",raw)
+    return len(hits)==1
+
+
+@dataclass(frozen=True)
+class Surface:
+    owner: tuple
+    nodes: list
+
+
+class Driver:
+    def __init__(self,tv,until):
+        self.tv,self.sh,self.wait,self.req,self.until=tv,tv["shell"],tv["wait"],tv["require"],until
+        self.pid=""
+        self.serial=0
+        self.grant_possible=False
+
+    def check(self):self.req(time.monotonic()<self.until,"STORAGE_TIME_EXPIRED")
+
+    def window(self):
+        raw=self.sh("dumpsys","window",timeout=4)
+        hits=WIN.findall(raw)
+        return tuple(hits[0]) if len(hits)==1 else None
+
+    def owns(self,pkg,cls=None):
+        win=self.window()
+        if win is None or win[1]!=pkg or (cls and win[2].rsplit(".",1)[-1]!=cls):return None
+        if pkg==PKG and self.sh("pidof",PKG,timeout=3)!=self.pid:return None
+        return win
+
+    def snapshot(self,pkg=PKG,cls=None):
+        self.check()
+        a=self.owns(pkg,cls)
+        if a is None:return None
+        self.serial+=1
+        # No XML, window tokens, settings fields or raw data are retained/reported.
+        data=f"/data/local/tmp/atlas593-storage-{self.serial}.xml"
+        try:
+            outcome=self.sh("uiautomator","dump",data,timeout=4,check=False)
+            if outcome.returncode!=0:return None
+            raw=self.sh("cat",data,timeout=3,check=False)
+            nodes=clean_nodes(raw.stdout,pkg) if raw.returncode==0 else []
+        finally:
+            self.sh("rm","-f",data,timeout=3,check=False)
+        return Surface(a,nodes) if nodes and self.owns(pkg,cls)==a else None
+
+    def screen(self,cls):
+        return self.wait(lambda:self.owns(PKG,cls),"STORAGE_SURFACE_UNWITNESSED",10)
+
+    def key(self,owner,key):
+        self.check()
+        self.req(self.owns(owner[1])==owner,"STORAGE_FOCUS_OWNER_CHANGED")
+        self.req(key in {"DPAD_UP","DPAD_DOWN","DPAD_LEFT","DPAD_RIGHT","DPAD_CENTER","BACK"},"STORAGE_KEY_SCOPE")
+        call=self.sh("input","dpad","keyevent","KEYCODE_"+key,timeout=4,check=False)
+        self.req(call.returncode==0 and not call.stdout.strip(),"STORAGE_KEY_NOT_ACKNOWLEDGED")
+
+    def back(self,owner):self.key(owner,"BACK")
+
+    def click(self,select,*,pkg=PKG,cls=None,anchor=None):
+        seen=set()
+        for _ in range(10):
+            s=self.wait(lambda:self.snapshot(pkg,cls),"STORAGE_UI_NOT_WITNESSED",8)
+            self.req(anchor is None or s.owner==anchor,"STORAGE_PERMISSION_TARGET_CHANGED")
+            target=action_node(s.nodes,select)
+            focused=unique(n for n in s.nodes if n.get("focused")=="true"
+                           and n.get("focusable")=="true")
+            self.req(target is not None and focused is not None,"STORAGE_FOCUS_UNWITNESSED")
+            pair=sig(target),sig(focused)
+            self.req(pair not in seen,"STORAGE_FOCUS_CYCLE")
+            fresh=self.snapshot(pkg,cls)
+            f2=unique(n for n in fresh.nodes if n.get("focused")=="true" and n.get("focusable")=="true") if fresh else None
+            q2=action_node(fresh.nodes,select) if fresh else None
+            self.req(fresh is not None and fresh.owner==s.owner and f2 is not None and q2 is not None
+                     and (sig(q2),sig(f2))==pair,"STORAGE_FOCUS_CHANGED")
+            if target is focused:
+                self.key(s.owner,"DPAD_CENTER")
+                return
+            seen.add(pair)
+            key=axis(box(focused),box(target))
+            self.req(key is not None,"STORAGE_FOCUS_UNWITNESSED")
+            self.key(s.owner,key)
+        raise ValueError("STORAGE_FOCUS_BUDGET")
+
+    def has(self,select,cls=None):
+        a=self.snapshot(PKG,cls)
+        return a is not None and unique(n for n in a.nodes if select(n)) is not None
+
+    def permission_switch(self):
+        # Deliberately exclude older TV Settings, generic special-access list
+        # and all alternate shells. Only the verified app's normal UI qualifies.
+        first=self.wait(lambda:self.owns(SYS),"STORAGE_PERMISSION_SURFACE_NOT_RUN",10)
+        raw=self.sh("dumpsys","activity","activities",timeout=4)
+        self.req(first[2].rsplit(".",1)[-1]=="Settings$AppManageExternalStorageActivity" and
+                 permission_target(raw),"STORAGE_PERMISSION_TARGET_NOT_RUN")
+        def sample():
+            s=self.snapshot(SYS)
+            if s is None or s.owner!=first or not any(name(n) in LABEL_FILES for n in s.nodes):return None
+            label=unique(n for n in s.nodes if name(n) in SYSTEM_LABELS)
+            widget=unique(n for n in s.nodes if n.get("checkable")=="true" and
+                         n.get("checked") in ("true","false") and
+                         n.get("class")=="android.widget.Switch")
+            if label is None or widget is None:return None
+            owned_row=unique(n for n in s.nodes if n.get("focusable")=="true" and n.get("clickable")=="true"
+                             and descendant(n,label) and descendant(n,widget))
+            return (s,widget,owned_row) if owned_row is not None else None
+        return first,sample
+
+    def permit(self,grant):
+        first,sample=self.permission_switch()
+        onset=self.wait(sample,"STORAGE_PERMISSION_SWITCH_NOT_RUN",8)
+        self.req(onset[1].get("checked")=="false","STORAGE_PERMISSION_NOT_PRISTINE")
+        if grant:
+            self.grant_possible=True
+            self.click(lambda n:n.get("class")=="android.widget.Switch" and n.get("checkable")=="true",pkg=SYS,anchor=first)
+            self.wait(lambda:(hit if (hit:=sample()) is not None and hit[1].get("checked")=="true" else None),
+                      "STORAGE_PERMISSION_GRANT_UNWITNESSED",8)
+        self.back(first)
+        self.screen("FileActivity")
+
+    def revoke(self):
+        # This only opens the same normal visible Android Settings screen.
+        # The only permission change is a confirmed user's D-pad toggle on
+        # this disposable package's own row. Never use package/AppOps writes.
+        if self.owns(SYS) is None:
+            opened=self.sh("am","start","-W","-a",SYSTEM_ACTION,"-d","package:"+PKG,timeout=5,check=False)
+            self.req(opened.returncode==0 and "Status: ok" in opened.stdout.splitlines(),
+                     "STORAGE_CLEANUP_PERMISSION_SCREEN")
+        first,sample=self.permission_switch()
+        witness=self.wait(sample,"STORAGE_CLEANUP_PERMISSION_SWITCH",5)
+        if witness[1].get("checked")=="true":
+            self.click(lambda n:n.get("class")=="android.widget.Switch" and n.get("checkable")=="true",pkg=SYS,anchor=first)
+            self.wait(lambda:(x if (x:=sample()) is not None and x[1].get("checked")=="false" else None),
+                      "STORAGE_CLEANUP_REVOCATION_UNWITNESSED",6)
+        self.back(first)
+        return True
+
+    def reopen(self):
+        self.screen("HomeActivity")
+        old=self.pid
+        self.sh("am","force-stop",PKG,timeout=6)
+        self.wait(lambda:not self.sh("pidof",PKG,timeout=3,check=False).stdout.strip(),
+                  "STORAGE_COLD_OLD_PROCESS_RETAINED",7)
+        self.pid=self.tv["start"]()
+        self.req(PID.fullmatch(self.pid) and self.pid!=old,"STORAGE_COLD_PID_UNWITNESSED")
+        self.screen("HomeActivity")
+
+    def settings(self):
+        self.screen("HomeActivity")
+        self.tv["settings"]()
+        return self.screen("SettingActivity")
+
+    def editor_value(self):
+        # A blank TextView in Settings is not necessarily exposed to accessibility.
+        # The actual ConfigDialog EditText is visible and is the value witness.
+        self.screen("SettingActivity")
+        self.click(lambda n:rid(n,"vod"))
+        def read():
+            s=self.snapshot(PKG)
+            item=unique(n for n in s.nodes if rid(n,"text") and n.get("class")=="android.widget.EditText") if s else None
+            return (name(item),) if item is not None else None
+        first=self.wait(read,"STORAGE_CONFIG_VALUE_UNWITNESSED",8)
+        self.req(read()==first,"STORAGE_CONFIG_VALUE_CHANGED")
+        self.click(lambda n:rid(n,"negative"))
+        self.screen("SettingActivity")
+        return first
+
+    def choose(self):
+        self.screen("SettingActivity")
+        self.click(lambda n:rid(n,"vod"))
+        self.wait(lambda:self.has(lambda n:rid(n,"choose")),"STORAGE_CONFIG_DIALOG_UNWITNESSED",10)
+        self.click(lambda n:rid(n,"choose"))
+
+    def cancel(self):
+        self.back(self.screen("FileActivity"))
+        self.wait(lambda:self.has(lambda n:rid(n,"negative")),"STORAGE_CONFIG_RETURN_UNWITNESSED",8)
+        self.click(lambda n:rid(n,"negative"))
+
+    def value(self):
+        s=self.snapshot(PKG,"SettingActivity")
+        v=unique(n for n in s.nodes if rid(n,"vodUrl")) if s else None
+        return None if v is None else (name(v),)
+
+    def site(self,index):
+        self.click(lambda n:rid(n,"vodHome"),cls="SettingActivity")
+        self.wait(lambda:self.has(text(LABELS[index])),"STORAGE_SITE_DIALOG_UNWITNESSED",10)
+        self.click(text(LABELS[index]))
+        self.wait(lambda:not self.has(text(LABELS[index])),"STORAGE_SITE_DIALOG_NOT_CONSUMED",8)
+        self.back(self.screen("SettingActivity"))
+        self.screen("HomeActivity")
+
+    def cold_site(self,index,seen):
+        since=time.monotonic()
+        self.reopen()
+        self.wait(lambda:seen(index,since) and self.has(text(MEDIA_TITLES[index]),"HomeActivity"),
+                  "STORAGE_COLD_SITE_CONTENT_UNWITNESSED",15)
+
+    def restore(self,filename,*,expect_success):
+        self.click(lambda n:rid(n,"restore"),cls="SettingActivity")
+        match=lambda n:rid(n,"text") and name(n)==filename
+        self.wait(lambda:self.has(match),"STORAGE_RESTORE_ITEM_UNWITNESSED",10)
+        def terminal():
+            return restore_toast(self.sh("dumpsys","notification",timeout=3),self.pid,expect_success)
+        self.req(not terminal(),"STORAGE_RESTORE_TOAST_PREEXISTING")
+        self.click(match)
+        # Without a terminal failure, restarting might cancel a still-queued
+        # malformed backup read and fake proof that nothing was written.
+        self.wait(terminal,"STORAGE_RESTORE_CALLBACK_UNWITNESSED",9)
+        self.wait(lambda:self.value() is not None and not self.has(match),"STORAGE_RESTORE_NOT_CONSUMED",12)
+
+@contextmanager
+def files(tv,scratch,origin):
+    sh,req,adb=(tv[i] for i in ("shell","require","adb"))
+    owned=[]
+    exists=lambda p:sh("test","-e",p,timeout=3,check=False).returncode==0
+    req(not exists(ROOT),"STORAGE_FIXTURE_DIR_NOT_FRESH")
+    sh("mkdir",ROOT,timeout=4)
+    try:
+        with tempfile.TemporaryDirectory(dir=scratch,prefix="atlas-storage-") as work:
+            temp=Path(work)
+            def put(path,data):
+                name=path.rsplit("/",1)[-1]
+                req((path==ROOT+"/"+name and name in (AJSON,ALTERNATE) or path==BK+"/"+BAD)
+                    and not exists(path),
+                    "STORAGE_FIXTURE_FILE_REPLACEMENT")
+                local=temp/name
+                local.write_bytes(data)
+                owned.append(path)
+                adb("push",str(local),path,timeout=10)
+            put(ROOT+"/"+AJSON,source(origin))
+            put(ROOT+"/"+ALTERNATE,source(origin,other=True))
+            yield exists,put,owned
+    finally:
+        for path in reversed(owned):sh("rm","-f",path,timeout=4,check=False)
+        sh("rmdir",ROOT,timeout=4,check=False)
+
+
+def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240):
+    """To be called only by the signed, fresh, private hosted Android lane."""
+    req=tv["require"]; sh=tv["shell"]
+    req(confirmed_isolated and abi=="arm64-v8a" and 100<=seconds<=300 and
+        {name for _,name in socket.if_nameindex()}=={"lo"} and sh("getprop","ro.build.version.sdk")=="30"
+        and sh("getprop","ro.kernel.qemu")=="1","STORAGE_RUNTIME_SCOPE")
+    d=Driver(tv,time.monotonic()+seconds)
+    d.pid=sh("pidof",PKG)
+    req(PID.fullmatch(d.pid),"STORAGE_PID_UNWITNESSED")
+    try:
+        with serve(tv) as (origin,seen),files(tv,scratch,origin) as (exists,put,owned):
+            d.settings()
+            old=d.editor_value()
+            req(old==("",),"STORAGE_SOURCE_NOT_PRISTINE")
+            d.choose()
+            d.permit(False)
+            d.cancel()
+            req(d.editor_value()==old,"STORAGE_DENIAL_CHANGED_SOURCE")
+            report(RESTORED[0])
+            d.choose()
+            d.permit(True)
+            d.click(text("00-AtlasStorage593"),cls="FileActivity")
+            d.click(text(AJSON),cls="FileActivity")
+            d.wait(lambda:(s if (s:=d.value()) and s[0]==SOURCE_URL else None),"STORAGE_LOCAL_SOURCE_UNWITNESSED",15)
+            saved=d.value()
+            report(RESTORED[1])
+            d.choose()
+            d.screen("FileActivity")
+            d.cancel()
+            req(d.editor_value()==saved,"STORAGE_CANCEL_CHANGED_SOURCE")
+            report(RESTORED[2])
+            d.site(0)
+            d.cold_site(0,seen)
+            report(RESTORED[3])
+            d.settings()
+            d.site(1)
+            d.cold_site(1,seen)
+            report(RESTORED[4])
+            d.settings()
+            day=sh("date","+%F",timeout=4)
+            req(DATE.fullmatch(day),"STORAGE_BACKUP_CLOCK")
+            clean=day+".tv"
+            archive=BK+"/"+clean
+            req(not exists(archive) and not exists(BK+"/"+BAD),"STORAGE_BACKUP_ALREADY_EXISTS")
+            d.click(lambda n:rid(n,"backup"),cls="SettingActivity")
+            # Own exactly the new synthetic backup produced in this fresh guest.
+            owned.append(archive)  # exact path was absent before the only app backup attempt
+            d.wait(lambda:sh("test","-s",archive,timeout=4,check=False).returncode==0,"STORAGE_BACKUP_NOT_WRITTEN",12)
+            def digest():
+                got=sh("sha256sum",archive,timeout=4)
+                m=re.fullmatch(r"([0-9a-f]{64})[ \t]+\*?"+re.escape(archive),got)
+                return m[1] if m is not None else None
+            original=digest()
+            req(original is not None,"STORAGE_BACKUP_DIGEST_UNWITNESSED")
+            report(RESTORED[5])
+            d.site(0)
+            d.cold_site(0,seen)
+            d.settings()
+            req(digest()==original,"STORAGE_BACKUP_REPLACED")
+            d.restore(clean,expect_success=True)
+            d.back(d.screen("SettingActivity"))
+            d.cold_site(1,seen)
+            report(RESTORED[6])
+            put(BK+"/"+BAD,b"Atlas synthetic invalid ordinary backup\n")
+            d.settings()
+            d.restore(BAD,expect_success=False)
+            d.back(d.screen("SettingActivity"))
+            d.cold_site(1,seen)
+            report(RESTORED[7])
+    finally:
+        # Standard uninstall still runs immediately after this last case,
+        # even when Android's visible toggle cannot be read or restored.
+        if getattr(d,"grant_possible",False):
+            note=tv.get("storage_cleanup_note",lambda _:None)
+            try:
+                d.until=min(d.until+18,time.monotonic()+18)
+                revoked=d.revoke()
+            except (OSError,ValueError,tv.get("Stop",ValueError)):
+                revoked=False
+            note("STORAGE_PERMISSION_UI_OFF" if revoked else "STORAGE_PERMISSION_UI_OFF_UNWITNESSED")
+    return True

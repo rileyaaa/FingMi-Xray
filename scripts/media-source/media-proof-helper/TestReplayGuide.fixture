@@ -1,0 +1,36 @@
+package org.fingmi593.wholeproof;
+
+import java.util.List;
+
+public class TestReplayGuide {
+    static int count=0;
+    static GuideRows.Box pane=new GuideRows.Box(0,0,500,300);
+    static ReplayGuide.Row row(int y,String title,String clock,boolean focus,boolean clickable,boolean enabled) {
+        return new ReplayGuide.Row(title,clock,new GuideRows.Box(0,y,480,y+50),
+            new GuideRows.Box(140,y+10,320,y+30),new GuideRows.Box(12,y+10,130,y+30),focus,clickable,enabled);
+    }
+    static void verify(String label,boolean actual,boolean expected){
+        if(actual!=expected)throw new AssertionError(label);
+        count++;
+    }
+    static boolean pick(ReplayGuide.Row... rows){return ReplayGuide.pastFocused(pane,List.of(rows));}
+    public static void main(String... ignored){
+        var past=row(20,ReplayGuide.PAST,"06:00 ~ 06:40",true,true,true);
+        var future=row(80,ReplayGuide.FUTURE,"08:00 ~ 08:40",false,true,true);
+        verify("only exact focused archive",pick(past,future),true);
+        verify("future has focus",pick(row(20,ReplayGuide.PAST,past.time(),false,true,true),
+                                     row(80,ReplayGuide.FUTURE,future.time(),true,true,true)),false);
+        verify("both advertise focus",pick(past,row(80,ReplayGuide.FUTURE,future.time(),true,true,true)),false);
+        verify("two same titles",pick(past,row(80,ReplayGuide.PAST,future.time(),false,true,true)),false);
+        verify("only one visible row",pick(past),false);
+        verify("ambiguous extra row",pick(past,future,future),false);
+        verify("overlap",pick(past,row(40,ReplayGuide.FUTURE,future.time(),false,true,true)),false);
+        verify("mislabeled interval",pick(row(20,ReplayGuide.PAST,"garbage",true,true,true),future),false);
+        verify("same interval",pick(past,row(80,ReplayGuide.FUTURE,past.time(),false,true,true)),false);
+        verify("not clickable",pick(row(20,ReplayGuide.PAST,past.time(),true,false,true),future),false);
+        verify("disabled archive",pick(row(20,ReplayGuide.PAST,past.time(),true,true,false),future),false);
+        verify("outside viewport",pick(past,row(500,ReplayGuide.FUTURE,future.time(),false,true,true)),false);
+        verify("missing rect",pick(new ReplayGuide.Row(ReplayGuide.PAST,past.time(),null,past.titleFrame(),past.timeFrame(),true,true,true),future),false);
+        System.out.println("L07 exact authored archive-focus projection "+count+"/"+count+"; Android NOT_RUN");
+    }
+}

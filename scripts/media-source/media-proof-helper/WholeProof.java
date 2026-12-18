@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE","SPEED_CLOCK",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -728,7 +728,8 @@ public final class WholeProof extends Instrumentation {
         if("LG_PLAYER".equals(mode))
             return channels.isEmpty()&&guides.isEmpty()&&ids(root,"recycler").isEmpty()&&ids(root,"group").isEmpty()
                     ?guideBox(root):null;
-        if(!"LG_ROWS".equals(mode)||guides.size()!=1||!channels.isEmpty())return null;
+        boolean replay="LR_PAST".equals(mode);
+        if((!replay&&!"LG_ROWS".equals(mode))||guides.size()!=1||!channels.isEmpty())return null;
         var pane=guides.get(0);
         if(pane.getWindowId()!=window)return null;
         var titles=ids(pane,"title");
@@ -736,6 +737,8 @@ public final class WholeProof extends Instrumentation {
         if(titles.size()!=2||times.size()!=2)return null;
         var rows=new ArrayList<GuideRows.GuideRow>();
         var owners=new HashSet<AccessibilityNodeInfo>();
+        var archive=new ArrayList<ReplayGuide.Row>();
+        var focus=replay?root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT):null;
         for(var title:titles){
             var row=title.getParent();
             for(int i=0;i<3&&own(row)&&!pane.equals(row)&&row.getWindowId()==window;i++,row=row.getParent()){
@@ -744,8 +747,15 @@ public final class WholeProof extends Instrumentation {
                 if(!owners.add(row))return null;
                 rows.add(new GuideRows.GuideRow(title.getText()==null?null:title.getText().toString(),
                         time.getText()==null?null:time.getText().toString(),guideBox(row),guideBox(title),guideBox(time)));
+                if(replay)archive.add(new ReplayGuide.Row(title.getText()==null?null:title.getText().toString(),
+                    time.getText()==null?null:time.getText().toString(),guideBox(row),guideBox(title),guideBox(time),
+                    focus!=null&&focus.equals(row)&&focus.isFocused(),row.isClickable()&&row.isFocusable(),row.isEnabled()));
                 break;
             }
+        }
+        if(replay){
+            archive.sort(Comparator.comparingInt(a->a.frame().y()));
+            return ReplayGuide.pastFocused(guideBox(pane),archive)?List.copyOf(archive):null;
         }
         rows.sort(Comparator.comparingInt(r->r.row().y()));
         return GuideRows.exact(guideBox(pane),rows)?List.copyOf(rows):null;
@@ -1197,7 +1207,7 @@ public final class WholeProof extends Instrumentation {
         boolean engineSettingMode="ENGINE_SETTING".equals(mode);
         boolean gridPhase=FrameGrid.FIRST.equals(mode)||FrameGrid.SECOND.equals(mode);
         boolean keep=KEEP_MODES.contains(mode==null?"":mode);
-        boolean guide=Set.of("LG_PLAYER","LG_LIST","LG_ROWS").contains(mode==null?"":mode);
+        boolean guide=Set.of("LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST").contains(mode==null?"":mode);
         try{
             must(Build.VERSION.SDK_INT==30&&mode!=null&&MODES.contains(mode));
             UiAutomation ui=getUiAutomation();
