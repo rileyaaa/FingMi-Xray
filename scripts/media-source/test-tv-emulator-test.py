@@ -470,6 +470,9 @@ class Test(ut.TestCase):
         self.assertIn("D07_DIRECT_PROOF_FIXTURE_CASES 29", receipt.getvalue())
         self.assertIn("INITIAL_CLIP_BROKEN get broken LIVE_NOT_PLAYING KEYS 0", receipt.getvalue())
 
+    def test_p03_exact_clean_tv_control_transfer(self):
+        runpy.run_path(str(SRC.with_name("test-tv-ci-engine-transfer.py")))
+
     def test_p03_engine_acceptance_rehearsal(self):
         with contextlib.redirect_stdout(io.StringIO()) as receipt:
             runpy.run_path(str(SRC.with_name("test-tv-ci-engine.py")))

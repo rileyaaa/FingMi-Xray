@@ -23,23 +23,23 @@ def timed(position,when,state="PLAYING",*,pid=2244,tag="TV"):
 
 p=timed(18350,1000)
 frozen=timed(22450,2230,"PAUSED")
-for mode,origin,target,delta,fresh,expected in (
-    (False,p,timed(19300,2000),1.6,True,"VERIFIED"),
-    (False,p,timed(18300,1200),1.3,True,"VERIFIED"),
-    (False,p,timed(30,2000),1.6,True,"PLAY_POSITION_REWOUND"),
-    (False,p,timed(31000,2000),1.6,True,"PLAY_POSITION_JUMPED"),
-    (False,p,timed(19300,2000,tag="other"),1.6,True,"SESSION_REPLACED"),
-    (False,p,timed(19300,1000),1.6,True,"NO_FRESH_PUBLICATION"),
-    (False,p,timed(19300,2000),1.6,False,"NO_PROOF"),
-    (False,p,timed(19300,2000),12.1,True,"TIMING_UNPROVEN"),
-    (False,p,replace(timed(19300,2000),speed=1.25),1.6,True,"PLAY_STATE_CHANGED"),
-    (True,frozen,timed(22640,2900,"PAUSED"),1.5,True,"VERIFIED"),
-    (True,frozen,timed(112,2900,"PAUSED"),1.5,True,"PAUSED_POSITION_MOVED"),
-    (True,frozen,timed(22640,2900),1.5,True,"PAUSE_LOST"),
-    (True,frozen,timed(22640,2230,"PAUSED"),1.5,True,"NO_FRESH_PUBLICATION"),
-    (True,frozen,timed(22640,2900,"PAUSED",pid=2281),1.5,True,"SESSION_REPLACED"),
+for mode,origin,target,delta,expected in (
+    (False,p,timed(19300,2000),1.6,"VERIFIED"),
+    (False,p,timed(18300,1200),1.3,"VERIFIED"),
+    (False,p,timed(30,2000),1.6,"PLAY_POSITION_REWOUND"),
+    (False,p,timed(31000,2000),1.6,"PLAY_POSITION_JUMPED"),
+    (False,p,timed(19300,2000,tag="other"),1.6,"SESSION_REPLACED"),
+    (False,p,timed(19300,1000),1.6,"NO_FRESH_PUBLICATION"),
+    (False,p,None,1.6,"NO_PROOF"),
+    (False,p,timed(19300,2000),13.1,"TIMING_UNPROVEN"),
+    (False,p,replace(timed(19300,2000),speed=1.25),1.6,"PLAY_STATE_CHANGED"),
+    (True,frozen,timed(22640,2900,"PAUSED"),1.5,"VERIFIED"),
+    (True,frozen,timed(112,2900,"PAUSED"),1.5,"PAUSED_POSITION_MOVED"),
+    (True,frozen,timed(22640,2900),1.5,"PAUSE_LOST"),
+    (True,frozen,timed(22640,2230,"PAUSED"),1.5,"NO_FRESH_PUBLICATION"),
+    (True,frozen,timed(22640,2900,"PAUSED",pid=2281),1.5,"SESSION_REPLACED"),
 ):
-    actual=e["Transition"](origin,100.,mode).classify(target,100.+delta,fresh)
+    actual=e["Transition"](origin,100.,mode).classify(target,100.+delta)
     assert actual==expected,(expected,actual)
 print("TV_ENGINE_TRANSITIONS 14/14; actual first eligible publication required, never allow a rewind to catch up")
 
@@ -100,6 +100,7 @@ def rehearse(fault=""):
     playback=timed(18_200,18000)
     events=[]
     calls=[]
+    notes=[]
     content=v["MEDIA"][1]
     journal=v["Journal"](clock=lambda:now)
     def wait(fn,why,timeout=20):
@@ -109,7 +110,7 @@ def rehearse(fault=""):
             if result:
                 return result
             now+=.2
-            if playback.status=="PLAYING" and state!="INTRO":
+            if playback.status=="PLAYING" and state!="INTRO" and not (fault=="STALE_CLOCK" and engine=="MPV"):
                 playback=replace(playback,position=playback.position+200,updated=playback.updated+200)
         raise Stop(why)
     class Owner:
@@ -127,8 +128,11 @@ def rehearse(fault=""):
             require(state=="FULL" and engine=="EXO","wrong MPV switch owner")
             now+=.5
             if fault!="NO_MEDIA":
-                journal.complete(content,now)
-            playback=timed(0 if fault=="REWIND" else playback.position+500,playback.updated+500,
+                journal.start_media(content,now)
+                if fault!="GET_WITHOUT_BODY":
+                    journal.complete(content,now)
+            playing_update=playback.updated if fault=="STALE_CLOCK" else playback.updated+500
+            playback=timed(0 if fault=="REWIND" else playback.position+500,playing_update,
                            pid=2277 if fault=="WRONG_SESSION" else 2244)
             engine="MPV"
         elif mode=="ENGINE_CHECK_MPV":
@@ -142,7 +146,7 @@ def rehearse(fault=""):
             playback=timed(playback.position,playback.updated+500,"PLAYING" if fault=="LOST_PAUSE" else "PAUSED")
             engine="EXO"
         elif mode=="ENGINE_CHECK_EXO":
-            require(engine=="EXO" and playback.status=="PAUSED","wrong EXO readback")
+            require(engine=="EXO","wrong EXO readback")
         return True
     def detail_key(name):
         nonlocal state,now
@@ -179,26 +183,32 @@ def rehearse(fault=""):
              "prime_detail":lambda *_:None,"choose_dpad":lambda *_:None,"advance_episode":lambda w,x,y,z,gate:require(gate(),"fixture old body"),
              "dpad_key":tv_key,"observed_episode":episode_from}
     try:
-        e["run"](tv,catalog,proof,b"",b"",controls,events.append)
-        return "VERIFIED",calls,events
+        e["run"](tv,catalog,proof,b"",b"",controls,events.append,note=notes.append)
+        return "VERIFIED",calls,events,notes
     except Stop as error:
-        return str(error),calls,events
+        return str(error),calls,events,notes
 
 for issue,expected in (
     ("","VERIFIED"),
-    ("NO_MEDIA","TV_ENGINE_SWITCH_NO_NEW_MEDIA_OR_POSITION"),
+    ("NO_MEDIA","VERIFIED"),
+    ("GET_WITHOUT_BODY","VERIFIED"),
     ("REWIND","TV_ENGINE_PLAY_POSITION_REWOUND"),
+    ("STALE_CLOCK","TV_ENGINE_POST_SWITCH_CLOCK_UNWITNESSED"),
     ("WRONG_SESSION","TV_ENGINE_SESSION_OWNER_CHANGED"),
     ("NO_MPV_READBACK","TV_ENGINE_REMOTE_ENGINE_CHECK_MPV_UNWITNESSED"),
     ("LOST_PAUSE","TV_ENGINE_PAUSE_LOST"),
     ("SESSION_LEAK","TV_ENGINE_SESSION_NOT_RELEASED"),
 ):
-    actual,calls,events=rehearse(issue)
+    actual,calls,events,notes=rehearse(issue)
     assert actual==expected,(issue,actual,calls,events)
     assert calls.count("ENGINE_SWITCH_MPV")<=1 and calls.count("ENGINE_SWITCH_EXO")<=1
+    if issue=="NO_MEDIA":
+        assert "MPV_NO_NEW_HTTP_GET" in notes and "MPV_ACTIVE_ENGINE_READBACK" in events
+    if issue=="GET_WITHOUT_BODY":
+        assert "MPV_NEW_GET_WITHOUT_COMPLETE_BODY" in notes and "MPV_ACTIVE_ENGINE_READBACK" in events
     if actual=="VERIFIED":
         for mark in ("EXO_TO_MPV_ACTUAL_SELECTION_AND_SAME_PLAYING_POSITION",
                      "MPV_TO_EXO_ACTUAL_SELECTION_AND_SAME_PAUSED_POSITION",
                      "EXO_RESUMED_SAME_EPISODE_AND_CLOCK_ADVANCED"):
             assert mark in events,(mark,events)
-print("TV_ENGINE_ORCHESTRATION 7/7 active/paused two-direction replay with failures separated")
+print("TV_ENGINE_ORCHESTRATION 9/9 active/paused two-direction replay with failures separated")

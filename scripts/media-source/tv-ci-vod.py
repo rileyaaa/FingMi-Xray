@@ -41,6 +41,7 @@ class Journal:
     clock: object = time.monotonic
     first: dict = field(default_factory=dict)
     latest: dict = field(default_factory=dict)
+    latest_media_start: dict = field(default_factory=dict)
     lock: object = field(default_factory=threading.Lock)
     catalog_started: dict = field(default_factory=dict)
 
@@ -73,6 +74,16 @@ class Journal:
     def newly_completed(self, kind, gate):
         with self.lock:
             return self.latest.get(kind,-1)>gate
+
+    def start_media(self, kind, begin):
+        if kind in MEDIA:
+            with self.lock:
+                self.latest_media_start[kind]=max(begin,self.latest_media_start.get(kind,begin))
+
+    def newly_started(self, kind, gate):
+        with self.lock:
+            return self.latest_media_start.get(kind,-1)>gate
+
 
 
 class Fixture:
@@ -162,6 +173,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send_error(416);return
         if body:
             self.server.journal.start_catalog(kind,begin)
+            self.server.journal.start_media(kind,begin)
         self.send_response(206 if limits else 200)
         self.send_header("Cache-Control","no-store")
         self.send_header("Content-Type",mime)

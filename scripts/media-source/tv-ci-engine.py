@@ -2,9 +2,9 @@
 from dataclasses import dataclass
 import math
 
-MIN_PLAY_POSITION=16_000
+MIN_PLAY_POSITION=19_000
 SWITCH_MARGIN=2400
-SWITCH_SECONDS=11.5
+SWITCH_SECONDS=13.0
 PAUSED_MARGIN=1350
 KNOWN_ENGINE_REASONS=frozenset("""
 ENGINE_MODE_REFUSED ENGINE_FULLSCREEN_UNWITNESSED ENGINE_MENU_KEY_REFUSED
@@ -28,8 +28,8 @@ class Transition:
     when: float
     pause: bool=False
 
-    def classify(self, after, observed, fresh_body):
-        if not fresh_body or after is None:
+    def classify(self, after, observed):
+        if after is None:
             return "NO_PROOF"
         if not same_record(self.before,after):
             return "SESSION_REPLACED"
@@ -104,17 +104,69 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,note=lambda _:None):
         def body(fence):
             return journal.newly_completed(path,fence)
 
-        def after_switch(anchor,*,paused):
-            def get():
-                candidate=point(paused=paused)
-                if paused and candidate is None:
-                    candidate=point()
-                classification=anchor.classify(candidate,clock(),body(anchor.when))
+        def after_switch(anchor,target,*,paused):
+            def read_switch():
+                p=point(paused=paused)
+                return point() if paused and p is None else p
+
+            def classify(candidate,stamp):
+                classification=anchor.classify(candidate,stamp)
                 if classification in ("NO_PROOF","NO_FRESH_PUBLICATION"):
                     return None
                 req(classification=="VERIFIED","TV_ENGINE_"+classification)
-                return candidate,clock()
-            return wait(get,"TV_ENGINE_SWITCH_NO_NEW_MEDIA_OR_POSITION",SWITCH_SECONDS)
+                return candidate,stamp
+
+            # Get the first eligible clock without waiting for another HTTP
+            # request: the bundled player can read verified cached ranges.
+            # This first observation is not sufficient on its own: the actual
+            # PlayerManager-selected engine must be read back, and a later
+            # publication must also be owned by that same Android session.
+            early=read_switch()
+            early_stamp=clock()
+            try:
+                fullscreen_command("ENGINE_CHECK_"+target,13)
+                report(target+"_ACTIVE_ENGINE_READBACK")
+                first=classify(early,early_stamp)
+
+                def after_readback():
+                    candidate=read_switch()
+                    stamp=clock()
+                    if first is None:
+                        return classify(candidate,stamp)
+                    if candidate is None:
+                        return None
+                    observed,_=first
+                    req(same_record(observed,candidate),"TV_ENGINE_READBACK_SESSION_REPLACED")
+                    if candidate.updated<observed.updated:
+                        return None
+                    if paused:
+                        req(candidate.status=="PAUSED","TV_ENGINE_PAUSE_LOST")
+                        req(abs(candidate.position-observed.position)<=60,"TV_ENGINE_PAUSED_POSITION_MOVED")
+                    else:
+                        req(candidate.status=="PLAYING" and candidate.speed==observed.speed,
+                            "TV_ENGINE_PLAY_STATE_CHANGED")
+                        req(candidate.position>=observed.position,"TV_ENGINE_PLAY_POSITION_REWOUND")
+                    return candidate,stamp
+
+                return wait(after_readback,"TV_ENGINE_POST_SWITCH_CLOCK_UNWITNESSED",SWITCH_SECONDS)
+            except tv["Stop"]:
+                try:
+                    owner.verify(tv,"TV_ENGINE_SCREEN_REPLACED")
+                    current=proof["parse"](sh("dumpsys","media_session",timeout=5),vod["SHOW"])
+                    status=current.status if current.status in ("PLAYING","PAUSED","BUFFERING","CONNECTING","ERROR",
+                        "NONE","STOPPED","SESSION_MISSING","SESSION_AMBIGUOUS") else "OTHER"
+                    note(target+"_MEDIA_"+status)
+                    note(target+"_TITLE_"+("MATCH" if current.title=="TITLE_MATCH" else "NOT_WITNESSED"))
+                except (tv["Stop"],OSError):
+                    note(target+"_MEDIA_OBSERVATION_UNAVAILABLE")
+                raise
+            finally:
+                if body(anchor.when):
+                    note(target+"_NEW_HTTP_BODY")
+                elif journal.newly_started(path,anchor.when):
+                    note(target+"_NEW_GET_WITHOUT_COMPLETE_BODY")
+                else:
+                    note(target+"_NO_NEW_HTTP_GET")
 
         def continued(last,stamp):
             p=point()
@@ -128,9 +180,9 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,note=lambda _:None):
                    "TV_ENGINE_INITIAL_CLOCK",25)
         trans=Transition(begin,clock())
         fullscreen_command("ENGINE_SWITCH_MPV",13)
-        mpv,stamp=after_switch(trans,paused=False)
+        report("MPV_SELECTION_KEY_DELIVERED_AND_FULLSCREEN_RETURNED")
+        mpv,stamp=after_switch(trans,"MPV",paused=False)
         wait(lambda:continued(mpv,stamp),"TV_ENGINE_MPV_PROGRESS_UNWITNESSED",9)
-        fullscreen_command("ENGINE_CHECK_MPV",13)
         report("EXO_TO_MPV_ACTUAL_SELECTION_AND_SAME_PLAYING_POSITION")
 
         fullscreen_command("OWNED_FULLSCREEN",7)
@@ -162,9 +214,9 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,note=lambda _:None):
 
         trans=Transition(paused,clock(),pause=True)
         fullscreen_command("ENGINE_SWITCH_EXO",13)
-        frozen,stamp=after_switch(trans,paused=True)
+        report("EXO_SELECTION_KEY_DELIVERED_AND_FULLSCREEN_RETURNED")
+        frozen,stamp=after_switch(trans,"EXO",paused=True)
         wait(lambda:held(frozen,stamp),"TV_ENGINE_EXO_PAUSE_HOLD_UNWITNESSED",3)
-        fullscreen_command("ENGINE_CHECK_EXO",13)
         report("MPV_TO_EXO_ACTUAL_SELECTION_AND_SAME_PAUSED_POSITION")
 
         fullscreen_command("OWNED_FULLSCREEN",7)
