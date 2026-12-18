@@ -21,9 +21,26 @@ def rank(view):
 def navigate(io,journal,report,*,anchor,deadline):
     """Bound all inputs by exact owned focus. Never count missing/blocked keys."""
     wait,req,Stop=io.wait,io.require,io.Stop
-    def acquire():
+    pinned=None
+    sent_down=False
+    def observation():
         view=io.read()
-        return view if rank(view) is not None else None
+        if (view is None or type(view.window) is not int or not 0<=view.window<=2147483647 or
+                type(view.header) is not bool or type(view.top) is not int or not 0<=view.top<=4096 or
+                rank(view.cards) is None):
+            return None
+        return view
+    def acquire():
+        view=observation()
+        if view is None:return None
+        req(view.window==pinned.window,"V02_CONTENT_WINDOW_REPLACED")
+        # Same actual Activity/PID is checked independently by the caller
+        # before and after each read. Also require this same helper window,
+        # proof of the original visible entitled category, a Down already
+        # sent by this monitor, and a measured upward pager relayout.
+        if view.header:
+            return view.cards if view.top==pinned.top else None
+        return view.cards if sent_down and pinned.top-view.top>=12 else None
     def focus(view,action):
         return P["Focus"](io.owner,P["NAMES"][view[2]][view[3]],True,action,io.now())
     def page_sent(p):
@@ -33,9 +50,11 @@ def navigate(io,journal,report,*,anchor,deadline):
         return bool(got and (max(got)>3 or len(set(got))!=len(got)))
 
     def move(before,key):
+        nonlocal sent_down
         req(io.now()+11<deadline and not has_multiple_or_extra(),"V02_DUPLICATE_PAGE_OR_DEADLINE")
         req(acquire()==before,"V02_FOCUS_REPLACED")
         io.key(key)
+        if key=="DPAD_DOWN":sent_down=True
         old=rank(before)
         observations=set()
         def verify_move():
@@ -59,11 +78,11 @@ def navigate(io,journal,report,*,anchor,deadline):
                 raise Stop("V02_POST_KEY_FOCUS_STATIONARY") from None
             raise  # Mixed observations: retain the original bounded failure.
 
-    first=wait(lambda:(v if (v:=acquire()) is not None and v[2]==1 and page_sent(1) else None),
-               "V02_FIRST_PAGE_NOT_WITNESSED",10)
-    original=focus(first,False)
+    pinned=wait(lambda:(v if (v:=observation()) is not None and v.header and v.cards[2]==1 and page_sent(1) else None),
+                "V02_FIRST_PAGE_NOT_WITNESSED",10)
+    original=focus(pinned.cards,False)
     report("EXACT_FIRST_PAGE_VISIBLE_AND_REQUESTED")
-    view=first
+    view=pinned.cards
     stride=0
     remaining=38
     while view[2]==1 and remaining>0:
@@ -109,7 +128,8 @@ def run(tv,vod,controls,report,*,deadline):
     state=receipt.load()
     row=state["tests"].get("arm64-v8a",{})
     req(state["identity"]==receipt.who and receipt.who["attempt"]=="1"
-        and state["v"]==tv["CI"]["PAGING_VERSION"] and state["phase"]=="ANDROID_READY"
+        and state["v"] in (tv["CI"]["PAGING_VERSION"],tv["CI"]["NATURAL_VERSION"])
+        and "V02_CATEGORY" in tv["CI"]["case_order"](state["v"]) and state["phase"]=="ANDROID_READY"
         and row.get("install")=="VERIFIED" and row["cases"].get("V02_CATEGORY")=="STARTED","V02_PAGING_SCOPE")
     with P["loopback"](tv,vod["synthetic_poster"]()) as (origin,journal):
         start=clock()

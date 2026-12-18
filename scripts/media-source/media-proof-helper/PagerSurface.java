@@ -11,7 +11,7 @@ final class PagerSurface {
     static final Pattern NAME=Pattern.compile("AtlasPage([12])Card([0-2][0-9]|3[0-5])");
     private static final String CATEGORY="Atlas Pagination";
     record Seen(int window, Object root, Object grid, Object focus,
-                int first, int last, int itemPage, int itemNumber){}
+                int first, int last, int itemPage, int itemNumber, boolean header, int pagerTop){}
     record Label(int page,int number) {}
 
     static Label identify(String value) {
@@ -22,7 +22,7 @@ final class PagerSurface {
     static boolean stable(Seen first,Seen now){
         return first!=null&&first.equals(now)&&first.window()>=0&&first.first()>=1&&first.last()<=2&&
                first.itemPage()>=first.first()&&first.itemPage()<=first.last()&&
-               first.itemNumber()>=0&&first.itemNumber()<36;
+               first.itemNumber()>=0&&first.itemNumber()<36&&first.pagerTop()>=0&&first.pagerTop()<=4096;
     }
     private static boolean scope(AccessibilityNodeInfo n,int w){
         return WholeProof.own(n)&&n.getWindowId()==w&&n.isEnabled();
@@ -52,18 +52,24 @@ final class PagerSurface {
         // pager and its exact category text, not the card's "name" resource.
         AccessibilityNodeInfo header=null;
         for(var node:WholeProof.ids(root,"recycler"))
-            if(!ancestorOf(node,pager,w)&&in(node,root,w)){
-                if(header!=null)return null;
+            if(!ancestorOf(node,pager,w)){
+                if(header!=null||!in(node,root,w))return null;
                 header=node;
             }
-        if(header==null)return null;
-        AccessibilityNodeInfo category=null;
-        for(var node:WholeProof.ids(header,"text"))
-            if(exact(node,w,CATEGORY)&&in(node,header,w)){
-                if(category!=null)return null;
-                category=node;
-            }
-        if(category==null)return null;
+        int pagerTop=box(pager).top-box(root).top;
+        if(pagerTop<0||pagerTop>4096)return null;
+        if(header!=null){
+            AccessibilityNodeInfo category=null;
+            for(var node:WholeProof.ids(header,"text"))
+                if(exact(node,w,CATEGORY)&&in(node,header,w)){
+                    if(category!=null)return null;
+                    category=node;
+                }
+            if(category==null)return null;
+        }
+        // The production downward row transition deliberately hides the
+        // category header and moves the pager toward top. A no-header read
+        // here is geometry only, never authorization to start a new test.
         var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         if(!in(focus,grid,w)||!focus.isFocused()||!ancestorOf(focus,grid,w))return null;
         Label chosen=null;
@@ -91,6 +97,6 @@ final class PagerSurface {
                 first=Math.min(first,who.page());last=Math.max(last,who.page());
             }
         }
-        return chosen==null?null:new Seen(w,root,grid,focus,first,last,chosen.page(),chosen.number());
+        return chosen==null?null:new Seen(w,root,grid,focus,first,last,chosen.page(),chosen.number(),header!=null,pagerTop);
     }
 }

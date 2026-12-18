@@ -28,8 +28,9 @@ STOCK_REMOTE_VERSION = 21
 NAVIGATION_VERSION = 22
 COVERAGE_VERSION = 23
 PAGING_VERSION = 24
+NATURAL_VERSION = 25
 FULL_ARM64_TV_VERSIONS = (ACCEPTANCE_VERSION, GUIDE_SWEEP_VERSION)
-ARM64_TV_VERSIONS = (*FULL_ARM64_TV_VERSIONS, FOLLOWUP_VERSION, POST_SWEEP_VERSION, RETURN_WITNESS_VERSION, STOCK_REMOTE_VERSION, NAVIGATION_VERSION, COVERAGE_VERSION, PAGING_VERSION)
+ARM64_TV_VERSIONS = (*FULL_ARM64_TV_VERSIONS, FOLLOWUP_VERSION, POST_SWEEP_VERSION, RETURN_WITNESS_VERSION, STOCK_REMOTE_VERSION, NAVIGATION_VERSION, COVERAGE_VERSION, PAGING_VERSION, NATURAL_VERSION)
 FOLLOWUP_SUITE = "TV593_ANDROID11_SYNTHETIC_ARM64_KEEP_WIFI_FOLLOWUP"
 FOLLOWUP_CASES = ("A02", "V06_KEEP", "N01_EXTERNAL", "N01_PLAYER")
 NAVIGATION_SUITE = "TV593_ANDROID11_SYNTHETIC_ARM64_STOCK_NAVIGATION"
@@ -38,6 +39,8 @@ COVERAGE_SUITE = "TV593_ANDROID11_STOCK_ARM64_QUEUE_VIDEO_FORMATS"
 COVERAGE_CASES = ("A02","V10_QUEUE","P05_VP9","P05_HEVC","P05_AV1")
 PAGING_SUITE = "TV593_ANDROID11_STOCK_ARM64_PAGING_AV1"
 PAGING_CASES = ("A02","V02_CATEGORY","P05_AV1")
+NATURAL_SUITE = "TV593_ANDROID11_STOCK_ARM64_PAGING_NATURAL_AND_DIRECT_RTSP"
+NATURAL_CASES = ("A02","V02_CATEGORY","V10_NATURAL","P04_RTSP","P04_RTSPT")
 STOCK_REMOTE_SUITE = "TV593_ANDROID11_SYNTHETIC_ARM64_STOCK_REMOTE_RETURN"
 STOCK_REMOTE_CASES = ("A02", "X14_OFF", "L05_NUMBER")
 RETURN_WITNESS_SUITE = "TV593_ANDROID11_SYNTHETIC_ARM64_RETURN_WITNESS"
@@ -177,6 +180,8 @@ def case_order(version):
         return COVERAGE_CASES
     if version == PAGING_VERSION:
         return PAGING_CASES
+    if version == NATURAL_VERSION:
+        return NATURAL_CASES
     if version == STOCK_REMOTE_VERSION:
         return STOCK_REMOTE_CASES
     if version == RETURN_WITNESS_VERSION:
@@ -201,7 +206,7 @@ def case_order(version):
 
 
 def completed_label(body):
-    return {1: "VERIFIED_BATCH", REGRESSION_VERSION: "VERIFIED_TV_REGRESSION", CATALOG_VERSION: "VERIFIED_TV_CATALOG", CATALOG_FOCUS_VERSION: "VERIFIED_TV_CATALOG_ONLY", LIFECYCLE_VERSION: "VERIFIED_TV_LIFECYCLE_ONLY", RECOVERY_VERSION: "VERIFIED_TV_RECOVERY_ONLY", HISTORY_VERSION: "VERIFIED_TV_HISTORY_ONLY", ENGINE_VERSION: "VERIFIED_TV_ENGINE_ONLY", ACCEPTANCE_VERSION: "VERIFIED_TV_ARM64_ACCEPTANCE", FOLLOWUP_VERSION: "VERIFIED_TV_ARM64_KEEP_WIFI_FOLLOWUP", GUIDE_SWEEP_VERSION: "VERIFIED_TV_ARM64_GUIDE_SWEEP", POST_SWEEP_VERSION: "VERIFIED_TV_ARM64_POST_SWEEP_FOUR", RETURN_WITNESS_VERSION: "VERIFIED_TV_ARM64_RETURN_WITNESS", STOCK_REMOTE_VERSION: "VERIFIED_TV_ARM64_STOCK_REMOTE_RETURN", NAVIGATION_VERSION: "VERIFIED_TV_ARM64_STOCK_NAVIGATION", COVERAGE_VERSION: "VERIFIED_TV_ARM64_QUEUE_VIDEO_FORMATS", PAGING_VERSION: "VERIFIED_TV_ARM64_PAGING_AV1", MEDIA_VERSION: "VERIFIED_MEDIA", MKV_TRANSPORT_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS", MKV_TRACK_VERSION: "VERIFIED_MKV_TRACKS", MKV_VISUAL_VERSION: "VERIFIED_MKV_VISUAL"}[body["v"]]
+    return {1: "VERIFIED_BATCH", REGRESSION_VERSION: "VERIFIED_TV_REGRESSION", CATALOG_VERSION: "VERIFIED_TV_CATALOG", CATALOG_FOCUS_VERSION: "VERIFIED_TV_CATALOG_ONLY", LIFECYCLE_VERSION: "VERIFIED_TV_LIFECYCLE_ONLY", RECOVERY_VERSION: "VERIFIED_TV_RECOVERY_ONLY", HISTORY_VERSION: "VERIFIED_TV_HISTORY_ONLY", ENGINE_VERSION: "VERIFIED_TV_ENGINE_ONLY", ACCEPTANCE_VERSION: "VERIFIED_TV_ARM64_ACCEPTANCE", FOLLOWUP_VERSION: "VERIFIED_TV_ARM64_KEEP_WIFI_FOLLOWUP", GUIDE_SWEEP_VERSION: "VERIFIED_TV_ARM64_GUIDE_SWEEP", POST_SWEEP_VERSION: "VERIFIED_TV_ARM64_POST_SWEEP_FOUR", RETURN_WITNESS_VERSION: "VERIFIED_TV_ARM64_RETURN_WITNESS", STOCK_REMOTE_VERSION: "VERIFIED_TV_ARM64_STOCK_REMOTE_RETURN", NAVIGATION_VERSION: "VERIFIED_TV_ARM64_STOCK_NAVIGATION", COVERAGE_VERSION: "VERIFIED_TV_ARM64_QUEUE_VIDEO_FORMATS", PAGING_VERSION: "VERIFIED_TV_ARM64_PAGING_AV1", NATURAL_VERSION: "VERIFIED_TV_ARM64_NATURAL_END", MEDIA_VERSION: "VERIFIED_MEDIA", MKV_TRANSPORT_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS", MKV_TRACK_VERSION: "VERIFIED_MKV_TRACKS", MKV_VISUAL_VERSION: "VERIFIED_MKV_VISUAL"}[body["v"]]
 CASE_EVIDENCE = {"STARTED", "VERIFIED", "ASSERTION_NOT_MET", "APP_CRASH_OR_ANR"}
 
 def require(ok, label):
@@ -238,7 +243,7 @@ def complete(body):
         for row in body["tests"].values())
 
 def suite_for(version):
-    return {1: SUITE, REGRESSION_VERSION: REGRESSION_SUITE, CATALOG_VERSION: CATALOG_SUITE, CATALOG_FOCUS_VERSION: CATALOG_FOCUS_SUITE, LIFECYCLE_VERSION: LIFECYCLE_SUITE, RECOVERY_VERSION: RECOVERY_SUITE, HISTORY_VERSION: HISTORY_SUITE, ENGINE_VERSION: ENGINE_SUITE, ACCEPTANCE_VERSION: ACCEPTANCE_SUITE, FOLLOWUP_VERSION: FOLLOWUP_SUITE, GUIDE_SWEEP_VERSION: GUIDE_SWEEP_SUITE, POST_SWEEP_VERSION: POST_SWEEP_SUITE, RETURN_WITNESS_VERSION: RETURN_WITNESS_SUITE, STOCK_REMOTE_VERSION: STOCK_REMOTE_SUITE, NAVIGATION_VERSION: NAVIGATION_SUITE, COVERAGE_VERSION: COVERAGE_SUITE, PAGING_VERSION: PAGING_SUITE, HLS_VERSION: HLS_SUITE, MKV_TRACK_VERSION: MKV_TRACK_SUITE, MKV_VISUAL_VERSION: MKV_VISUAL_SUITE}.get(version, MEDIA_SUITE)
+    return {1: SUITE, REGRESSION_VERSION: REGRESSION_SUITE, CATALOG_VERSION: CATALOG_SUITE, CATALOG_FOCUS_VERSION: CATALOG_FOCUS_SUITE, LIFECYCLE_VERSION: LIFECYCLE_SUITE, RECOVERY_VERSION: RECOVERY_SUITE, HISTORY_VERSION: HISTORY_SUITE, ENGINE_VERSION: ENGINE_SUITE, ACCEPTANCE_VERSION: ACCEPTANCE_SUITE, FOLLOWUP_VERSION: FOLLOWUP_SUITE, GUIDE_SWEEP_VERSION: GUIDE_SWEEP_SUITE, POST_SWEEP_VERSION: POST_SWEEP_SUITE, RETURN_WITNESS_VERSION: RETURN_WITNESS_SUITE, STOCK_REMOTE_VERSION: STOCK_REMOTE_SUITE, NAVIGATION_VERSION: NAVIGATION_SUITE, COVERAGE_VERSION: COVERAGE_SUITE, PAGING_VERSION: PAGING_SUITE, NATURAL_VERSION: NATURAL_SUITE, HLS_VERSION: HLS_SUITE, MKV_TRACK_VERSION: MKV_TRACK_SUITE, MKV_VISUAL_VERSION: MKV_VISUAL_SUITE}.get(version, MEDIA_SUITE)
 
 def check(body):
     keys = {"v","suite","identity","phase","cause","final","tests"}
@@ -404,13 +409,13 @@ class Receipt:
         self.folder, self.who = Path(folder), who
         exact_identity(who)
 
-    def start(self, *, media=False, hls_only=False, mkv_only=False, mkv_visual=False, regression=False, catalog=False, catalog_focus=False, lifecycle=False, recovery=False, history=False, engine=False, acceptance=False, followup=False, guide_sweep=False, post_sweep=False, return_witness=False, stock_remote=False, navigation=False, coverage=False, paging=False):
+    def start(self, *, media=False, hls_only=False, mkv_only=False, mkv_visual=False, regression=False, catalog=False, catalog_focus=False, lifecycle=False, recovery=False, history=False, engine=False, acceptance=False, followup=False, guide_sweep=False, post_sweep=False, return_witness=False, stock_remote=False, navigation=False, coverage=False, paging=False, natural=False):
         require(not (hls_only and mkv_only) and (media or not (hls_only or mkv_only)) and
                 (mkv_only or not mkv_visual) and not (regression and media) and (not catalog or regression)
-                and sum((bool(catalog),bool(catalog_focus),bool(lifecycle),bool(recovery),bool(history),bool(engine),bool(acceptance),bool(followup),bool(guide_sweep),bool(post_sweep),bool(return_witness),bool(stock_remote),bool(navigation),bool(coverage),bool(paging)))<=1
-                and (not (catalog_focus or lifecycle or recovery or history or engine or acceptance or followup or guide_sweep or post_sweep or return_witness or stock_remote or navigation or coverage or paging) or regression), "RECEIPT_LANE_MISMATCH")
+                and sum((bool(catalog),bool(catalog_focus),bool(lifecycle),bool(recovery),bool(history),bool(engine),bool(acceptance),bool(followup),bool(guide_sweep),bool(post_sweep),bool(return_witness),bool(stock_remote),bool(navigation),bool(coverage),bool(paging),bool(natural)))<=1
+                and (not (catalog_focus or lifecycle or recovery or history or engine or acceptance or followup or guide_sweep or post_sweep or return_witness or stock_remote or navigation or coverage or paging or natural) or regression), "RECEIPT_LANE_MISMATCH")
         self.folder.mkdir(mode=0o700)
-        version = (MKV_VISUAL_VERSION if mkv_visual else MKV_TRACK_VERSION) if mkv_only else HLS_VERSION if hls_only else MKV_TRANSPORT_VERSION if media else FOLLOWUP_VERSION if followup else PAGING_VERSION if paging else COVERAGE_VERSION if coverage else NAVIGATION_VERSION if navigation else STOCK_REMOTE_VERSION if stock_remote else RETURN_WITNESS_VERSION if return_witness else POST_SWEEP_VERSION if post_sweep else GUIDE_SWEEP_VERSION if guide_sweep else ACCEPTANCE_VERSION if acceptance else ENGINE_VERSION if engine else HISTORY_VERSION if history else RECOVERY_VERSION if recovery else LIFECYCLE_VERSION if lifecycle else CATALOG_FOCUS_VERSION if catalog_focus else CATALOG_VERSION if catalog else REGRESSION_VERSION if regression else 1
+        version = (MKV_VISUAL_VERSION if mkv_visual else MKV_TRACK_VERSION) if mkv_only else HLS_VERSION if hls_only else MKV_TRANSPORT_VERSION if media else FOLLOWUP_VERSION if followup else NATURAL_VERSION if natural else PAGING_VERSION if paging else COVERAGE_VERSION if coverage else NAVIGATION_VERSION if navigation else STOCK_REMOTE_VERSION if stock_remote else RETURN_WITNESS_VERSION if return_witness else POST_SWEEP_VERSION if post_sweep else GUIDE_SWEEP_VERSION if guide_sweep else ACCEPTANCE_VERSION if acceptance else ENGINE_VERSION if engine else HISTORY_VERSION if history else RECOVERY_VERSION if recovery else LIFECYCLE_VERSION if lifecycle else CATALOG_FOCUS_VERSION if catalog_focus else CATALOG_VERSION if catalog else REGRESSION_VERSION if regression else 1
         body = dict(v=version,suite=suite_for(version),
                     identity=self.who, phase="INITIAL", cause=None, final=None,
                     tests={a:dict(install="NOT_RUN",cases={}) for a in expected_abis(version)})

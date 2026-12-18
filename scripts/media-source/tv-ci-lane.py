@@ -39,7 +39,7 @@ def xray_probe_marker(raw):
 
 
 def tv_regression_marker(raw):
-    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
     if match is None:
         return False
     try:
@@ -160,6 +160,14 @@ def tv_paging(folder):
         return False
 
 
+def tv_natural(folder):
+    try:
+        raw=marker_bytes(folder)
+        return tv_regression_marker(raw) and raw.startswith(b"mode=full\nscope=tv-natural\n")
+    except ValueError:
+        return False
+
+
 def xray_probe(folder):
     try:return xray_probe_marker(marker_bytes(folder))
     except ValueError:return False  # select_mode still refuses an invalid active marker
@@ -179,6 +187,8 @@ def select_mode(folder, *, record=False):
                 name="TV_TEST_DUAL_ABI_ENGINE_ONLY"
             elif raw.startswith(b"mode=full\nscope=tv-acceptance\n"):
                 name="TV_TEST_ARM64_ACCEPTANCE_WITHOUT_XRAY"
+            elif raw.startswith(b"mode=full\nscope=tv-natural\n"):
+                name="TV_TEST_ARM64_PAGING_NATURAL_EPISODE_AND_DIRECT_RTSP"
             elif raw.startswith(b"mode=full\nscope=tv-paging\n"):
                 name="TV_TEST_ARM64_STOCK_PAGING_AND_AV1_FORMAT"
             elif raw.startswith(b"mode=full\nscope=tv-coverage\n"):

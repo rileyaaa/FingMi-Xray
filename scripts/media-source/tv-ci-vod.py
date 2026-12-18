@@ -107,14 +107,17 @@ class Journal:
 
 
 class Fixture:
-    def __init__(self, origin, mp4, mkv, poster):
+    def __init__(self, origin, mp4, mkv, poster, *, third_mp4=None):
         if not HOST.fullmatch(origin) or int(origin.rsplit(":", 1)[1]) > 65535:
             raise ValueError("VOD_FIXTURE_SCOPE")
         if (not all(type(x) is bytes and 8 <= len(x) <= MAX_MEDIA for x in (mp4, mkv, poster))
                 or mp4[4:8] != b"ftyp" or not mkv.startswith(bytes.fromhex("1a45dfa3"))
                 or not poster.startswith(b"\x89PNG\r\n\x1a\n") or len(poster) > 1024 * 1024):
             raise ValueError("VOD_FIXTURE_BYTES")
-        self.media = dict(zip(MEDIA,(mp4,mkv,mp4)))
+        if third_mp4 is not None and (type(third_mp4) is not bytes or not 8<=len(third_mp4)<=MAX_MEDIA
+                                      or third_mp4[4:8]!=b"ftyp" or third_mp4==mp4):
+            raise ValueError("VOD_FIXTURE_THIRD_BYTES")
+        self.media = dict(zip(MEDIA,(mp4,mkv,mp4 if third_mp4 is None else third_mp4)))
         self.poster = poster
         self.config = wire({"sites":[{"key":"atlas593","name":SOURCE,"type":1,
                                      "api":origin+API,"searchable":1,"quickSearch":1}]})
@@ -338,10 +341,10 @@ class Rehearsal:
 
 
 @contextmanager
-def catalog_server(tv, mp4, mkv):
+def catalog_server(tv, mp4, mkv, *, third_mp4=None):
     with http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
         origin=f"http://127.0.0.1:{server.server_port}"
-        server.fixture=Fixture(origin,mp4,mkv,synthetic_poster())
+        server.fixture=Fixture(origin,mp4,mkv,synthetic_poster(),third_mp4=third_mp4)
         server.journal=Journal()
         port=f"tcp:{server.server_port}"
         tv["adb"]("reverse","--no-rebind",port,port)
@@ -717,8 +720,8 @@ def choose_dpad(tv, inspect, target_row, names):
     raise tv["Stop"]("VOD_TARGET_NOT_REACHED")
 
 
-def observed_episode(raw, label, proof, *, paused=False):
-    if label not in EPISODES:
+def observed_episode(raw, label, proof, *, paused=False, ended=False):
+    if label not in EPISODES or (paused and ended):
         return None
     hits=list(re.finditer(r"(?m)^[ \t]*package=([^\r\n]*)\r?$",raw))
     wanted=[i for i,line in enumerate(hits) if line[1].strip()==PKG]
@@ -733,8 +736,13 @@ def observed_episode(raw, label, proof, *, paused=False):
     if not fields or fields[0]!=SHOW or (set(fields[1:])&set(EPISODES))!={label}:
         return None
     sample=proof["parse"](raw,SHOW)
-    valid=(sample.status=="PAUSED" and sample.title=="TITLE_MATCH") if paused else proof["same_control_target"](sample)
-    if (not valid or sample.owner is None or sample.active is not True
+    if ended:
+        # Media3 1.11.1 LegacyConversions maps STATE_ENDED to legacy STOPPED.
+        # Never interpret PAUSED or a missing session as natural EOF.
+        valid=sample.status=="STOPPED" and sample.title=="TITLE_MATCH"
+    else:
+        valid=(sample.status=="PAUSED" and sample.title=="TITLE_MATCH") if paused else proof["same_control_target"](sample)
+    if (not valid or sample.owner is None or (sample.active is not True and not ended)
             or sample.record_tag is None or sample.position is None or sample.updated is None):
         return None
     return sample

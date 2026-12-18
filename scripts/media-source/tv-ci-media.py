@@ -640,10 +640,17 @@ def parse_detail_control_output(result):
     return DetailControlEvidence(False,"PROTOCOL")
 
 
+class PagerSnapshot(NamedTuple):
+    window:int
+    header:bool
+    top:int
+    cards:tuple[int,int,int,int]
+
+
 class PagerControlEvidence(NamedTuple):
     verified:bool
     reason:str
-    snapshot:tuple[int,int,int,int]|None=None
+    snapshot:PagerSnapshot|None=None
     def __bool__(self):return self.verified
 
 def pager_packet(result):
@@ -659,10 +666,12 @@ def pager_packet(result):
             if lines[0]=="INSTRUMENTATION_STATUS: probe="+label:
                 return PagerControlEvidence(False,label)
     if lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
-        found=re.fullmatch(r"INSTRUMENTATION_STATUS: probe=VOD_PAGER_FIXED;([12]),([12]),([12]),([0-9]|[12][0-9]|3[0-5])",lines[0])
+        found=re.fullmatch(r"INSTRUMENTATION_STATUS: probe=VOD_PAGER_FIXED;(0|[1-9][0-9]{0,9});([HN]);(0|[1-9][0-9]{0,3});([12]),([12]),([12]),([0-9]|[12][0-9]|3[0-5])",lines[0])
         if found is not None:
-            q=tuple(map(int,found.groups()))
-            if q[0]<=q[2]<=q[1]:return PagerControlEvidence(True,"VERIFIED",q)
+            window,header,top,*items=found.groups()
+            q=tuple(map(int,items))
+            if q[0]<=q[2]<=q[1] and int(window)<=2147483647 and int(top)<=4096:
+                return PagerControlEvidence(True,"VERIFIED",PagerSnapshot(int(window),header=="H",int(top),q))
     return PagerControlEvidence(False,"PROTOCOL")
 
 def parse_control_output(mode, result):

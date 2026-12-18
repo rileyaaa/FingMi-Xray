@@ -739,8 +739,10 @@ public final class WholeProof extends Instrumentation {
         for(int i=0;i<11;i++){
             var next=PagerSurface.read(ui);
             if(PagerSurface.stable(previous,next)){
-                // No node text, object identity, geometry or window is serialized.
-                mark("VOD_PAGER_FIXED;"+next.first()+","+next.last()+","+next.itemPage()+","+next.itemNumber());
+                // Private bounded host-only receipt. Public logs contain
+                // only the fixed phases, never the window or the offset.
+                mark("VOD_PAGER_FIXED;"+next.window()+";"+(next.header()?"H":"N")+";"+next.pagerTop()+";"+
+                        next.first()+","+next.last()+","+next.itemPage()+","+next.itemNumber());
                 return true;
             }
             previous=next;
