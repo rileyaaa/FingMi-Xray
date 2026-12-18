@@ -314,7 +314,21 @@ class Driver:
         def read():
             s=self.snapshot(PKG)
             item=unique(n for n in s.nodes if rid(n,"text") and n.get("class")=="android.widget.EditText") if s else None
-            return (name(item),) if item is not None else None
+            if item is None:
+                return None
+            value=name(item)
+            assertion=self.tv.get("storage_empty_editor")
+            if assertion is None:
+                return (value,)
+            # UIAutomator's text field can report the placeholder for an
+            # empty EditText. Only the attested AccessibilityNodeInfo's
+            # separate showing-hint flag can certify that state.
+            if value in ("","Please enter the config…","請輸入配置…","请输入配置…"):
+                witnessed=assertion("STORAGE_EMPTY_EDITOR",timeout=5)
+                if self.owns(PKG,"SettingActivity")!=s.owner:
+                    return None
+                return ("",) if witnessed else ("EMPTY_UNWITNESSED",)
+            return (value,) if value==SOURCE_URL else ("OTHER_SOURCE",)
         first=self.wait(read,"STORAGE_CONFIG_VALUE_UNWITNESSED",8)
         self.req(read()==first,"STORAGE_CONFIG_VALUE_CHANGED")
         self.click(lambda n:rid(n,"negative"))

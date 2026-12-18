@@ -19,8 +19,8 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE","SPEED_CLOCK",
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","OWNED_FULLSCREEN","VOD_DETAIL",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -313,32 +313,39 @@ public final class WholeProof extends Instrumentation {
         mark("LIVE_EXIT_NOT_READY");return false;
     }
 
-    private static AccessibilityNodeInfo liveLineNode(AccessibilityNodeInfo root,int window,String expected) {
-        if(!own(root)||root.getWindowId()!=window||!fullscreenShape(root)||
-                !ids(root,"channel").isEmpty()||!ids(root,"error").isEmpty())return null;
+    private record LineRead(AccessibilityNodeInfo node,LiveLineFacts.State state) {}
+
+    private static LineRead readLine(AccessibilityNodeInfo root,int window,String expected) {
+        boolean owner=own(root)&&window>=0&&root.getWindowId()==window;
+        boolean player=owner&&fullscreenShape(root)&&ids(root,"channel").isEmpty()&&ids(root,"error").isEmpty();
         var panel=id(root,"control");var strip=id(panel,"action");var line=id(strip,"line");
-        if(!under(panel,root,window)||!under(strip,panel,window)||!under(line,strip,window)||
-                !line.isEnabled()||!line.isClickable()||line.getText()==null||
-                !expected.contentEquals(line.getText())||!actionAvailable(line,AccessibilityNodeInfo.ACTION_CLICK))
-            return null;
-        return guideBox(strip).contains(guideBox(line))?line:null;
+        boolean panelOwned=under(panel,root,window)&&under(strip,panel,window);
+        boolean nodeOwned=panelOwned&&under(line,strip,window);
+        var found=LiveLineFacts.classify(owner,player,panelOwned,nodeOwned,nodeOwned?line.getText():null,expected,
+                nodeOwned&&line.isEnabled(),nodeOwned&&line.isClickable(),
+                nodeOwned&&actionAvailable(line,AccessibilityNodeInfo.ACTION_CLICK),
+                nodeOwned&&guideBox(strip).contains(guideBox(line)));
+        return new LineRead(found==LiveLineFacts.State.READY?line:null,found);
+    }
+
+    private static AccessibilityNodeInfo liveLineNode(AccessibilityNodeInfo root,int window,String expected) {
+        return readLine(root,window,expected).node();
     }
 
     private boolean liveLine(UiAutomation ui,boolean select) throws InterruptedException {
         String expected=select?"Atlas Primary":"Atlas Alternate";
         AccessibilityNodeInfo prior=null;
         int window=-1, clear=0;
-        boolean panelSeen=false,chipSeen=false;
+        var observedFailure=new LiveLineFacts.Stable();
         boolean menu=false;
         for(int i=0;i<30;i++){
             Thread.sleep(125);
             var screen=foreground(ui);var root=screen.root();
             if(window>=0&&window!=screen.id()){mark("LIVE_LINE_WRONG_WINDOW");return false;}
             if(own(root))window=screen.id();
-            var panel=id(root,"control");var strip=id(panel,"action");
-            panelSeen |= under(panel,root,window)&&under(strip,panel,window);
-            chipSeen |= under(id(strip,"line"),strip,window);
-            var line=liveLineNode(root,window,expected);
+            var read=readLine(root,window,expected);
+            if(menu)observedFailure.read(read.state(),screen.id());
+            var line=read.node();
             if(line!=null&&line.equals(prior)&&line.refresh()){
                 var exact=foreground(ui);
                 if(exact.id()!=window||!line.equals(liveLineNode(exact.root(),window,expected))){
@@ -362,8 +369,106 @@ public final class WholeProof extends Instrumentation {
                 }
             }else clear=0;
         }
-        mark(chipSeen?"LIVE_LINE_ALIAS_UNWITNESSED":panelSeen?"LIVE_LINE_CHIP_UNWITNESSED":menu?
-             "LIVE_LINE_PANEL_UNWITNESSED":"LIVE_LINE_SURFACE_NOT_WITNESSED");return false;
+        mark(menu?observedFailure.result():"LIVE_LINE_SURFACE_NOT_WITNESSED");return false;
+    }
+
+    private static final List<String> LIVE_STRIP=List.of("config","home","playPause","line","player",
+        "fingmiXray","decoder","speed","scale","invert","across","change","text","audio","video");
+    private record LineKeyRead(int window,LiveLineNav.Key key,AccessibilityNodeInfo target,
+                               AccessibilityNodeInfo focus,AccessibilityNodeInfo expected) {}
+
+    private static LineKeyRead lineKeyRead(UiAutomation ui,String label,boolean select) {
+        var view=foreground(ui);var root=view.root();int w=view.id();
+        var found=readLine(root,w,label);
+        if(found.state()!=LiveLineFacts.State.READY && found.state()!=LiveLineFacts.State.CHIP_ACTION_UNAVAILABLE)
+            return null;
+        var panel=id(root,"control");var strip=id(panel,"action");var line=id(strip,"line");
+        if(!own(line)||!guideBox(strip).contains(guideBox(line)))return null;
+        if(!select)return new LineKeyRead(w,LiveLineNav.Key.CENTER,line,null,null);
+        var focused=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if(!under(focused,strip,w)||!focused.isFocused())return null;
+        var slots=new ArrayList<LiveLineNav.Slot>();
+        var named=new HashMap<String,AccessibilityNodeInfo>();
+        for(String name:LIVE_STRIP){
+            var candidates=ids(strip,name);
+            if(candidates.isEmpty())continue;
+            if(candidates.size()!=1)return null;
+            var x=candidates.get(0);
+            if(!under(x,strip,w))return null;
+            var box=guideBox(x);
+            slots.add(new LiveLineNav.Slot(name,box.x(),box.right(),x.equals(focused),
+                         x.isEnabled()&&x.isFocusable(),true));
+            named.put(name,x);
+        }
+        var frame=guideBox(strip);
+        slots.sort(Comparator.comparingInt(LiveLineNav.Slot::lo));
+        var plan=LiveLineNav.plan(slots,frame.x(),frame.right(),true);
+        if(plan==LiveLineNav.Key.REFUSED)return null;
+        AccessibilityNodeInfo next=null;
+        for(int i=0;i<slots.size();i++)if(slots.get(i).focused()){
+            var dest=slots.get(i+(plan==LiveLineNav.Key.RIGHT?1:plan==LiveLineNav.Key.LEFT?-1:0));
+            next=named.get(dest.id());
+        }
+        if(next==null||!next.isEnabled())return null;
+        return new LineKeyRead(w,plan,line,focused,next);
+    }
+
+    private boolean liveLineDpad(UiAutomation ui,boolean select) throws InterruptedException {
+        var label=select?"Atlas Primary":"Atlas Alternate";
+        int window=-1,clear=0,moves=0;
+        var failures=new LiveLineFacts.Stable();
+        boolean menu=false;
+        LineKeyRead prior=null;
+        AccessibilityNodeInfo expected=null;
+        for(int i=0;i<36;i++){
+            Thread.sleep(125);
+            var observed=foreground(ui);
+            if(observed.id()<0||window>=0&&window!=observed.id()){
+                mark("LIVE_LINE_WRONG_WINDOW");return false;
+            }
+            window=observed.id();
+            if(menu)failures.read(readLine(observed.root(),window,label).state(),window);
+            if(!menu&&liveExitClear(observed.root(),window)){
+                if(++clear==2){
+                    var same=foreground(ui);
+                    if(same.id()!=window||!liveExitClear(same.root(),window)){
+                        mark("LIVE_LINE_WRONG_WINDOW");return false;
+                    }
+                    if(!injectDecoderKey(ui,KeyEvent.KEYCODE_MENU)){
+                        mark("LIVE_LINE_MENU_KEY_REFUSED");return false;
+                    }
+                    menu=true;
+                }
+                continue;
+            }
+            if(!menu)continue;
+            var current=lineKeyRead(ui,label,select);
+            if(current==null){prior=null;continue;}
+            if(expected!=null&&!expected.equals(current.focus())){prior=null;continue;}
+            if(!current.equals(prior)){prior=current;continue;}
+            var exact=lineKeyRead(ui,label,select);
+            if(!current.equals(exact)){mark("LIVE_LINE_SNAPSHOT_UNSTABLE");return false;}
+            if(!select){
+                mark("LIVE_LINE_ALTERNATE_LABEL");return true;
+            }
+            if(current.key()==LiveLineNav.Key.CENTER){
+                long elapsedBefore=SystemClock.elapsedRealtime();
+                if(!injectDecoderKey(ui,KeyEvent.KEYCODE_DPAD_CENTER)){
+                    mark("LIVE_LINE_ACTION_REFUSED");return false;
+                }
+                mark("LIVE_LINE_PRIVATE;"+elapsedBefore);
+                return true;
+            }
+            if(++moves>5||!injectDecoderKey(ui,current.key()==LiveLineNav.Key.RIGHT?KeyEvent.KEYCODE_DPAD_RIGHT:
+                                           KeyEvent.KEYCODE_DPAD_LEFT)){
+                mark("LIVE_LINE_DPAD_FOCUS_UNWITNESSED");return false;
+            }
+            expected=current.expected();
+            prior=null;
+        }
+        var result=menu?failures.result():"LIVE_LINE_SURFACE_NOT_WITNESSED";
+        mark(expected!=null?"LIVE_LINE_DPAD_FOCUS_UNWITNESSED":result);
+        return false;
     }
 
     private record OwnedFullscreen(int window,AccessibilityNodeInfo layout,AccessibilityNodeInfo video,
@@ -805,10 +910,10 @@ public final class WholeProof extends Instrumentation {
 
     private record EngineSettingRead(int window, AccessibilityNodeInfo row,String engine) {}
 
-    private static EngineSettingRead engineSetting(UiAutomation ui) {
+    private static EngineSettingRead focusedSetting(UiAutomation ui,String key,String first,String second) {
         var owner=foreground(ui);var root=owner.root();int window=owner.id();
         if(!"ACTIVE_TARGET".equals(owner.status())||window<0||!own(root))return null;
-        var row=id(root,"engine");var label=id(row,"engineText");
+        var row=id(root,key);var label=id(row,key+"Text");
         var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         if(!own(row)||!own(label)||!own(focus)||row.getWindowId()!=window||label.getWindowId()!=window||
                 !row.isEnabled()||!row.isClickable()||!row.isFocusable()||
@@ -817,16 +922,47 @@ public final class WholeProof extends Instrumentation {
         row.getBoundsInScreen(outer);label.getBoundsInScreen(inside);
         if(inside.isEmpty()||!outer.contains(inside)||label.getText()==null)return null;
         String answer=label.getText().toString();
-        return ("EXO".equals(answer)||"MPV".equals(answer))?new EngineSettingRead(window,row,answer):null;
+        return (first.equals(answer)||second.equals(answer))?new EngineSettingRead(window,row,answer):null;
     }
 
     private boolean readEngineSetting(UiAutomation ui) throws InterruptedException {
-        var first=engineSetting(ui);
+        var first=focusedSetting(ui,"engine","EXO","MPV");
         Thread.sleep(125);
-        if(first!=null&&first.equals(engineSetting(ui))){
+        if(first!=null&&first.equals(focusedSetting(ui,"engine","EXO","MPV"))){
             mark("ENGINE_SETTING_"+first.engine());return true;
         }
         mark("ENGINE_SETTING_NOT_WITNESSED");return false;
+    }
+
+    private record EmptyEditorRead(int window,AccessibilityNodeInfo editor) {}
+
+    private static EmptyEditorRead emptyStorageEditor(UiAutomation ui) {
+        var owner=foreground(ui);
+        var root=owner.root();int w=owner.id();
+        if(w<0||!own(root)||!"ACTIVE_TARGET".equals(owner.status()))return null;
+        var editor=id(root,"text");var positive=id(root,"positive");var choose=id(root,"choose");
+        if(!under(editor,root,w)||!under(positive,root,w)||!under(choose,root,w)||
+                !editor.isEditable()||editor.isPassword()||!editor.isEnabled())return null;
+        return StorageHint.empty(editor.isShowingHintText(),editor.getHintText(),editor.getText())
+                ?new EmptyEditorRead(w,editor):null;
+    }
+
+    private boolean readEmptyStorageEditor(UiAutomation ui) throws InterruptedException {
+        var before=emptyStorageEditor(ui);
+        Thread.sleep(125);
+        if(before!=null&&before.equals(emptyStorageEditor(ui))){
+            mark("STORAGE_EMPTY_CONFIG_EDITOR");return true;
+        }
+        mark("STORAGE_EMPTY_CONFIG_UNWITNESSED");return false;
+    }
+
+    private boolean readRenderSetting(UiAutomation ui) throws InterruptedException {
+        var first=focusedSetting(ui,"render","Surface","Texture");
+        Thread.sleep(125);
+        if(first!=null&&first.equals(focusedSetting(ui,"render","Surface","Texture"))){
+            mark("Texture".equals(first.engine())?"RENDER_PREF_TEXTURE":"RENDER_PREF_SURFACE");return true;
+        }
+        mark("RENDER_PREF_NOT_WITNESSED");return false;
     }
 
     private boolean readPager(UiAutomation ui) throws InterruptedException {
@@ -959,6 +1095,42 @@ public final class WholeProof extends Instrumentation {
             if(!clicked){mark("DECODER_CONFIRM_REFUSED");return false;}
         }
         mark("DECODER_HARDWARE_NOT_WITNESSED");return false;
+    }
+
+    private static CommentTint.Kind commentTint(UiAutomation ui,OwnedFullscreen owner) {
+        if(owner==null||!owner.equals(ownedVod(ui)))return CommentTint.Kind.UNWITNESSED;
+        var raw=ui.takeScreenshot();
+        if(raw==null)return CommentTint.Kind.UNWITNESSED;
+        try{
+            if(!owner.equals(ownedVod(ui)))return CommentTint.Kind.UNWITNESSED;
+            Rect box=new Rect(owner.player());
+            int w=Math.min(box.width(),box.height()*16/9), h=w*9/16;
+            if(w<320||h<180||box.left<0||box.top<0||box.right>raw.getWidth()||
+                    box.bottom>raw.getHeight()||raw.getWidth()>4096||raw.getHeight()>4096)return CommentTint.Kind.UNWITNESSED;
+            Bitmap pic=raw.getConfig()==Bitmap.Config.HARDWARE?raw.copy(Bitmap.Config.ARGB_8888,false):raw;
+            if(pic==null)return CommentTint.Kind.UNWITNESSED;
+            try{
+                int l=box.centerX()-w/2,t=box.centerY()-h/2;
+                // Use only the top 29% of the owned gray video to observe the
+                // two authored, fixed-position synthetic colours.
+                var state=CommentTint.read((x,y)->pic.getPixel(l+(x*w)/CommentTint.W,t+(y*h)/180),
+                                           CommentTint.W,CommentTint.H);
+                return owner.equals(ownedVod(ui))?state:CommentTint.Kind.UNWITNESSED;
+            }finally{if(pic!=raw)pic.recycle();}
+        }finally{raw.recycle();}
+    }
+
+    private boolean readCommentTint(UiAutomation ui) throws InterruptedException {
+        var owner=ownedVod(ui);
+        var first=commentTint(ui,owner);
+        Thread.sleep(125);
+        var second=commentTint(ui,owner);
+        if(first==second&&second!=CommentTint.Kind.UNWITNESSED){
+            mark("COMMENT_TINT_"+second.name());
+            return true;
+        }
+        mark("COMMENT_TINT_UNWITNESSED");
+        return false;
     }
 
     private boolean readFrameDiagnosis(UiAutomation ui) throws InterruptedException {
@@ -1220,6 +1392,8 @@ public final class WholeProof extends Instrumentation {
             else if(live)done=liveNavigation(ui);
             else if(liveExit)done=liveExitRead(ui);
             else if("LIVE_LINE_SELECT".equals(mode)||"LIVE_LINE_READ".equals(mode))done=liveLine(ui,"LIVE_LINE_SELECT".equals(mode));
+            else if("LIVE_LINE_SELECT_DPAD".equals(mode)||"LIVE_LINE_READ_DPAD".equals(mode))
+                done=liveLineDpad(ui,"LIVE_LINE_SELECT_DPAD".equals(mode));
             else if(ownedFullscreen)done=readOwnedFullscreen(ui);
             else if(vodDetail)done=readVodDetail(ui);
             else if("BG_CLOCK".equals(mode))done=bgClock(ui);
@@ -1235,6 +1409,7 @@ public final class WholeProof extends Instrumentation {
             else if(palette)done=readPalette(ui);
             else if(gridPhase)done=readFrameGrid(ui);
             else if("GRID_DIAG_EARLY".equals(mode)||"GRID_DIAG_LATE".equals(mode))done=readFrameDiagnosis(ui);
+            else if("COMMENT_TINT".equals(mode))done=readCommentTint(ui);
             else if("MPV_HARDWARE_PREPARE".equals(mode)||"MPV_HARDWARE_READ".equals(mode))
                 done=prepareMpvHardware(ui,"MPV_HARDWARE_READ".equals(mode));
             else if("AV1_CAPS".equals(mode)){
@@ -1244,6 +1419,8 @@ public final class WholeProof extends Instrumentation {
             }
             else if(pager)done=readPager(ui);
             else if(engineSettingMode)done=readEngineSetting(ui);
+            else if("RENDER_SETTING".equals(mode))done=readRenderSetting(ui);
+            else if("STORAGE_EMPTY_EDITOR".equals(mode))done=readEmptyStorageEditor(ui);
             else if(queue){
                 String receipt=EngineRemote.androidQueue(ui,mode);
                 mark(receipt);

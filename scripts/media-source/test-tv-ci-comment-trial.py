@@ -1,0 +1,125 @@
+"""Ordinary controls and timing contract with a fake Android, not Android evidence."""
+from pathlib import Path
+import runpy
+from types import SimpleNamespace as N
+import unittest
+D=Path(__file__).resolve().parent
+T=runpy.run_path(str(D/"tv-ci-comment-trial.py"))
+M=runpy.run_path(str(D/"tv-ci-comment-fixture.py"))
+NAME=M["CANDIDATES"]
+MEDIA=("synthetic-first","synthetic-second","synthetic-third")
+
+
+class Probe:
+    def __init__(self,why=""):
+        self.why=why
+        self.script=M["Script"]()
+        self.catalog=M["Catalogue"]("http://127.0.0.1:18000")
+        self.time=12.
+        self.since=0.
+        self.phase="DETAIL"
+        self.desired=None
+        self.current=None
+        self.command=[]
+        self.result=[]
+        self.requests=set()
+
+    def req(self,condition,message):
+        if not condition:raise ValueError(message)
+
+    def wait(self,f,why,limit):
+        until=self.time+limit
+        while self.time<until:
+            got=f()
+            if got:return got
+            self.time+=.25
+        raise ValueError(why)
+
+    def sh(self,*argv,**kw):
+        if argv==("pidof","com.fongmi.android.tv"):
+            return "42"
+        if argv==("dumpsys","media_session"):
+            return "MEDIA SESSION SERVICE (dumpsys media_session)\n"
+        raise AssertionError(argv)
+
+    def inspect(self):
+        return N(order=NAME) if self.phase=="DETAIL" else None
+
+    def focus(self,tv,_screen,_row,target):
+        self.desired=target.copy().pop()
+
+    def choose(self,key):
+        self.command.append(key)
+        if key=="DPAD_CENTER":
+            if self.desired==self.current:
+                self.phase="FULL"
+                return
+            self.current=self.desired
+            self.since=self.time
+            i=NAME.index(self.current)
+            if self.why!="wrong-media" or i!=1:
+                self.requests.add(MEDIA[i])
+            if i==0:
+                if self.why!="no-old-search":
+                    self.script.begin(self.catalog.route(self.catalog.lookup[0]))
+            else:
+                n=self.catalog.route(self.catalog.lookup[1])
+                self.req(self.script.begin(n),"UNARMED_SEARCH")
+                self.script.body_sent(n)
+                if self.why=="old-source-wins":
+                    self.script.begin(self.catalog.route(M["XML"][0]))
+                if self.why!="no-new-comment":
+                    self.script.body_sent(self.catalog.route(M["XML"][1]))
+        elif key=="BACK" and self.phase=="FULL":
+            self.phase="DETAIL"
+        elif key=="BACK" and self.phase=="DETAIL":
+            self.phase="HOME"
+        else:raise AssertionError(key)
+
+    def sample(self,_raw,episode,*a,**k):
+        if self.current!=episode:return None
+        return N(position=int(1000*(self.time-self.since)),owner=(42,101,0),record_tag="fixture-only")
+
+    def control(self,key,*,timeout):
+        if key=="OWNED_FULLSCREEN":return self.phase=="FULL"
+        if key=="COMMENT_TINT":
+            self.time+=.25
+            code={"old-photo":"OLD","no-colour":"EMPTY"}.get(self.why,"NEW")
+            return N(observation="COMMENT_TINT_"+code)
+        raise AssertionError(key)
+
+    def run(self):
+        tv={"require":self.req,"wait":self.wait,"shell":self.sh,"Stop":ValueError}
+        owner=N(pid="42",verify=lambda *_:None)
+        codec={"scope":lambda item,pid:item is not None and item.owner[0]==pid,
+               "same":lambda a,b:a.owner==b.owner and a.record_tag==b.record_tag}
+        vod={"PKG":"com.fongmi.android.tv","EPISODES":NAME,"MEDIA":MEDIA,"SHOW":"Atlas Series 593",
+             "choose_dpad":self.focus,"prime_detail":lambda *a:None,"observed_episode":self.sample,
+             "current_window":lambda tv,name:self.phase=="HOME"}
+        proof={"parse":lambda r,t:N(status="SESSION_MISSING" if self.why!="failed-release" else "PLAYING",active=True)}
+        journal=N(untouched_media_gate=lambda _:self.time,newly_started=lambda item,_:item in self.requests)
+        return T["exercise"](tv,vod,proof,codec,owner,self.inspect,self.choose,self.control,
+                             self.script,journal,self.result.append,deadline=132.,now=lambda:self.time)
+
+
+class Proof(unittest.TestCase):
+    def test_complete_real_order_with_fake_player(self):
+        p=Probe();self.assertTrue(p.run())
+        self.assertEqual(p.command,["DPAD_CENTER","DPAD_CENTER","DPAD_CENTER","BACK","BACK"])
+        self.assertEqual(p.result[-1],"P09_NORMAL_BACK_RELEASE")
+
+    def test_no_old_solicited_search_no_second_key(self):
+        p=Probe("no-old-search")
+        with self.assertRaises(ValueError):p.run()
+        self.assertEqual(p.command,["DPAD_CENTER"])
+        self.assertEqual(p.result,[])
+
+    def test_false_game_no_new_media_no_current_comment_or_old_presence(self):
+        for why in ("wrong-media","no-new-comment","old-photo","no-colour","old-source-wins","failed-release"):
+            p=Probe(why)
+            with self.assertRaises(ValueError):p.run()
+            self.assertNotIn("P09_NORMAL_BACK_RELEASE",p.result,why)
+            if why=="wrong-media":self.assertNotIn("P09_SECOND_PLAYING_AND_DELAYED_FIRST_RELEASED",p.result)
+            if why in ("no-new-comment","old-photo","no-colour"):self.assertNotIn("P09_SCOPED_NEW_COLOUR_ON_ADVANCING_SECOND",p.result)
+
+if __name__=="__main__":unittest.main(verbosity=2)

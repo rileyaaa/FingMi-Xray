@@ -1,0 +1,93 @@
+"""Narrow P09 playback evidence using the standard, attested TV harness.
+
+Only the pure fixture and helper are staged. A hosted caller must separately
+attest Android, an exact signed stock APK, private namespace, and the case.
+"""
+import time
+from types import SimpleNamespace
+
+
+def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report,*,deadline,now=time.monotonic):
+    req,wait,sh=tv["require"],tv["wait"],tv["shell"]
+    e1,e2=vod["EPISODES"][:2]
+    p1,p2=vod["MEDIA"][:2]
+    req(95<=deadline-now()<=170,"P09_PLAYBACK_BUDGET_SCOPE")
+
+    def owned():
+        req(now()<deadline-8,"P09_PLAYBACK_DEADLINE")
+        owner.verify(tv,"P09_WRONG_APP_OWNER")
+
+    def read(label):
+        owned()
+        raw=sh("dumpsys","media_session",timeout=4)
+        sample=vod["observed_episode"](raw,label,proof)
+        owned()
+        return sample if codec["scope"](sample,int(owner.pid)) else None
+
+    def control(mode):
+        owned()
+        result=controls(mode,timeout=5)
+        owned()
+        return result
+
+    initial=wait(inspect,"P09_VIDEO_DETAIL_NOT_VISIBLE",8)
+    vod["prime_detail"](tv,initial,inspect,key,lambda _:None)
+    vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{e1})
+    first_gate=journal.untouched_media_gate(p1)
+    key("DPAD_CENTER")
+    wait(lambda:read(e1) if script.held.is_set() and journal.newly_started(p1,first_gate) else None,
+         "P09_OLD_LOOKUP_OR_INITIAL_PLAYBACK_NOT_WITNESSED",13)
+    report("P09_OLD_LOOKUP_HELD_AND_FIRST_PLAYING")
+    vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{e2})
+    req(read(e1) is not None and script.arm_next(first_playing=True,exact_episode_focused=True),
+        "P09_OLD_LOOKUP_NOT_ISOLATED")
+    second_gate=journal.untouched_media_gate(p2)
+    key("DPAD_CENTER")
+    req(script.key_result(True),"P09_NEW_EPISODE_DISPATCH_UNWITNESSED")
+    second=wait(lambda:read(e2) if journal.newly_started(p2,second_gate) else None,
+                "P09_NEW_EPISODE_PLAYBACK_NOT_WITNESSED",15)
+    script.release.set()
+    report("P09_SECOND_PLAYING_AND_DELAYED_FIRST_RELEASED")
+    vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{e2})
+    key("DPAD_CENTER")
+    req(bool(control("OWNED_FULLSCREEN")),"P09_FULLSCREEN_UNWITNESSED")
+
+    def rendered():
+        before=read(e2)
+        if before is None or not codec["same"](before,second) or not 3300<=before.position<=9100:
+            return None
+        probe=control("COMMENT_TINT")
+        after=read(e2)
+        if after is None or not codec["same"](before,after) or not before.position<=after.position<=9450:
+            return None
+        if not 250<=after.position-second.position<=10000:
+            return None
+        value=getattr(probe,"observation",None)
+        if value in ("COMMENT_TINT_OLD","COMMENT_TINT_MIXED_OR_OVERSIZED"):
+            raise tv["Stop"]("P09_STALE_OR_UNSCOPED_COLOUR")
+        if value=="COMMENT_TINT_NEW" and script.complete_lookup and script.complete_new:
+            return after
+        return None
+
+    wait(rendered,"P09_TIMED_NEW_ONLY_OVERLAY_UNWITNESSED",15)
+    report("P09_SCOPED_NEW_COLOUR_ON_ADVANCING_SECOND")
+    req(bool(control("OWNED_FULLSCREEN")),"P09_EXIT_SURFACE_NOT_WITNESSED")
+    key("BACK")
+    detail=wait(inspect,"P09_DETAIL_NOT_RESTORED",7)
+    req(e2 in detail.order and detail==inspect(),"P09_DETAIL_REPLACED")
+    key("BACK")
+    def released():
+        if sh("pidof",vod["PKG"],timeout=3)!=owner.pid:
+            return False
+        if not (vod["current_window"](tv,"HomeActivity") or vod["current_window"](tv,"VodActivity")):
+            return False
+        raw=sh("dumpsys","media_session",timeout=4)
+        if not raw.startswith("MEDIA SESSION SERVICE (dumpsys media_session)"):
+            return False
+        state=proof["parse"](raw,vod["SHOW"])
+        return state.status=="SESSION_MISSING" or state.active is False and state.status in ("NONE","STOPPED")
+    req(bool(wait(released,"P09_NORMAL_RELEASE_UNWITNESSED",8)) and script.prove(
+        second_episode_advancing=True,owned_new_overlay=True,stale_old_absent=True,normal_stop=True),
+        "P09_COMMENT_SCOPE_INCOMPLETE")
+    report("P09_NORMAL_BACK_RELEASE")
+    return True

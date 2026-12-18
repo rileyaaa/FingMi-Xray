@@ -1,0 +1,21 @@
+package org.fingmi593.wholeproof;
+
+final class TestStorageHint {
+    static int count=0;
+    static void expect(boolean saw,boolean expected){
+        if(saw!=expected)throw new AssertionError("semantic empty configuration");
+        count++;
+    }
+    public static void main(String[] args){
+        for(String h:new String[]{"Please enter the config…","請輸入配置…","请输入配置…"}){
+            expect(StorageHint.empty(true,h,h),true);
+            expect(StorageHint.empty(true,h,""),true);
+            expect(StorageHint.empty(false,h,h),false);
+            expect(StorageHint.empty(true,h,"other local source"),false);
+        }
+        expect(StorageHint.empty(true,"foreign hint",""),false);
+        expect(StorageHint.empty(true,null,null),false);
+        expect(StorageHint.empty(false,"Please enter the config…",null),false);
+        System.out.println("TV Android hint/actual value scope "+count+"/15 JVM only");
+    }
+}

@@ -1,0 +1,17 @@
+package org.fingmi593.wholeproof;
+
+import java.io.*;
+
+final class CommentTintProbe {
+    public static void main(String[] args) throws Exception {
+        byte[] raw=System.in.readNBytes(CommentTint.W*CommentTint.H*3+1);
+        if(raw.length!=CommentTint.W*CommentTint.H*3)throw new IOException("synthetic test shape");
+        var seen=CommentTint.read((x,y)->{
+            int a=(y*CommentTint.W+x)*3;
+            return 0xff000000|((raw[a]&255)<<16)|((raw[a+1]&255)<<8)|(raw[a+2]&255);
+        },CommentTint.W,CommentTint.H);
+        if(!seen.name().equals(args[0]))throw new AssertionError("Expected "+args[0]+" but saw "+seen);
+        // No coordinates, image, OCR or input payload is returned.
+        System.out.println("PALETTE_CONTROL "+seen);
+    }
+}

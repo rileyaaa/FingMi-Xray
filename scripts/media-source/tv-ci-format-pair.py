@@ -15,6 +15,7 @@ CASES={
 EXPERIMENTS={
  "P05_AV1_EXO_SURFACE":("AV1","EXO"),
  "P05_H264_MPV_SURFACE":("H264","MPV"),
+ "P05_H264_MPV_TEXTURE":("H264","MPV"),
  "P05_AV1_MPV_HARDWARE":("AV1","MPV"),
 }
 AV1_CAPACITY=frozenset(("AV1_HW_AND_SW_ADVERTISED","AV1_HW_ADVERTISED",
@@ -179,6 +180,17 @@ def prep_hardware(tv,vod,codec,proof,owner,view,media,inspect,key,journal,gate,r
     wait(inspect,"FORMAT_MPV_CONTROL_BACK_DETAIL_UNWITNESSED",7)
 
 
+def setting_preflight(tv,vod,engine,controls,case,mode,report,*,render=None):
+    req=tv["require"]
+    req(engine["choose"](tv,vod,controls,mode)==mode,"FORMAT_PAIR_ENGINE_SETTINGS_NOT_VERIFIED")
+    report("FRESH_PROCESS_USER_ENGINE_SETTING_VERIFIED")
+    if case=="P05_H264_MPV_TEXTURE":
+        req(mode=="MPV","FORMAT_PAIR_RENDER_NOT_MPV")
+        if render is None:
+            render=runpy.run_path(str(ROOT/"tv-ci-render-choice.py"))["select"]
+        req(render(tv,vod,controls,report) is True,"FORMAT_PAIR_RENDER_PREFERENCE_NOT_VERIFIED")
+
+
 def run(tv,vod,proof,codec,engine,case,mp4,controls,report,note,*,deadline,version,fixtures,
         advisory=lambda _:None):
     req, wait, shell = tv["require"],tv["wait"],tv["shell"]
@@ -186,7 +198,7 @@ def run(tv,vod,proof,codec,engine,case,mp4,controls,report,note,*,deadline,versi
     explicit=case=="P05_AV1_MPV_HARDWARE"
     diagnosis=case in EXPERIMENTS
     req(receipt is not None and (case in CASES or diagnosis) and callable(controls) and type(version) is int
-        and type(deadline) is float and deadline-time.monotonic()>=(300 if explicit else 175) and
+        and type(deadline) is float and deadline-time.monotonic()>=(300 if explicit else 225 if case=="P05_H264_MPV_TEXTURE" else 175) and
         {name for _,name in socket.if_nameindex()}=={"lo"},"FORMAT_PAIR_SCOPE")
     record=receipt.load()
     arm=record["tests"].get("arm64-v8a",{})
@@ -197,8 +209,7 @@ def run(tv,vod,proof,codec,engine,case,mp4,controls,report,note,*,deadline,versi
     info=runpy.run_path(str(ROOT/"tv-ci-format-start.py"))
     family,mode=(EXPERIMENTS if diagnosis else CASES)[case]
     asset=loader(fixtures,family)
-    req(engine["choose"](tv,vod,controls,mode)==mode,"FORMAT_PAIR_ENGINE_SETTINGS_NOT_VERIFIED")
-    report("FRESH_PROCESS_USER_ENGINE_SETTING_VERIFIED")
+    setting_preflight(tv,vod,engine,controls,case,mode,report)
     label=vod["EPISODES"][1]
     with catalog(tv,vod,mp4,asset,info["Observation"]) as (origin,journal):
         h264_gate=journal.base.untouched_media_gate(vod["MEDIA"][0]) if explicit else None

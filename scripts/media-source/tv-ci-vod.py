@@ -661,7 +661,7 @@ def catalog_navigation(tv, journal, report, *, source=SOURCE, category=CATEGORY,
     return owner
 
 
-def show_catalog(tv, origin, journal, report):
+def show_catalog(tv, origin, journal, report, *, before_catalog=None):
     req=tv["require"]
     tv["settings"]()
     tv["open_option"]("vod")
@@ -680,6 +680,9 @@ def show_catalog(tv, origin, journal, report):
     tv["wait"](lambda:journal.has("config"),"VOD_NO_CONFIG_RESPONSE",15)
     tv["key"]("BACK")
     tv["wait"](lambda:tv["focus"]("HomeActivity") and journal.has("home"),"VOD_NOT_ON_OWNED_HOME",20)
+    if before_catalog is not None:
+        before_catalog()
+        req(tv["focus"]("HomeActivity"),"VOD_PREPLAY_NO_HOME")
     return catalog_navigation(tv,journal,report)
 
 

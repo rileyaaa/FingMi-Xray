@@ -1,0 +1,30 @@
+package org.fingmi593.wholeproof;
+import java.util.List;
+final class TestLiveLineNav {
+    static int checked=0;
+    static LiveLineNav.Slot s(String id,int x,boolean focus){
+        return new LiveLineNav.Slot(id,x,x+18,focus,true,true);
+    }
+    static void equal(LiveLineNav.Key exp,boolean alias,LiveLineNav.Slot... slots){
+        var actual=LiveLineNav.plan(List.of(slots),5,140,alias);
+        if(actual!=exp)throw new AssertionError(exp+" != "+actual);
+        checked++;
+    }
+    public static void main(String[] args){
+        var no=LiveLineNav.Key.REFUSED;
+        equal(LiveLineNav.Key.RIGHT,true,s("home",20,true),s("line",40,false),s("player",70,false));
+        equal(LiveLineNav.Key.LEFT,true,s("home",20,false),s("line",40,false),s("player",70,true));
+        equal(LiveLineNav.Key.CENTER,true,s("home",20,false),s("line",40,true),s("player",70,false));
+        equal(no,false,s("home",20,false),s("line",40,true),s("player",70,false));
+        equal(no,true,s("home",20,true),s("line",40,true));
+        equal(no,true,s("home",20,true),s("line",40,false),s("line",70,false));
+        equal(no,true,s("home",20,true),s("fingmiXray",40,false),s("line",70,false));
+        equal(no,true,s("home",20,true),s("line",160,false));
+        equal(no,true,s("home",20,true),s("line",25,false));
+        equal(no,true,s("home",20,true),new LiveLineNav.Slot("line",40,63,false,false,true));
+        equal(no,true,s("home",20,true),new LiveLineNav.Slot("line",40,63,false,true,false));
+        equal(no,true,s("home",20,false),s("line",40,false));
+        equal(no,true,s("unrelated",20,true),s("line",40,false));
+        System.out.println("L04 ordinary remote focus guards "+checked+"/13; Android NOT_RUN");
+    }
+}

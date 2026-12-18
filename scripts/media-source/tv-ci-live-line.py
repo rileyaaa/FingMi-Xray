@@ -11,7 +11,8 @@ PLAYLIST="/live.m3u"
 PRIMARY="/atlas-line-one.mp4"
 ALTERNATE="/atlas-line-two.mp4"
 LINE_REFUSALS=frozenset(("LIVE_LINE_WRONG_WINDOW","LIVE_LINE_PANEL_UNWITNESSED","LIVE_LINE_CHIP_UNWITNESSED",
-    "LIVE_LINE_ALIAS_UNWITNESSED","LIVE_LINE_ACTION_REFUSED","LIVE_LINE_MENU_KEY_REFUSED",
+    "LIVE_LINE_ALIAS_UNWITNESSED","LIVE_LINE_TEXT_NOT_AVAILABLE","LIVE_LINE_ALIAS_MISMATCH",
+    "LIVE_LINE_CHIP_NOT_ENABLED","LIVE_LINE_CHIP_ACTION_UNAVAILABLE","LIVE_LINE_CHIP_OUTSIDE_CONTROL_BOUNDS","LIVE_LINE_SNAPSHOT_UNSTABLE","LIVE_LINE_DPAD_FOCUS_UNWITNESSED","LIVE_LINE_ACTION_REFUSED","LIVE_LINE_MENU_KEY_REFUSED",
     "LIVE_LINE_SURFACE_NOT_WITNESSED"))
 LABELS=("Atlas Primary", "Atlas Alternate")
 TITLE="Fixture0"
@@ -165,7 +166,7 @@ def action_failure(result):
     return ("LINE_CONTROL_"+code) if code in LINE_REFUSALS else "LINE_CONTROL_NOT_ACTIVATED"
 
 
-def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,clock):
+def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,clock,dpad=False):
     req,wait,shell=tv["require"],tv["wait"],tv["shell"]
     journal=host.journal
     tv["select_playlist"](origin,host)
@@ -189,7 +190,7 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
     calibrate=lambda:numeric["clock_read"](shell,clock)
     before=calibrate()
     req(before is not None,"LINE_ACTION_CLOCK_UNWITNESSED")
-    action=controls("LIVE_LINE_SELECT",timeout=9)
+    action=controls("LIVE_LINE_SELECT_DPAD" if dpad else "LIVE_LINE_SELECT",timeout=9)
     req(action and type(getattr(action,"guest_ms",None)) is int,action_failure(action))
     after=calibrate()
     own()
@@ -205,7 +206,7 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
         raise
     report("LINE_ALTERNATE_NEW_BODY_AND_SAME_STATION_PLAYING")
     await_clear(wait,controls,own,"LINE_ALTERNATE_SURFACE_UNWITNESSED")
-    label=controls("LIVE_LINE_READ",timeout=9)
+    label=controls("LIVE_LINE_READ_DPAD" if dpad else "LIVE_LINE_READ",timeout=9)
     req(label,"LINE_ALTERNATE_LABEL_NOT_READ" if getattr(label,"reason",None) not in LINE_REFUSALS else
         "LINE_ALTERNATE_"+label.reason)
     own()
@@ -215,9 +216,9 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
     return True
 
 
-def run(tv,vod,numeric,guide,first,alt,controls,report,note,*,deadline,version,clock=time.monotonic):
+def run(tv,vod,numeric,guide,first,alt,controls,report,note,*,deadline,version,clock=time.monotonic,dpad=False):
     req,receipt=tv["require"],tv.get("REPORT")
-    req(receipt is not None and callable(controls) and {name for _,name in socket.if_nameindex()}=={"lo"},
+    req((not dpad or version==32) and receipt is not None and callable(controls) and {name for _,name in socket.if_nameindex()}=={"lo"},
         "LINE_WRONG_SCOPE")
     req(type(deadline) is float and 125<=deadline-clock()<=200,"LINE_BUDGET")
     state=receipt.load()
@@ -226,4 +227,4 @@ def run(tv,vod,numeric,guide,first,alt,controls,report,note,*,deadline,version,c
         and state["phase"]=="ANDROID_READY" and tv_arm.get("install")=="VERIFIED"
         and tv_arm.get("cases",{}).get("L04_LINES")=="STARTED","LINE_WRONG_SCOPE")
     with server(tv,vod,first,alt) as (origin,host):
-        return exercise(tv,vod,numeric,guide,controls,origin,host,report,note,deadline=deadline,clock=clock)
+        return exercise(tv,vod,numeric,guide,controls,origin,host,report,note,deadline=deadline,clock=clock,dpad=dpad)

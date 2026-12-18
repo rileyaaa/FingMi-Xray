@@ -1,0 +1,38 @@
+package org.fingmi593.wholeproof;
+
+class TestLiveLineFacts {
+    static final String A="Atlas Primary";
+    static int done=0;
+    static void check(LiveLineFacts.State received,String expected) {
+        if(!received.name().equals(expected))throw new AssertionError(expected);
+        done++;
+    }
+    static LiveLineFacts.State of(CharSequence label,boolean enabled,boolean click,boolean action,boolean inside) {
+        return LiveLineFacts.classify(true,true,true,true,label,A,enabled,click,action,inside);
+    }
+    public static void main(String[] a) {
+        check(LiveLineFacts.classify(false,true,true,true,A,A,true,true,true,true),"WRONG_WINDOW");
+        check(LiveLineFacts.classify(true,false,true,true,A,A,true,true,true,true),"SURFACE_NOT_WITNESSED");
+        check(LiveLineFacts.classify(true,true,false,true,A,A,true,true,true,true),"PANEL_UNWITNESSED");
+        check(LiveLineFacts.classify(true,true,true,false,A,A,true,true,true,true),"CHIP_UNWITNESSED");
+        check(of("",true,true,true,true),"TEXT_NOT_AVAILABLE");
+        check(of(null,true,true,true,true),"TEXT_NOT_AVAILABLE");
+        check(of("Atlas ALT",true,true,true,true),"ALIAS_MISMATCH");
+        check(of(A,false,true,true,true),"CHIP_NOT_ENABLED");
+        check(of(A,true,false,true,true),"CHIP_ACTION_UNAVAILABLE");
+        check(of(A,true,true,false,true),"CHIP_ACTION_UNAVAILABLE");
+        check(of(A,true,true,true,false),"CHIP_OUTSIDE_CONTROL_BOUNDS");
+        check(of(A,true,true,true,true),"READY");
+        var stable=new LiveLineFacts.Stable();
+        var bad=of(A,true,true,false,true);
+        stable.read(bad,3);
+        if(!stable.result().equals("LIVE_LINE_SNAPSHOT_UNSTABLE"))throw new AssertionError();done++;
+        stable.read(bad,4);
+        if(!stable.result().equals("LIVE_LINE_SNAPSHOT_UNSTABLE"))throw new AssertionError();done++;
+        stable.read(bad,4);
+        if(!stable.result().equals("LIVE_LINE_CHIP_ACTION_UNAVAILABLE"))throw new AssertionError();done++;
+        stable.read(of(A,true,true,true,true),4);
+        if(!stable.result().equals("LIVE_LINE_SNAPSHOT_UNSTABLE"))throw new AssertionError();done++;
+        System.out.println("L04 stable exact normal control fact projection "+done+"/16 ANDROID_NOT_RUN");
+    }
+}
