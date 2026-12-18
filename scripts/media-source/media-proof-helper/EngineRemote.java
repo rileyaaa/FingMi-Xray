@@ -83,6 +83,49 @@ final class EngineRemote {
         return ended==null?"ENGINE_RETURN_UNWITNESSED":WITNESS;
     }
 
+    // The token is only a receipt for one fixed visible key, never playback.
+    static String queue(Device d,String mode) throws InterruptedException {
+        if(mode==null)return "QUEUE_MODE_REFUSED";
+        String target=switch(mode){
+            case "QUEUE_NEXT"->"next";
+            case "QUEUE_PREV"->"prev";
+            default->"";
+        };
+        if(target.isEmpty())return "QUEUE_MODE_REFUSED";
+        var full=await(d,r->r.surface()==Surface.FULL);
+        if(full==null)return "QUEUE_FULLSCREEN_UNWITNESSED";
+        if(!key(d,full,KeyEvent.KEYCODE_MENU))return "QUEUE_MENU_KEY_REFUSED";
+        var row=await(d,r->r.window()==full.window()&&queueRow(r));
+        if(row==null)return "QUEUE_ACTIONS_UNWITNESSED";
+        for(int n=0;n<LEFT_CHIPS.size()-1&&!target.equals(row.focus());n++){
+            var prior=row;
+            int here=prior.chips().indexOf(prior.focus()),there=prior.chips().indexOf(target);
+            if(here<0||there<0||here==there)return "QUEUE_FOCUS_UNWITNESSED";
+            int delta=there>here?1:-1;
+            String expected=prior.chips().get(here+delta);
+            if(!key(d,prior,delta>0?KeyEvent.KEYCODE_DPAD_RIGHT:KeyEvent.KEYCODE_DPAD_LEFT))
+                return "QUEUE_ARROW_REFUSED";
+            row=await(d,r->same(prior,r)&&queueRow(r)&&prior.chips().equals(r.chips())
+                    &&prior.engine().equals(r.engine())&&expected.equals(r.focus()));
+            if(row==null)return "QUEUE_MOVE_UNWITNESSED";
+        }
+        if(!target.equals(row.focus()))return "QUEUE_FOCUS_UNWITNESSED";
+        return key(d,row,KeyEvent.KEYCODE_DPAD_CENTER)?"QUEUE_KEY_SENT":"QUEUE_CENTER_REFUSED";
+    }
+
+    static boolean queueRow(Read row) {
+        if(row.surface()!=Surface.STRIP||row.owner()==null||
+                !List.of("next","prev","player").stream().allMatch(row.chips()::contains)||
+                !row.chips().contains(row.focus())||!(EXO.equals(row.engine())||MPV.equals(row.engine())))return false;
+        int prev=-1;
+        for(var chip:row.chips()){
+            int here=LEFT_CHIPS.indexOf(chip);
+            if(here<=prev)return false;
+            prev=here;
+        }
+        return true;
+    }
+
     private static boolean owned(AccessibilityNodeInfo n,int window) {
         return WholeProof.own(n)&&n.isEnabled()&&n.getWindowId()==window;
     }
@@ -183,7 +226,15 @@ final class EngineRemote {
     }
 
     static String android(UiAutomation ui,String mode) throws InterruptedException {
-        return run(new Device(){
+        return run(androidDevice(ui),mode);
+    }
+
+    static String androidQueue(UiAutomation ui,String mode) throws InterruptedException {
+        return queue(androidDevice(ui),mode);
+    }
+
+    private static Device androidDevice(UiAutomation ui){
+        return new Device(){
             public Read read(){return screen(ui);}
             public void delay() throws InterruptedException {Thread.sleep(90);}
             public boolean key(int code){
@@ -192,6 +243,6 @@ final class EngineRemote {
                 boolean d=ui.injectInputEvent(down,true), u=ui.injectInputEvent(KeyEvent.changeAction(down,KeyEvent.ACTION_UP),true);
                 return d&&u;
             }
-        },mode);
+        };
     }
 }

@@ -79,6 +79,8 @@ def regression_version(mode):
     if not tv_regression_mode(mode):
         return None
     project = Path(__file__).resolve().parents[2]
+    if LANES["tv_coverage"](project):
+        return CI["COVERAGE_VERSION"]
     if LANES["tv_navigation"](project):
         return CI["NAVIGATION_VERSION"]
     if LANES["tv_remote"](project):
@@ -1199,7 +1201,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             return_witness = profile == CI["RETURN_WITNESS_VERSION"]
             stock_remote = profile == CI["STOCK_REMOTE_VERSION"]
             navigation = profile == CI["NAVIGATION_VERSION"]
-            if post_sweep or return_witness or stock_remote or navigation:
+            coverage = profile == CI["COVERAGE_VERSION"]
+            if post_sweep or return_witness or stock_remote or navigation or coverage:
                 plan = base[:1]
             if profile in (CI["CATALOG_VERSION"],CI["CATALOG_FOCUS_VERSION"],*CI["FULL_ARM64_TV_VERSIONS"]):
                 def vod_detail():
@@ -1244,7 +1247,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         raise Stop(str(error) if str(error) in finite else "TV_ENGINE_PROOF_NOT_MET") from None
                     return True
                 plan=(*plan[:len(base)],("P03_ENGINE",engine_switch),*plan[len(base):]) if acceptance else (*base[:1],("P03_ENGINE",engine_switch))
-            if isolated_tv and not (post_sweep or return_witness or stock_remote or navigation):
+            if isolated_tv and not (post_sweep or return_witness or stock_remote or navigation or coverage):
                 def vod_keep():
                     if deadline-time.monotonic()<140:
                         print(abi,"V06_KEEP","NOT_RUN_TIME")
@@ -1286,7 +1289,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         raise Stop(str(error) if str(error) in req else "TV_HISTORY_PROOF_NOT_MET") from None
                     return True
                 plan=(*(plan if acceptance else base[:1]),("V06_HISTORY",vod_history))
-            if not navigation and profile in (*CI["LIFECYCLE_VERSIONS"],*CI["ARM64_TV_VERSIONS"]):
+            if not (navigation or coverage) and profile in (*CI["LIFECYCLE_VERSIONS"],*CI["ARM64_TV_VERSIONS"]):
                 def lifecycle_case(label):
                     if deadline-time.monotonic()<125:
                         print(abi,label,"NOT_RUN_TIME")
@@ -1374,6 +1377,40 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         # the entire job. Never print an arbitrary traceback.
                         raise Stop("TV_SEEK_EVIDENCE_CONTRACT_REJECTED") from None
                 plan=(*plan,("P07_SEEK",seek_case))
+            if coverage:
+                folder=Path(__file__).resolve().parent
+                def queue_case():
+                    if deadline-time.monotonic()<150:
+                        print(abi,"V10_QUEUE","NOT_RUN_TIME")
+                        return False
+                    queue=runpy.run_path(str(folder/"tv-ci-vod-queue.py"))
+                    catalog=runpy.run_path(str(folder/"tv-ci-vod.py"))
+                    env=dict(globals())
+                    try:
+                        with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
+                            require(controls is not None,"TV_QUEUE_HELPER_NOT_STAGED")
+                            return queue["tv_queue_case"](env,catalog,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
+                                assets["MKV"]["/tracks.mkv"],controls,
+                                lambda phase:print(abi,"V10_QUEUE",phase,"VERIFIED"),deadline=deadline)
+                    except ValueError:
+                        raise Stop("TV_QUEUE_EVIDENCE_CONTRACT_REJECTED") from None
+                def codec_case(case):
+                    if deadline-time.monotonic()<132:
+                        print(abi,case,"NOT_RUN_TIME")
+                        return False
+                    codec=runpy.run_path(str(folder/"tv-ci-vod-codec.py"))
+                    catalog=runpy.run_path(str(folder/"tv-ci-vod.py"))
+                    env=dict(globals())
+                    try:
+                        with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
+                            require(controls is not None,"TV_CODEC_HELPER_NOT_STAGED")
+                            return codec["run"](env,catalog,MEDIA["MEDIA"],case,
+                                (root/"sample.mp4").read_bytes(),controls,
+                                lambda phase:print(abi,case,phase,"VERIFIED"),deadline=deadline)
+                    except ValueError:
+                        raise Stop("TV_CODEC_EVIDENCE_CONTRACT_REJECTED") from None
+                plan=(*plan,("V10_QUEUE",queue_case),
+                      *((case,lambda case=case:codec_case(case)) for case in CI["COVERAGE_CASES"][2:]))
             if profile in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"]):
                 def live_guide():
                     if deadline-time.monotonic()<110:
@@ -1411,7 +1448,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             result = "VERIFIED"
             if REPORT is not None:
                 REPORT.case(abi, label, "STARTED")
-            if profile in (*CI["FULL_ARM64_TV_VERSIONS"], CI["POST_SWEEP_VERSION"], CI["RETURN_WITNESS_VERSION"], CI["STOCK_REMOTE_VERSION"], CI["NAVIGATION_VERSION"]):
+            if profile in (*CI["FULL_ARM64_TV_VERSIONS"], CI["POST_SWEEP_VERSION"], CI["RETURN_WITNESS_VERSION"], CI["STOCK_REMOTE_VERSION"], CI["NAVIGATION_VERSION"], CI["COVERAGE_VERSION"]):
                 print(abi,"TV_ACCEPTANCE_CASE_START",label)
             if isolated_tv and label not in ("A02", "A03-A07") and deadline-time.monotonic()<36:
                 REPORT.case(abi, label, "NOT_RUN")
@@ -1438,7 +1475,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 elif label not in ("A02", "A03-A07"):
                     clean_activity()
                 outcome = task()
-                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "V06_KEEP", "P03_ENGINE", "L06_GUIDE", "N01_EXTERNAL", "L05_NUMBER", "P07_SEEK", *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
+                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "V06_KEEP", "P03_ENGINE", "L06_GUIDE", "N01_EXTERNAL", "L05_NUMBER", "P07_SEEK", *CI["COVERAGE_CASES"][1:], *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
                     failed.append(label)
                     result = "NOT_RUN"
                     print(abi, label, "NOT_RUN no completed playback control evidence")
@@ -1780,7 +1817,8 @@ def main():
                          history=profile==CI["HISTORY_VERSION"], engine=profile==CI["ENGINE_VERSION"],
                          acceptance=profile==CI["ACCEPTANCE_VERSION"], followup=profile==CI["FOLLOWUP_VERSION"],
                          guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"],post_sweep=profile==CI["POST_SWEEP_VERSION"],
-                         return_witness=profile==CI["RETURN_WITNESS_VERSION"],stock_remote=profile==CI["STOCK_REMOTE_VERSION"],navigation=profile==CI["NAVIGATION_VERSION"])
+                         return_witness=profile==CI["RETURN_WITNESS_VERSION"],stock_remote=profile==CI["STOCK_REMOTE_VERSION"],navigation=profile==CI["NAVIGATION_VERSION"],
+                         coverage=profile==CI["COVERAGE_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

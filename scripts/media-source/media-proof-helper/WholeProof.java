@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -734,6 +734,29 @@ public final class WholeProof extends Instrumentation {
         return new BgTarget(window,video,new Rect(x,y,x+width,y+height));
     }
 
+    private boolean readPalette(UiAutomation ui) throws InterruptedException {
+        var start=ownedVod(ui);
+        if(start==null){mark("PALETTE_OWNER_UNWITNESSED");return false;}
+        Thread.sleep(125);
+        if(!start.equals(ownedVod(ui))){mark("PALETTE_OWNER_UNWITNESSED");return false;}
+        // Private synthetic QA only. Never persist or send image pixels.
+        Bitmap scratch=ui.takeScreenshot();
+        if(scratch==null){mark("PALETTE_CAPTURE_UNAVAILABLE");return false;}
+        try{
+            if(!start.equals(ownedVod(ui))){mark("PALETTE_OWNER_UNWITNESSED");return false;}
+            Rect r=new Rect(start.player());
+            if(r.isEmpty()||r.left<0||r.top<0||r.right>scratch.getWidth()||r.bottom>scratch.getHeight()){
+                mark("PALETTE_CAPTURE_UNAVAILABLE");return false;
+            }
+            int w=Math.min(r.width(),r.height()*16/9), h=Math.min(r.height(),r.width()*9/16);
+            if(w<96||h<54){mark("PALETTE_CAPTURE_UNAVAILABLE");return false;}
+            int l=r.centerX()-w/2,t=r.centerY()-h/2;
+            String val=VisiblePalette.phase((x,y)->scratch.getPixel(l+x*w/160,t+y*h/90),160,90);
+            if(!mode.equals(val)){mark("PALETTE_NOT_WITNESSED");return false;}
+            mark(val);return true;
+        }finally{scratch.recycle();}
+    }
+
     private boolean bgClock(UiAutomation ui) throws InterruptedException {
         BgTarget bound=null;
         StringJoiner samples=new StringJoiner("/","BG_CLOCK_PRIVATE;","");
@@ -876,6 +899,8 @@ public final class WholeProof extends Instrumentation {
         boolean ownedFullscreen="OWNED_FULLSCREEN".equals(mode);
         boolean vodDetail="VOD_DETAIL".equals(mode);
         boolean engine=mode!=null&&EngineRemote.MODES.contains(mode);
+        boolean queue="QUEUE_NEXT".equals(mode)||"QUEUE_PREV".equals(mode);
+        boolean palette="PALETTE_EARLY".equals(mode)||"PALETTE_LATE".equals(mode);
         boolean keep=KEEP_MODES.contains(mode==null?"":mode);
         boolean guide=Set.of("LG_PLAYER","LG_LIST","LG_ROWS").contains(mode==null?"":mode);
         try{
@@ -899,6 +924,12 @@ public final class WholeProof extends Instrumentation {
             }
             else if(guide)done=readLiveGuide(ui);
             else if(keep)done=keepRead(ui);
+            else if(palette)done=readPalette(ui);
+            else if(queue){
+                String receipt=EngineRemote.androidQueue(ui,mode);
+                mark(receipt);
+                done="QUEUE_KEY_SENT".equals(receipt);
+            }
             else if(engine){
                 String receipt=EngineRemote.android(ui,mode);
                 mark(receipt);
@@ -923,6 +954,8 @@ public final class WholeProof extends Instrumentation {
             if(liveExit)mark("LIVE_EXIT_UNAVAILABLE");
             if(ownedFullscreen)mark("OWNED_FULLSCREEN_UNAVAILABLE");
             if(vodDetail)mark("VOD_DETAIL_UNAVAILABLE");
+            if(queue)mark("QUEUE_HELPER_UNAVAILABLE");
+            if(palette)mark("PALETTE_CAPTURE_UNAVAILABLE");
             if(guide)mark("LIVE_GUIDE_STATE_UNAVAILABLE");
             if(keep)mark("KEEP_STATE_UNAVAILABLE");
             if(engine)mark("ENGINE_REMOTE_UNAVAILABLE");

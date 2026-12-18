@@ -58,7 +58,7 @@ class Navigation(unittest.TestCase):
                 with self.assertRaises(ValueError):L["select_mode"](root)
         workflow=(HERE.parents[1]/".github/workflows/fingmi593-tv-test.yml").read_text()
         s=workflow.split("Type-check all TV App sources",1)[1].split("Assemble both TV test ABIs",1)[0]
-        self.assertIn("scope=tv-(return|remote|navigation)",s.split("else",1)[0])
+        self.assertRegex(s.split("else",1)[0], r"scope=tv-[(]return[|]remote[|]navigation(?:[|]coverage)?[)]")
         self.assertIn("--stage-package",s.split("else",1)[0])
         self.assertNotIn("--runner",s.split("else",1)[0])
         self.assertIn('test "$GITHUB_RUN_ATTEMPT" = 1',workflow.split("Verify only publisher-locked",1)[0])
