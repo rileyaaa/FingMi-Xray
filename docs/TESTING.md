@@ -360,3 +360,10 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - ✅ A02。L06（4/4）：遙控從確定的同台打開節目表，讀到完整 XML 和預期當前／下一節，台標有相符圖檔回應；Back 保留同台，再退出停止。圖檔回應不等於畫面像素，慢回覆、跨午夜及時區仍待驗。P03（11/11）：同一第 2 集 EXO→MPV 確實切換、原位置不倒退；暫停後 MPV→EXO 維持原位置暫停，按續播才進度前進，Back 釋放。不是音效、解碼模式或實際音畫品質。
 - ❌ N01 片庫 HLS（5/7）：確認預設 Wi‑Fi 斷掉、回到新 Network，已收完整原本的媒體回應但沒有新 GET，仍為 `IO_NETWORK_CONNECTION_FAILED`，未見同一播放工作階段時鐘回復。X14 關閉背景（3/7）：真正暫停且停位；回前景後後續位置更新超出播放時鐘合理範圍（`BG_OFF_RETURN_POSITION_JUMPED`）。此證據不判定影像內容跳到哪裡，也不算續播穩定。
 - ⬜ [唯一回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50234817076/artifacts/17199658371)：553B ZIP、單一 612B JSON；已核第一次嘗試、checkout、安裝雜湊、同輪五項終態與清理。不推論到 Xray、真實片源、Android 9 或海信。正式表仍 **27 通過／6 未達標／36 待驗**，驗過的子項與未驗條件分開。
+
+### 2026-12-18 14:53｜只查片庫復網與背景關閉回前景
+
+- [#50241174727](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50241174727)／job `154953870488`／`d15c90d`，第 1 次。Android 11 API 30 Google APIs x86_64＋ARM64 轉譯。一次性診斷版已裝入 SHA-256 `f93fad4b206c0d4b93f5b3dcb6e70169fcb37e5ac8881c5335622e4134d052a2`；僅執行安裝門檻及兩項補驗，**2 通過／1 未達標／0 未跑**。不是正式 APK 或實機。
+- ✅ A02 與 N01 片庫直連 HLS（7/7）：Android 確認沒有預設網路、回到新的 Wi‑Fi，原媒體請求收到完整回應、沒有新 GET；同一播放器的 `prepare` 已返回，且播放位置確實前進，正常 Back 停止。先前同入口有通過也有失敗；這輪不能證明先前已修或已穩定。
+- ❌ X14 關閉背景（3/7）：正常暫停並停位；回前景後仍為 `BG_OFF_RETURN_POSITION_JUMPED`。合成畫面時間碼未能獨立見證（`X14_OPTICAL_UNWITNESSED`），所以不推論影片畫面確實跳位，也不當成只誤報。
+- ⬜ [唯一回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50241174727/artifacts/17201699814) 上傳成功，574B ZIP，已核屬同 run／commit；以上以同一作業的 Android 日誌核對，尚未獨立讀回 JSON。已見測試 APK 清理。正式表維持 **27 通過／6 未達標／36 待驗**，不計入真片源、Android 9、海信或未驗的 Xray 路徑。
