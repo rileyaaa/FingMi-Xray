@@ -517,7 +517,7 @@ ENGINE_MODES = ("ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGI
 ENGINE_REFUSALS = frozenset("ENGINE_MODE_REFUSED ENGINE_FULLSCREEN_UNWITNESSED ENGINE_MENU_KEY_REFUSED ENGINE_CURRENT_CHIP_UNWITNESSED ENGINE_STRIP_FOCUS_REFUSED ENGINE_STRIP_KEY_REFUSED ENGINE_STRIP_MOVE_UNWITNESSED ENGINE_PICKER_OPEN_KEY_REFUSED ENGINE_PICKER_UNWITNESSED ENGINE_MPV_OPTION_UNWITNESSED ENGINE_PICKER_MOVE_KEY_REFUSED ENGINE_TARGET_FOCUS_UNWITNESSED ENGINE_APPLY_KEY_REFUSED ENGINE_READBACK_CLOSE_KEY_REFUSED ENGINE_RETURN_UNWITNESSED ENGINE_REMOTE_UNAVAILABLE".split())
 GUIDE_MODES = ("LG_PLAYER","LG_LIST","LG_ROWS")
 KEEP_MODES = ("KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY")
-MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE",*GUIDE_MODES,*KEEP_MODES,*ENGINE_MODES)
+MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","VOD_PAGER",*GUIDE_MODES,*KEEP_MODES,*ENGINE_MODES)
 SUBTITLE_PRESELECTED = "TRACK_SUBTITLE_PRESELECTED"
 CLOSE_WITNESS = "TRACK_CLOSE_WITNESSED"
 CLOSE_REFUSALS = frozenset({"TRACK_CLOSE_WRONG_SURFACE", "TRACK_CLOSE_CHANGED", "TRACK_CLOSE_KEY_REFUSED",
@@ -640,7 +640,34 @@ def parse_detail_control_output(result):
     return DetailControlEvidence(False,"PROTOCOL")
 
 
+class PagerControlEvidence(NamedTuple):
+    verified:bool
+    reason:str
+    snapshot:tuple[int,int,int,int]|None=None
+    def __bool__(self):return self.verified
+
+def pager_packet(result):
+    if getattr(result,"returncode",None)!=0:
+        return PagerControlEvidence(False,"COMMAND_FAILED")
+    raw=result.stdout
+    if type(raw) is not str or len(raw)>400:return PagerControlEvidence(False,"PROTOCOL")
+    lines=raw.splitlines()
+    if len(lines)!=4 or lines[1]!="INSTRUMENTATION_STATUS_CODE: 1":
+        return PagerControlEvidence(False,"PROTOCOL")
+    if lines[2:]==["INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"]:
+        for label in ("VOD_PAGER_NOT_READY","VOD_PAGER_UNAVAILABLE"):
+            if lines[0]=="INSTRUMENTATION_STATUS: probe="+label:
+                return PagerControlEvidence(False,label)
+    if lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
+        found=re.fullmatch(r"INSTRUMENTATION_STATUS: probe=VOD_PAGER_FIXED;([12]),([12]),([12]),([0-9]|[12][0-9]|3[0-5])",lines[0])
+        if found is not None:
+            q=tuple(map(int,found.groups()))
+            if q[0]<=q[2]<=q[1]:return PagerControlEvidence(True,"VERIFIED",q)
+    return PagerControlEvidence(False,"PROTOCOL")
+
 def parse_control_output(mode, result):
+    if mode=="VOD_PAGER":
+        return pager_packet(result)
     if mode=="VOD_DETAIL":
         return parse_detail_control_output(result)
     if mode not in MODES:
@@ -682,7 +709,8 @@ def parse_control_output(mode, result):
     if mode in ENGINE_MODES:
         refusals=ENGINE_REFUSALS
     if mode in ("PALETTE_EARLY","PALETTE_LATE"):
-        refusals={"PALETTE_OWNER_UNWITNESSED","PALETTE_CAPTURE_UNAVAILABLE","PALETTE_NOT_WITNESSED"}
+        refusals={"PALETTE_OWNER_UNWITNESSED","PALETTE_CAPTURE_UNAVAILABLE","PALETTE_NOT_WITNESSED",
+                  "PALETTE_ALTERNATE_PHASE","PALETTE_DARK_SAMPLE"}
     if mode in ("QUEUE_NEXT","QUEUE_PREV"):
         refusals={"QUEUE_MODE_REFUSED","QUEUE_FULLSCREEN_UNWITNESSED","QUEUE_MENU_KEY_REFUSED",
                   "QUEUE_ACTIONS_UNWITNESSED","QUEUE_FOCUS_UNWITNESSED","QUEUE_ARROW_REFUSED",

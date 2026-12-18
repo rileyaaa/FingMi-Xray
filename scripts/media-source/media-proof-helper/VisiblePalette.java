@@ -31,6 +31,14 @@ final class VisiblePalette {
         return found.equals(List.of(1,2,4,3))?"PALETTE_EARLY":
                found.equals(List.of(6,5,3,4))?"PALETTE_LATE":NO;
     }
+    static boolean dark(IntBinaryOperator pixels,int width,int height){
+        if(pixels==null||width<96||width>1280||height<54||height>720||width*9!=height*16)return false;
+        for(var panel:CENTERS)for(int dx:OFFSETS)for(int dy:OFFSETS){
+            int color=pixels.applyAsInt((panel.x()+dx)*width/100,(panel.y()+dy)*height/100);
+            if(((color>>>16)&255)>38||((color>>>8)&255)>38||(color&255)>38)return false;
+        }
+        return true;
+    }
     private static boolean component(int actual,boolean wanted){
         return wanted?actual>=175:actual<=85;
     }

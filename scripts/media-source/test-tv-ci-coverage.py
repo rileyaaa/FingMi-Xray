@@ -37,7 +37,7 @@ class Wiring(unittest.TestCase):
                 with self.assertRaises(ValueError):LANE["select_mode"](root)
         wf=(HERE.parents[1]/".github/workflows/fingmi593-tv-test.yml").read_text()
         stage=wf.split("Type-check all TV App sources",1)[1].split("Assemble both TV test ABIs",1)[0]
-        self.assertIn("scope=tv-(return|remote|navigation|coverage)",stage.split("else",1)[0])
+        self.assertRegex(stage.split("else",1)[0],r"scope=tv-[(]return[|]remote[|]navigation[|]coverage(?:[|]paging)?[)]")
         self.assertIn("--stage-package",stage.split("else",1)[0])
         self.assertNotIn("--runner",stage.split("else",1)[0])
         self.assertIn('test "$GITHUB_RUN_ATTEMPT" = 1',wf.split("Verify only publisher-locked",1)[0])

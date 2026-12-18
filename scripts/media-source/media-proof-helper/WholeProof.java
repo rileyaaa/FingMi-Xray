@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","VOD_PAGER",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -734,6 +734,21 @@ public final class WholeProof extends Instrumentation {
         return new BgTarget(window,video,new Rect(x,y,x+width,y+height));
     }
 
+    private boolean readPager(UiAutomation ui) throws InterruptedException {
+        PagerSurface.Seen previous=null;
+        for(int i=0;i<11;i++){
+            var next=PagerSurface.read(ui);
+            if(PagerSurface.stable(previous,next)){
+                // No node text, object identity, geometry or window is serialized.
+                mark("VOD_PAGER_FIXED;"+next.first()+","+next.last()+","+next.itemPage()+","+next.itemNumber());
+                return true;
+            }
+            previous=next;
+            Thread.sleep(100);
+        }
+        mark("VOD_PAGER_NOT_READY");return false;
+    }
+
     private boolean readPalette(UiAutomation ui) throws InterruptedException {
         var start=ownedVod(ui);
         if(start==null){mark("PALETTE_OWNER_UNWITNESSED");return false;}
@@ -751,8 +766,15 @@ public final class WholeProof extends Instrumentation {
             int w=Math.min(r.width(),r.height()*16/9), h=Math.min(r.height(),r.width()*9/16);
             if(w<96||h<54){mark("PALETTE_CAPTURE_UNAVAILABLE");return false;}
             int l=r.centerX()-w/2,t=r.centerY()-h/2;
-            String val=VisiblePalette.phase((x,y)->scratch.getPixel(l+x*w/160,t+y*h/90),160,90);
-            if(!mode.equals(val)){mark("PALETTE_NOT_WITNESSED");return false;}
+            java.util.function.IntBinaryOperator pixels=(x,y)->scratch.getPixel(l+x*w/160,t+y*h/90);
+            String val=VisiblePalette.phase(pixels,160,90);
+            if(!mode.equals(val)){
+                if("PALETTE_EARLY".equals(val)||"PALETTE_LATE".equals(val))
+                    mark("PALETTE_ALTERNATE_PHASE");
+                else if(VisiblePalette.dark(pixels,160,90))mark("PALETTE_DARK_SAMPLE");
+                else mark("PALETTE_NOT_WITNESSED");
+                return false;
+            }
             mark(val);return true;
         }finally{scratch.recycle();}
     }
@@ -901,6 +923,7 @@ public final class WholeProof extends Instrumentation {
         boolean engine=mode!=null&&EngineRemote.MODES.contains(mode);
         boolean queue="QUEUE_NEXT".equals(mode)||"QUEUE_PREV".equals(mode);
         boolean palette="PALETTE_EARLY".equals(mode)||"PALETTE_LATE".equals(mode);
+        boolean pager="VOD_PAGER".equals(mode);
         boolean keep=KEEP_MODES.contains(mode==null?"":mode);
         boolean guide=Set.of("LG_PLAYER","LG_LIST","LG_ROWS").contains(mode==null?"":mode);
         try{
@@ -925,6 +948,7 @@ public final class WholeProof extends Instrumentation {
             else if(guide)done=readLiveGuide(ui);
             else if(keep)done=keepRead(ui);
             else if(palette)done=readPalette(ui);
+            else if(pager)done=readPager(ui);
             else if(queue){
                 String receipt=EngineRemote.androidQueue(ui,mode);
                 mark(receipt);
@@ -956,6 +980,7 @@ public final class WholeProof extends Instrumentation {
             if(vodDetail)mark("VOD_DETAIL_UNAVAILABLE");
             if(queue)mark("QUEUE_HELPER_UNAVAILABLE");
             if(palette)mark("PALETTE_CAPTURE_UNAVAILABLE");
+            if(pager)mark("VOD_PAGER_UNAVAILABLE");
             if(guide)mark("LIVE_GUIDE_STATE_UNAVAILABLE");
             if(keep)mark("KEEP_STATE_UNAVAILABLE");
             if(engine)mark("ENGINE_REMOTE_UNAVAILABLE");

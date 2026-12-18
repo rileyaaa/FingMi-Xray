@@ -67,37 +67,67 @@ def distinct_clock(early,late,elapsed):
             abs(delta-1000*elapsed)<=3600)
 
 
-def check_frames(io,report,*,deadline):
+TRACE_ORDER=(
+    ("FRAME_OBSERVED_BUT_TIME_OR_OWNER_UNCORRELATED",frozenset(("ACCEPTED_BUT_UNCORRELATED",))),
+    ("CAPTURED_ALTERNATE_FIXED_PHASE",frozenset(("PALETTE_ALTERNATE_PHASE",))),
+    ("CAPTURED_DARK_FIXED_SAMPLES",frozenset(("PALETTE_DARK_SAMPLE",))),
+    ("CAPTURED_PATTERN_NOT_RECOGNIZED",frozenset(("PALETTE_NOT_WITNESSED",))),
+    ("NO_OWNED_CAPTURE_AVAILABLE",frozenset(("PALETTE_OWNER_UNWITNESSED","PALETTE_CAPTURE_UNAVAILABLE"))),
+    ("HELPER_RECEIPT_NOT_VERIFIED",frozenset(("PROTOCOL","COMMAND_FAILED","NO_MATCH","UNCLASSIFIED"))),
+    ("OWNED_PLAYING_WINDOW_ALREADY_PASSED",frozenset(("AFTER_WINDOW",))),
+    ("OWNED_PLAYING_WINDOW_NOT_REACHED",frozenset(("BEFORE_WINDOW",))),
+    ("OWNED_PLAYING_SAMPLE_NOT_WITNESSED",frozenset(("NO_OWNED_PLAYING",))))
+TRACE_INPUTS=frozenset().union(*(keys for _,keys in TRACE_ORDER))
+
+def summarize_trace(reasons):
+    for reason,explicit in TRACE_ORDER:
+        if reasons & explicit:return reason
+    return "NO_ELIGIBLE_CAPTURE_ATTEMPT"
+
+def check_frames(io,report,*,deadline,note=lambda label:None):
     """Two visually distinct states need real, owned PLAYING evidence too."""
     first=None
-    for mode,note,seconds in (
+    for mode,verified_mark,seconds in (
         ("PALETTE_EARLY","EARLY_FORMAT_FRAME_AND_PLAYING",9),
         ("PALETTE_LATE","LATE_FORMAT_FRAME_AND_PLAYING_PROGRESS",13)):
         lo,hi=WINDOWS[mode]
+        reasons=set()
         def see():
             io.require(io.now()+8<=deadline,"CODEC_RUNTIME_EXPIRED")
             before=io.sample()
-            if not scope(before,io.pid) or not lo<=before.position<=hi:
+            if not scope(before,io.pid):
+                reasons.add("NO_OWNED_PLAYING")
+                return False
+            if not lo<=before.position<=hi:
+                reasons.add("BEFORE_WINDOW" if before.position<lo else "AFTER_WINDOW")
                 return False
             if first is not None:
                 io.require(same(first[0],before),"CODEC_SESSION_REPLACED")
             # This helper takes no keys or arbitrary data and keeps any
             # screenshot in guest memory. Repeated observations are read-only.
-            marker=bool(io.controls(mode,timeout=3))
+            probe=io.controls(mode,timeout=3)
+            marker=bool(probe)
             after=io.sample()
             if not frame_valid(mode,marker,before,after,owner=io.pid):
+                tag=getattr(probe,"reason",None)
+                reasons.add("ACCEPTED_BUT_UNCORRELATED" if marker else
+                            tag if type(tag) is str and tag in TRACE_INPUTS else "UNCLASSIFIED")
                 return False
             mark=io.now()
             if first is not None:
                 io.require(distinct_clock(first[0],after,mark-first[1]),"CODEC_CLOCK_PROOF_NOT_MET")
             return after,mark
-        accepted=io.wait(see,"CODEC_"+mode+"_UNWITNESSED",seconds)
+        try:
+            accepted=io.wait(see,"CODEC_"+mode+"_UNWITNESSED",seconds)
+        except io.Stop:
+            note(mode+"_"+summarize_trace(reasons))
+            raise
         if first is None:first=accepted
-        report(note)
+        report(verified_mark)
     return True
 
 
-def run(tv,vod,proof,case,mp4,controls,report,*,deadline):
+def run(tv,vod,proof,case,mp4,controls,report,*,deadline,note=lambda label:None):
     from types import SimpleNamespace
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
     now=time.monotonic
@@ -108,7 +138,8 @@ def run(tv,vod,proof,case,mp4,controls,report,*,deadline):
     state=receipt.load()
     row=state["tests"].get("arm64-v8a",{})
     req(state["identity"]==receipt.who and receipt.who["attempt"]=="1"
-        and state["v"]==tv["CI"]["COVERAGE_VERSION"] and state["phase"]=="ANDROID_READY"
+        and state["v"] in (tv["CI"]["COVERAGE_VERSION"],tv["CI"]["PAGING_VERSION"])
+        and state["phase"]=="ANDROID_READY"
         and row.get("install")=="VERIFIED" and row["cases"].get(case)=="STARTED","CODEC_SCOPE")
     data=fixture(case)
     label,path=vod["EPISODES"][1],vod["MEDIA"][1]
@@ -141,8 +172,8 @@ def run(tv,vod,proof,case,mp4,controls,report,*,deadline):
         vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{label})
         key("DPAD_CENTER")
         req(view("OWNED_FULLSCREEN",timeout=5),"CODEC_FULLSCREEN_NOT_WITNESSED")
-        check_frames(SimpleNamespace(require=req,wait=wait,sample=sample,controls=view,now=now,pid=pid),
-                     report,deadline=deadline)
+        check_frames(SimpleNamespace(require=req,wait=wait,sample=sample,controls=view,now=now,pid=pid,Stop=tv["Stop"]),
+                     report,deadline=deadline,note=note if case=="P05_AV1" else lambda label:None)
 
         verify()
         req(view("OWNED_FULLSCREEN",timeout=4),"CODEC_EXIT_SURFACE_UNWITNESSED")

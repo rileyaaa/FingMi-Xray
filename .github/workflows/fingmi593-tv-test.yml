@@ -26,7 +26,7 @@ jobs:
           case "$mode" in full|synthetic-media|synthetic-hls|synthetic-mkv|dependency-only) ;; *) exit 2 ;; esac
           if [ "$mode" = synthetic-hls ] || [ "$mode" = synthetic-media ] || [ "$mode" = synthetic-mkv ] ||
              grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(return|remote|navigation|coverage)' .ac/fingmi593-tv-test; then
+             grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test; then
             test "$GITHUB_RUN_ATTEMPT" = 1
           fi
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
@@ -69,6 +69,11 @@ jobs:
         if: ${{ steps.lane.outputs.mode == 'full' }}
         run: |
           set -euo pipefail
+          if grep -Fxq 'scope=tv-paging' .ac/fingmi593-tv-test; then
+            python3 -I -B -u scripts/media-source/test-tv-ci-paging.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-av1-reasons.py
+            exit 0
+          fi
           if grep -Fxq 'scope=tv-coverage' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/test-tv-ci-coverage.py
             python3 -I -B -u scripts/media-source/test-tv-ci-vod-queue-proof.py
@@ -136,7 +141,7 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           python3 -I -B scripts/fingmi593-tv-resources.py "$ANDROID_HOME/build-tools/37.0.0"
           if grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(return|remote|navigation|coverage)' .ac/fingmi593-tv-test; then
+             grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test; then
             bash scripts/xray-android-repro/check-tv.sh --stage-package
           else
             FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner
