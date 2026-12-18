@@ -1,0 +1,335 @@
+"""Host checks: actual P10 code, actual MediaSession parser, and an offline fake Android."""
+from contextlib import contextmanager
+from dataclasses import replace
+import hashlib
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+HERE=Path(__file__).resolve().parent
+if len(sys.argv)<2:raise ValueError("provide directory with exact existing media proof")
+exact=Path(sys.argv.pop(1))
+proof=runpy.run_path(str(exact/"tv-ci-media-proof.py"))
+authentic_vod=runpy.run_path(str(exact/"tv-ci-vod.py"))
+s=runpy.run_path(str(HERE/"tv-ci-external-player.py"))
+build=runpy.run_path(str(HERE/"build.py"))
+
+JAVA=r'''
+package org.fingmi593.p10atlas;
+class Check {
+    static int passed;
+    static void ok(boolean b){if(!b)throw new AssertionError(passed);passed++;}
+    static boolean accepted(String caller,String url,String type,boolean result,String title,String[] h) {
+        return Contract.admit(caller,"android.intent.action.VIEW",url,type,result,title,h);
+    }
+    public static void main(String[] args) {
+        String tv=Contract.TV, uri="http://127.0.0.1:37113/atlas-ep01.mp4", type="video/*", label=Contract.TITLE;
+        String[] none={};
+        ok(accepted(tv,uri,type,true,label,none));
+        ok(!accepted(null,uri,type,true,label,none));
+        ok(!accepted("android",uri,type,true,label,none));
+        ok(!accepted(tv,uri,"video/mp4",true,label,none));
+        ok(!accepted(tv,uri,type,true,"Other",none));
+        ok(!accepted(tv,uri,type,false,label,none));
+        ok(!accepted(tv,uri,type,true,label,null));
+        ok(!accepted(tv,uri,type,true,label,new String[]{"fixture header disallowed"}));
+        ok(!accepted(tv,uri+"?x",type,true,label,none));
+        ok(!accepted(tv,uri+"#fragment",type,true,label,none));
+        ok(!accepted(tv,uri.replace("37113","99999"),type,true,label,none));
+        ok(!accepted(tv,uri.replace("127.0.0.1","localhost"),type,true,label,none));
+        ok(Contract.position(Contract.Choice.KEEP)==null);
+        ok(Contract.position(Contract.Choice.ZERO) instanceof Integer z&&z==0);
+        ok(Contract.position(Contract.Choice.MARK) instanceof Long p&&p==6200);
+        System.out.println("P10 exact helper result types and intent admissions "+passed+"/15");
+    }
+}
+'''
+def test_projection():
+    with TemporaryDirectory(prefix="p10-contract-") as tmp:
+        p=Path(tmp); source=p/"Check.java";source.write_text(JAVA)
+        subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-d",str(p),
+            str(HERE/"Contract.java"),str(source)],check=True,timeout=12)
+        subprocess.run(["java","-cp",str(p),"org.fingmi593.p10atlas.Check"],check=True,timeout=12)
+
+def sample(position,stamp):
+    return proof["Read"]("TITLE_MATCH","PLAYING",position,1.0,stamp,(42,10071,0),True,False,"Atlas")
+
+class Fake:
+    pid="42"
+    def __init__(self,issue=""):
+        self.state="FULL";self.focus="";self.trace=[];self.tick=90.0;self.pos=15000;self.u=1000
+        self.pk=False;self.ran=False;self.issue=issue;self.result=None;self.xml={}
+        self.sha="b"*64;self.product="a"*64;self.route=False;self.film_started=False
+    def monotonic(self):self.tick+=.008;return self.tick
+    def component(self):
+        return {"FULL":"a1 "+s["TV"]+"/.ui.activity.VideoActivity",
+                "DETAIL":"a1 "+s["TV"]+"/.ui.activity.VideoActivity",
+                "START":"a1 "+s["TV"]+"/.ui.activity.VideoActivity",
+                "HOME":"a5 "+s["TV"]+"/.ui.activity.HomeActivity",
+                "STRIP":"a1 "+s["TV"]+"/.ui.activity.VideoActivity",
+                "ENGINE":"a2 "+s["TV"]+"/.ui.activity.VideoActivity",
+                "CHOOSER":"a3 "+s["CHOOSER"],
+                "HELPER":"a4 "+s["HELPER"]+"/.PlayerActivity",
+                "WRONG":"a7 android/com.android.internal.app.ResolverActivity"}[self.state]
+    def action(self,key):
+        self.trace.append((self.state,self.focus,key))
+        if (self.state,key)==("FULL","MENU"):self.state="STRIP";self.focus="next";return
+        if (self.state,key)==("STRIP","MENU"):self.state="FULL";self.focus="";return
+        if (self.state,key)==("FULL","BACK"):self.state="DETAIL";return
+        if (self.state,key)==("DETAIL","BACK"):self.state="HOME";return
+        if (self.state,key)==("CHOOSER","BACK"):self.state="FULL";self.result="CANCEL";return
+        rows={"STRIP":("next","prev","player"),"ENGINE":("exo","mpv","other"),
+              "CHOOSER":(s["TARGET"],s["DECOY"]),"HELPER":("P10 Keep position","P10 Return zero","P10 Return marker")}
+        if self.state not in rows:raise AssertionError((self.state,key))
+        if key in ("DPAD_LEFT","DPAD_RIGHT","DPAD_UP","DPAD_DOWN"):
+            row=rows[self.state]
+            if not self.focus:self.focus=row[0];return
+            delta=1 if key in ("DPAD_RIGHT","DPAD_DOWN") else -1
+            self.focus=row[row.index(self.focus)+delta]
+        elif key=="DPAD_CENTER":
+            if self.state=="STRIP" and self.focus=="player":self.state="ENGINE";self.focus="exo"
+            elif self.state=="ENGINE" and self.focus=="other":
+                self.state="WRONG" if self.issue=="FOREIGN_CHOOSER" else "CHOOSER"
+                self.focus="" if self.issue=="NO_CHOOSER_FOCUS" else s["DECOY"]
+            elif self.state=="CHOOSER" and self.focus==s["TARGET"]:
+                self.state="HELPER";self.focus="P10 Keep position";self.ran=True
+            elif self.state=="HELPER":
+                self.result=self.focus
+                if self.focus=="P10 Return zero" or self.issue=="NO_TIME_FAKES_ZERO":self.pos=0
+                if self.focus=="P10 Return marker":self.pos=6200
+                self.state="FULL";self.focus=""
+            else:raise AssertionError("unapproved center")
+        else:raise AssertionError(key)
+    def tree(self):
+        h=ET.Element("hierarchy")
+        def add(parent,pkg,key,label,b,focus=False,action=True):
+            return ET.SubElement(parent,"node",{"package":pkg,"resource-id":pkg+":id/"+key,"text":label,
+                "bounds":b,"enabled":"true","focusable":str(action).lower(),"clickable":str(action).lower(),
+                "focused":str(focus).lower()})
+        rect=lambda x,y:f"[{x},{y}][{x+80},{y+40}]"
+        pkg=s["TV"];state=self.state
+        if state=="STRIP":
+            p=add(h,pkg,"control","","[0,400][640,600]",action=False)
+            q=add(p,pkg,"action","","[0,410][640,590]",action=False)
+            for i,k in enumerate(("next","prev","player")):add(q,pkg,k,k,rect(20+100*i,420),self.focus==k)
+        elif state=="ENGINE":
+            add(h,pkg,"title","Engine",rect(20,100),action=False)
+            for i,k in enumerate(("exo","mpv","other")):
+                add(h,pkg,k,(k.upper() if i<2 else "Other"),rect(20+100*i,180),self.focus==k)
+        elif state=="CHOOSER":
+            for i,k in enumerate((s["TARGET"],s["DECOY"])):
+                if self.issue=="DUPLICATE" and i==1:k=s["TARGET"]
+                row=add(h,"android","target","",rect(20+100*i,180),self.focus==k)
+                add(row,"android","label",k,rect(20+100*i,180),action=False)
+        elif state=="HELPER":
+            add(h,s["HELPER"],"state","P10 Waiting for fixture" if self.issue=="NO_PLAYBACK" else "P10 Fixture playing",rect(20,100),action=False)
+            for i,k in enumerate(("P10 Keep position","P10 Return zero","P10 Return marker")):
+                add(h,s["HELPER"],"button",k,rect(20,180+50*i),k==self.focus)
+        return ET.tostring(h,encoding="unicode")
+    def shell(self,*a,**opts):
+        if a==("dumpsys","window"):
+            tok,component=self.component().split(" ")
+            return f"  mCurrentFocus=Window{{{tok} u0 {component}}}\n"
+        if a[0]=="uiautomator":self.xml[a[-1]]=self.tree();return ""
+        if a==("cat","/proc/uptime"):return f"{(self.u+20)/1000:.2f} 123.00\n"
+        if a[0]=="cat":return self.xml.get(a[1],"")
+        if a[0]=="rm":self.xml.pop(a[-1],None);return ""
+        if a[0]=="input":self.action(a[-1].removeprefix("KEYCODE_"));return ""
+        if a[0]=="getprop":return {"ro.build.version.sdk":"30","ro.kernel.qemu":"1","ro.product.cpu.abi":"x86_64"}[a[1]]
+        if a[0]=="pm":return "package:/data/app/~fixture/"+a[2]+"-sample/base.apk\n" if a[2]==s["TV"] or self.pk else ""
+        if a[0]=="sha256sum":return (self.product if s["TV"] in a[1] else self.sha)+"  "+a[1]
+        if a[0]=="pidof":return "42" if a[1]==s["TV"] else "71" if self.ran else ""
+        if a==("dumpsys","media_session"):
+            self.u+=600
+            if self.state=="HOME":return "MEDIA SESSION SERVICE (dumpsys media_session)\nUser Records:\n"
+            p=self.pos;self.pos+=0 if self.issue=="NATURAL_FROZEN" else 560
+            return ("MEDIA SESSION SERVICE (dumpsys media_session)\nUser Records:\n"
+                    f"    Atlas {s['TV']}/Atlas (userId=0)\n      ownerPid=42, ownerUid=10071, userId=0\n"
+                    f"      package={s['TV']}\n      active=true\n"
+                    "      metadata: size=2, description=Atlas Series 593, Atlas Episode One\n"
+                    f"      state=PlaybackState {{state=3, position={p}, speed=1.0, updated={self.u}}}\n")
+        raise AssertionError(a)
+    def adb(self,*a,**opts):
+        if a[0]=="reverse":return "port" if self.route else ""
+        if a[0]=="install":self.pk=True;return "Success"
+        if a[0]=="uninstall":self.pk=False;return "Success"
+        raise AssertionError(a)
+    def controls(self,_mode,**_opts):return self.state=="FULL"
+    def wait(self,predicate,label,seconds):
+        for _ in range(55):
+            got=predicate();self.tick+=.20
+            if got:return got
+        raise s["Rejected"](label)
+    def prepare(self,*_,before_catalog=None):
+        self.state="START"
+        if before_catalog:before_catalog()
+        if self.issue in ("NATURAL_OK","NATURAL_NO_NEW","NATURAL_FROZEN"):
+            self.film_started=True
+        return self
+    def detail(self,*_):
+        def key(name):
+            if name=="DPAD_CENTER":
+                self.trace.append((self.state,"exact-episode",name))
+                if not self.film_started:self.film_started=True
+                else:self.state="FULL"
+            elif name=="BACK":self.action("BACK")
+            else:raise AssertionError(name)
+        return lambda: object() if self.state in ("DETAIL","START") else None,key
+    @contextmanager
+    def catalog(self,*_):
+        self.route=True
+        try:
+            def untouched(_):
+                if self.film_started:raise ValueError("VOD_MEDIA_ALREADY_REQUESTED")
+                return 10
+            yield "http://127.0.0.1:37113",SimpleNamespace(untouched_media_gate=untouched,
+                    full_file_after=lambda *_:self.film_started and self.issue!="NATURAL_NO_NEW")
+        finally:self.route=False
+    def execute(self,emit,progress=None):
+        with TemporaryDirectory(prefix="p10-fake-adb-") as tmp:
+            apk=Path(tmp)/"companion.apk";apk.write_bytes(b"this synthetic mock is not an apk")
+            self.sha=hashlib.sha256(apk.read_bytes()).hexdigest()
+            scope=s["Scope"](self.product,self.sha,"arm64-v8a",30,True,True,True,"P10_EXTERNAL")
+            tv={"shell":self.shell,"wait":self.wait,"adb":self.adb}
+            vod={"EPISODES":("Atlas Episode One",),"SHOW":"Atlas Series 593","catalog_server":self.catalog,
+                 "show_catalog":self.prepare,"direct_detail":self.detail,"prime_detail":lambda *_:None,
+                 "choose_dpad":lambda *_:None,
+                 "observed_episode":authentic_vod["observed_episode"]}
+            with patch.object(s["socket"],"if_nameindex",lambda:[(1,"lo")]),patch.object(s["time"],"monotonic",self.monotonic):
+                s["run"](tv,vod,proof,self.controls,scope,apk,emit,deadline=self.tick+230.,progress=progress)
+
+class P10(unittest.TestCase):
+    def test_contract(self):test_projection()
+    def test_naturally_playing_real_owner_not_sent_extra_episode_key(self):
+        f=Fake("NATURAL_OK");marks=[];f.execute(marks.append)
+        self.assertEqual(marks,[{"case":"P10_EXTERNAL","diagnostic":"P10_OWNED_CHOOSER_RETURN_VERIFIED","phases":list(s["PHASES"])}])
+        self.assertEqual([a for a in f.trace if a[1]=="exact-episode"],[ ("START","exact-episode","DPAD_CENTER") ])
+        for issue,code in (("NATURAL_NO_NEW","P10_NATURAL_FIRST_MEDIA_UNWITNESSED"),
+                           ("NATURAL_FROZEN","P10_NATURAL_FIRST_CLOCK_UNWITNESSED")):
+            f=Fake(issue);marks=[]
+            with self.assertRaisesRegex(s["Rejected"],code):f.execute(marks.append)
+            self.assertFalse(marks);self.assertFalse(f.pk);self.assertFalse(f.route)
+            self.assertFalse(any(t[1]=="exact-episode" for t in f.trace))
+    def test_visible_owned_strip_never_toggles_it_closed(self):
+        d=Fake();d.state="STRIP";d.focus="next"
+        remote=s["Remote"]({"shell":d.shell},10**12)
+        remote.choose(remote.read_win(),"CANCEL",lambda:False,playback_guard=lambda:True)
+        self.assertEqual(d.result,"CANCEL");self.assertFalse(any(t[2]=="MENU" for t in d.trace))
+        for given in (False,None):
+            d=Fake();d.state="STRIP";d.focus="next"
+            remote=s["Remote"]({"shell":d.shell},10**12)
+            with self.assertRaisesRegex(s["Rejected"],"P10_VISIBLE_STRIP_OWNER"):
+                remote.choose(remote.read_win(),"CANCEL",lambda:False,
+                              playback_guard=(lambda:given) if given is not None else None)
+            self.assertFalse(d.trace)
+
+    def test_asset(self):
+        self.assertEqual(s["film"](),build["verify_inputs"]())
+    def test_four_genuine_return_comparisons(self):
+        for mode,a in zip(s["MODE"],(16000,15500,6400,400),strict=True):
+            self.assertTrue(s["resumed"](mode,sample(14800,100),sample(a,200),sample(a+500,801),42,700,120,220,831))
+    def test_missing_time_cannot_masquerade_as_explicit_zero(self):
+        self.assertFalse(s["resumed"]("NO_TIME",sample(14800,100),sample(200,200),sample(700,801),42,700,120,220,831))
+    def test_nonzero_mutated_to_zero_and_zero_mutated_to_nonzero(self):
+        for mode,a in (("NONZERO",400),("ZERO",6400)):
+            self.assertFalse(s["resumed"](mode,sample(14800,100),sample(a,200),sample(a+500,801),42,700,120,220,831))
+    def test_frozen_wrong_owner_record_time_and_replaced_media(self):
+        good=(sample(14800,100),sample(200,200),sample(700,801))
+        changes=(replace(good[1],owner=(999,10071,0)),replace(good[1],record_tag="new"),
+                 replace(good[1],updated=100),replace(good[1],title="TITLE_OTHER"),
+                 replace(good[1],status="PAUSED"),replace(good[2],position=200))
+        for item in changes:
+            if item is changes[-1]:
+                self.assertFalse(s["resumed"]("ZERO",good[0],good[1],item,42,300,120,220,831))
+            else:self.assertFalse(s["resumed"]("ZERO",good[0],item,good[2],42,300,120,220,831))
+    def test_shadowed_chooser_target_and_unknown_window(self):
+        dev=Fake("DUPLICATE");dev.state="CHOOSER";dev.focus=s["TARGET"]
+        self.assertIsNone(s["panel"](dev.tree(),("a3",s["CHOOSER"]),"CHOOSER"))
+        d=Fake("FOREIGN_CHOOSER");r=s["Remote"]({"shell":d.shell},10**12)
+        with self.assertRaisesRegex(s["Rejected"],"CHOOSER_UI_UNWITNESSED"):
+            r.choose(r.read_win(),"CANCEL",lambda:True)
+        self.assertFalse(any(x[0] in ("WRONG","HELPER") for x in d.trace))
+    def test_no_existing_focus_one_normal_navigation_key(self):
+        d=Fake("NO_CHOOSER_FOCUS");r=s["Remote"]({"shell":d.shell},10**12)
+        r.choose(r.read_win(),"NO_TIME",lambda:True)
+        keys=[x for x in d.trace if x[0]=="CHOOSER"]
+        self.assertEqual([x[2] for x in keys],["DPAD_DOWN","DPAD_CENTER"])
+        self.assertEqual(keys[-1][1],s["TARGET"])
+    def test_helper_cannot_return_before_actual_video_playing_ui(self):
+        d=Fake("NO_PLAYBACK");r=s["Remote"]({"shell":d.shell},10**12)
+        with self.assertRaisesRegex(s["Rejected"],"HELPER_UI_UNWITNESSED"):
+            r.choose(r.read_win(),"NONZERO",lambda:True)
+        self.assertFalse(any(x[0]=="HELPER" for x in d.trace))
+        self.assertFalse(d.xml)
+    def test_complete_fake_device_trace(self):
+        d=Fake();wire=[];d.execute(wire.append)
+        self.assertEqual(wire,[{"case":"P10_EXTERNAL","diagnostic":"P10_OWNED_CHOOSER_RETURN_VERIFIED","phases":list(s["PHASES"])}])
+        self.assertEqual([k for p,_f,k in d.trace if p=="CHOOSER" and k in ("BACK","DPAD_CENTER")],
+                         ["BACK","DPAD_CENTER","DPAD_CENTER","DPAD_CENTER"])
+        self.assertEqual([f for p,f,k in d.trace if p=="HELPER" and k=="DPAD_CENTER"],list(s["BACK_MARKS"]))
+        self.assertFalse(d.pk or d.route or d.xml)
+    def test_fixed_prefix_for_failure_and_strictly_separate_final_result(self):
+        f=Fake("NO_TIME_FAKES_ZERO");phases=[];final=[]
+        with self.assertRaisesRegex(s["Rejected"],"NO_TIME_CONTINUATION_UNWITNESSED"):
+            f.execute(final.append,phases.append)
+        self.assertEqual(phases,list(s["PHASES"][:3]))
+        self.assertFalse(final or f.pk or f.route or f.xml)
+        f=Fake();last=[]
+        def checkpoint(code):
+            self.assertFalse(final)
+            last.append(code)
+        f.execute(final.append,checkpoint)
+        self.assertEqual(last,list(s["PHASES"]))
+        self.assertEqual(final[0]["phases"],last)
+    def test_checkpoint_failure_cleans_without_final_result_or_extra_keys(self):
+        f=Fake();final=[];phases=[]
+        def broken(code):
+            phases.append(code)
+            if code==s["PHASES"][1]:raise OSError("mock closed output")
+        with self.assertRaises(OSError):f.execute(final.append,broken)
+        self.assertEqual(phases,list(s["PHASES"][:2]))
+        self.assertFalse(final or f.pk or f.route or f.xml)
+        self.assertFalse(any(p in ("CHOOSER","HELPER") for p,_,_ in f.trace))
+    def test_wrong_position_cleans_and_does_not_report_partial_success(self):
+        d=Fake("NO_TIME_FAKES_ZERO");wire=[]
+        with self.assertRaisesRegex(s["Rejected"],"NO_TIME_CONTINUATION_UNWITNESSED"):
+            d.execute(wire.append)
+        self.assertFalse(wire or d.pk or d.route or d.xml)
+    def test_actual_adb_command_timeout_applies_before_side_effect(self):
+        trace=[]
+        remote=s["Remote"]({"shell":lambda *a,**k:trace.append(a) or "done"},104.0)
+        with patch.object(s["time"],"monotonic",lambda:100.5):
+            with self.assertRaisesRegex(s["Rejected"],"P10_DEADLINE"):
+                remote.shell("uiautomator","dump",timeout=4)
+            self.assertFalse(trace)
+            self.assertEqual(remote.shell("dumpsys","window",timeout=3),"done")
+    def test_late_guest_return_is_not_a_new_witness(self):
+        ticks=iter((100.5,105.0))
+        remote=s["Remote"]({"shell":lambda *_a,**_k:"late"},104.0)
+        with patch.object(s["time"],"monotonic",lambda:next(ticks)):
+            with self.assertRaisesRegex(s["Rejected"],"P10_DEADLINE"):
+                remote.shell("dumpsys","window",timeout=3)
+    def test_active_deadline_reserves_cleanup_and_never_claims_phases(self):
+        d=Fake()
+        action=d.action
+        def pressure(key):
+            action(key)
+            if d.state=="CHOOSER":d.tick=300.0
+        d.action=pressure;reported=[]
+        with self.assertRaisesRegex(s["Rejected"],"P10_DEADLINE"):
+            d.execute(reported.append)
+        self.assertFalse(reported or d.pk or d.route or d.xml)
+    def test_incomplete_scope_is_not_device_execution(self):
+        b=s["Scope"]("a"*64,"b"*64,"arm64-v8a",30,True,True,True,"P10_EXTERNAL")
+        self.assertTrue(s["valid_scope"](b))
+        for vals in ({"abi":"armeabi-v7a"},{"expected_sdk":28},{"helper_verified":False},{"stock_verified":1},
+                     {"disposable_guest":False},{"case":"P01"},{"helper_sha":"unverified"}):
+            self.assertFalse(s["valid_scope"](replace(b,**vals)))
+
+if __name__=="__main__":unittest.main(verbosity=2)

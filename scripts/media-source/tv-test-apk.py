@@ -211,7 +211,11 @@ def catvod_alignment(project):
     return "\n".join(body + ["    }", "}", ""])
 
 
-def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False, xray_probe=False):
+def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False, xray_probe=False,
+              p10_test_companion=False):
+    if p10_test_companion:
+        require(not media and not hls_only and not xray_probe and os.environ.get("GITHUB_ACTIONS")=="true"
+                and os.environ.get("GITHUB_RUN_ATTEMPT")=="1", "P10_SYNTHETIC_PACKAGE_SCOPE")
     unsigned = A["apks"](project, gate, pins)
     print("TV_TEST_UNSIGNED", json.dumps(unsigned, sort_keys=True))
     stage = work / "pair"
@@ -231,6 +235,8 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
             helper_unsigned = helper_tool["build"](gate, sdk, work)
         except (OSError, ValueError, subprocess.SubprocessError):
             print("TV_SYNTHETIC_UI_HELPER NOT_RUN")
+    if p10_test_companion:
+        require(helper_unsigned is not None, "P10_UI_HELPER_UNAVAILABLE")
     with TemporaryDirectory(dir=work) as keys:
         k = Path(keys)
         # A fresh, single-test signer, never read from or written to existing keystores.
@@ -261,7 +267,7 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
             gate.read_manifest(target, "com.fongmi.android.tv", abi, 593, "5.9.3", True)
             data = read(target)
             require(O["archive"](data) == contents, "Signature changed payload")
-            if media:
+            if media or p10_test_companion:
                 target.chmod(0o600)
             signed[abi] = sha(data)
             print("TV_TEST_SIGNED", abi, len(data), signed[abi], "native", sum(a == abi for a, _ in pins),
@@ -281,24 +287,31 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
             require(O["archive"](blob)==O["archive"](read(helper_unsigned)) and
                     0<len(blob)<=helper_tool["MAX_APK" if xray_probe else "MAX_HELPER"],"Synthetic helper changed when signing")
             helper.chmod(0o600)
-    expected_files = {abi + ".apk" for abi in (("arm64-v8a",) if media else A["ABIS"])}
-    if helper_unsigned is not None:
-        expected_files.add(helper_name+".apk")
-    require({p.name for p in stage.iterdir()} == expected_files, "Wrong test pair")
-    require(not os.path.lexists(output), "Previous test pair present")
-    # Bind the later install to this exact tested, signed pair. Never export the APKs or this file.
-    ci_id = (runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-receipt.py")))["identity"](os.environ)
-             if os.environ.get("GITHUB_ACTIONS") == "true" else None)
-    with os.fdopen(os.open(stage / "signed-pair.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
-        json.dump({"identity": ci_id, "sha256": signed}, f, sort_keys=True, separators=(",", ":"))
-    if helper_unsigned is not None:
-        with os.fdopen(os.open(stage/(helper_name+".json"),os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w") as f:
-            json.dump(dict(identity=ci_id,size=len(blob),sha256=sha(blob)),f,sort_keys=True,separators=(",",":"))
-        print("TV_XRAY_CALL_HELPER" if xray_probe else "TV_SYNTHETIC_UI_HELPER", "SIGNED_V2_ALIGNED",len(blob))
+        expected_files = {abi + ".apk" for abi in (("arm64-v8a",) if media else A["ABIS"])}
+        if helper_unsigned is not None:
+            expected_files.add(helper_name+".apk")
+        require({p.name for p in stage.iterdir()} == expected_files, "Wrong test pair")
+        require(not os.path.lexists(output), "Previous test pair present")
+        # Bind the later install to this exact tested, signed pair. Never export the APKs or this file.
+        ci_id = (runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-receipt.py")))["identity"](os.environ)
+                 if os.environ.get("GITHUB_ACTIONS") == "true" else None)
+        with os.fdopen(os.open(stage / "signed-pair.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+            json.dump({"identity": ci_id, "sha256": signed}, f, sort_keys=True, separators=(",", ":"))
+        if helper_unsigned is not None:
+            with os.fdopen(os.open(stage/(helper_name+".json"),os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w") as f:
+                json.dump(dict(identity=ci_id,size=len(blob),sha256=sha(blob)),f,sort_keys=True,separators=(",",":"))
+            print("TV_XRAY_CALL_HELPER" if xray_probe else "TV_SYNTHETIC_UI_HELPER", "SIGNED_V2_ALIGNED",len(blob))
+        if p10_test_companion:
+            signer_ci=runpy.run_path(str(HERE/"tv-ci-receipt.py"))
+            companion=runpy.run_path(str(HERE/"p10-external/staging.py"))
+            _, stock_sha, _=companion["prepare"](signer_ci,gate,bundle=stage/"p10-companion",
+                                                pair=stage,who=ci_id,key=k/"key.pk8",cert=k/"cert.der")
+            require(stock_sha==signed["arm64-v8a"],"P10_STOCK_APK_IDENTITY")
+            print("P10_SYNTHETIC_PACKAGE_STAGED")
     stage.rename(output)
 
 
-def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False):
+def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_test_companion=False):
     tmp = root.parent
     java = root / "jbr"
     require(all(M["toolchain"](java, sdk).values()), "Toolchain changed")
@@ -313,6 +326,12 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False):
         # Both paths are owned and scrubbed by the matching media runner job.
         scratch = tmp / ("tv-hls-work" if hls_only else "tv-media-work")
         scratch.mkdir(mode=0o700)
+    if p10_test_companion:
+        require(not media and not hls_only and not xray_probe and os.environ.get("GITHUB_ACTIONS")=="true",
+                "P10_SYNTHETIC_PACKAGE_SCOPE")
+        who=module("ci-receipt")["identity"](os.environ)
+        companion=runpy.run_path(str(HERE/"p10-external/staging.py"))
+        scratch=companion["scratch"](module("ci-receipt"),tmp,who)
     with TemporaryDirectory(dir=scratch) as folder:
         work = Path(folder)
         project = work / "proof"
@@ -355,7 +374,8 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False):
         require(len(pins | extra | replacements) == len(pins) + len(extra) + len(replacements), "Native collision")
         sign_pair(project, work, gate, pins | extra | replacements,
                   tmp / ("media-pair" if media else "test-pair"), media=media, hls_only=hls_only,
-                  **({"xray_probe": True} if xray_probe else {}))
+                  **({"xray_probe": True} if xray_probe else {}),
+                  **({"p10_test_companion": True} if p10_test_companion else {}))
 
 
 if __name__ == "__main__":
@@ -368,6 +388,9 @@ if __name__ == "__main__":
     if args.stage == "prepare":
         prepare(temp / "test-inputs", sdk)
     else:
-        probe=(args.stage=="assemble" and module("ci-lane")["xray_probe"](A["ROOT"]))
+        lanes=module("ci-lane")
+        probe=(args.stage=="assemble" and lanes["xray_probe"](A["ROOT"]))
+        companion=(args.stage=="assemble" and lanes["tv_external_search"](A["ROOT"]))
         assemble(temp / "test-inputs", sdk, media=args.stage != "assemble", hls_only=args.stage == "assemble-hls",
-                 **({"xray_probe": True} if probe else {}))
+                 **({"xray_probe": True} if probe else {}),
+                 **({"p10_test_companion": True} if companion else {}))

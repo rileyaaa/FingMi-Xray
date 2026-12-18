@@ -1,0 +1,436 @@
+"""One opt-in TV P10 journey. Does not launch a VM or change the product/host runner."""
+from contextlib import contextmanager
+from dataclasses import dataclass
+import hashlib
+from pathlib import Path
+import re
+import socket
+import time
+import xml.etree.ElementTree as ET
+
+ROOT=Path(__file__).resolve().parent
+TV="com.fongmi.android.tv"
+HELPER="org.fingmi593.p10atlas"
+CHOOSER="android/com.android.internal.app.ChooserActivity"
+TARGET="Atlas P10 fixture player"
+DECOY="Atlas P10 unused choice"
+BACK_MARKS=("P10 Keep position","P10 Return marker","P10 Return zero")
+MODE=("CANCEL","NO_TIME","NONZERO","ZERO")
+FILM=(25950,"0a584bb6ed680c64cf711b0fc32e08fe19669a6729c3cba9980c1847d95f419c")
+CATALOG_CONTROL=(1356, 'fd1edccdfba346b0dba5cb5e4c1266367ec95867f14e5fd198b84c293a74e84e')
+PHASES=("STOCK_AND_FIXTURE_READY","OWNED_EPISODE_PLAYING","CHOOSER_CANCEL_CONTINUED",
+        "ABSENT_TIME_CONTINUED","EXPLICIT_NONZERO_CONTINUED","EXPLICIT_ZERO_CONTINUED","NORMAL_BACK_RELEASED")
+LIMIT=280
+CLEANUP_RESERVE=25
+RECT=re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
+WINDOW=re.compile(r"^\s*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 ([a-zA-Z0-9_.$/]+)\}\s*$")
+MEDIA="/atlas-ep01.mp4"
+
+class Rejected(ValueError):
+    pass
+
+def require(ok,code):
+    if not ok: raise Rejected(code)
+
+def text(x):
+    return x if isinstance(x,str) else x.stdout
+
+def pos(sample):
+    return getattr(sample,"position",None)
+
+def owned(sample,pid):
+    return (sample is not None and getattr(sample,"status",None)=="PLAYING" and
+            getattr(sample,"title",None)=="TITLE_MATCH" and
+            isinstance(getattr(sample,"owner",None),tuple) and len(sample.owner)==3 and
+            sample.owner[0]==pid and sample.owner[2]==0 and
+            getattr(sample,"active",None) is True and getattr(sample,"speed",None)==1
+            and type(pos(sample)) is int and 0<=pos(sample)<86000 and
+            type(getattr(sample,"updated",None)) is int and 0<=sample.updated and
+            isinstance(getattr(sample,"record_tag",None),str) and bool(sample.record_tag))
+
+def same(x,y,pid):
+    return owned(x,pid) and owned(y,pid) and x.owner==y.owner and x.record_tag==y.record_tag and x.updated<=y.updated
+
+def resumed(mode, baseline, first, second, pid, elapsed_ms, key_tick, first_tick, second_tick):
+    """Prove a returned clock, not an old MediaSession or missing-position default."""
+    if (mode not in MODE or not same(baseline,first,pid) or not same(first,second,pid) or
+            not 12300<=pos(baseline)<=74500 or first.updated<=baseline.updated or
+            not 0<=elapsed_ms<=3800 or not 250<=pos(second)-pos(first)<=2600 or
+            not key_tick-20<=first.updated<=first_tick+20 or not first.updated<second.updated<=second_tick+20 or
+            abs((pos(second)-pos(first))-(second.updated-first.updated))>650):
+        return False
+    if mode in ("CANCEL","NO_TIME"):
+        return baseline.position-1500<=first.position<=baseline.position+12000
+    desired=0 if mode=="ZERO" else 6200
+    # The first publication must be near the requested number, before the second clock progresses.
+    # Hard ceiling keeps the zero and 6200ms bands disjoint.
+    return max(0,desired-350)<=first.position<=desired+min(3200,first.updated-key_tick+500)
+
+@dataclass(frozen=True)
+class Button:
+    name: str
+    box: tuple
+    focus: bool
+
+@dataclass(frozen=True)
+class Panel:
+    kind: str
+    win: tuple
+    buttons: tuple
+    focus: str
+
+def box(node):
+    m=RECT.fullmatch(node.get("bounds",""))
+    if not m:return None
+    a,b,c,d=map(int,m.groups())
+    if not 0<=a<c<=4096 or not 0<=b<d<=4096:return None
+    return a,b,c,d
+
+def one(rows):
+    rows=tuple(rows)
+    return rows[0] if len(rows)==1 else None
+
+def contain(a,b):
+    return a and b and a[0]<=b[0]<b[2]<=a[2] and a[1]<=b[1]<b[3]<=a[3]
+
+def panel(xml,win,kind):
+    if len(xml)>380000 or "<!" in xml or not xml.startswith("<"):
+        return None
+    try:root=ET.fromstring(xml)
+    except ET.ParseError:return None
+    if root.tag!="hierarchy":return None
+    nodes=tuple(root.iter("node"))
+    if not 1<=len(nodes)<=1200:return None
+    pkg=TV if kind in ("STRIP","ENGINE") else "android" if kind=="CHOOSER" else HELPER
+    nodes=tuple(n for n in nodes if n.get("package")==pkg and n.get("enabled")=="true" and box(n) is not None)
+    active=one(n for n in nodes if n.get("focused")=="true")
+    all_focus=sum(n.get("focused")=="true" for n in nodes)
+    if all_focus>1:return None
+    byid=lambda n,name:n.get("resource-id")==pkg+":id/"+name
+    content=None
+    if kind=="STRIP":
+        controls=one(n for n in nodes if byid(n,"control"))
+        content=one(n for n in nodes if byid(n,"action") and controls is not None and contain(box(controls),box(n)))
+        if content is None:return None
+        names=("next","prev","parse","player")
+    elif kind=="ENGINE":
+        t=one(n for n in nodes if byid(n,"title") and n.get("text") in ("Engine","播放引擎"))
+        if t is None:return None
+        names=("exo","mpv","other")
+    elif kind=="CHOOSER":
+        names=(TARGET,DECOY)
+    elif kind=="HELPER":
+        status=one(n for n in nodes if n.get("text")=="P10 Fixture playing")
+        if status is None:return None
+        names=BACK_MARKS
+    else:return None
+    parents={child:p for p in root.iter() for child in p}
+    picked=[]
+    for name in names:
+        matches=[n for n in nodes if (byid(n,name) if kind in ("STRIP","ENGINE") else n.get("text")==name) and
+                 (content is None or n in content.iter("node"))]
+        if not matches and name in ("parse","mpv"):continue
+        item=one(matches)
+        if item is None:return None
+        if name in ("exo","mpv") and item.get("text")!=name.upper():return None
+        if name=="other" and item.get("text") not in ("Other","其它","其他"):return None
+        if kind=="CHOOSER":
+            # The reachable row is a chooser-owned ancestor of the exact label.
+            for _ in range(4):
+                if item in nodes and item.get("focusable")=="true" and item.get("clickable")=="true":break
+                item=parents.get(item)
+            else:return None
+        if item not in nodes or item.get("focusable")!="true" or item.get("clickable")!="true":return None
+        focus=active is item
+        picked.append(Button(name,box(item),focus))
+    if len(set(x.box for x in picked))!=len(picked):return None
+    focus=next((x.name for x in picked if x.focus),"")
+    if active is not None and not focus:return None # don't navigate on an unrelated focused row
+    return Panel(kind,win,tuple(picked),focus)
+
+def direction(row,want):
+    a=one(x for x in row.buttons if x.name==row.focus)
+    b=one(x for x in row.buttons if x.name==want)
+    if a is None or b is None or a==b:return None
+    x,y=a.box,b.box
+    if row.kind!="HELPER" and min(x[3],y[3])>max(x[1],y[1]) and (x[2]<=y[0] or y[2]<=x[0]):
+        forward=y[0]>=x[2]; axis=0; key="DPAD_RIGHT" if forward else "DPAD_LEFT"
+    elif row.kind in ("CHOOSER","HELPER") and min(x[2],y[2])>max(x[0],y[0]) and (x[3]<=y[1] or y[3]<=x[1]):
+        forward=y[1]>=x[3]; axis=1; key="DPAD_DOWN" if forward else "DPAD_UP"
+    else:return None
+    compatible=[i for i in row.buttons if
+                (axis==0 and min(i.box[3],x[3])>max(i.box[1],x[1])) or
+                (axis==1 and min(i.box[2],x[2])>max(i.box[0],x[0]))]
+    ordered=sorted(compatible,key=lambda c:c.box[axis])
+    here=ordered.index(a); expected=here+(1 if forward else -1)
+    return (key,ordered[expected].name) if 0<=expected<len(ordered) else None
+
+class Remote:
+    def __init__(self,tv,deadline):
+        self.tv=tv;self.deadline=deadline
+    def within(self,needed=0):
+        require(time.monotonic()+needed<self.deadline,"P10_DEADLINE")
+    def shell(self,*a,timeout=3,check=True):
+        self.within(timeout)
+        out=text(self.tv["shell"](*a,timeout=timeout,check=check))
+        self.within()
+        return out
+    def read_win(self):
+        rows=tuple(m.groups() for s in self.shell("dumpsys","window").splitlines() if (m:=WINDOW.fullmatch(s)))
+        return rows[0] if len(rows)==1 else None
+    def read(self,kind):
+        win=self.read_win()
+        if win is None:return None
+        package=win[1].split("/")[0]
+        expected=TV if kind in ("STRIP","ENGINE") else "android" if kind=="CHOOSER" else HELPER
+        if package!=expected or (kind=="CHOOSER" and win[1]!=CHOOSER) or (
+                kind=="HELPER" and win[1] not in (HELPER+"/.PlayerActivity",HELPER+"/"+HELPER+".PlayerActivity")):
+            return None
+        p="/data/local/tmp/p10-fixture-view-"+str(time.monotonic_ns())+".xml"
+        try:
+            self.shell("uiautomator","dump",p,timeout=4,check=False)
+            raw=self.shell("cat",p,timeout=2,check=False)
+        finally:
+            # Cleanup regardless of the case's deadline.
+            self.tv["shell"]("rm","-f",p,timeout=2,check=False)
+        if self.read_win()!=win:return None
+        return panel(raw,win,kind)
+    def stable(self,kind,condition=lambda _:True,*,attempts=3):
+        last=None
+        for _ in range(attempts):
+            now=self.read(kind)
+            if now is not None and condition(now):
+                if now==last:return now
+                last=now
+            else:last=None
+        raise Rejected("P10_"+kind+"_UI_UNWITNESSED")
+    def tick(self):
+        s=self.shell("cat","/proc/uptime")
+        v=re.fullmatch(r"([0-9]{1,10})[.]([0-9]{2}) [0-9]{1,12}[.][0-9]{2}\s*",s)
+        require(v is not None,"P10_GUEST_CLOCK")
+        return int(v[1])*1000+int(v[2])*10
+    def key(self,kind,before,key,*,timed=False):
+        require(self.read(kind)==before,"P10_UI_CHANGED_BEFORE_KEY")
+        tick=self.tick() if timed else None
+        self.press(key)
+        return (tick,time.monotonic()) if timed else None
+    def press(self,key):
+        require(key in ("MENU","BACK","DPAD_LEFT","DPAD_RIGHT","DPAD_UP","DPAD_DOWN","DPAD_CENTER"),
+                "P10_REMOTE_SCOPE")
+        self.shell("input","keyevent","KEYCODE_"+key)
+    def target(self,kind,row,want):
+        base=tuple((i.name,i.box) for i in row.buttons)
+        for _ in range(3):
+            if row.focus==want:return row
+            guide=direction(row,want)
+            require(guide is not None,"P10_"+kind+"_DIRECTION_UNWITNESSED")
+            self.key(kind,row,guide[0]); old=row
+            row=self.stable(kind,lambda x:x.win==old.win and x.focus==guide[1] and
+                            tuple((i.name,i.box) for i in x.buttons)==base)
+        require(row.focus==want,"P10_"+kind+"_FOCUS_UNWITNESSED")
+        return row
+    def choose(self,full,mode,pause_guard,playback_guard=None):
+        require(self.read_win()==full,"P10_ORIGINAL_FULLSCREEN_CHANGED")
+        visible=self.read("STRIP")
+        if visible is not None:
+            require(visible.win==full and callable(playback_guard) and playback_guard() and
+                    self.read("STRIP")==visible and self.read_win()==full,"P10_VISIBLE_STRIP_OWNER")
+            strip=visible
+        else:
+            require(pause_guard() and self.read_win()==full and self.read("STRIP") is None and
+                    pause_guard() and self.read_win()==full,"P10_ORIGINAL_FULLSCREEN_CHANGED")
+            self.press("MENU")
+            strip=self.stable("STRIP",lambda x:x.win==full)
+        self.key("STRIP",self.target("STRIP",strip,"player"),"DPAD_CENTER")
+        eng=self.stable("ENGINE",lambda x:x.win!=full)
+        self.key("ENGINE",self.target("ENGINE",eng,"other"),"DPAD_CENTER")
+        chooser=self.stable("CHOOSER",lambda x:x.win!=full and x.win!=eng.win)
+        if mode=="CANCEL":
+            return self.key("CHOOSER",chooser,"BACK",timed=True)
+        if not chooser.focus:
+            # One normal navigation key after witnessing both own rows; never click a guessed choice.
+            self.key("CHOOSER",chooser,"DPAD_DOWN")
+            chooser=self.stable("CHOOSER",lambda x:x.win==chooser.win and bool(x.focus))
+        self.key("CHOOSER",self.target("CHOOSER",chooser,TARGET),"DPAD_CENTER")
+        helper=self.stable("HELPER",lambda x:x.win!=chooser.win)
+        btn=BACK_MARKS[MODE.index(mode)-1]
+        return self.key("HELPER",self.target("HELPER",helper,btn),"DPAD_CENTER",timed=True)
+
+def film():
+    b=(ROOT/"res/raw/p10_control.mp4").read_bytes()
+    require((len(b),hashlib.sha256(b).hexdigest())==FILM and b[4:8]==b"ftyp","P10_FILM_PIN")
+    return b
+
+def catalog_control():
+    data=(ROOT/"fixtures/p10_catalog_control.mkv").read_bytes()
+    require((len(data),hashlib.sha256(data).hexdigest())==CATALOG_CONTROL and
+            data.startswith(bytes.fromhex("1a45dfa3")),"P10_CATALOG_CONTROL_PIN")
+    return data
+
+@dataclass(frozen=True)
+class Scope:
+    # Facts supplied by existing isolated job verification, not command-line preferences.
+    tv_sha: str
+    helper_sha: str
+    abi: str
+    expected_sdk: int
+    stock_verified: bool
+    helper_verified: bool
+    disposable_guest: bool
+    case: str
+
+def valid_scope(scope):
+    return (isinstance(scope,Scope) and type(scope.expected_sdk) is int and scope.expected_sdk==30 and
+            scope.abi=="arm64-v8a" and scope.case=="P10_EXTERNAL" and
+            scope.stock_verified is True and scope.helper_verified is True and scope.disposable_guest is True and
+            all(isinstance(x,str) and re.fullmatch("[0-9a-f]{64}",x) for x in (scope.tv_sha,scope.helper_sha)))
+
+@contextmanager
+def install_helper(tv,io,scope,helper):
+    apk=Path(helper)
+    require(apk.is_file() and not apk.is_symlink() and 1<=apk.stat().st_size<=250000 and
+            hashlib.sha256(apk.read_bytes()).hexdigest()==scope.helper_sha,"P10_HELPER_APK_PIN")
+    def mapped(pkg):
+        return io.shell("pm","path",pkg,check=False)
+    for pkg,pin in ((TV,scope.tv_sha),(HELPER,None)):
+        out=mapped(pkg).strip()
+        if pin is None:
+            require(out=="","P10_HELPER_ALREADY_PRESENT")
+        else:
+            attest_installed(io,out,pin)
+    made=False
+    try:
+        # Fresh exact pkg checked above. Also clean if timed out after its install committed.
+        io.within(20)
+        made=True
+        got=text(tv["adb"]("install","-t","--no-streaming",str(apk),timeout=20))
+        io.within()
+        require(got.strip().endswith("Success"),"P10_HELPER_INSTALL_NOT_WITNESSED")
+        attest_installed(io,mapped(HELPER).strip(),scope.helper_sha)
+        yield
+    finally:
+        if made:
+            if text(tv["shell"]("pm","path",HELPER,timeout=3,check=False)).strip():
+                gone=text(tv["adb"]("uninstall",HELPER,timeout=10,check=False))
+                require(gone.strip()=="Success","P10_HELPER_CLEANUP_FAILED")
+            require(not text(tv["shell"]("pm","path",HELPER,timeout=3,check=False)).strip(),"P10_HELPER_CLEANUP_FAILED")
+
+def attest_installed(io,mapped,pin):
+    m=re.fullmatch(r"package:(/data/app/[A-Za-z0-9_.~=/+\-]+/base[.]apk)",mapped)
+    require(m is not None and ".." not in m[1],"P10_INSTALLED_LOCATION")
+    answer=io.shell("sha256sum",m[1],timeout=4).split()
+    require(answer==[pin,m[1]],"P10_INSTALLED_HASH")
+
+def first_full_delivery(wait,proof,owner_pid,journal,play_sample,key,*,navigation_started,clock):
+    try:
+        gate=journal.untouched_media_gate(MEDIA)
+    except ValueError as denied:
+        if (str(denied)!="VOD_MEDIA_ALREADY_REQUESTED" or type(navigation_started) is not float or
+                not 0<navigation_started<=clock()):
+            raise Rejected("P10_E01_DELIVERY_SCOPE") from None
+        # Actual app catalogue entry can autostart the first episode before
+        # the planned key. Don't send an extra press that toggles fullscreen.
+        def natural():
+            return play_sample() if journal.full_file_after(MEDIA,navigation_started) else None
+        first=wait(natural,"P10_NATURAL_FIRST_MEDIA_UNWITNESSED",16)
+        seen=clock()
+        return wait(lambda:hit if (hit:=natural()) is not None and same(first,hit,owner_pid) and
+                    proof["publication_pair"](first,hit,clock()-seen)=="POSITION_ADVANCED" else None,
+                    "P10_NATURAL_FIRST_CLOCK_UNWITNESSED",8)
+    key("DPAD_CENTER")
+    return wait(lambda:play_sample() if journal.full_file_after(MEDIA,gate) else None,
+                "P10_MEDIA_UNWITNESSED",22)
+
+
+def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None):
+    require(valid_scope(scope) and callable(emit) and (progress is None or callable(progress)) and type(deadline) is float and
+            deadline-time.monotonic()>=205 and {n for _,n in socket.if_nameindex()}=={"lo"},"P10_LANE_SCOPE")
+    io=Remote(tv,min(deadline,time.monotonic()+LIMIT)-CLEANUP_RESERVE)
+    require(io.shell("getprop","ro.build.version.sdk").strip()=="30" and
+            io.shell("getprop","ro.kernel.qemu").strip()=="1" and
+            io.shell("getprop","ro.product.cpu.abi").strip()=="x86_64","P10_ENVIRONMENT")
+    events=[]
+    def add(code):
+        require(len(events)<len(PHASES) and PHASES[len(events)]==code,"P10_BAD_PHASE")
+        # The normal runner can atomically checkpoint this fixed enumerated
+        # phase. A prefix is only partial evidence, never the final result.
+        events.append(code)
+        if progress is not None:progress(code)
+    wait=tv["wait"]; episode=vod["EPISODES"][0]
+    no=lambda *_:None
+    reverse=text(tv["adb"]("reverse","--list",timeout=4)).splitlines()
+    with install_helper(tv,io,scope,helper):
+        add(PHASES[0])
+        try:
+            with vod["catalog_server"](tv,film(),catalog_control()) as (origin,journal):
+                require(re.fullmatch(r"http://127[.]0[.]0[.]1:[1-9][0-9]{3,4}",origin) is not None,"P10_CATALOG_SCOPE")
+                navigation=None
+                def before_catalog():
+                    nonlocal navigation
+                    navigation=time.monotonic()
+                owner=vod["show_catalog"](tv,origin,journal,no,before_catalog=before_catalog)
+                inspect,key=vod["direct_detail"](tv,owner,controls,no)
+                first=wait(inspect,"P10_DETAIL_UNWITNESSED",12)
+                vod["prime_detail"](tv,first,inspect,key,no)
+                vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{episode})
+                def raw():return io.shell("dumpsys","media_session")
+                pid=int(owner.pid)
+                def get():
+                    s=vod["observed_episode"](raw(),episode,proof)
+                    return s if owned(s,pid) else None
+                baseline=first_full_delivery(wait,proof,pid,journal,get,key,
+                                             navigation_started=navigation,clock=time.monotonic)
+                vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{episode})
+                key("DPAD_CENTER")
+                require(bool(controls("OWNED_FULLSCREEN",timeout=5)),"P10_FULLSCREEN_UNWITNESSED")
+                full=io.read_win()
+                require(full is not None and io.shell("pidof",TV).strip()==owner.pid,"P10_ACTIVITY_UNWITNESSED")
+                add(PHASES[1])
+                resume=baseline
+                for n,mode in enumerate(MODE):
+                    def anchor():
+                        if io.read_win()!=full:return None
+                        s=get()
+                        return s if same(resume,s,pid) and 12300<=pos(s)<=74500 else None
+                    before=wait(anchor,"P10_PROGRESS_BEFORE_CHOOSER",17)
+                    if mode=="CANCEL":
+                        require(not io.shell("pidof",HELPER,check=False).strip(),"P10_CANCEL_HELPER_ALREADY_ACTIVE")
+                    key_tick,end=io.choose(full,mode,lambda:bool(controls("OWNED_FULLSCREEN",timeout=5)),
+                        playback_guard=lambda:io.shell("pidof",TV).strip()==owner.pid and same(before,get(),pid))
+                    if mode=="CANCEL":
+                        require(not io.shell("pidof",HELPER,check=False).strip(),"P10_CANCEL_INCORRECTLY_OPENED_HELPER")
+                    observed=None
+                    def diverge():
+                        nonlocal observed
+                        if io.read_win()!=full or io.shell("pidof",TV).strip()!=owner.pid:return None
+                        cur=get()
+                        dt=int(1000*(time.monotonic()-end))
+                        sampled=io.tick()
+                        if not same(before,cur,pid) or cur.updated<=before.updated or not key_tick-20<=cur.updated<=sampled+20:return None
+                        if observed is None:
+                            # Ignore transient publication at the pre-chooser position on an explicit seek.
+                            tgt=0 if mode=="ZERO" else 6200
+                            in_band=before.position-1500<=pos(cur)<=before.position+12000 if mode in ("CANCEL","NO_TIME") \
+                                      else max(0,tgt-350)<=pos(cur)<=tgt+min(3200,cur.updated-key_tick+500)
+                            if in_band and dt<=3800:observed=(cur,dt,sampled)
+                            return None
+                        return cur if resumed(mode,before,observed[0],cur,pid,observed[1],key_tick,observed[2],sampled) else None
+                    resume=wait(diverge,"P10_"+mode+"_CONTINUATION_UNWITNESSED",6)
+                    add(PHASES[n+2])
+                require(io.read_win()==full and bool(controls("OWNED_FULLSCREEN",timeout=5)),"P10_FINAL_BACK_SCOPE")
+                key("BACK");wait(inspect,"P10_BACK_NOT_AT_DETAIL",7);key("BACK")
+                def released():
+                    at=io.read_win()
+                    if at is None or not at[1].startswith(TV+"/") or not at[1].endswith(("HomeActivity","VodActivity")) or \
+                            io.shell("pidof",TV).strip()!=owner.pid:return False
+                    data=raw()
+                    if not data.startswith("MEDIA SESSION SERVICE (dumpsys media_session)\n") or data.splitlines().count("User Records:")!=1:return False
+                    v=proof["parse"](data,vod["SHOW"])
+                    return v.status=="SESSION_MISSING" or (v.active is False and v.status in ("NONE","STOPPED"))
+                wait(released,"P10_SESSION_RELEASE_UNWITNESSED",9)
+                add(PHASES[-1])
+        finally:
+            require(text(tv["adb"]("reverse","--list",timeout=4)).splitlines()==reverse,"P10_REVERSE_NOT_RESTORED")
+    require(tuple(events)==PHASES,"P10_TRIAL_INCOMPLETE")
+    # One finite payload; raw window/session XML, timestamps, paths and URIs never leave the process.
+    emit({"case":"P10_EXTERNAL","diagnostic":"P10_OWNED_CHOOSER_RETURN_VERIFIED","phases":events})

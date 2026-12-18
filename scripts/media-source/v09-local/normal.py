@@ -1,0 +1,389 @@
+"""Ordinary TV remote acceptance for the one synthetic V09 family; never runs itself."""
+from pathlib import Path
+import re
+import runpy
+import socket
+import time
+import xml.etree.ElementTree as ET
+
+F=runpy.run_path(str(Path(__file__).resolve().with_name("fixture.py")))
+PKG="com.fongmi.android.tv"
+WINDOW=re.compile(r"\s*mCurrentFocus=Window\{([a-fA-F0-9]{1,16}) u0 "
+                  r"com\.fongmi\.android\.tv/(?:com\.fongmi\.android\.tv)?"
+                  r"\.ui\.activity\.(HomeActivity|SearchActivity|CollectActivity|VideoActivity)\}\s*")
+BOX=re.compile(r"\[(\d{1,4}),(\d{1,4})\]\[(\d{1,4}),(\d{1,4})\]")
+KEYS=frozenset(("DPAD_CENTER","DPAD_UP","DPAD_DOWN","DPAD_LEFT","DPAD_RIGHT","BACK"))
+FROZEN=("V09_COLLIDING_CARDS","V09_DELAYED_DETAIL","V09_REOPEN_SAME_SITE","V09_DELAYED_SEARCH","V09_NORMAL_EXIT")
+need=F["need"]
+
+
+def shown(n):
+    return n.get("visible-to-user","true")=="true" and bounds(n) is not None
+
+def ident(n):
+    s=n.get("resource-id","")
+    return s[len(PKG)+4:] if s.startswith(PKG+":id/") else ""
+
+def bounds(n):
+    m=BOX.fullmatch(n.get("bounds",""))
+    if not m:return None
+    a,b,c,d=map(int,m.groups())
+    return (a,b,c,d) if 0<=a<c<=4096 and 0<=b<d<=4096 else None
+
+def one(it):
+    seq=tuple(it)
+    return seq[0] if len(seq)==1 else None
+
+def resource(nodes,id):
+    return one(n for n in nodes if ident(n)==id and shown(n))
+
+def named(n):
+    return n.get("text","").strip()
+
+def children(n):
+    return tuple(x for x in n.iter("node") if x is not n and shown(x))
+
+def focusable(n):
+    return n.get("enabled")=="true" and n.get("focusable")=="true"
+
+def locally_scoped(nodes):
+    return len(nodes)<=1400 and all(n.get("package","") in ("",PKG) for n in nodes if shown(n))
+
+def shapes(nodes):
+    if not locally_scoped(nodes):return None
+    edit=resource(nodes,"keyword")
+    keyboard=resource(nodes,"keyboard")
+    if edit is None or keyboard is None or not focusable(edit):return None
+    row=children(keyboard)
+    icons=sorted((n for n in row if ident(n)=="icon" and focusable(n) and n.get("clickable")=="true"),
+                 key=lambda n:bounds(n)[0])
+    if len(icons)!=7:return None
+    bb=[bounds(n) for n in icons]
+    if len({(b[1],b[3]) for b in bb})!=1 or any(a[2]>b[0] for a,b in zip(bb,bb[1:])):return None
+    keys={name:resource_by_text(row,"text",name) for name in F["QUERIES"]}
+    if any(n is None or not focusable(n) or n.get("clickable")!="true" or bounds(n)[1]<bb[0][3]
+           for n in keys.values()):return None
+    roles=[(n,"ICON"+str(i)) for i,n in enumerate(icons)]
+    roles.extend((n,k) for k,n in keys.items())
+    # Remaining real letter keys are valid intermediate DPAD stops.
+    roles.extend((n,"TEXT_"+named(n)) for n in row if ident(n)=="text" and len(named(n))==1
+                  and named(n).isascii() and named(n).isalnum() and named(n) not in keys and focusable(n))
+    if len({role for _,role in roles})!=len(roles):return None
+    found=one(role for n,role in roles if n.get("focused")=="true")
+    if found is None:
+        # CustomSearchView overrides isFocused(); trust an exposed concrete keyboard item first.
+        if edit.get("focused")!="true" or any(n is not edit and n.get("focused")=="true" for n in nodes):return None
+        found="EDIT"
+    return named(edit),found,tuple((role,bounds(n)) for n,role in roles)
+
+def resource_by_text(nodes,id,text):
+    return one(n for n in nodes if ident(n)==id and named(n)==text and shown(n))
+
+
+def advance(roles,current,target):
+    if current==target:return None
+    if current=="EDIT":return "DPAD_DOWN","ICONS"
+    here=roles.get(current);there=roles.get(target)
+    if not here or not there:return None
+    if here[1]==there[1]:
+        sign=1 if there[0]>here[0] else -1
+        options=sorted(((box[0]-here[0])*sign,name) for name,box in roles.items()
+                       if box[1]==here[1] and (box[0]-here[0])*sign>0)
+        if not options or len(options)>1 and options[0][0]==options[1][0]:return None
+        return ("DPAD_RIGHT" if sign==1 else "DPAD_LEFT"),options[0][1]
+    sign=1 if there[1]>here[1] else -1
+    options=sorted(((box[1]-here[1])*sign,abs(box[0]-here[0]),name) for name,box in roles.items()
+                   if (box[1]-here[1])*sign>0 and min(box[2],here[2])>max(box[0],here[0]))
+    if not options or len(options)>1 and options[0][:2]==options[1][:2]:return None
+    return ("DPAD_DOWN" if sign==1 else "DPAD_UP"),options[0][2]
+
+
+class Normal:
+    def __init__(self,tv,vod,pid,deadline):
+        self.tv,self.vod,self.pid,self.deadline=tv,vod,pid,deadline
+    def reserve(self,n=0):
+        need(time.monotonic()+24+n<self.deadline,"V09_TIME_BUDGET")
+    def until(self,fn,label,seconds=8):
+        def limited():
+            self.reserve()
+            return fn()
+        return self.tv["wait"](limited,label,min(seconds,max(.1,self.deadline-time.monotonic()-24)))
+    def token(self):
+        self.reserve(6)
+        sh=self.tv["shell"]
+        if sh("pidof",PKG,timeout=2)!=str(self.pid):return None
+        rows=[line for line in sh("dumpsys","window",timeout=4).splitlines() if line.lstrip().startswith("mCurrentFocus=")]
+        m=WINDOW.fullmatch(rows[0]) if len(rows)==1 else None
+        return (m[2],m[1]) if m else None
+    def snap(self,activity):
+        token=self.token()
+        if token is None or token[0]!=activity:return None
+        self.reserve(17)
+        # No retained dump or content in output. A blocked or changing UI means not witnessed.
+        path="/data/local/tmp/fm593-v09-"+str(time.monotonic_ns())+".xml"
+        cmd=(f"""umask 077; f={path}; trap 'rm -f -- "$f"' EXIT; """+
+             """trap 'exit 1' HUP INT TERM; uiautomator dump "$f" >/dev/null && cat -- "$f" """)
+        ans=self.tv["shell"]("sh","-c",cmd,timeout=11,check=False)
+        body=ans.stdout.strip()
+        if ans.returncode or len(body)>180000 or not body.endswith("</hierarchy>") or "<!" in body:return None
+        try:tree=ET.fromstring(body)
+        except ET.ParseError:return None
+        nodes=tuple(tree.iter("node"))
+        return (token[1],nodes) if tree.tag=="hierarchy" and locally_scoped(nodes) and self.token()==token else None
+    def key(self,activity,window,key):
+        self.reserve(4)
+        need(self.token()==(activity,window) and key in KEYS,"V09_KEY_OWNER")
+        ans=self.tv["shell"]("input","dpad","keyevent","KEYCODE_"+key,timeout=4,check=False)
+        need(not ans.returncode and not ans.stdout.strip(),"V09_KEY_NOT_ACKNOWLEDGED")
+    def editor(self):
+        r=self.snap("SearchActivity")
+        if r and (s:=shapes(r[1])):return r[0],s
+        return None
+    def choose_key(self,target,value):
+        win,s=self.until(self.editor,"V09_KEYBOARD_NOT_WITNESSED")
+        for _ in range(11):
+            text,focus,positions=s
+            need(text==value or text in ("Keywords…","關鍵字…","关键字…","") and value=="","V09_EDITOR_TEXT_CHANGED")
+            if focus==target:
+                need(self.editor()==(win,s),"V09_KEY_FOCUS_CHANGED")
+                self.key("SearchActivity",win,"DPAD_CENTER")
+                return
+            path=advance(dict(positions),focus,target)
+            need(path is not None,"V09_KEYBOARD_ROUTE")
+            key,wanted=path
+            self.key("SearchActivity",win,key)
+            def moved():
+                r=self.editor()
+                return (r[1] if r and r[0]==win and
+                        (r[1][1]==wanted or wanted=="ICONS" and r[1][1].startswith("ICON")) else None)
+            s=self.until(moved,"V09_KEYBOARD_FOCUS_NOT_WITNESSED",3)
+        raise ValueError("V09_KEYBOARD_ROUTE")
+    def query(self,old,new):
+        need(new in F["QUERIES"] and (old=="" or old in F["QUERIES"]) and old!=new,"V09_QUERY_SCOPE")
+        if old:self.choose_key("ICON3",old)
+        self.choose_key(new,"")
+        self.choose_key("ICON4",new)
+        return self.until(lambda:(t[1] if (t:=self.token()) and t[0]=="CollectActivity" else None),
+                          "V09_COLLECT_NOT_FOCUSED")
+    def home_search(self,journal):
+        def home():
+            r=self.snap("HomeActivity")
+            if r and (s:=self.vod["home_state"](r[1],source=F["SITES"][0])):return r[0],s
+            return None
+        self.until(lambda:journal.sent("home"),"V09_CONFIG_HOME_BODY_MISSING",14)
+        win,state=self.until(home,"V09_HOME_SEARCH_NOT_FOUND",14)
+        for _ in range(8):
+            need(state.focus is not None and "search" in state.roles,"V09_HOME_FOCUS_NOT_WITNESSED")
+            if state.focus=="search":
+                need(home()==(win,state),"V09_HOME_FOCUS_CHANGED")
+                self.key("HomeActivity",win,"DPAD_CENTER")
+                return
+            if state.focus=="title":key="DPAD_DOWN";wanted=state.roles[0]
+            else:
+                start=state.roles.index(state.focus);last=state.roles.index("search")
+                sign=1 if last>start else -1;wanted=state.roles[start+sign]
+                key="DPAD_RIGHT" if sign>0 else "DPAD_LEFT"
+            self.key("HomeActivity",win,key)
+            state=self.until(lambda:(r[1] if (r:=home()) and r[0]==win and r[1].focus==wanted else None),
+                             "V09_HOME_DIRECTION_NOT_WITNESSED",4)
+        raise ValueError("V09_HOME_SEARCH_NOT_FOUND")
+    def collect(self,q,cards):
+        r=self.snap("CollectActivity")
+        if r is None:return None
+        win,nodes=r
+        title=resource(nodes,"result");pager=resource(nodes,"pager")
+        if title is None or pager is None or named(title) not in (
+                f"Search results for {q}",f"「{q}」的搜尋結果",f"“{q}”的搜索结果"):
+            return None
+        rows=children(pager)
+        seen=[];anchors={}
+        for site in F["SITES"]:
+            badge=resource_by_text(rows,"site",site)
+            if badge is None:return None
+            card=one(n for n in rows if ident(n)=="" and focusable(n) and n.get("clickable")=="true"
+                     and badge in children(n) and len([b for b in children(n) if ident(b)=="site"])==1)
+            if card is None:return None
+            label=resource(children(card),"name")
+            if label is None or named(label)!=cards:return None
+            seen.append((site,named(label)))
+            anchors[site]=card
+        # Reject unexpected or double provider results; this catalogue has exactly two.
+        if len([n for n in rows if ident(n)=="site"])!=2:return None
+        focus=one(n for n in nodes if n.get("focused")=="true" and focusable(n))
+        which=next((k for k,n in anchors.items() if n is focus),None)
+        tabs=[n for n in nodes if ident(n)=="text" and named(n) in ("All","全部") and
+              focus is not None and (n is focus or n in children(focus)) and
+              bounds(n) is not None and bounds(n)[3]<=bounds(pager)[1]]
+        if len(tabs)==1 and which is None and focus.get("clickable")!="true":which="ALL"
+        if which is None:return None
+        return win,tuple(seen),which,tuple((k,bounds(n)) for k,n in anchors.items())
+    def select_card(self,site):
+        start=self.until(lambda:self.collect("A",F["SAME_TITLE"]),"V09_CARD_LIST_NOT_WITNESSED")
+        win,cards,focus,boxes=start
+        if focus=="ALL":
+            self.key("CollectActivity",win,"DPAD_DOWN")
+            start=self.until(lambda:(r if (r:=self.collect("A",F["SAME_TITLE"])) and
+                            r[:2]==(win,cards) and r[2] in F["SITES"] else None),"V09_CARD_FOCUS",4)
+            focus=start[2]
+        if focus!=site:
+            table=dict(boxes)
+            need(table[focus][1]==table[site][1] and table[focus][0]!=table[site][0],"V09_CARD_NEIGHBOR")
+            self.key("CollectActivity",win,"DPAD_RIGHT" if table[focus][0]<table[site][0] else "DPAD_LEFT")
+            start=self.until(lambda:(r if (r:=self.collect("A",F["SAME_TITLE"])) and
+                             r[:2]==(win,cards) and r[2]==site else None),"V09_CARD_FOCUS",4)
+        need(self.collect("A",F["SAME_TITLE"])==start,"V09_CARD_CHANGED")
+        self.key("CollectActivity",win,"DPAD_CENTER")
+        return self.until(lambda:(t[1] if (t:=self.token()) and t[0]=="VideoActivity" else None),"V09_DETAIL_WINDOW")
+    def detail(self,kind):
+        expected=F["DETAILS"][kind]
+        if not (r:=self.snap("VideoActivity")):return None
+        win,nodes=r
+        a=resource(nodes,"name");src=resource(nodes,"site");ep=resource(nodes,"episode")
+        site=F["SITES"][1 if kind=="south" else 0]
+        if any(n is None for n in (a,src,ep)) or named(a)!=expected[0] or seen_site(named(src),site) is False:return None
+        # The row must expose every authored episode, and no competing text.
+        actual=tuple(named(n) for n in sorted(children(ep),key=lambda n:bounds(n)[0])
+                     if ident(n) in ("text","name") and named(n))
+        return (win,(expected[0],site,actual)) if actual==expected[2] else None
+    def synopsis(self,kind,win):
+        r=self.snap("VideoActivity")
+        need(r is not None and r[0]==win,"V09_SYNOPSIS_OWNER")
+        video=resource(r[1],"video");btn=resource(r[1],"content")
+        need(video is not None and btn is not None and focusable(btn),"V09_SYNOPSIS_ACTION")
+        focus=one(n for n in r[1] if n.get("focused")=="true" and focusable(n))
+        if focus is video:
+            self.key("VideoActivity",win,"DPAD_RIGHT") # activity_video.xml nextFocusRight=content
+        else:need(focus is btn,"V09_SYNOPSIS_FOCUS")
+        def owned_action():
+            got=self.snap("VideoActivity")
+            if got and got[0]==win:
+                n=resource(got[1],"content")
+                return n is not None and n.get("focused")=="true" and n.get("clickable")=="true"
+            return None
+        self.until(owned_action,"V09_SYNOPSIS_FOCUS",5)
+        self.key("VideoActivity",win,"DPAD_CENTER")
+        def read():
+            info=self.snap("VideoActivity")
+            if info and info[0]!=win:
+                container=resource(info[1],"tv_synopsis_scroll")
+                note=resource_by_text(children(container),"text",F["DETAILS"][kind][1]) if container is not None else None
+                if note is not None:return info[0]
+            return None
+        dialog=self.until(read,"V09_SYNOPSIS_NOT_WITNESSED",6)
+        need(read()==dialog,"V09_SYNOPSIS_CHANGED")
+        self.key("VideoActivity",dialog,"BACK")
+        return self.until(lambda:self.token()==("VideoActivity",win),"V09_SYNOPSIS_CLOSE",6)
+    def pair(self,reader,*,win,stage,data):
+        def get():
+            r=reader()
+            if r and r[0]==win and r[1]==data:return F["Shot"](self.pid,win,stage,r[1],time.monotonic())
+            return None
+        a=self.until(get,"V09_FIRST_FRAME",8)
+        time.sleep(.18)
+        b=self.until(get,"V09_SECOND_FRAME",5)
+        need(F["pair"](a,b,self.pid,win,stage,data),"V09_FRAME_PAIR")
+        return a,b
+
+
+def seen_site(text,value):
+    return text in {value,"Site: "+value,"Source: "+value,"站源："+value,"站源: "+value,"來源："+value,"来源："+value}
+
+def start_config(tv,origin,j):
+    address=origin+F["CONFIG"]
+    tv["settings"]();tv["open_option"]("vod")
+    field=tv["playlist_entry"]("V09_CONFIG_BEFORE")
+    need(field.get("text","") in ("","Please enter the config…","請輸入配置…","请输入配置…"),"V09_CONFIG_NOT_FRESH")
+    tv["tap"](field)
+    tv["shell"]("input","text","h");tv["shell"]("input","text",address[7:])
+    need(tv["playlist_entry"]("V09_CONFIG_AFTER").get("text")==address,"V09_CONFIG_INVALID")
+    tv["open_option"]("positive")
+    tv["wait"](lambda:j.sent("config"),"V09_CONFIG_GET",12)
+    tv["key"]("BACK")
+
+
+def trial(d,j,report):
+    def seen(which,win,expected):
+        return d.pair(lambda:d.collect(which,expected),win=win,stage="COLLECT",
+                      data=tuple((s,expected) for s in F["SITES"]))
+    d.home_search(j)
+    allwin=d.query("","A")
+    d.until(lambda:j.sent("north_card") and j.sent("south_card"),"V09_TWO_SEARCH_BODIES")
+    seen("A",allwin,F["SAME_TITLE"])
+    report(FROZEN[0])
+    north,south=F["SITES"]
+    old=d.select_card(north)
+    d.until(lambda:j.started("north_old") and not j.sent("north_old"),"V09_OLD_DETAIL_NOT_HELD",5)
+    d.key("VideoActivity",old,"BACK")
+    d.until(lambda:d.token()==("CollectActivity",allwin),"V09_CANCEL_DETAIL",5)
+    new=d.select_card(south)
+    need(new!=old,"V09_DETAIL_OWNER_REUSED")
+    d.until(lambda:j.sent("south_detail"),"V09_DETAIL_NEW_BODY_MISSING",7)
+    info=F["DETAILS"]["south"]
+    data=(info[0],south,info[2])
+    pair=d.pair(lambda:d.detail("south"),win=new,stage="DETAIL",data=data)
+    fields=dict(pid=d.pid,window=new,stage="DETAIL",data=data)
+    j.release_after("north_old",*pair,**fields,fresh=("south_detail",))
+    late=d.until(lambda:(end if (end:=j.ended("north_old")) and time.monotonic()-end[1]>=.70 else None),
+                 "V09_DETAIL_LATE_DELIVERY_NOT_WITNESSED",4)
+    need(late[0]=="BODY_AFTER_GATE","V09_DETAIL_LATE_DELIVERY_NOT_WITNESSED")
+    pair=d.pair(lambda:d.detail("south"),win=new,stage="DETAIL",data=data)
+    need(j.still("north_old",*pair,**fields),"V09_DETAIL_STILL_NOT_WITNESSED")
+    d.synopsis("south",new)
+    report(FROZEN[1])
+    d.key("VideoActivity",new,"BACK")
+    d.until(lambda:d.token()==("CollectActivity",allwin),"V09_BACK_TO_RESULTS",5)
+    reopened=d.select_card(north)
+    need(reopened not in (new,old),"V09_REOPEN_OWNER_REUSED")
+    info=F["DETAILS"]["reopen"]
+    d.until(lambda:j.sent("north_reopen"),"V09_REOPEN_BODY_MISSING",6)
+    d.pair(lambda:d.detail("reopen"),win=reopened,stage="DETAIL",data=(info[0],north,info[2]))
+    d.synopsis("reopen",reopened)
+    report(FROZEN[2])
+    d.key("VideoActivity",reopened,"BACK")
+    d.until(lambda:d.token()==("CollectActivity",allwin),"V09_RESULTS_NOT_RESTORED",5)
+    d.key("CollectActivity",allwin,"BACK")
+    oldsearch=d.query("A","B")
+    d.until(lambda:j.started("query_old") and j.sent("north_old_card") and not j.sent("query_old"),"V09_SEARCH_NOT_HELD",6)
+    d.key("CollectActivity",oldsearch,"BACK")
+    newsearch=d.query("B","C")
+    need(newsearch not in (oldsearch,allwin),"V09_QUERY_OWNER_REUSED")
+    fields=dict(pid=d.pid,window=newsearch,stage="COLLECT",
+                data=tuple((s,F["NEW_CARD"]) for s in F["SITES"]))
+    d.until(lambda:j.sent("north_new") and j.sent("south_new"),"V09_SEARCH_NEW_BODY_MISSING",7)
+    j.release_after("query_old",*seen("C",newsearch,F["NEW_CARD"]),**fields,fresh=("north_new","south_new"))
+    late=d.until(lambda:(end if (end:=j.ended("query_old")) and time.monotonic()-end[1]>=.70 else None),
+                 "V09_SEARCH_LATE_DELIVERY_NOT_WITNESSED",4)
+    need(late[0]=="BODY_AFTER_GATE","V09_SEARCH_LATE_DELIVERY_NOT_WITNESSED")
+    need(j.still("query_old",*seen("C",newsearch,F["NEW_CARD"]),**fields),"V09_SEARCH_STILL_NOT_WITNESSED")
+    report(FROZEN[3])
+    d.key("CollectActivity",newsearch,"BACK")
+    _,search=d.until(lambda:(t if (t:=d.token()) and t[0]=="SearchActivity" else None),"V09_SEARCH_BACK")
+    d.key("SearchActivity",search,"BACK")
+    d.until(lambda:(t if (t:=d.token()) and t[0]=="HomeActivity" else None),"V09_HOME_BACK")
+
+
+def run(tv,vod,scope,report,*,deadline):
+    need(type(scope) is tuple and len(scope)==6 and scope[:4]==("V09","arm64-v8a",30,"1")
+         and type(scope[2]) is int and scope[4] is True and scope[5] is True
+         and type(deadline) is float and {n for _,n in socket.if_nameindex()}=={"lo"}
+         and 380<=deadline-time.monotonic()<=1120,"V09_SCOPE_NOT_RUN")
+    sh=tv["shell"];adb=tv["adb"]
+    need(sh("getprop","ro.kernel.qemu",timeout=3)=="1" and
+         sh("getprop","ro.build.version.sdk",timeout=3)=="30","V09_ENVIRONMENT_NOT_RUN")
+    before=adb("reverse","--list",timeout=4)
+    try:
+        with F["catalog"](vod["synthetic_poster"]()) as (origin,journal):
+            need(re.fullmatch(r"http://127[.]0[.]0[.]1:[1-9][0-9]{3,4}",origin) is not None,"V09_CATALOG_NOT_LOOPBACK")
+            port="tcp:"+origin.rsplit(":",1)[1]
+            adb("reverse","--no-rebind",port,port,timeout=5)
+            try:
+                pid=sh("pidof",PKG,timeout=3)
+                need(re.fullmatch(r"[1-9][0-9]{0,7}",pid) is not None,"V09_APP_PID")
+                start_config(tv,origin,journal)
+                trial(Normal(tv,vod,int(pid),deadline),journal,report)
+            finally:
+                adb("reverse","--remove",port,timeout=5,check=False)
+    finally:
+        need(adb("reverse","--list",timeout=4)==before,"V09_REVERSE_RESTORE")
+    report(FROZEN[4])
+    return True

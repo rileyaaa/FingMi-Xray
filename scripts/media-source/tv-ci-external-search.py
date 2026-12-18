@@ -1,0 +1,147 @@
+"""One private Android 11 TV rehearsal: external chooser returns and search ownership."""
+from contextlib import contextmanager
+from pathlib import Path
+import re
+import runpy
+import time
+
+HERE=Path(__file__).resolve().parent
+CASES=("P10_EXTERNAL","V09_SEARCH_DETAIL")
+V09_FLOOR=380
+V09_FRESH_HANDOFF=85 # P10 result already saved; V09 prior-state read and bounded new HOME.
+P10_POST_EVIDENCE=105 # Normal read-only crash/ANR, cleanup, and final existing checkpoint.
+P10_HELPER_SETUP=100
+P10_MIN_ACTIVE=205
+P10_V09_RESERVE=V09_FLOOR+V09_FRESH_HANDOFF+P10_POST_EVIDENCE
+MIN_COMBINED=P10_V09_RESERVE+P10_HELPER_SETUP+P10_MIN_ACTIVE
+PRE_CASE_RESERVE=70
+PKG="com.fongmi.android.tv"
+COMPANION="org.fingmi593.p10atlas"
+OWN_XML=re.compile(r"rm -f /data/local/tmp/p10-fixture-view-[0-9]+[.]xml")
+PORT=re.compile(r"tcp:[1-9][0-9]{3,4}")
+
+def load(name):
+    return runpy.run_path(str(HERE/name))
+
+def admit_before_reset(case,deadline):
+    need=MIN_COMBINED if case==CASES[0] else V09_FLOOR+6 if case==CASES[1] else float("inf")
+    return deadline-time.monotonic()>=need+PRE_CASE_RESERVE
+
+def fresh_home(runner,deadline):
+    # Fresh disposable stock data per case, with a whole handoff bound.
+    # Same normal launcher intent and content-owner validation as start().
+    cut=min(deadline,time.monotonic()+45)
+    def sh(*parts,timeout):
+        left=cut-time.monotonic()
+        if left<.20:raise runner["Stop"]("TV_EXTERNAL_SEARCH_FRESH_HOME_TIMEOUT")
+        return runner["shell"](*parts,timeout=min(timeout,left-.10))
+    if sh("pm","clear",PKG,timeout=15)!="Success":
+        raise runner["Stop"]("TV_EXTERNAL_SEARCH_FIXTURE_RESET_FAILED")
+    start=sh("am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER",
+             "-f","0x10200000","-n",runner["HOME"],timeout=18)
+    if "Status: ok" not in start:raise runner["Stop"]("TV_EXTERNAL_SEARCH_FRESH_HOME_START")
+    while True:
+        tree=sh("dumpsys","window",timeout=3)
+        if any("mCurrentFocus=" in line and PKG+"/" in line and ".activity.HomeActivity" in line
+               for line in tree.splitlines()):break
+        time.sleep(.24)
+    activities=sh("dumpsys","activity","activities",timeout=3)
+    pid=sh("pidof",PKG,timeout=3)
+    if not any("ResumedActivity" in line and PKG+"/" in line and "HomeActivity" in line
+               for line in activities.splitlines()) or not pid.isdecimal():
+        raise runner["Stop"]("TV_EXTERNAL_SEARCH_FRESH_HOME_OWNER")
+
+@contextmanager
+def bounded_device(runner,cut,cleanup):
+    # The original shell/driver helpers share this ADB gateway. Limit even
+    # indirect UI commands, but keep only the exact companion/reverse/tmp
+    # cleanup that this try already owns available for a short grace.
+    original=runner["adb"]; g=original.__globals__; ports=set()
+    if g.get("adb") is not original:
+        raise ValueError("P10_ADB_GATEWAY_SCOPE")
+    def adb(*a,timeout=20,check=True):
+        teardown=(a==("uninstall",COMPANION) or a==("reverse","--list") or
+                  a[:2]==("reverse","--remove") and len(a)==3 and a[2] in ports or
+                  len(a)==2 and a[0]=="shell" and
+                  (a[1]=="pm path "+COMPANION or OWN_XML.fullmatch(a[1]) is not None))
+        left=(cleanup if teardown else cut)-time.monotonic()
+        if left<.20:raise runner["Stop"]("P10_DEADLINE")
+        result=original(*a,timeout=min(timeout,left-.1),check=check)
+        added=(a[:2]==("reverse","--no-rebind") and len(a)==4 and a[2]==a[3]
+               and PORT.fullmatch(a[2]) and check)
+        if added:ports.add(a[2])
+        if not teardown and time.monotonic()>=cut:
+            # A checked reverse can commit at the cutoff, before the
+            # caller's fixture context has entered its own finally.
+            # Undo only the exact mapping just acknowledged by this call.
+            if added:
+                left=cleanup-time.monotonic()
+                if left<.20:raise runner["Stop"]("P10_REVERSE_CUTOFF_CLEANUP_FAILED")
+                try:
+                    original("reverse","--remove",a[2],timeout=min(3,left-.1),check=True)
+                except (runner["Stop"],OSError):
+                    raise runner["Stop"]("P10_REVERSE_CUTOFF_CLEANUP_FAILED") from None
+                ports.discard(a[2])
+            raise runner["Stop"]("P10_DEADLINE")
+        return result
+    g["adb"]=adb
+    try:
+        yield {**runner,"adb":adb}
+    finally:
+        g["adb"]=original
+
+def plan(ci,media,runner,report,apk,abi,expected,deadline,record):
+    apk=Path(apk)
+    def attest(case):
+        body=report.load()
+        row=body["tests"].get(abi,{})
+        if not (abi=="arm64-v8a" and report.who["attempt"]=="1"
+                and body["identity"]==report.who and body["v"]==ci["EXTERNAL_SEARCH_VERSION"]
+                and body["phase"]=="ANDROID_READY" and row.get("install")=="VERIFIED"
+                and row.get("apk_sha256")==expected and row.get("cases",{}).get(case)=="STARTED"
+                and case not in row.get("proof",{})):
+            raise ValueError("TV_EXTERNAL_SEARCH_APK_IDENTITY")
+
+    def p10():
+        if deadline-time.monotonic()<MIN_COMBINED:
+            return False
+        attest(CASES[0])
+        stage=load("p10-external/staging.py")
+        side,stock,pin=stage["verify"](ci,apk.parent/"p10-companion",apk.parent,report.who)
+        if stock!=expected:raise ValueError("P10_STOCK_APK_IDENTITY")
+        vod=load("tv-ci-vod.py")
+        journey=load("p10-external/tv-ci-external-player.py")
+        stamps=[]
+        def mark(x):
+            order=ci["EXTERNAL_SEARCH_STEPS"][CASES[0]]
+            if len(stamps)>=len(order) or x!=order[len(stamps)]:
+                raise ValueError("P10_PROGRESS_CONTRACT")
+            record(CASES[0],x);stamps.append(x)
+        accepted=[]
+        def final(result):
+            if accepted or result!={"case":CASES[0],"diagnostic":"P10_OWNED_CHOOSER_RETURN_VERIFIED",
+                                    "phases":list(ci["EXTERNAL_SEARCH_STEPS"][CASES[0]])} or \
+                    tuple(stamps)!=ci["EXTERNAL_SEARCH_STEPS"][CASES[0]]:
+                raise ValueError("P10_FINAL_CONTRACT")
+            accepted.append(True)
+        cut=deadline-P10_V09_RESERVE
+        # Never start playback if installing the existing UI reader ate the
+        # reserved portion. The wrapper spans the actual sidecar calls.
+        with media["helper"](runner,apk.parent,report.who) as proof:
+            if not callable(proof) or cut-time.monotonic()<P10_MIN_ACTIVE:return False
+            scope=journey["Scope"](stock,pin,abi,30,True,True,True,CASES[0])
+            with bounded_device(runner,cut,cut+15) as timed:
+                journey["run"](timed,vod,media["MEDIA"],proof,scope,side,final,
+                                deadline=cut,progress=mark)
+        return accepted==[True]
+
+    def v09():
+        if deadline-time.monotonic()<V09_FLOOR+6:
+            return False
+        attest(CASES[1])
+        ordinary=load("v09-local/normal.py")
+        vod=load("tv-ci-vod.py")
+        return ordinary["run"](runner,vod,("V09",abi,30,"1",True,True),
+                                lambda phase:record(CASES[1],phase),deadline=deadline-5) is True
+
+    return ((CASES[0],p10),(CASES[1],v09))

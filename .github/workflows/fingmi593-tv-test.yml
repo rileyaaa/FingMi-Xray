@@ -29,9 +29,12 @@ jobs:
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-natural' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-playback-proof' .ac/fingmi593-tv-test ||
-             grep -Fxq 'scope=tv-subtitle-offset' .ac/fingmi593-tv-test ||
+             grep -Eqx 'scope=tv-(subtitle-offset|external-search)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle)' .ac/fingmi593-tv-test; then
             test "$GITHUB_RUN_ATTEMPT" = 1
+          fi
+          if [ "$mode" = full ] && grep -Fxq 'scope=tv-external-search' .ac/fingmi593-tv-test; then
+            printf 'external_search=true\n' >> "$GITHUB_OUTPUT"
           fi
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
       - name: Verify only publisher-locked dependencies, no Android or build
@@ -73,6 +76,13 @@ jobs:
         if: ${{ steps.lane.outputs.mode == 'full' }}
         run: |
           set -euo pipefail
+          if grep -Fxq 'scope=tv-external-search' .ac/fingmi593-tv-test; then
+            export JAVA_HOME="$JAVA_HOME_21_X64"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            python3 -I -B -u scripts/media-source/p10-external/test-p10.py scripts/media-source
+            python3 -I -B -u scripts/media-source/v09-local/test-loopback.py
+            exit 0
+          fi
           if grep -Fxq 'scope=tv-subtitle-offset' .ac/fingmi593-tv-test; then
             export JAVA_HOME="$JAVA_HOME_21_X64"
             export PATH="$JAVA_HOME/bin:$PATH"
@@ -253,7 +263,7 @@ jobs:
           if grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-natural' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle|comments-storage|playback-proof|subtitle-offset)' .ac/fingmi593-tv-test; then
+             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle|comments-storage|playback-proof|subtitle-offset|external-search)' .ac/fingmi593-tv-test; then
             bash scripts/xray-android-repro/check-tv.sh --stage-package
           else
             FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner
@@ -320,6 +330,11 @@ jobs:
         if: ${{ always() && (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls' || steps.lane.outputs.mode == 'synthetic-mkv') }}
         timeout-minutes: 1
         run: python3 -I -B -u scripts/media-source/tv-ci-media-stage.py cleanup-media
+
+      - name: Remove only this run's external-player test APKs and private signing work
+        if: ${{ always() && steps.lane.outputs.external_search == 'true' }}
+        timeout-minutes: 1
+        run: python3 -I -B -u scripts/media-source/p10-external/staging.py cleanup
 
       - name: Verify and export the bounded synthetic receipt
         if: ${{ always() && steps.lane.outcome == 'success' && (steps.lane.outputs.mode == 'full' || (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls' || steps.lane.outputs.mode == 'synthetic-mkv')) }}
