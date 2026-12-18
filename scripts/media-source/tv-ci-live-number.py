@@ -124,7 +124,7 @@ def qualifies(before,after,trip,received,whole):
     return "NUMERIC_BODY_AFTER_OK"
 
 
-def exit_without_overlay(tv,helper,pid,*,deadline,clock):
+def exit_without_overlay(tv,helper,pid,*,deadline,clock,station="1"):
     req,wait,shell=tv["require"],tv["wait"],tv["shell"]
     def window():
         rows=[line for line in shell("dumpsys","window",timeout=3).splitlines()
@@ -145,7 +145,7 @@ def exit_without_overlay(tv,helper,pid,*,deadline,clock):
         return bool(ready)
     wait(clear,"NUMERIC_EXIT_SURFACE_UNWITNESSED",9)
     final=tv["d07_session"]()
-    req(final is not None and final[:2]==("1",3) and final[2]>=0,
+    req(final is not None and final[:2]==(station,3) and final[2]>=0,
         "NUMERIC_EXIT_NOT_PLAYING")
     req(window()==original and deadline-clock()>=10,"NUMERIC_EXIT_OWNER_CHANGED")
     tv["key"]("BACK")

@@ -173,6 +173,37 @@ def rows(vod,nodes,want,*,mode):
     return Rows(tuple(found),focus[0] if focus else None)
 
 
+def same_keep_layout(before,after):
+    """Allow the real focused card's scale animation, never a reordered grid."""
+    if not before or not after or len(before.shape)!=len(after.shape):return False
+    for old,new in zip(before.shape,after.shape):
+        key,label,grid,box,_=old
+        other,text,viewport,replacement,_=new
+        if (key,label,grid)!=(other,text,viewport):return False
+        for axis in (0,1):
+            shorter=min(box[axis+2]-box[axis],replacement[axis+2]-replacement[axis])
+            shifted=abs(box[axis]+box[axis+2]-replacement[axis]-replacement[axis+2])
+            if shorter<=0 or shifted*6>shorter:return False
+    return True
+
+
+def keep_direction(state,target):
+    # Fixture has at most two cards. Only choose an axis with clear alignment.
+    boxes={key:box for key,_,_,box,_ in state.shape}
+    if len(boxes)!=2 or state.focus not in boxes or target not in boxes:return None
+    start,want=boxes[state.focus],boxes[target]
+    x,y=(want[i]+want[i+2]-start[i]-start[i+2] for i in (0,1))
+    widths=[box[2]-box[0] for box in (start,want)]
+    heights=[box[3]-box[1] for box in (start,want)]
+    widths,heights=min(widths),min(heights)
+    if min(widths,heights)<=0:return None
+    if abs(y)*3<=heights and abs(x)>=widths:
+        return "DPAD_RIGHT" if x>0 else "DPAD_LEFT"
+    if abs(x)*3<=widths and abs(y)>=heights:
+        return "DPAD_DOWN" if y>0 else "DPAD_UP"
+    return None
+
+
 def next_move(before,after,want):
     if before is None or after is None or before.shape!=after.shape or after.focus!=want:
         return False
@@ -230,9 +261,9 @@ class CollectionRun:
         self.req(window and self.window(activity)==window and self.shell("pidof",self.pkg)==pid,
                  "TV_KEEP_SITE_OWNER_CHANGED")
 
-    def wait_window(self,pid,activity,*,not_window=None):
+    def wait_window(self,pid,activity,*,not_window=None,reason="TV_KEEP_SITE_WINDOW_NOT_OPEN"):
         return self.wait(lambda:(window if (window:=self.window(activity)) and window!=not_window
-                                  and self.shell("pidof",self.pkg)==pid else None),"TV_KEEP_SITE_WINDOW_NOT_OPEN",12)
+                                  and self.shell("pidof",self.pkg)==pid else None),reason,12)
 
     def dispatch(self,pid,activity,window,key):
         self.require_owner(pid,activity,window)
@@ -339,19 +370,33 @@ class CollectionRun:
         return self.read_twice(lambda:self.screen(pid,"KeepActivity",window,read),"TV_KEEP_SITE_CARDS_UNWITNESSED")
 
     def open_exact(self,pid,window,want,target):
-        def pick(nodes):
-            kept=rows(self.vod,nodes,want,mode="keep")
-            grid=self.vod["resource"](nodes,"recycler")
-            if kept is None or grid is None:return None
-            got=self.vod["scoped_pick"](grid,"site",{SITES[target][1]},(target,))
-            return got if got is not None and got.shape in kept.shape else None
-        card=self.read_twice(lambda:self.screen(pid,"KeepActivity",window,pick),"TV_KEEP_SITE_EXACT_CARD_UNWITNESSED")
-        self.require_owner(pid,"KeepActivity",window)
+        read=lambda:self.screen(pid,"KeepActivity",window,lambda nodes:rows(self.vod,nodes,want,mode="keep"))
+        initial=self.read_twice(read,"TV_KEEP_SITE_EXACT_CARD_UNWITNESSED")
+        self.req(target in want,"TV_KEEP_SITE_TARGET_UNAVAILABLE")
+
+        def focused(expected):
+            sample=read()
+            return (sample if same_keep_layout(initial,sample) and sample.focus in want and
+                    (expected is None or sample.focus==expected) else None)
+
+        selected=initial
+        if selected.focus is None:
+            # The source editor uses touch. The first ordinary key can leave
+            # touch mode; it must never activate or guess a card.
+            self.dispatch(pid,"KeepActivity",window,"TAB")
+            selected=self.read_twice(lambda:focused(None),"TV_KEEP_SITE_GRID_FOCUS_UNWITNESSED")
+
+        if selected.focus!=target:
+            arrow=keep_direction(selected,target)
+            self.req(arrow is not None,"TV_KEEP_SITE_GRID_DIRECTION_UNWITNESSED")
+            self.req(read()==selected,"TV_KEEP_SITE_GRID_FOCUS_CHANGED")
+            self.dispatch(pid,"KeepActivity",window,arrow)
+            selected=self.read_twice(lambda:focused(target),"TV_KEEP_SITE_GRID_MOVE_UNWITNESSED")
+
+        self.req(selected.focus==target and read()==selected,"TV_KEEP_SITE_GRID_FOCUS_CHANGED")
         gate=self.journal.mark()
-        x1,y1,x2,y2=self.vod["bounds"](card.owner)
-        status=self.shell("input","tap",(x1+x2)//2,(y1+y2)//2,timeout=6,check=False)
-        self.req(status.returncode==0 and not status.stdout.strip(),"TV_KEEP_SITE_CARD_UNACKNOWLEDGED")
-        detail=self.wait_window(pid,"VideoActivity")
+        self.dispatch(pid,"KeepActivity",window,"DPAD_CENTER")
+        detail=self.wait_window(pid,"VideoActivity",not_window=window,reason="TV_KEEP_SITE_CARD_WINDOW_DID_NOT_CHANGE")
         self.wait(lambda:self.journal.exact_after(target,"detail",gate),"TV_KEEP_SITE_CARD_WRONG_DETAIL_BODY",15)
         self.req(self.journal.exact_after(target,"detail",gate),"TV_KEEP_SITE_COMPETING_DETAIL")
         self.require_owner(pid,"VideoActivity",detail)

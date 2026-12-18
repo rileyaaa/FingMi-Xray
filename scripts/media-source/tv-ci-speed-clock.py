@@ -71,7 +71,20 @@ def expected_transition(previous,first,pid,old_rate,new_rate,key_guest_tick):
     return 0<=progressed and abs(progressed-theoretical)<=1050
 
 
-def run(tv,vod,proof,mp4,mkv,controls,report,*,deadline,version):
+def diagnose_rate(capture,sample,anchor,pid,rate,after,observe):
+    """Corroborate a failed publication with independent frames, not extra keys."""
+    if not owned(anchor,pid,rate) or type(after) is not int or not 0<after<anchor.earliest_ms:
+        return "SPEED_DECODE_UNWITNESSED"
+    frames=capture()
+    latest=sample()
+    if not owned(latest,pid,rate) or latest.earliest_ms<=anchor.latest_ms:
+        return "SPEED_DECODE_UNWITNESSED"
+    a,b=anchor.media,latest.media
+    if (a.owner,a.record_tag)!=(b.owner,b.record_tag):return "SPEED_DECODE_UNWITNESSED"
+    return observe(frames,after=anchor.latest_ms,before=latest.earliest_ms)
+
+
+def run(tv,vod,proof,mp4,mkv,controls,report,*,deadline,version,optical=None,note=lambda _:None):
     import re
     import socket
     import time
@@ -92,7 +105,12 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,deadline,version):
         return 1000*int(match[1])+10*int(match[2]) if match is not None else None
 
     label,path=vod["EPISODES"][2],vod["MEDIA"][2]
-    with vod["catalog_server"](tv,mp4,mkv) as (origin,requests):
+    if optical is None:
+        fixture=vod["catalog_server"](tv,mp4,mkv)
+    else:
+        from pathlib import Path
+        fixture=vod["catalog_server"](tv,mp4,mkv,third_mp4=optical["fixture"](Path(__file__).resolve().parent/"fixtures"))
+    with fixture as (origin,requests):
         owner=vod["show_catalog"](tv,origin,requests,lambda _:None)
         inspect,key=vod["direct_detail"](tv,owner,controls)
         initial=wait(inspect,"TV_SPEED_DETAIL_UNAVAILABLE",12)
@@ -125,6 +143,18 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,deadline,version):
                 if current is None:return None
                 code=interval(anchor,current,pid,rate,transition_after=gate)
                 if code=="RATE_AND_POSITION_WITNESSED":return current
+                if (code=="POSITION_NOT_AT_RATE" and optical is not None and rate==2
+                        and deadline-time.monotonic()>=25):
+                    # The current exact source, title, process and rate
+                    # are already bound. Report only a finite observation;
+                    # never upgrade the original failing media-clock gate.
+                    try:
+                        observation=diagnose_rate(lambda:optical["capture"](sh),sample,current,pid,rate,gate,
+                                                optical["observed"])
+                    except (tv["Stop"],ValueError,TypeError):
+                        observation="SPEED_DECODE_UNWITNESSED"
+                    note(observation if observation in ("SPEED_DECODE_1X","SPEED_DECODE_2X","SPEED_DECODE_HELD",
+                        "SPEED_DECODE_NONMONOTONIC","SPEED_DECODE_CLOCK_INCONSISTENT") else "SPEED_DECODE_UNWITNESSED")
                 req(code in ("STALE_RATE_PUBLICATION","SAMPLE_INTERVAL_TOO_SHORT","SAMPLE_INTERVAL_TOO_LONG",
                              "PUBLICATION_CLOCK_UNALIGNED"),"TV_SPEED_"+code)
                 return None

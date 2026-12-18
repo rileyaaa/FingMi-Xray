@@ -206,6 +206,83 @@ class PairProof(unittest.TestCase):
             m.confirm_move(tv,calls,"12","dead",lambda *a:read(next(order)),"south",marker)
         self.assertEqual([],issued)
 
+    def test_keep_remote_grid_scale_is_not_a_new_card(self):
+        ordinary=m.Rows((("north","N",(0,0,800,440),(30,25,380,240),(30,45,380,73)),
+                         ("south","S",(0,0,800,440),(425,25,776,240),(425,45,776,73))),"south")
+        scaled=m.Rows((("north","N",(0,0,800,440),(15,15,395,250),(30,45,380,73)),
+                       ("south","S",(0,0,800,440),(425,25,776,240),(425,45,776,73))),"north")
+        diagonal=m.Rows((ordinary.shape[0],
+                         ("south","S",(0,0,800,440),(425,200,776,415),(425,215,776,255))),"south")
+        self.assertEqual(m.keep_direction(ordinary,"north"),"DPAD_LEFT")
+        self.assertEqual(m.keep_direction(scaled,"south"),"DPAD_RIGHT")
+        self.assertTrue(m.same_keep_layout(ordinary,scaled))
+        self.assertIsNone(m.keep_direction(diagonal,"north"))
+        self.assertFalse(m.same_keep_layout(ordinary,diagonal))
+        swapped=m.Rows(tuple(reversed(ordinary.shape)),"north")
+        self.assertFalse(m.same_keep_layout(ordinary,swapped))
+
+    def simulate_remote(self,*,initial=None,moved=True,opens=True,answered="north",
+                        slot=None,admitted=True,stale=False,competitor=False):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        clicks=[]
+        class Stop(Exception):pass
+        def req(ok,why):
+            if not ok:raise Stop(why)
+        def wait(call,why,limit):
+            for _ in range(3):
+                if proof:=call():return proof
+            raise Stop(why)
+        selection=initial
+        pane="keep-actual"
+        timepoint=[1.]
+        journal=m.SiteJournal(vod,lambda:timepoint[0])
+        def shell(*args,**kwargs):
+            nonlocal selection,pane
+            if args[:2]==("pidof",PKG):
+                return "13" if stale else "12"
+            if args[:3]!=("input","dpad","keyevent"):
+                # Source being evaluated must use no coordinate tap or alternate dispatch.
+                raise AssertionError("unexpected input path")
+            key=args[-1].removeprefix("KEYCODE_")
+            clicks.append(key)
+            if key=="TAB":selection="south"
+            if key in ("DPAD_UP","DPAD_DOWN") and moved:selection="north"
+            if key=="DPAD_CENTER" and admitted and opens:
+                pane="video-fresh"
+                if answered is not None:
+                    timepoint[0]+=1
+                    tag=answered+":detail"
+                    journal.start_catalog(tag,timepoint[0])
+                    journal.complete(tag,timepoint[0])
+                    if competitor:journal.start_catalog("south:detail",timepoint[0])
+            return SimpleNamespace(returncode=0 if key!="DPAD_CENTER" or admitted else 1,stdout="")
+        tv={"require":req,"wait":wait,"shell":shell,"Stop":Stop,
+            "ui":lambda:list(tree(slot or ["north","south"],focus=selection).iter("node"))}
+        flow=m.CollectionRun(tv,vod,{},journal,None)
+        with patch.object(flow,"window",side_effect=lambda activity:
+                          pane if ((pane=="keep-actual")==(activity=="KeepActivity")) else None):
+            try:return flow.open_exact("12","keep-actual",m.SITES,"north"),clicks
+            except Stop as err:return str(err),clicks
+
+    def test_keep_ordinary_remote_leaves_touch_and_opens_once(self):
+        self.assertEqual(self.simulate_remote(),("video-fresh",["TAB","DPAD_UP","DPAD_CENTER"]))
+        self.assertEqual(self.simulate_remote(initial="north"),("video-fresh",["DPAD_CENTER"]))
+
+    def test_keep_no_center_when_focus_or_window_is_not_proven(self):
+        self.assertEqual(self.simulate_remote(moved=False),("TV_KEEP_SITE_GRID_MOVE_UNWITNESSED",["TAB","DPAD_UP"]))
+        self.assertEqual(self.simulate_remote(stale=True),("TV_KEEP_SITE_OWNER_CHANGED",[]))
+        self.assertEqual(self.simulate_remote(slot=["south","south"]),("TV_KEEP_SITE_EXACT_CARD_UNWITNESSED",[]))
+
+    def test_keep_center_ack_is_not_a_new_activity_or_fresh_source(self):
+        self.assertEqual(self.simulate_remote(initial="north",admitted=False),
+                         ("TV_KEEP_SITE_KEY_UNACKNOWLEDGED",["DPAD_CENTER"]))
+        self.assertEqual(self.simulate_remote(initial="north",opens=False),
+                         ("TV_KEEP_SITE_CARD_WINDOW_DID_NOT_CHANGE",["DPAD_CENTER"]))
+        for answer,competing in ((None,False),("south",False),("north",True)):
+            self.assertEqual(self.simulate_remote(initial="north",answered=answer,competitor=competing),
+                ("TV_KEEP_SITE_CARD_WRONG_DETAIL_BODY",["DPAD_CENTER"]))
+
     def test_final_uses_returned_window_and_never_skips_reboot(self):
         from unittest.mock import patch
         from contextlib import contextmanager

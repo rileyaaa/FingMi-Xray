@@ -19,8 +19,8 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE",
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","OWNED_FULLSCREEN","VOD_DETAIL",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -311,6 +311,52 @@ public final class WholeProof extends Instrumentation {
             prior=panel.id();
         }
         mark("LIVE_EXIT_NOT_READY");return false;
+    }
+
+    private static AccessibilityNodeInfo liveLineNode(AccessibilityNodeInfo root,int window,String expected) {
+        if(!own(root)||root.getWindowId()!=window||!fullscreenShape(root)||
+                !ids(root,"channel").isEmpty()||!ids(root,"error").isEmpty())return null;
+        var panel=id(root,"control");var strip=id(panel,"action");var line=id(strip,"line");
+        if(!under(panel,root,window)||!under(strip,panel,window)||!under(line,strip,window)||
+                !line.isEnabled()||!line.isClickable()||line.getText()==null||
+                !expected.contentEquals(line.getText())||!actionAvailable(line,AccessibilityNodeInfo.ACTION_CLICK))
+            return null;
+        return guideBox(strip).contains(guideBox(line))?line:null;
+    }
+
+    private boolean liveLine(UiAutomation ui,boolean select) throws InterruptedException {
+        String expected=select?"Atlas Primary":"Atlas Alternate";
+        AccessibilityNodeInfo prior=null;
+        int window=-1, clear=0;
+        boolean menu=false;
+        for(int i=0;i<30;i++){
+            Thread.sleep(125);
+            var screen=foreground(ui);var root=screen.root();
+            if(window>=0&&window!=screen.id())return false;
+            if(own(root))window=screen.id();
+            var line=liveLineNode(root,window,expected);
+            if(line!=null&&line.equals(prior)&&line.refresh()){
+                var exact=foreground(ui);
+                if(exact.id()!=window||!line.equals(liveLineNode(exact.root(),window,expected)))return false;
+                long sent=select?SystemClock.elapsedRealtime():0;
+                if(select&&!line.performAction(AccessibilityNodeInfo.ACTION_CLICK))return false;
+                mark(select?"LIVE_LINE_PRIVATE;"+sent:"LIVE_LINE_ALTERNATE_LABEL");return true;
+            }
+            prior=line;
+            if(!menu&&liveExitClear(root,window)){
+                if(++clear==2){
+                    var finalWindow=foreground(ui);
+                    if(finalWindow.id()!=window||!liveExitClear(finalWindow.root(),window))return false;
+                    long t=SystemClock.uptimeMillis();
+                    var down=new KeyEvent(t,t,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_MENU,0,0,-1,0,0,InputDevice.SOURCE_DPAD);
+                    boolean pressed=ui.injectInputEvent(down,true),
+                        released=ui.injectInputEvent(KeyEvent.changeAction(down,KeyEvent.ACTION_UP),true);
+                    if(!(pressed&&released))return false;
+                    menu=true;
+                }
+            }else clear=0;
+        }
+        mark("LIVE_LINE_SURFACE_NOT_WITNESSED");return false;
     }
 
     private record OwnedFullscreen(int window,AccessibilityNodeInfo layout,AccessibilityNodeInfo video,
@@ -880,6 +926,43 @@ public final class WholeProof extends Instrumentation {
         mark(samples.toString());return true; // Private pipe; host publishes only a finite interpretation.
     }
 
+    private boolean speedClock(UiAutomation ui) throws InterruptedException {
+        OwnedFullscreen bound=null;
+        StringJoiner samples=new StringJoiner("/","SPEED_CLOCK_PRIVATE;","");
+        final long start=SystemClock.elapsedRealtime();
+        int count=0;
+        for(int i=0;i<35&&count<7;i++){
+            if(SystemClock.elapsedRealtime()-start>=6600)break;
+            var target=ownedVod(ui);  // No screenshots of visible menus or other windows.
+            if(target==null){if(bound!=null)return false;Thread.sleep(125);continue;}
+            if(bound!=null&&!bound.equals(target))return false;
+            bound=target;
+            long pre=SystemClock.elapsedRealtime();
+            var raw=ui.takeScreenshot();
+            long post=SystemClock.elapsedRealtime();
+            if(raw==null)return false;
+            try{
+                if(!bound.equals(ownedVod(ui)))return false;
+                var box=bound.player();
+                if(raw.getWidth()>4096||raw.getHeight()>4096||box.left<0||box.top<0||
+                        box.right>raw.getWidth()||box.bottom>raw.getHeight())return false;
+                int w=Math.min(box.width(),box.height()*16/9),h=w*9/16;
+                if(w<160||h<90)return false;
+                int l=box.centerX()-w/2,t=box.centerY()-h/2;
+                var pic=raw.getConfig()==Bitmap.Config.HARDWARE?raw.copy(Bitmap.Config.ARGB_8888,false):raw;
+                if(pic==null)return false;
+                try{
+                    int tick=BgClock.decode((x,y)->pic.getPixel(l+(2*x+1)*w/320,t+(2*y+1)*h/180));
+                    if(tick>=0&&post-pre<=120){samples.add(pre+","+post+","+tick);count++;}
+                }finally{if(pic!=raw)pic.recycle();}
+            }finally{raw.recycle();}
+            if(count>=5&&SystemClock.elapsedRealtime()-start>=6250)break;
+            if(count<7)Thread.sleep(350);
+        }
+        if(count<5)return false;
+        mark(samples.toString());return true; // Numeric private pipe only; no image or UI data leave device.
+    }
+
     private static final Set<String> KEEP_MODES=Set.of("KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     private static final String KEEP_SERIES="Atlas Series 593", KEEP_SOURCE="Atlas TV Source";
     private static final Set<String> KEEP_SAVED=Set.of("Keep, saved","收藏，已收藏");
@@ -1005,9 +1088,11 @@ public final class WholeProof extends Instrumentation {
             else if(cue)done=cuePixels(ui);
             else if(live)done=liveNavigation(ui);
             else if(liveExit)done=liveExitRead(ui);
+            else if("LIVE_LINE_SELECT".equals(mode)||"LIVE_LINE_READ".equals(mode))done=liveLine(ui,"LIVE_LINE_SELECT".equals(mode));
             else if(ownedFullscreen)done=readOwnedFullscreen(ui);
             else if(vodDetail)done=readVodDetail(ui);
             else if("BG_CLOCK".equals(mode))done=bgClock(ui);
+            else if("SPEED_CLOCK".equals(mode))done=speedClock(ui);
             else if("NUMERIC_12".equals(mode)){
                 var trial=NumericRemote.android(ui);
                 done="TV_NUMERIC_INPUT_WITNESSED".equals(trial.status());
