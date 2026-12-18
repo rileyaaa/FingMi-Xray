@@ -21,6 +21,112 @@ def node(**a):
     return ET.Element("node",{"package":PKG,"enabled":"true","focusable":"true",
                             "clickable":"true","bounds":"[10,10][100,65]",**a})
 
+class ColdUi:
+    HOME=("aa",PKG,".ui.activity.HomeActivity")
+    CATEGORY=("cc",PKG,".ui.activity.VodActivity")
+    def __init__(self,index=0,issue="",card=False):
+        self.index,self.issue,self.card=index,issue,card
+        self.active=self.HOME
+        self.focus="title"
+        self.keys=[]
+        self.launch=7.
+        self.opened=None
+        self.pid="42"
+        self.reads=0
+        self.req,self.wait=req,wait
+        self.tv={"require":req,"wait":wait,"shell":self.shell,"Stop":ValueError}
+
+    def check(self):pass
+
+    def reopen(self):
+        self.pid="43"
+        return self.launch
+
+    def screen(self,name):
+        value=self.owns(PKG,name)
+        req(value is not None,"BAD_FAKE_SCREEN")
+        return value
+
+    def owns(self,pkg,cls=None):
+        if self.issue=="pid_changed" and self.reads and self.active==self.HOME:return None
+        return self.active if pkg==PKG and (cls is None or self.active[2].endswith(cls)) else None
+
+    def has(self,select,cls):
+        home=self.snapshot(PKG,cls)
+        return home is not None and sum(select(n) for n in home.nodes)==1
+
+    def add(self,parent,kind,coords,label="",**attr):
+        return ET.SubElement(parent,"node",{"package":PKG,"enabled":"true","clickable":"false",
+            "focusable":"false","resource-id":PKG+":id/"+kind,"bounds":coords,"text":label,**attr})
+
+    def snapshot(self,pkg,cls):
+        window=self.owns(pkg,cls)
+        if window is None:return None
+        self.reads+=1
+        tree=ET.Element("hierarchy")
+        s,t=S["LABELS"][self.index],S["MEDIA_TITLES"][self.index]
+        if window==self.HOME:
+            self.add(tree,"title","[12,5][500,49]",s if self.issue!="site_title" else S["LABELS"][1-self.index],
+                     focusable="true",focused=str(self.focus=="title").lower())
+            grid=self.add(tree,"recycler","[0,56][740,535]")
+            row=self.add(grid,"row_content","[10,61][700,130]",**{"class":"androidx.leanback.widget.HorizontalGridView"})
+            for i,(k,label) in enumerate((("vod","Vod"),("search","Search"),("setting","Setting"))):
+                left=20+i*125
+                item=self.add(row,"menu",f"[{left},63][{left+90},126]",focusable="true",clickable="true",
+                              focused=str(k==self.focus).lower())
+                self.add(item,"text",f"[{left+4},80][{left+70},100]",label)
+            if self.card or self.issue in ("wrong_card","duplicate","outside_card"):
+                self.add_card(tree if self.issue=="outside_card" else grid,t,home=True)
+                if self.issue=="duplicate":self.add_card(grid,t,home=True)
+                if self.issue=="wrong_card":self.add_card(grid,S["MEDIA_TITLES"][1-self.index],home=True)
+        else:
+            header=self.add(tree,"recycler","[0,0][650,80]")
+            self.add(header,"text","[6,6][150,70]",s if self.issue!="wrong_category_tab" else S["LABELS"][1-self.index],
+                     focusable="true",focused="true",clickable="true")
+            pager=self.add(tree,"pager","[0,81][740,950]")
+            grid=self.add(pager,"recycler","[0,90][730,935]")
+            if self.issue not in ("no_cat_card","swapped_category_card") or self.issue=="swapped_category_card" and self.reads<16:
+                self.add_card(grid,t,home=False)
+        if self.issue=="wrong_home_owner" and window==self.HOME:
+            window=("b0",PKG,window[2])
+        return S["Surface"](window,list(tree.iter("node")))
+
+    def add_card(self,where,label,*,home):
+        top=196 if home else 120
+        tile=self.add(where,"tile",f"[20,{top}][490,{top+180}]",focusable="true",clickable="true")
+        self.add(tile,"name",f"[28,{top+130}][470,{top+160}]",label)
+
+    def shell(self,*args,**_):
+        req(args[:2]==("input","dpad"),"UNEXPECTED_FAKE_SHELL")
+        k=args[-1].removeprefix("KEYCODE_")
+        self.key(self.active,k)
+        return N(returncode=0,stdout="")
+
+    def key(self,owner,k):
+        req(self.active==owner,"WRONG_FAKE_OWNER")
+        self.keys.append((self.active[0],k))
+        if self.active==self.HOME:
+            if k=="DPAD_DOWN" and self.focus=="title":
+                self.focus="setting" if self.issue!="unacknowledged_navigation" else "title"
+            elif k=="DPAD_LEFT":
+                menu=("vod","search","setting");self.focus=menu[menu.index(self.focus)-1]
+            elif k=="DPAD_CENTER" and self.focus=="vod":
+                self.active=self.CATEGORY
+                self.opened=time.monotonic()
+            else:raise AssertionError(k)
+        elif k=="BACK":
+            self.active=self.HOME if self.issue!="no_back" else self.CATEGORY
+        else:raise AssertionError(k)
+
+    def back(self,owner):self.key(owner,"BACK")
+
+    def seen(self,i,since,kind="home"):
+        if i!=self.index:return False
+        if kind=="home":return since==self.launch and self.issue!="old_home"
+        if self.issue=="old_category":return since==self.launch
+        if self.issue=="no_cat_body":return False
+        return self.opened is not None and self.opened>=since
+
 class Tests(TestCase):
     def test_fixed_fixture(self):
         import json
@@ -68,24 +174,66 @@ class Tests(TestCase):
         self.assertEqual(transfers[0][2],transfers[0][3])
         self.assertEqual(transfers[1],("reverse","--remove",transfers[0][2]))
 
-    def test_cold_site_requires_both_new_body_and_current_card(self):
-        for body,card,answer in ((False,True,"STORAGE_COLD_SITE_FRESH_BODY_UNWITNESSED"),
-                                 (True,False,"STORAGE_COLD_SITE_CARD_UNWITNESSED"),
-                                 (True,True,None)):
-            with self.subTest(body=body,card=card):
-                reopened=[]
-                cutoff=7.
-                scope=N(reopen=lambda:(reopened.append(True),cutoff)[1],tv={"Stop":ValueError},
-                        wait=wait,req=req,has=lambda *_:card)
-                def receipt(i,since):
-                    self.assertEqual((i,since),(0,cutoff))
-                    return body
-                if answer is None:
-                    S["Driver"].cold_site(scope,0,receipt)
-                else:
-                    with self.assertRaisesRegex(ValueError,"^"+answer+"$"):
-                        S["Driver"].cold_site(scope,0,receipt)
-                self.assertEqual(reopened,[True])
+    def test_visible_exact_current_home_card_needs_no_remote_keys(self):
+        for index in (0,1):
+            home=ColdUi(index,card=True)
+            S["Driver"].cold_site(home,index,home.seen)
+            self.assertEqual(home.pid,"43")
+            self.assertEqual(home.keys,[])
+
+    def test_offscreen_recommendation_uses_real_owned_vod_menu_and_restores_home(self):
+        for index in (0,1):
+            home=ColdUi(index)
+            S["Driver"].cold_site(home,index,home.seen)
+            self.assertEqual(home.active,home.HOME)
+            self.assertEqual(home.keys,[("aa","DPAD_DOWN"),("aa","DPAD_LEFT"),("aa","DPAD_LEFT"),
+                                        ("aa","DPAD_CENTER"),("cc","BACK")])
+
+    def test_no_fresh_body_wrong_title_pid_or_card_never_sends_a_key(self):
+        for kind,code in (("old_home","FRESH_BODY_UNWITNESSED"),("site_title","HOME_UI_UNWITNESSED"),
+                          ("wrong_home_owner","HOME_OWNER_CHANGED"),("pid_changed","HOME_OWNER_CHANGED"),("duplicate","CARD_AMBIGUOUS"),
+                          ("wrong_card","OTHER_SITE_CARD"),("outside_card","CARD_AMBIGUOUS")):
+            with self.subTest(kind=kind):
+                h=ColdUi(issue=kind)
+                with self.assertRaisesRegex(ValueError,code):
+                    S["Driver"].cold_site(h,0,h.seen)
+                self.assertEqual(h.keys,[])
+
+    def test_unacknowledged_move_does_not_retry_or_click(self):
+        h=ColdUi(issue="unacknowledged_navigation")
+        with self.assertRaisesRegex(ValueError,"VOD_HOME_FOCUS_MOVE_UNWITNESSED"):
+            S["Driver"].cold_site(h,0,h.seen)
+        self.assertEqual(h.keys,[("aa","DPAD_DOWN")])
+
+    def test_category_must_be_fresh_exact_and_return_to_same_home(self):
+        for kind,code,last in (("no_cat_body","CATEGORY_CARD_UNWITNESSED","DPAD_CENTER"),
+                ("no_cat_card","CATEGORY_CARD_UNWITNESSED","DPAD_CENTER"),
+                ("wrong_category_tab","CATEGORY_CARD_UNWITNESSED","DPAD_CENTER"),
+                ("old_category","CATEGORY_PREEXISTING",None),
+                ("no_back","HOME_RETURN_UNWITNESSED","BACK")):
+            with self.subTest(kind=kind):
+                h=ColdUi(issue=kind)
+                with self.assertRaisesRegex(ValueError,code):
+                    S["Driver"].cold_site(h,0,h.seen)
+                self.assertEqual(h.keys[-1][1] if h.keys else None,last)
+                self.assertLessEqual(sum(k=="DPAD_CENTER" for _,k in h.keys),1)
+
+    def test_fresh_category_and_home_reply_tokens_are_not_interchangeable(self):
+        http=build_opener(ProxyHandler({}))
+        with S["serve"]({"adb":lambda *_args,**_kwargs:None}) as (origin,sea):
+            start=time.monotonic()
+            with http.open(origin+"/site/1?ac=detail&t=1&pg=1",timeout=2) as r:
+                self.assertEqual(json.load(r)["list"][0]["vod_name"],S["MEDIA_TITLES"][1])
+            end=time.monotonic()+1
+            while not sea(1,start,"category") and time.monotonic()<end:time.sleep(.005)
+            self.assertTrue(sea(1,start,"category"))
+            self.assertFalse(sea(1,start))
+            self.assertFalse(sea(0,start,"category"))
+            self.assertFalse(sea(1,10**10,"category"))
+            for query in ("ac=detail&t=1&t=1&pg=1","ac=detail&t=2&pg=1","ac=detail&t=1&pg=2"):
+                with self.assertRaises(HTTPError) as malformed:
+                    http.open(origin+"/site/1?"+query,timeout=2).close()
+                self.assertEqual(malformed.exception.code,404)
 
     def test_a_home_reply_started_before_the_new_guest_process_cannot_win(self):
         # A finished transfer can appear long after its start. The normal
@@ -197,7 +345,7 @@ class Tests(TestCase):
                     raw(node(enabled="false"))):
             self.assertFalse(S["clean_nodes"](bad,PKG))
 
-    def use(self, anomaly=None):
+    def use(self, anomaly=None, *, only_a05=False):
         present=set(); ops=[]; emitted=[]; scene=["HomeActivity"]; state=[""]; active=[-1]; backup=[None]; attempts=[]
         date="2026-12-18"
         def shell(*a,**kw):
@@ -238,7 +386,7 @@ class Tests(TestCase):
                 if anomaly=="unsupported":raise ValueError("STORAGE_PERMISSION_SURFACE_NOT_RUN")
             def revoke(self):
                 ops.append(("visible-revoke",))
-                return True
+                return anomaly!="revoke-unwitnessed"
             def cancel(self):
                 self.screen("FileActivity")
                 scene[0]="SettingActivity";ops.append(("cancel",))
@@ -274,7 +422,7 @@ class Tests(TestCase):
                 self.screen("SettingActivity");scene[0]="HomeActivity"
         with patch.dict(G,Driver=Fake,serve=serve,files=files),patch.object(G["socket"],"if_nameindex",return_value=[(1,"lo")]):
             try:
-                result=S["run"]({"shell":shell,"require":req},Path("."),emitted.append,abi="arm64-v8a",confirmed_isolated=True)
+                result=S["run_a05" if only_a05 else "run"]({"shell":shell,"require":req},Path("."),emitted.append,abi="arm64-v8a",confirmed_isolated=True)
             except ValueError as error:result=str(error)
         return result,emitted,ops,attempts
 
@@ -285,6 +433,20 @@ class Tests(TestCase):
         self.assertEqual([op for op in ops if op[:1] in (("grant",),("deny",),("cold",))],
                          [("deny",),("grant",),("cold",0),("cold",1),("cold",0),("cold",1),("cold",1)])
         self.assertEqual(attempts,["2026-12-18.tv",S["BAD"]])
+        self.assertEqual(ops[-1],("visible-revoke",))
+
+    def test_independent_a05_keeps_write_restore_and_cleanup_without_a07_score(self):
+        ok,stages,ops,attempts=self.use(only_a05=True)
+        self.assertIs(ok,True)
+        self.assertEqual(stages,list(STAGES[3:]))
+        self.assertEqual([op for op in ops if op[:1] in (("grant",),("deny",),("cancel",))],[("grant",)])
+        self.assertEqual(attempts,["2026-12-18.tv",S["BAD"]])
+        self.assertEqual(ops[-1],("visible-revoke",))
+
+    def test_narrow_backup_never_calls_unseen_permission_cleanup_complete(self):
+        outcome,stages,ops,attempts=self.use("revoke-unwitnessed",only_a05=True)
+        self.assertEqual(outcome,"STORAGE_CLEANUP_REVOCATION_UNWITNESSED")
+        self.assertEqual(stages,list(STAGES[3:]))
         self.assertEqual(ops[-1],("visible-revoke",))
 
     def test_failures_never_receive_later_phase_credit(self):

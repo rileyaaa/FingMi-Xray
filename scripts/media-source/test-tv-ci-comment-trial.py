@@ -72,8 +72,11 @@ class Probe:
                 n=self.catalog.route(self.catalog.lookup[1])
                 self.req(self.script.begin(n),"UNARMED_SEARCH")
                 self.script.body_sent(n)
-                if self.why=="old-source-wins":
-                    self.script.begin(self.catalog.route(M["XML"][0]))
+                if self.why in ("old-source-wins","old-wire-only","old-wire-complete"):
+                    previous=self.catalog.route(M["XML"][0])
+                    self.script.begin(previous)
+                    if self.why=="old-wire-complete":
+                        self.script.body_sent(previous)
                 if self.why!="no-new-comment":
                     self.script.body_sent(self.catalog.route(M["XML"][1]))
         elif key=="BACK" and self.phase=="FULL":
@@ -90,13 +93,17 @@ class Probe:
 
     def control(self,key,*,timeout):
         if key=="OWNED_FULLSCREEN":return self.phase=="FULL"
-        if key=="COMMENT_TINT":
+        if key in ("COMMENT_TINT","COMMENT_TINT_DETAIL"):
             self.time+=.25
+            if key=="COMMENT_TINT_DETAIL":
+                code={"green-only":"GREEN_UNSCOPED","old-band":"OLD_BAND",
+                      "mix":"TWO_BANDS","old-wire-complete":"TWO_BANDS"}.get(self.why,"NEW_BAND")
+                return N(observation=key+"_"+code)
             code={"old-photo":"OLD","no-colour":"EMPTY"}.get(self.why,"NEW")
-            return N(observation="COMMENT_TINT_"+code)
+            return N(observation=key+"_"+code)
         raise AssertionError(key)
 
-    def run(self,*,natural_since=None):
+    def run(self,*,natural_since=None,detailed_colours=False):
         tv={"require":self.req,"wait":self.wait,"shell":self.sh,"Stop":ValueError}
         owner=N(pid="42",verify=lambda *_:None)
         codec={"scope":lambda item,pid:item is not None and item.owner[0]==pid,
@@ -116,7 +123,7 @@ class Probe:
                   full_file_after=lambda item,cut:item in self.requests and self.why!="natural-before-home")
         return T["exercise"](tv,vod,proof,codec,owner,self.inspect,self.choose,self.control,
                              self.script,journal,self.result.append,deadline=132.,now=lambda:self.time,
-                             natural_since=natural_since,note=self.notes.append)
+                             natural_since=natural_since,note=self.notes.append,detailed_colours=detailed_colours)
 
 
 class Proof(unittest.TestCase):
@@ -171,5 +178,26 @@ class NaturalProof(unittest.TestCase):
                 self.assertFalse(p.command)
                 self.assertFalse(p.notes)
                 self.assertFalse(p.result)
+
+class DetailedColourProof(unittest.TestCase):
+    def test_split_geometry_and_wire_without_promoting_partial_results(self):
+        for issue,code,wire in (("green-only","P09_OPTICAL_GREEN_UNSCOPED","P09_WIRE_NO_OLD_XML_AT_SAMPLE"),
+              ("old-band","P09_OPTICAL_OLD_BAND","P09_WIRE_NO_OLD_XML_AT_SAMPLE"),
+              ("mix","P09_OPTICAL_TWO_BANDS","P09_WIRE_NO_OLD_XML_AT_SAMPLE"),
+              ("old-wire-only","P09_OLD_XML_AFTER_EPISODE_CHANGE","P09_WIRE_OLD_XML_REQUESTED"),
+              ("old-wire-complete","P09_OPTICAL_TWO_BANDS","P09_WIRE_OLD_XML_COMPLETED")):
+            with self.subTest(issue=issue):
+                p=Probe(issue)
+                with self.assertRaisesRegex(ValueError,"^"+code+"$"):
+                    p.run(detailed_colours=True)
+                self.assertEqual(p.notes,[wire])
+                self.assertNotIn("P09_SCOPED_NEW_COLOUR_ON_ADVANCING_SECOND",p.result)
+                self.assertNotIn("P09_NORMAL_BACK_RELEASE",p.result)
+
+    def test_new_band_retains_all_prior_playback_and_exit_checks(self):
+        p=Probe()
+        self.assertTrue(p.run(detailed_colours=True))
+        self.assertFalse(p.notes)
+        self.assertEqual(p.result[-1],"P09_NORMAL_BACK_RELEASE")
 
 if __name__=="__main__":unittest.main(verbosity=2)

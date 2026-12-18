@@ -77,6 +77,7 @@ class Script:
         self.complete_new=False
         self.complete_lookup=False
         self.stale=False
+        self.old_body=False
         self.early=False
 
     def begin(self,r):
@@ -115,10 +116,18 @@ class Script:
 
     def body_sent(self,r):
         with self.lock:
+            if r.episode==0 and r.kind=="xml" and self.stale:
+                self.old_body=True
             if self.next and r.episode==1 and r.kind=="lookup":
                 self.complete_lookup=True
             if self.next and r.episode==1 and r.kind=="xml" and self.complete_lookup:
                 self.complete_new=True
+
+    def wire_snapshot(self):
+        with self.lock:
+            if self.old_body:return "P09_WIRE_OLD_XML_COMPLETED"
+            if self.stale:return "P09_WIRE_OLD_XML_REQUESTED"
+            return "P09_WIRE_NO_OLD_XML_AT_SAMPLE"
 
     def prove(self,*,second_episode_advancing,owned_new_overlay,stale_old_absent,normal_stop):
         with self.lock:

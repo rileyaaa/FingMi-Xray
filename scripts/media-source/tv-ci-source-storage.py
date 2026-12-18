@@ -9,6 +9,7 @@ import runpy
 import socket
 import tempfile
 from threading import Lock, Thread
+from urllib.parse import parse_qsl, urlsplit
 import time
 import xml.etree.ElementTree as ET
 
@@ -21,6 +22,7 @@ ALTERNATE="atlas-canceled.json"
 BAD="atlas-invalid.tv"
 POSTER="/atlas-storage-qa.png"
 LABELS=("Atlas Storage One","Atlas Storage Two")
+CATALOG_QUERY={"ac":"detail","t":"1","pg":"1"}
 MEDIA_TITLES=("Atlas Storage One Card","Atlas Storage Two Card")
 RESTORED=("A07_PERMISSION_DENIED_UNCHANGED","A07_PERMISSION_GRANTED_AND_LOCAL_PICK",
           "A07_PICKER_CANCEL_RETAINS_SOURCE","A05_SITE_ONE_COLD_READBACK",
@@ -81,11 +83,20 @@ def serve(tv):
                 i=None
                 body,mime=picture,"image/png"
             else:
-                found=re.fullmatch(r"/site/([01])",self.path)
-                if found is None:
+                try:
+                    url=urlsplit(self.path)
+                    fields=parse_qsl(url.query,strict_parsing=True,keep_blank_values=True,max_num_fields=3)
+                except ValueError:
+                    self.send_error(404)
+                    return
+                found=re.fullmatch(r"/site/([01])",url.path)
+                if (found is None or url.scheme or url.netloc or url.fragment or
+                        len(dict(fields))!=len(fields) or
+                        (url.query and dict(fields)!=CATALOG_QUERY)):
                     self.send_error(404)
                     return
                 i=int(found[1])
+                kind="category" if fields else "home"
                 body,mime=site_response(i,origin),"application/json"
             self.send_response(200)
             self.send_header("Content-Type",mime)
@@ -98,14 +109,14 @@ def serve(tv):
             if i is not None:
                 # Record the start of a successfully completed body, not
                 # the late completion of a request from a prior app process.
-                with lock:seen.append((i,began))
+                with lock:seen.append((i,kind,began))
     with ThreadingHTTPServer(("127.0.0.1",0),Synth) as server:
         port=f"tcp:{server.server_port}"
         origin=f"http://127.0.0.1:{server.server_port}"
         tv["adb"]("reverse","--no-rebind",port,port,timeout=5)
         t=Thread(target=server.serve_forever,kwargs={"poll_interval":.08},daemon=True);t.start()
-        def completed(i,since):
-            with lock:return any(k==i and at>=since for k,at in seen)
+        def completed(i,since,kind="home"):
+            with lock:return any(k==i and route==kind and at>=since for k,route,at in seen)
         try:yield origin,completed
         finally:
             server.shutdown(); t.join(timeout=1)
@@ -438,23 +449,80 @@ class Driver:
         self.screen("HomeActivity")
 
     def cold_site(self,index,seen):
+        self.req(type(index) is int and index in (0,1),"STORAGE_COLD_SITE_SCOPE")
+        self.check()
         since=self.reopen()
         self.req(type(since) is float and 0.<since<=time.monotonic(),"STORAGE_COLD_START_CLOCK_UNWITNESSED")
-        fresh_reply=False
-        def ready():
-            nonlocal fresh_reply
-            fresh_reply=seen(index,since) or fresh_reply
-            return fresh_reply and self.has(text(MEDIA_TITLES[index]),"HomeActivity")
-        try:
-            self.wait(ready,"STORAGE_COLD_SITE_CONTENT_UNWITNESSED",15)
-        except self.tv.get("Stop",ValueError) as problem:
-            if str(problem)!="STORAGE_COLD_SITE_CONTENT_UNWITNESSED":
-                raise
-            # A served home JSON and an actual visible current card are
-            # two different proofs. Neither alone confirms a cold site.
-            code=("STORAGE_COLD_SITE_CARD_UNWITNESSED" if fresh_reply else
-                  "STORAGE_COLD_SITE_FRESH_BODY_UNWITNESSED")
-            self.req(False,code)
+        self.wait(lambda:seen(index,since),"STORAGE_COLD_SITE_FRESH_BODY_UNWITNESSED",15)
+        home=self.screen("HomeActivity")
+        vod=runpy.run_path(str(Path(__file__).with_name("tv-ci-vod.py")))
+
+        def verify_home():
+            self.req(self.owns(PKG,"HomeActivity")==home,"STORAGE_COLD_HOME_OWNER_CHANGED")
+
+        def home_sample():
+            verify_home()
+            surface=self.snapshot(PKG,"HomeActivity")
+            if surface is None:return None
+            self.req(surface.owner==home,"STORAGE_COLD_HOME_OWNER_CHANGED")
+            nodes=surface.nodes
+            # The active home title is the selected site name, not an arbitrary
+            # reachable text node. Check the real mounted clickable card too.
+            title=vod["resource"](nodes,"title")
+            grid=vod["resource"](nodes,"recycler")
+            if (title is None or grid is None or name(title)!=LABELS[index] or
+                    title.get("enabled")!="true" or box(title)[3]>box(grid)[1]):
+                return None
+            self.req(not any(rid(n,"name") and name(n)==MEDIA_TITLES[1-index] for n in nodes),
+                     "STORAGE_COLD_OTHER_SITE_CARD")
+            card=vod["scoped_pick"](grid,"name",{MEDIA_TITLES[index]},(box(title),))
+            candidate=card.shape if card is not None and card.owner.get("focusable")=="true" else None
+            expected=sum(rid(n,"name") and name(n)==MEDIA_TITLES[index] for n in nodes)
+            # An exact visible string outside the proper card hierarchy or a
+            # duplicate is not merely 'offscreen'; don't navigate past it.
+            self.req(expected==(1 if candidate is not None else 0),"STORAGE_COLD_CARD_AMBIGUOUS")
+            menu=vod["home_state"](nodes,source=LABELS[index])
+            return (candidate,menu) if candidate is not None or menu is not None else None
+
+        anchor=self.wait(home_sample,"STORAGE_COLD_SITE_HOME_UI_UNWITNESSED",12)
+        if anchor[0] is not None:
+            confirm=home_sample()
+            self.req(confirm is not None and confirm[0]==anchor[0],"STORAGE_COLD_HOME_CARD_CHANGED")
+            return
+
+        # The HomeActivity recommendations live after the function/history
+        # rows. A fresh Home result can therefore render below the viewport.
+        # Traverse the real owned function row using the established D-pad
+        # witness. VodActivity starts with Home's currently published Result.
+        def inspect_menu():
+            sample=home_sample()
+            return None if sample is None else sample[1]
+        self.req(not seen(index,since,"category"),"STORAGE_COLD_CATEGORY_PREEXISTING")
+        vod["acquire_home_vod"]({**self.tv,"wait":self.wait},inspect_menu,verify_home,lambda _:None)
+        final=inspect_menu()
+        self.req(final is not None and final.focus=="vod" and final==inspect_menu(),
+                 "STORAGE_COLD_VOD_FOCUS_UNWITNESSED")
+        gate=time.monotonic()
+        self.req(not seen(index,since,"category"),"STORAGE_COLD_CATEGORY_PREEXISTING")
+        self.key(home,"DPAD_CENTER")
+        category=self.screen("VodActivity")
+
+        def inspect_category():
+            self.req(self.owns(PKG,"VodActivity")==category,"STORAGE_COLD_CATEGORY_OWNER_CHANGED")
+            sample=self.snapshot(PKG,"VodActivity")
+            if sample is None:return None
+            self.req(sample.owner==category,"STORAGE_COLD_CATEGORY_OWNER_CHANGED")
+            self.req(not any(rid(n,"name") and name(n)==MEDIA_TITLES[1-index] for n in sample.nodes),
+                     "STORAGE_COLD_OTHER_SITE_CARD")
+            if not seen(index,gate,"category"):return None
+            kind,card=vod["category_card"](sample.nodes,category=LABELS[index],show=MEDIA_TITLES[index])
+            return card if kind=="READY" else None
+
+        card=self.wait(inspect_category,"STORAGE_COLD_CATEGORY_CARD_UNWITNESSED",16)
+        self.req(inspect_category()==card,"STORAGE_COLD_CATEGORY_CARD_CHANGED")
+        self.back(category)
+        self.check()
+        self.wait(lambda:self.owns(PKG,"HomeActivity")==home,"STORAGE_COLD_HOME_RETURN_UNWITNESSED",10)
 
     def restore(self,filename,*,expect_success):
         self.click(lambda n:rid(n,"restore"),cls="SettingActivity",step="RESTORE")
@@ -496,37 +564,40 @@ def files(tv,scratch,origin):
         sh("rmdir",ROOT,timeout=4,check=False)
 
 
-def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240):
+def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240,only_a05=False):
     """To be called only by the signed, fresh, private hosted Android lane."""
     req=tv["require"]; sh=tv["shell"]
-    req(confirmed_isolated and abi=="arm64-v8a" and 100<=seconds<=300 and
+    req(type(only_a05) is bool and confirmed_isolated is True and abi=="arm64-v8a" and 100<=seconds<=300 and
         {name for _,name in socket.if_nameindex()}=={"lo"} and sh("getprop","ro.build.version.sdk")=="30"
         and sh("getprop","ro.kernel.qemu")=="1","STORAGE_RUNTIME_SCOPE")
     d=Driver(tv,time.monotonic()+seconds)
     d.pid=sh("pidof",PKG)
     req(PID.fullmatch(d.pid),"STORAGE_PID_UNWITNESSED")
+    completed=False
     try:
         with serve(tv) as (origin,seen),files(tv,scratch,origin) as (exists,put,owned):
             d.settings()
             old=d.editor_value()
             req(old==("",),"STORAGE_SOURCE_NOT_PRISTINE")
-            d.choose()
-            d.permit(False)
-            d.cancel()
-            req(d.editor_value()==old,"STORAGE_DENIAL_CHANGED_SOURCE")
-            report(RESTORED[0])
+            if not only_a05:
+                d.choose()
+                d.permit(False)
+                d.cancel()
+                req(d.editor_value()==old,"STORAGE_DENIAL_CHANGED_SOURCE")
+                report(RESTORED[0])
             d.choose()
             d.permit(True)
             d.click(text("00-AtlasStorage593"),cls="FileActivity",step="DIR")
             d.click(text(AJSON),cls="FileActivity",step="SOURCE_FILE")
             d.wait(lambda:(s if (s:=d.value()) and s[0]==SOURCE_URL else None),"STORAGE_LOCAL_SOURCE_UNWITNESSED",15)
-            saved=d.value()
-            report(RESTORED[1])
-            d.choose()
-            d.screen("FileActivity")
-            d.cancel()
-            req(d.editor_value()==saved,"STORAGE_CANCEL_CHANGED_SOURCE")
-            report(RESTORED[2])
+            if not only_a05:
+                saved=d.value()
+                report(RESTORED[1])
+                d.choose()
+                d.screen("FileActivity")
+                d.cancel()
+                req(d.editor_value()==saved,"STORAGE_CANCEL_CHANGED_SOURCE")
+                report(RESTORED[2])
             d.site(0)
             d.cold_site(0,seen)
             report(RESTORED[3])
@@ -565,6 +636,7 @@ def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240):
             d.back(d.screen("SettingActivity"))
             d.cold_site(1,seen)
             report(RESTORED[7])
+        completed=True
     finally:
         # Standard uninstall still runs immediately after this last case,
         # even when Android's visible toggle cannot be read or restored.
@@ -576,4 +648,14 @@ def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240):
             except (OSError,ValueError,tv.get("Stop",ValueError)):
                 revoked=False
             note("STORAGE_PERMISSION_UI_OFF" if revoked else "STORAGE_PERMISSION_UI_OFF_UNWITNESSED")
+            # Preserve a prior substantive error. A newly isolated A05 run
+            # must not claim complete acceptance without ordinary revocation;
+            # enclosing cleanup still uninstalls the disposable package.
+            if completed and only_a05:
+                req(revoked,"STORAGE_CLEANUP_REVOCATION_UNWITNESSED")
     return True
+
+
+def run_a05(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240):
+    """A fresh A05 lane needs one normal fixture file grant/pick, not the prior A07 acceptance cases."""
+    return run(tv,scratch,report,abi=abi,confirmed_isolated=confirmed_isolated,seconds=seconds,only_a05=True)

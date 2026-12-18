@@ -15,6 +15,7 @@ ABI="arm64-v8a"
 WHO={"run":"902","attempt":"1","job":"android-test","source":"c"*40}
 GROUP=C["SETTINGS_SUBTITLE_CASES"]
 STEPS=C["SETTINGS_SUBTITLE_STEPS"]
+NARROW=C["COMMENTS_STORAGE_CASES"]
 MARK=b"mode=full\nscope=tv-settings-subtitle\nrun=20261218t134000z-01\n"
 
 class Stop(Exception):pass
@@ -22,18 +23,21 @@ def req(v,m):
     if not v:raise Stop(m)
 
 class Tests(unittest.TestCase):
-    def plan(self,fail=None,*,budget=800,bare=False):
+    def plan(self,fail=None,*,budget=800,bare=False,narrow=False):
         seen=[]
+        group=NARROW if narrow else GROUP
+        exact=C["COMMENTS_STORAGE_STEPS"] if narrow else STEPS
+        version=34 if narrow else 33
         with TemporaryDirectory() as loc:
             root=Path(loc);apk=root/"arm64-v8a.apk"
             (root/"sample.mp4").write_bytes(b"synthetic")
             receipt=C["Receipt"](root/"receipt",WHO)
-            receipt.start(regression=True,settings_subtitle=True)
+            receipt.start(regression=True,settings_subtitle=not narrow,comments_storage=narrow)
             for phase in C["PHASES"][1:]:receipt.advance(phase)
             def emit(case,report):
                 seen.append(case)
                 if bare:return True
-                for value in STEPS[case][:2 if case==fail else None]:
+                for value in exact[case][:2 if case==fail else None]:
                     report(value)
                 if case==fail:raise Stop("KNOWN_SYNTHETIC_FAILURE")
                 return True
@@ -41,6 +45,7 @@ class Tests(unittest.TestCase):
                 name=Path(path).name
                 if name=="tv-ci-subtitle-stock.py":
                     def sidecar(env,vod,proof,codec,cue,pack,trial,setting,tools,ctrl,files,report,**kw):
+                        req(not narrow,"ALREADY_CONFIRMED_SRT_MUST_NOT_RUN")
                         req(kw["version"]==33 and files==(b"intro",b"neutral",b"fixture") and
                             257.<=kw["deadline"]-time.monotonic()<=258.,
                             "EXPECTED_STOCK_SRT_AND_WALL_WINDOW")
@@ -54,16 +59,17 @@ class Tests(unittest.TestCase):
                     return {"locked_fixture":lambda **kw:b"fixture"}
                 if name=="tv-ci-comment-catalog.py":
                     def comments(env,vod,proof,codec,controls,store,fixture,settings,trial,data,report,**kw):
-                        req(data==b"H264" and kw["version"]==33,"EXPECTED_SYNTHETIC_COMMENTS")
-                        return emit(GROUP[1],report)
+                        req(data==b"H264" and kw["version"]==version,"EXPECTED_SYNTHETIC_COMMENTS")
+                        req(bool(env.get("p09_compact_optical_diagnostic"))==narrow,"OPTICAL_SCOPE_MISMATCH")
+                        return emit("P09_COMMENTS",report)
                     return {"stock":comments}
                 if name=="tv-ci-format-pin.py":return {"load":lambda folder,mode:mode.encode()}
                 if name=="tv-ci-source-storage.py":
                     def storage(env,path,report,*,abi,confirmed_isolated,seconds):
                         req(abi==ABI and confirmed_isolated and callable(env.get("storage_empty_editor")),
                             "EXACT_STOCK_SETTING_HINT_REQUIRED")
-                        return emit(GROUP[2],report)
-                    return {"run":storage}
+                        return emit(group[-1],report)
+                    return {"run_a05" if narrow else "run":storage}
                 if name in ("tv-ci-vod.py","tv-ci-vod-codec.py","tv-ci-comment-fixture.py",
                             "tv-ci-comment-settings.py","tv-ci-comment-trial.py",
                             "tv-ci-subtitle-episode.py","tv-ci-subtitle-preload.py"):return {}
@@ -144,6 +150,47 @@ class Tests(unittest.TestCase):
         seen,_,body=self.plan(bare=True)
         self.assertEqual(body["final"],"INCOMPLETE")
         self.assertEqual(seen[-1],"stock-removed")
+
+    def test_narrow_only_comments_and_a05_distinct_seal(self):
+        seen,fail,body=self.plan(narrow=True)
+        self.assertEqual([s for s in seen if s in (*GROUP,*NARROW)],list(NARROW))
+        self.assertEqual(seen.count("helper-remove"),2)
+        self.assertEqual(seen[-1],"stock-removed")
+        self.assertFalse(fail)
+        self.assertEqual(body["v"],34)
+        self.assertEqual(body["final"],"VERIFIED_TV_ARM64_COMMENTS_STORAGE")
+        row=body["tests"][ABI]["proof"]
+        self.assertEqual(row,{k:list(v) for k,v in C["COMMENTS_STORAGE_STEPS"].items()})
+        self.assertEqual(len(row["A05_SOURCE_BACKUP"]),5)
+        self.assertTrue(all(not x.startswith("A07_") for x in row["A05_SOURCE_BACKUP"]))
+        for c in NARROW:
+            _,fail,partial=self.plan(c,narrow=True)
+            self.assertEqual(fail,[c])
+            self.assertEqual(partial["final"],"INCOMPLETE")
+            self.assertEqual(partial["tests"][ABI]["proof"][c],list(C["COMMENTS_STORAGE_STEPS"][c][:2]))
+
+    def test_narrow_marker_cannot_target_old_cases_or_raw_native(self):
+        mark=MARK.replace(b"settings-subtitle",b"comments-storage")
+        with TemporaryDirectory() as td:
+            root=Path(td); (root/".ac").mkdir(); door=root/".ac/fingmi593-tv-test"
+            for content in (mark,MARK,mark.replace(b"scope=tv-comments-storage",b"probe=xray-call"),mark+b"extra\n"):
+                door.write_bytes(content)
+                self.assertEqual(bool(L["tv_comments_storage"](root)),content==mark)
+                if content==mark:
+                    self.assertTrue(L["tv_regression_marker"](content))
+                    self.assertFalse(L["tv_settings_subtitle"](root))
+                    self.assertFalse(L["xray_probe"](root))
+            self.assertEqual(C["expected_abis"](34),(ABI,))
+            self.assertEqual(C["case_order"](34),("P09_COMMENTS","A05_SOURCE_BACKUP"))
+
+    def test_narrow_has_own_receipt_route_and_bound(self):
+        _,_,body=self.plan(narrow=True)
+        raw=C["encode"](body)
+        self.assertLessEqual(len(raw),8192)
+        self.assertEqual(C["decode"](raw,WHO)["v"],34)
+        for faulty in ({"run":"901"},{ "attempt":"2"},{ "source":"a"*40 }):
+            with self.assertRaises(ValueError):
+                C["decode"](raw,{**WHO,**faulty})
 
     def test_select_only_explicit_new_and_unchanged_prior(self):
         self.assertTrue(L["tv_regression_marker"](MARK))

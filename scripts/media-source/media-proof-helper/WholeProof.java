@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -1097,36 +1097,46 @@ public final class WholeProof extends Instrumentation {
         mark("DECODER_HARDWARE_NOT_WITNESSED");return false;
     }
 
-    private static CommentTint.Kind commentTint(UiAutomation ui,OwnedFullscreen owner) {
-        if(owner==null||!owner.equals(ownedVod(ui)))return CommentTint.Kind.UNWITNESSED;
+    private static CommentTint.Detail commentTint(UiAutomation ui,OwnedFullscreen owner) {
+        if(owner==null||!owner.equals(ownedVod(ui)))return CommentTint.Detail.UNWITNESSED;
         var raw=ui.takeScreenshot();
-        if(raw==null)return CommentTint.Kind.UNWITNESSED;
+        if(raw==null)return CommentTint.Detail.UNWITNESSED;
         try{
-            if(!owner.equals(ownedVod(ui)))return CommentTint.Kind.UNWITNESSED;
+            if(!owner.equals(ownedVod(ui)))return CommentTint.Detail.UNWITNESSED;
             Rect box=new Rect(owner.player());
             int w=Math.min(box.width(),box.height()*16/9), h=w*9/16;
             if(w<320||h<180||box.left<0||box.top<0||box.right>raw.getWidth()||
-                    box.bottom>raw.getHeight()||raw.getWidth()>4096||raw.getHeight()>4096)return CommentTint.Kind.UNWITNESSED;
+                    box.bottom>raw.getHeight()||raw.getWidth()>4096||raw.getHeight()>4096)return CommentTint.Detail.UNWITNESSED;
             Bitmap pic=raw.getConfig()==Bitmap.Config.HARDWARE?raw.copy(Bitmap.Config.ARGB_8888,false):raw;
-            if(pic==null)return CommentTint.Kind.UNWITNESSED;
+            if(pic==null)return CommentTint.Detail.UNWITNESSED;
             try{
                 int l=box.centerX()-w/2,t=box.centerY()-h/2;
                 // Use only the top 29% of the owned gray video to observe the
                 // two authored, fixed-position synthetic colours.
-                var state=CommentTint.read((x,y)->pic.getPixel(l+(x*w)/CommentTint.W,t+(y*h)/180),
+                var state=CommentTint.detail((x,y)->pic.getPixel(l+(x*w)/CommentTint.W,t+(y*h)/180),
                                            CommentTint.W,CommentTint.H);
-                return owner.equals(ownedVod(ui))?state:CommentTint.Kind.UNWITNESSED;
+                return owner.equals(ownedVod(ui))?state:CommentTint.Detail.UNWITNESSED;
             }finally{if(pic!=raw)pic.recycle();}
         }finally{raw.recycle();}
     }
 
-    private boolean readCommentTint(UiAutomation ui) throws InterruptedException {
+    private boolean readCommentTint(UiAutomation ui,boolean detailed) throws InterruptedException {
         var owner=ownedVod(ui);
         var first=commentTint(ui,owner);
         Thread.sleep(125);
         var second=commentTint(ui,owner);
-        if(first==second&&second!=CommentTint.Kind.UNWITNESSED){
-            mark("COMMENT_TINT_"+second.name());
+        if(detailed){
+            if(first==second&&second!=CommentTint.Detail.UNWITNESSED){
+                mark("COMMENT_TINT_DETAIL_"+second.name());
+                return true;
+            }
+            mark("COMMENT_TINT_DETAIL_UNWITNESSED");
+            return false;
+        }
+        var before=CommentTint.legacy(first);
+        var after=CommentTint.legacy(second);
+        if(before==after&&after!=CommentTint.Kind.UNWITNESSED){
+            mark("COMMENT_TINT_"+after.name());
             return true;
         }
         mark("COMMENT_TINT_UNWITNESSED");
@@ -1409,7 +1419,8 @@ public final class WholeProof extends Instrumentation {
             else if(palette)done=readPalette(ui);
             else if(gridPhase)done=readFrameGrid(ui);
             else if("GRID_DIAG_EARLY".equals(mode)||"GRID_DIAG_LATE".equals(mode))done=readFrameDiagnosis(ui);
-            else if("COMMENT_TINT".equals(mode))done=readCommentTint(ui);
+            else if("COMMENT_TINT".equals(mode)||"COMMENT_TINT_DETAIL".equals(mode))
+                done=readCommentTint(ui,"COMMENT_TINT_DETAIL".equals(mode));
             else if("MPV_HARDWARE_PREPARE".equals(mode)||"MPV_HARDWARE_READ".equals(mode))
                 done=prepareMpvHardware(ui,"MPV_HARDWARE_READ".equals(mode));
             else if("AV1_CAPS".equals(mode)){

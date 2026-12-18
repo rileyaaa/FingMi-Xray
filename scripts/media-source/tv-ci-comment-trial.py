@@ -7,7 +7,7 @@ import time
 from types import SimpleNamespace
 
 
-def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report,*,deadline,now=time.monotonic,natural_since=None,note=lambda _:None):
+def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report,*,deadline,now=time.monotonic,natural_since=None,note=lambda _:None,detailed_colours=False):
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
     e1,e2=vod["EPISODES"][:2]
     p1,p2=vod["MEDIA"][:2]
@@ -86,16 +86,37 @@ def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report
         before=read(e2)
         if before is None or not codec["same"](before,second) or not 3300<=before.position<=9100:
             return None
-        probe=control("COMMENT_TINT")
+        probe=control("COMMENT_TINT_DETAIL" if detailed_colours else "COMMENT_TINT")
         after=read(e2)
         if after is None or not codec["same"](before,after) or not before.position<=after.position<=9450:
             return None
         if not 250<=after.position-second.position<=10000:
             return None
         value=getattr(probe,"observation",None)
-        if value in ("COMMENT_TINT_OLD","COMMENT_TINT_MIXED_OR_OVERSIZED"):
-            raise tv["Stop"]("P09_STALE_OR_UNSCOPED_COLOUR")
-        if value=="COMMENT_TINT_NEW" and script.complete_lookup and script.complete_new:
+        if detailed_colours is True:
+            # Rejected colours still fail; optionally distinguish the
+            # optical result from the old XML request/body at this instant.
+            failed={
+                "COMMENT_TINT_DETAIL_OLD_BAND":"P09_OPTICAL_OLD_BAND",
+                "COMMENT_TINT_DETAIL_TWO_BANDS":"P09_OPTICAL_TWO_BANDS",
+                "COMMENT_TINT_DETAIL_GREEN_UNSCOPED":"P09_OPTICAL_GREEN_UNSCOPED",
+                "COMMENT_TINT_DETAIL_RED_UNSCOPED":"P09_OPTICAL_RED_UNSCOPED",
+                "COMMENT_TINT_DETAIL_MIXED_UNSCOPED":"P09_OPTICAL_MIXED_UNSCOPED",
+            }
+            if value in failed:
+                note(script.wire_snapshot())
+                raise tv["Stop"](failed[value])
+            ready=value=="COMMENT_TINT_DETAIL_NEW_BAND"
+        else:
+            if value in ("COMMENT_TINT_OLD","COMMENT_TINT_MIXED_OR_OVERSIZED"):
+                raise tv["Stop"]("P09_STALE_OR_UNSCOPED_COLOUR")
+            ready=value=="COMMENT_TINT_NEW"
+        if ready and script.complete_lookup and script.complete_new:
+            if detailed_colours is True:
+                wire=script.wire_snapshot()
+                if wire!="P09_WIRE_NO_OLD_XML_AT_SAMPLE":
+                    note(wire)
+                    raise tv["Stop"]("P09_OLD_XML_AFTER_EPISODE_CHANGE")
             return after
         return None
 

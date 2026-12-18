@@ -26,7 +26,7 @@ def stock(tv,vod,proof,codec,controls,tools,fixture,settings,trial,mkv,report,*,
     req,sh,adb=tv["require"],tv["shell"],tv["adb"]
     receipt=tv["REPORT"];checked=receipt.load()
     arm=checked["tests"].get("arm64-v8a",{})
-    req(version in (32,33) and checked["v"]==version and checked["identity"]==receipt.who and
+    req(version in (32,33,34) and checked["v"]==version and checked["identity"]==receipt.who and
         receipt.who["attempt"]=="1" and checked["phase"]=="ANDROID_READY" and
         arm.get("install")=="VERIFIED" and arm.get("cases",{}).get("P09_COMMENTS")=="STARTED" and
         callable(controls) and {x[1] for x in socket.if_nameindex()}=={"lo"} and
@@ -79,8 +79,9 @@ def stock(tv,vod,proof,codec,controls,tools,fixture,settings,trial,mkv,report,*,
                 raise tv["Stop"]("P09_BUDGET_AFTER_SETTINGS")
             return trial["exercise"](tv,vod,proof,codec,owner,inspect,key,controls,srv.script,
                                     srv.journal,report,deadline=allotted,
-                                    natural_since=natural_since if version==33 else None,
-                                    note=tv.get("p09_natural_note",lambda _:None))
+                                    natural_since=natural_since if version in (33,34) else None,
+                                    note=tv.get("p09_natural_note",lambda _:None),
+                                    detailed_colours=version==34 and tv.get("p09_compact_optical_diagnostic") is True)
         finally:
             srv.script.release.set()
             if work is not None:
