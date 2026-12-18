@@ -79,6 +79,8 @@ def regression_version(mode):
     if not tv_regression_mode(mode):
         return None
     project = Path(__file__).resolve().parents[2]
+    if LANES["tv_history"](project):
+        return CI["HISTORY_VERSION"]
     if LANES["tv_recovery"](project):
         return CI["RECOVERY_VERSION"]
     if LANES["tv_lifecycle"](project):
@@ -1188,6 +1190,27 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     return True
                 # The distinct catalog receipt cannot imply other playback trials took place.
                 plan=(*(base[:1] if profile==CI["CATALOG_FOCUS_VERSION"] else plan),("VOD_DETAIL",vod_detail))
+            if profile==CI["HISTORY_VERSION"]:
+                def vod_history():
+                    if deadline-time.monotonic()<145:
+                        print(abi,"V06_HISTORY","NOT_RUN_TIME")
+                        return False
+                    req={"VOD_MEDIA_ALREADY_REQUESTED","VOD_FIXTURE_SCOPE","VOD_FIXTURE_BYTES"}
+                    folder=Path(__file__).resolve().parent
+                    env=dict(globals())
+                    candidate=runpy.run_path(str(folder/"tv-ci-history.py"))
+                    catalog=runpy.run_path(str(folder/"tv-ci-vod.py"))
+                    try:
+                        with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
+                            require(controls is not None,"TV_HISTORY_HELPER_NOT_STAGED")
+                            candidate["run"](env,catalog,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
+                                             assets["MKV"]["/tracks.mkv"],
+                                             controls,lambda phase:print(abi,"V06_HISTORY",phase,"VERIFIED"),
+                                             note=lambda phase:print(abi,"V06_HISTORY","OBSERVATION",phase))
+                    except ValueError as error:
+                        raise Stop(str(error) if str(error) in req else "TV_HISTORY_PROOF_NOT_MET") from None
+                    return True
+                plan=(*base[:1],("V06_HISTORY",vod_history))
             if profile in CI["LIFECYCLE_VERSIONS"]:
                 def lifecycle_case(label):
                     if deadline-time.monotonic()<125:
@@ -1250,7 +1273,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 elif label not in ("A02", "A03-A07"):
                     clean_activity()
                 outcome = task()
-                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
+                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
                     failed.append(label)
                     result = "NOT_RUN"
                     print(abi, label, "NOT_RUN no completed playback control evidence")
@@ -1582,7 +1605,8 @@ def main():
             report.start(media=media, hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"],
                          mkv_visual=opt.mode==LANES["MKV_MODE"], regression=profile is not None,
                          catalog=profile==CI["CATALOG_VERSION"], catalog_focus=profile==CI["CATALOG_FOCUS_VERSION"],
-                         lifecycle=profile==CI["LIFECYCLE_VERSION"], recovery=profile==CI["RECOVERY_VERSION"])
+                         lifecycle=profile==CI["LIFECYCLE_VERSION"], recovery=profile==CI["RECOVERY_VERSION"],
+                         history=profile==CI["HISTORY_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

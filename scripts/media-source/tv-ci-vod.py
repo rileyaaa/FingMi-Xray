@@ -40,6 +40,7 @@ def synthetic_poster():
 class Journal:
     clock: object = time.monotonic
     first: dict = field(default_factory=dict)
+    latest: dict = field(default_factory=dict)
     lock: object = field(default_factory=threading.Lock)
     catalog_started: dict = field(default_factory=dict)
 
@@ -53,6 +54,7 @@ class Journal:
             return
         with self.lock:
             self.first.setdefault(kind, begin)
+            self.latest[kind]=max(begin,self.latest.get(kind,begin))
 
     def has(self, kind):
         with self.lock:
@@ -67,6 +69,10 @@ class Journal:
     def follows(self, kind, gate):
         with self.lock:
             return kind in self.first and gate <= self.first[kind] and gate<=self.catalog_started.get(kind,gate)
+
+    def newly_completed(self, kind, gate):
+        with self.lock:
+            return self.latest.get(kind,-1)>gate
 
 
 class Fixture:
@@ -675,7 +681,7 @@ def choose_dpad(tv, inspect, target_row, names):
     raise tv["Stop"]("VOD_TARGET_NOT_REACHED")
 
 
-def observed_episode(raw, label, proof):
+def observed_episode(raw, label, proof, *, state="PLAYING"):
     if label not in EPISODES:
         return None
     hits=list(re.finditer(r"(?m)^[ \t]*package=([^\r\n]*)\r?$",raw))
@@ -691,7 +697,9 @@ def observed_episode(raw, label, proof):
     if not fields or fields[0]!=SHOW or (set(fields[1:])&set(EPISODES))!={label}:
         return None
     sample=proof["parse"](raw,SHOW)
-    if (not proof["same_control_target"](sample) or sample.owner is None or sample.active is not True
+    trusted=(proof["same_control_target"](sample) if state=="PLAYING" else state=="PAUSED"
+             and sample.status=="PAUSED" and sample.title=="TITLE_MATCH")
+    if (not trusted or sample.owner is None or sample.active is not True
             or sample.record_tag is None or sample.position is None or sample.updated is None):
         return None
     return sample

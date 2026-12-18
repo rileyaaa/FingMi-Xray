@@ -470,6 +470,12 @@ class Test(ut.TestCase):
         self.assertIn("D07_DIRECT_PROOF_FIXTURE_CASES 29", receipt.getvalue())
         self.assertIn("INITIAL_CLIP_BROKEN get broken LIVE_NOT_PLAYING KEYS 0", receipt.getvalue())
 
+    def test_v06_history_acceptance_rehearsal(self):
+        with contextlib.redirect_stdout(io.StringIO()) as receipt:
+            runpy.run_path(str(SRC.with_name("test-tv-ci-history.py")))
+        for proof in ("TV_HISTORY_VIEW 8/8", "TV_HISTORY_RECEIPT", "TV_HISTORY_ORCHESTRATION 8/8"):
+            self.assertIn(proof, receipt.getvalue())
+
     def test_synthetic_bytes(self):
         clip = T["make_clip"](self.tmp)
         self.assertIn(b"ftyp", clip[:20])
