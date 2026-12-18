@@ -340,3 +340,9 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - ✅ 片庫直連與外部 VIEW／PUSH 合成 HLS：確實播放前進、Android 失去預設 Wi-Fi 時播放器進 ERROR，預設 Wi-Fi 恢復為新 Network，原請求完整媒體回應送達，同一工作階段恢復位置前進，普通 Back 停播。**不等於有新 GET 或新 HTTP 連線**，也不等於實體路由、DNS 或海信已驗。
 - ❌ 收藏：`UI_DUMP_UNAVAILABLE`，尚無該輪實際收藏新增、重開或刪除證據；也不能由此判定產品沒有保存。
 - ⬜ [唯一附件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50224051871/artifacts/17195491589)：540 位元組 ZIP 只有一份 586 位元組 JSON；第一次嘗試、checkout、APK SHA、逐項日誌與清理均已核。Android 9、實體海信、真實聲音與代理／真人片源未驗。正式清單仍為 **27 通過／6 未達標／36 待驗**。
+
+### 2026-12-18：廣測前置斷言攔下，Android 沒有執行（UTC 04:49–04:51）
+
+- ⬜ `5b81aa6` [#50227480264](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50227480264)／job `154909349355`：依賴與合成工具前置通過；第 11 步舊隔離測具對此廣測 scope 仍要求 `RuntimeMaxSec=1500`，實際是已限定的 `1620`，在編 App 及 Android 啟動前停止。
+- ⬜ [唯一附件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50227480264/artifacts/17195947569) 的 457 位元組 ZIP 只有一份 419 位元組 JSON，核對為 `NOT_RUN / RUNNER_READY / PRIOR_STEP_FAILED`、APK 未安裝，19 項全未執行；不算產品故障、不更改正式清單。
+- ✅ 本機使用同一門鈴重現舊測具唯一錯誤，再按實際 acceptance、followup、一般回歸及純媒體分別核對原有隔離與上限，完整重跑同一 YAML 第 11 步通過。這是測具修正，正式執行上限與產品未改，未計入 Android 通過數。

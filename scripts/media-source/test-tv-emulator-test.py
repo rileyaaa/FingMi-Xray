@@ -67,11 +67,35 @@ class Test(ut.TestCase):
                 T["probe"]()
         with patch.object(Path, "is_char_device", return_value=True), patch.object(Path, "group", return_value="kvm"), \
              patch.object(Path, "is_dir", return_value=True), patch.object(sp, "run", return_value=Mock(returncode=0)) as run:
-            T["private"]("isolated", self.tmp, self.tmp, self.tmp)
-            args = run.call_args.args[0]
-            for flag in ("PrivateNetwork=yes", "NoNewPrivileges=yes", "SupplementaryGroups=kvm",
-                         "--uid=" + str(os.getuid()), "RuntimeMaxSec=1500"):
-                self.assertIn(flag, args)
+            # Do not inherit the caller's checkout marker; prove each public
+            # profile selects the intended bound through the real selector.
+            script_dir = self.tmp / "scripts/media-source"
+            script_dir.mkdir(parents=True)
+            doorbell = self.tmp / ".ac/fingmi593-tv-test"
+            doorbell.parent.mkdir()
+            scope = "mode=full\nscope=tv-{}\nrun=20261218t044846z-01\n"
+            trials = (
+                ("regression", "isolated", "full", 1500),
+                ("followup", "isolated", "full", 1500),
+                ("acceptance", "isolated", "full", 1620),
+                ("acceptance", "isolated", "synthetic-mkv", 1230),
+                ("acceptance", "preflight-probe", "synthetic-mkv", 90),
+            )
+            with patch.dict(G, __file__=str(script_dir / "tv-emulator-test.py"), REPORT=None):
+                for lane, action, mode, expected in trials:
+                    with self.subTest(lane=lane, action=action, mode=mode):
+                        doorbell.write_text(scope.format(lane), encoding="ascii")
+                        T["private"](action, self.tmp, self.tmp, self.tmp, mode=mode)
+                        args = run.call_args.args[0]
+                        for flag in ("PrivateNetwork=yes", "NoNewPrivileges=yes", "PrivateTmp=yes",
+                                     "SupplementaryGroups=kvm", "--uid=" + str(os.getuid()), "TimeoutStopSec=15"):
+                            self.assertIn(flag, args)
+                        self.assertEqual([f for f in args if f.startswith("RuntimeMaxSec=")],
+                                         [f"RuntimeMaxSec={expected}"])
+                self.assertEqual(T["hosted_limits"]("isolated","full",T["CI"]["GUIDE_SWEEP_VERSION"]),
+                                 (1620,1380))
+                self.assertEqual(T["hosted_limits"]("isolated","full",T["CI"]["FOLLOWUP_VERSION"]),
+                                 (1500,1120))
 
     def test_receipts(self):
         app = self.tmp / "fake.apk"
