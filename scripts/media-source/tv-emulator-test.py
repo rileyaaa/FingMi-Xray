@@ -1363,11 +1363,16 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     seek=runpy.run_path(str(folder/"tv-ci-remote-seek.py"))
                     catalog=runpy.run_path(str(folder/"tv-ci-vod.py"))
                     env=dict(globals())
-                    with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
-                        require(controls is not None,"TV_SEEK_HELPER_NOT_STAGED")
-                        return seek["run"](env,catalog,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
-                                         assets["MKV"]["/tracks.mkv"],controls,
-                                         lambda phase:print(abi,"P07_SEEK",phase,"VERIFIED"),deadline=deadline)
+                    try:
+                        with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
+                            require(controls is not None,"TV_SEEK_HELPER_NOT_STAGED")
+                            return seek["run"](env,catalog,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
+                                             assets["MKV"]["/tracks.mkv"],controls,
+                                             lambda phase:print(abi,"P07_SEEK",phase,"VERIFIED"),deadline=deadline)
+                    except ValueError:
+                        # Keep this assertion visible and close the case, not
+                        # the entire job. Never print an arbitrary traceback.
+                        raise Stop("TV_SEEK_EVIDENCE_CONTRACT_REJECTED") from None
                 plan=(*plan,("P07_SEEK",seek_case))
             if profile in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"]):
                 def live_guide():

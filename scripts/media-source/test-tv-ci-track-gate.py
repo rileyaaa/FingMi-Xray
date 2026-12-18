@@ -105,6 +105,22 @@ for mode,raw,okay,reason in owned_wire:
 print(f"OWNED_FULLSCREEN_WIRE {len(owned_wire)}/{len(owned_wire)}; absent/malformed witness is never success")
 
 
+exit_ready="LIVE_EXIT_READY"
+exit_signal="LIVE_EXIT_CLEAR"
+exit_cases=(
+    (signal(True,(exit_signal,)),True,"VERIFIED"),
+    (signal(True,(exit_signal,exit_signal)),False,"PROTOCOL"),
+    (signal(True),False,"PROTOCOL"),
+    (signal(True,(owned_ready,)),False,"PROTOCOL"),
+    (signal(False,("LIVE_EXIT_NOT_READY",)),False,"LIVE_EXIT_NOT_READY"),
+    (signal(False,("LIVE_EXIT_UNAVAILABLE",)),False,"LIVE_EXIT_UNAVAILABLE"),
+    (signal(False,("LIVE_EXIT_PRIVATE_DATA",)),False,"PROTOCOL"),
+)
+for raw,ok,reason in exit_cases:
+    got=parse(exit_ready,raw)
+    assert (bool(got),got.reason)==(ok,reason),(exit_ready,ok,reason,got)
+print(f"LIVE_EXIT_WIRE {len(exit_cases)}/{len(exit_cases)}; fixed no-input witness only")
+
 # New VOD readback returns one fixed attestation, never arbitrary UI or old
 # receipt fields. Check canonical mapped values and reject structural forgeries.
 vod="VOD_DETAIL"

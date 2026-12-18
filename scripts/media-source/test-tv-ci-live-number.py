@@ -85,8 +85,8 @@ class Contract(unittest.TestCase):
         self.assertIsNone(NUM["private_trip"](SimpleNamespace(returncode=0,stdout=VALID+"extra\n")))
 
     def exercise(self,*,began=501.160,owner_final=True,attempt="1",other_lane=False,started=True,
-                 supplied_environment=None):
-        recorded=[]; ops=[]; got=0; inhome=False; reads=0; elapsed=[500.00,500.05,500.25,502.0,502.04]+[503.5+i*.55 for i in range(8)]
+                 supplied_environment=None,exit_fault=""):
+        recorded=[]; ops=[]; got=0; inhome=False; reads=0; inspected=0; elapsed=[500.00,500.05,500.25,502.0,502.04]+[503.5+i*.55 for i in range(20)]
         synthetic=SimpleNamespace(target=lambda:(None,False) if got==0 else (began,True))
         @contextmanager
         def server(*_):
@@ -95,6 +95,19 @@ class Contract(unittest.TestCase):
             nonlocal got
             if a==("pidof",RUNNER["PKG"]):
                 return "101" if owner_final or not inhome else "999"
+            if a==("dumpsys","window"):
+                part="HomeActivity" if inhome else "LiveActivity"
+                token="ab" if inhome or (exit_fault=="changed window" and inspected) else "cd"
+                own=f"mCurrentFocus=Window{{{token} u0 com.fongmi.android.tv/.ui.activity.{part}}}"
+                return own+"\nmCurrentFocus=Window{ef u0 other/.Wrong}" if exit_fault=="duplicate" else own
+            if a==("dumpsys","media_session"):
+                head="MEDIA SESSION SERVICE (dumpsys media_session)\n\nUser Records:\n"
+                if exit_fault=="truncated":return head.split("User Records:")[0]
+                if exit_fault in ("paused","buffering","active stop"):
+                    active=exit_fault!="paused"
+                    code={"paused":2,"buffering":6,"active stop":1}[exit_fault]
+                    return head+f"    App com.fongmi.android.tv/App (userId=0)\n      ownerPid=101, ownerUid=10104, userId=0\n      package=com.fongmi.android.tv\n      active={str(active).lower()}\n      state=PlaybackState {{state={code}, position=15}}\n"
+                return head
             if a==("cat","/proc/uptime"):
                 return "250.00 600.00" if got==0 else "252.00 615.00"
             if a==("am","instrument","-w","-r","-e","mode","NUMERIC_12",F):
@@ -104,7 +117,7 @@ class Contract(unittest.TestCase):
         def key(k):
             nonlocal inhome
             assert k=="BACK" and not inhome
-            inhome=True;ops.append("BACK")
+            inhome=exit_fault!="back did not exit";ops.append("BACK")
         def wait(fn,label,_):
             for n in range(6):
                 found=fn()
@@ -113,10 +126,15 @@ class Contract(unittest.TestCase):
         def media():
             nonlocal reads
             reads+=1
-            return "1",3,500+reads*300
+            return "1",1 if exit_fault=="naturally ended" and inspected>=2 else 3,500+reads*300
         tv=dict(require=req,wait=wait,shell=shell,PKG=RUNNER["PKG"], focus=lambda view:inhome==(view=="HomeActivity"),
                 select_playlist=lambda *_:ops.append("PLAYLIST"),d07_initial=lambda *_:ops.append("STATION_1"),
-                D07Progress=RUNNER["D07Progress"],d07_session=media,key=key,media_state=lambda:(2,4))
+                D07Progress=RUNNER["D07Progress"],d07_session=media,key=key,MEDIA=RUNNER["MEDIA"])
+        def read_helper(mode,timeout):
+            assert (mode,timeout)==("LIVE_EXIT_READY",5)
+            nonlocal inspected
+            inspected+=1
+            return exit_fault!="banner stays" and inspected>=2
         app=NUM["run"]
         module=app.__globals__
         ci=RUNNER["CI"]
@@ -136,7 +154,7 @@ class Contract(unittest.TestCase):
             tv.update(REPORT=receipt,CI=ci)
             with patch.dict(module,server=server),patch.object(module["socket"],"if_nameindex",lambda:[(1,"lo")]),patch.dict(os.environ,supplied_environment or {},clear=True):
                 try:
-                    out=app(tv,b"",b"x",recorded.append,abi="arm64-v8a",helper=lambda:None,deadline=595,clock=lambda:elapsed.pop(0))
+                    out=app(tv,b"",b"x",recorded.append,abi="arm64-v8a",helper=read_helper,deadline=595,clock=lambda:elapsed.pop(0))
                 except Stop as error:
                     out=str(error)
         return out,recorded,ops
@@ -155,6 +173,22 @@ class Contract(unittest.TestCase):
         self.assertEqual(got,"NUMERIC_NORMAL_EXIT_UNWITNESSED")
         self.assertNotIn("NUMERIC_NORMAL_EXIT",p)
 
+    def test_exit_single_back_only_on_owned_idle_and_not_on_pause(self):
+        for fault,why,keys in (
+            ("banner stays","NUMERIC_EXIT_SURFACE_UNWITNESSED",0),
+            ("duplicate","NUMERIC_EXIT_WRONG_WINDOW",0),
+            ("changed window","NUMERIC_EXIT_OWNER_CHANGED",0),
+            ("back did not exit","NUMERIC_NORMAL_EXIT_UNWITNESSED",1),
+            ("paused","NUMERIC_NORMAL_EXIT_UNWITNESSED",1),
+            ("naturally ended","NUMERIC_EXIT_NOT_PLAYING",0),
+            ("buffering","NUMERIC_NORMAL_EXIT_UNWITNESSED",1),
+            ("active stop","NUMERIC_NORMAL_EXIT_UNWITNESSED",1),
+            ("truncated","NUMERIC_NORMAL_EXIT_UNWITNESSED",1)):
+            with self.subTest(fault=fault):
+                got,p,ops=self.exercise(exit_fault=fault)
+                self.assertEqual(got,why)
+                self.assertEqual(ops.count("BACK"),keys)
+                self.assertEqual(len(p),4)
     def test_isolated_child_accepts_authenticated_receipt_not_ambient_env(self):
         self.assertIs(self.exercise()[0],True)
         for reason in (dict(attempt="2",supplied_environment={"GITHUB_RUN_ATTEMPT":"1"}),dict(other_lane=True),dict(started=False)):

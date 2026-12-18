@@ -42,6 +42,7 @@ class Journal:
     first: dict = field(default_factory=dict)
     latest: dict = field(default_factory=dict)
     latest_media_start: dict = field(default_factory=dict)
+    latest_full_media: dict = field(default_factory=dict)
     lock: object = field(default_factory=threading.Lock)
     catalog_started: dict = field(default_factory=dict)
 
@@ -70,6 +71,25 @@ class Journal:
     def follows(self, kind, gate):
         with self.lock:
             return kind in self.first and gate <= self.first[kind] and gate<=self.catalog_started.get(kind,gate)
+
+    def untouched_media_gate(self, kind):
+        if kind not in MEDIA:
+            raise ValueError("VOD_MEDIA_SCOPE")
+        with self.lock:
+            if kind in self.latest_media_start or kind in self.first:
+                raise ValueError("VOD_MEDIA_ALREADY_REQUESTED")
+            return self.clock()
+
+    def complete_media_file(self, kind, begin):
+        if kind in MEDIA:
+            with self.lock:
+                self.latest_full_media[kind]=max(begin,self.latest_full_media.get(kind,begin))
+
+    def full_file_after(self, kind, gate):
+        with self.lock:
+            # Do not credit a prior partial or in-flight request to the key.
+            return (self.first.get(kind,-1)>=gate and
+                    self.latest_full_media.get(kind,-1)>=gate)
 
     def newly_completed(self, kind, gate):
         with self.lock:
@@ -190,6 +210,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if payload:
             self.server.journal.complete(kind,begin)
+            if low==0 and high+1==len(data):
+                self.server.journal.complete_media_file(kind,begin)
 
 
 PKG="com.fongmi.android.tv"

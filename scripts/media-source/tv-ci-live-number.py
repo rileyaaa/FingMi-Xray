@@ -11,6 +11,9 @@ PATHS=("/clip0.mp4","/clip1.mp4","/live.m3u")
 PREFIX="INSTRUMENTATION_STATUS: probe=TV_NUMERIC_PRIVATE;"
 END=("INSTRUMENTATION_STATUS_CODE: 1","INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1")
 NUMERIC="org.fingmi593.wholeproof/.WholeProof"
+WM=re.compile(r"(?m)^[ \t]*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 "
+              r"com[.]fongmi[.]android[.]tv/(?:com[.]fongmi[.]android[.]tv)?"
+              r"[.]ui[.]activity[.](LiveActivity|HomeActivity)\}[ \t]*$")
 AUTOMATIC_LIMIT=1.80  # Conservative: prove before first digit's 2s deadline.
 
 
@@ -121,6 +124,51 @@ def qualifies(before,after,trip,received,whole):
     return "NUMERIC_BODY_AFTER_OK"
 
 
+def exit_without_overlay(tv,helper,pid,*,deadline,clock):
+    req,wait,shell=tv["require"],tv["wait"],tv["shell"]
+    def window():
+        rows=[line for line in shell("dumpsys","window",timeout=3).splitlines()
+              if line.lstrip().startswith("mCurrentFocus=")]
+        found=WM.fullmatch(rows[0]) if len(rows)==1 else None
+        if not found or shell("pidof",tv["PKG"],timeout=3)!=pid:
+            return None
+        return found.groups()
+    original=window()
+    req(original is not None and original[1]=="LiveActivity","NUMERIC_EXIT_WRONG_WINDOW")
+    def clear():
+        req(window()==original,"NUMERIC_EXIT_OWNER_CHANGED")
+        if deadline-clock()<12:return False
+        # Read-only exact window inspection, no keys from the helper, no
+        # screenshot. If the station banner does not auto-hide, fail closed.
+        ready=helper("LIVE_EXIT_READY",timeout=5)
+        req(window()==original,"NUMERIC_EXIT_OWNER_CHANGED")
+        return bool(ready)
+    wait(clear,"NUMERIC_EXIT_SURFACE_UNWITNESSED",9)
+    final=tv["d07_session"]()
+    req(final is not None and final[:2]==("1",3) and final[2]>=0,
+        "NUMERIC_EXIT_NOT_PLAYING")
+    req(window()==original and deadline-clock()>=10,"NUMERIC_EXIT_OWNER_CHANGED")
+    tv["key"]("BACK")
+    last=None
+    def released():
+        nonlocal last
+        focus=window()
+        if focus is None or focus==original or focus[1]!="HomeActivity":return False
+        status=shell("dumpsys","media_session",timeout=3)
+        # Reject truncated/absent framework dumps and paused/buffering sessions.
+        lines=status.splitlines()
+        if (not 0<len(status)<=262144 or not lines or
+                lines[0]!="MEDIA SESSION SERVICE (dumpsys media_session)" or
+                lines.count("User Records:")!=1):return False
+        proof=tv["MEDIA"]["MEDIA"]["parse"](status,"Atlas593")
+        stopped=proof.status=="SESSION_MISSING" or (
+            proof.active is False and proof.status in ("NONE","STOPPED"))
+        same=stopped and last==focus and window()==focus
+        last=focus if stopped else None
+        return same
+    wait(released,"NUMERIC_NORMAL_EXIT_UNWITNESSED",8)
+
+
 def run(tv,first,target,report,*,abi,helper,deadline,clock=time.monotonic):
     req,wait,shell=tv["require"],tv["wait"],tv["shell"]
     receipt=tv.get("REPORT")
@@ -165,8 +213,6 @@ def run(tv,first,target,report,*,abi,helper,deadline,clock=time.monotonic):
             return progress.witnessed(sample,clock())
         wait(same,"NUMERIC_TARGET_CLOCK_UNWITNESSED",8)
         report("NUMERIC_TARGET_PLAYING_ADVANCING")
-        tv["key"]("BACK")
-        wait(lambda:tv["focus"]("HomeActivity") and shell("pidof",tv["PKG"],timeout=3)==pid
-             and tv["media_state"]()[0]!=3,"NUMERIC_NORMAL_EXIT_UNWITNESSED",8)
+        exit_without_overlay(tv,helper,pid,deadline=deadline,clock=clock)
         report("NUMERIC_NORMAL_EXIT")
     return True

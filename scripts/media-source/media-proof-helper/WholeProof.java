@@ -19,7 +19,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN","VOD_DETAIL",
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","OWNED_FULLSCREEN","VOD_DETAIL",
         "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
@@ -283,6 +283,29 @@ public final class WholeProof extends Instrumentation {
             }else heldFocus=null;
         }
         mark("LIVE_NAV_NOT_READY");return false;
+    }
+
+    static boolean liveExitClear(AccessibilityNodeInfo root,int window) {
+        if(window<0||!fullscreenShape(root)||root.getWindowId()!=window)return false;
+        var player=id(root,"video");
+        var widget=id(root,"widget");
+        if(!under(player,root,window)||!under(widget,player,window))return false;
+        // LiveActivity handles Back as dismissal while one of these is
+        // visible, so never send a second Back just to reach the launcher.
+        for(String k:new String[]{"control","bottom","digital","center","recycler","channel","error"})
+            if(!ids(root,k).isEmpty())return false;
+        return true;
+    }
+    private boolean liveExitRead(UiAutomation ui) throws InterruptedException {
+        int prior=-1;
+        for(int n=0;n<28;n++){
+            Thread.sleep(125);
+            var panel=foreground(ui);
+            if(!liveExitClear(panel.root(),panel.id())){prior=-1;continue;}
+            if(prior==panel.id()){mark("LIVE_EXIT_CLEAR");return true;}
+            prior=panel.id();
+        }
+        mark("LIVE_EXIT_NOT_READY");return false;
     }
 
     private record OwnedFullscreen(int window,AccessibilityNodeInfo layout,AccessibilityNodeInfo video,
@@ -849,6 +872,7 @@ public final class WholeProof extends Instrumentation {
         boolean closing="ACLOSE".equals(mode)||"TCLOSE".equals(mode);
         boolean cue="CUEEMPTY".equals(mode)||"CUEOVERLAY".equals(mode);
         boolean live="LNAV".equals(mode);
+        boolean liveExit="LIVE_EXIT_READY".equals(mode);
         boolean ownedFullscreen="OWNED_FULLSCREEN".equals(mode);
         boolean vodDetail="VOD_DETAIL".equals(mode);
         boolean engine=mode!=null&&EngineRemote.MODES.contains(mode);
@@ -864,6 +888,7 @@ public final class WholeProof extends Instrumentation {
             if(closing)done=closeTrack(ui);
             else if(cue)done=cuePixels(ui);
             else if(live)done=liveNavigation(ui);
+            else if(liveExit)done=liveExitRead(ui);
             else if(ownedFullscreen)done=readOwnedFullscreen(ui);
             else if(vodDetail)done=readVodDetail(ui);
             else if("BG_CLOCK".equals(mode))done=bgClock(ui);
@@ -895,6 +920,7 @@ public final class WholeProof extends Instrumentation {
             if(closing)mark("TRACK_CLOSE_UNAVAILABLE");
             if(cue)mark("TRACK_CUE_UNAVAILABLE");
             if(live)mark("LIVE_NAV_UNAVAILABLE");
+            if(liveExit)mark("LIVE_EXIT_UNAVAILABLE");
             if(ownedFullscreen)mark("OWNED_FULLSCREEN_UNAVAILABLE");
             if(vodDetail)mark("VOD_DETAIL_UNAVAILABLE");
             if(guide)mark("LIVE_GUIDE_STATE_UNAVAILABLE");

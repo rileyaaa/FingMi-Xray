@@ -86,16 +86,22 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,deadline):
         state["v"]==tv["CI"]["NAVIGATION_VERSION"] and state["phase"]=="ANDROID_READY" and
         row.get("install")=="VERIFIED" and row["cases"].get("P07_SEEK")=="STARTED","TV_SEEK_WRONG_SCOPE")
     req(type(deadline) is float and deadline-time.monotonic()>=115,"TV_SEEK_BUDGET")
-    label,path=vod["EPISODES"][0],vod["MEDIA"][0]   # fixed 45 s progressive MP4
+    # The real detail screen can start E01 and prewarm its next episode
+    # without input. Use the third row (the same fixed 45 s MP4 on its own
+    # route) and require that nothing has already requested that route.
+    label,path=vod["EPISODES"][2],vod["MEDIA"][2]
     with vod["catalog_server"](tv,mp4,mkv) as (origin,journal):
         owner=vod["show_catalog"](tv,origin,journal,lambda _:None)
         inspect,key=vod["direct_detail"](tv,owner,controls)
         start=wait(inspect,"TV_SEEK_DETAIL_UNAVAILABLE",12)
         vod["prime_detail"](tv,start,inspect,key,lambda _:None)
         vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{label})
-        fence=journal.gate(path)
+        try:
+            fence=journal.untouched_media_gate(path)
+        except ValueError:
+            raise tv["Stop"]("TV_SEEK_INITIAL_ROUTE_NOT_FRESH") from None
         key("DPAD_CENTER")
-        vod["advance_episode"](tv,proof,label,owner,lambda:journal.follows(path,fence))
+        vod["advance_episode"](tv,proof,label,owner,lambda:journal.full_file_after(path,fence))
         report("EXACT_EPISODE_AND_COMPLETE_INITIAL_BODY_PLAYING")
         vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{label})
         key("DPAD_CENTER")
@@ -145,10 +151,28 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,deadline):
         report("ONE_RIGHT_KEY_TEN_SECONDS_AND_CONTINUED_CLOCK")
         move(-1)
         report("ONE_LEFT_KEY_TEN_SECONDS_AND_CONTINUED_CLOCK")
-        tv["exit_player"]("TV","P07_SEEK")
+        # The normal first Back leaves fullscreen; do not skip straight to
+        # HOME/force-stop or blindly send keys through an unseen dialog.
+        owner.verify(tv,"TV_SEEK_EXIT_OWNER_CHANGED")
+        req(controls("OWNED_FULLSCREEN",timeout=7),"TV_SEEK_WRONG_EXIT_SURFACE")
+        key("BACK")
+        def detail_again():
+            current=inspect()
+            return current if current is not None and label in current.order else None
+        first=wait(detail_again,"TV_SEEK_BACK_DETAIL_NOT_WITNESSED",5)
+        req(detail_again()==first and deadline-time.monotonic()>=10,"TV_SEEK_BACK_DETAIL_CHANGED")
+        key("BACK")
         def released():
-            status=proof["parse"](sh("dumpsys","media_session",timeout=5),vod["SHOW"])
-            return status.active is False or status.status in ("SESSION_MISSING","NONE","STOPPED")
+            if sh("pidof",PKG,timeout=3)!=owner.pid:return False
+            if not (vod["current_window"](tv,"VodActivity") or vod["current_window"](tv,"HomeActivity")):return False
+            raw=sh("dumpsys","media_session",timeout=5)
+            lines=raw.splitlines()
+            if (not 0<len(raw)<=262144 or not lines or
+                    lines[0]!="MEDIA SESSION SERVICE (dumpsys media_session)" or
+                    lines.count("User Records:")!=1):return False
+            status=proof["parse"](raw,vod["SHOW"])
+            return status.status=="SESSION_MISSING" or (
+                status.active is False and status.status in ("NONE","STOPPED"))
         wait(released,"TV_SEEK_SESSION_NOT_RELEASED",8)
         report("NORMAL_BACK_RELEASED_SESSION")
         return True
