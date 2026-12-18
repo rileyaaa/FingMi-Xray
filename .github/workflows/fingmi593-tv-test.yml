@@ -76,6 +76,7 @@ jobs:
             python3 -I -B -u scripts/media-source/test-tv-ci-acceptance.py
             if grep -Fxq 'scope=tv-followup' .ac/fingmi593-tv-test; then
               python3 -I -B -u scripts/media-source/test-tv-ci-followup.py
+              python3 -I -B -u scripts/media-source/check-tv-unconfigured-push.py
             fi
             python3 -I -B -u scripts/media-source/test-tv-ci-keep.py
           fi

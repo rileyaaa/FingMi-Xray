@@ -27,4 +27,6 @@
 
     <string name="backup_delete_failed">無法刪除備份</string>
     <string name="play_quality_option">畫質選項 %1$d</string>
+    <string name="tv_keep_state_saved">收藏，已收藏</string>
+    <string name="tv_keep_state_not_saved">收藏，未收藏</string>
 </resources>

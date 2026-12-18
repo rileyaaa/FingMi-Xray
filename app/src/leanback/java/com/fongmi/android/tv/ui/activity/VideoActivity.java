@@ -557,7 +557,18 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public boolean isSiteChangeable() {
-        return getSite().isChangeable();
+        Site site = getSite();
+        // A recognized direct HTTP media URL on the unconfigured built-in
+        // PUSH player has no candidate site. The empty Site's default true
+        // otherwise suppresses the existing same-source network retry.
+        if (SiteApi.PUSH.equals(getKey()) && site.isEmpty()) {
+            String link = getId();
+            Uri uri = UriUtil.uri(link);
+            String scheme = UriUtil.scheme(uri);
+            if (("http".equals(scheme) || "https".equals(scheme)) && !uri.isOpaque()
+                    && uri.getHost() != null && uri.getUserInfo() == null && Sniffer.isVideoFormat(link)) return false;
+        }
+        return site.isChangeable();
     }
 
     @Override
@@ -1502,7 +1513,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void checkKeepImg() {
-        mBinding.keep.setCompoundDrawablesWithIntrinsicBounds(Keep.find(getHistoryKey()) == null ? R.drawable.ic_detail_keep_off : R.drawable.ic_detail_keep_on, 0, 0, 0);
+        boolean saved = Keep.find(getHistoryKey()) != null;
+        mBinding.keep.setCompoundDrawablesWithIntrinsicBounds(saved ? R.drawable.ic_detail_keep_on
+                : R.drawable.ic_detail_keep_off, 0, 0, 0);
+        mBinding.keep.setContentDescription(getString(saved ? R.string.tv_keep_state_saved : R.string.tv_keep_state_not_saved));
     }
 
     private void createKeep() {

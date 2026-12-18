@@ -131,6 +131,17 @@ for raw,verdict in ((WIFI,"WIFI"),("Active default network: none\n","OFFLINE"),
     assert L["default_network"](raw)==verdict
 
 
+def link_relation(raw_first,raw_second):
+    return L["relation"](L["_default_link"](raw_first),L["_default_link"](raw_second))
+
+for raw,status in ((WIFI,"DEFAULT_WIFI_SAME_NETWORK"),
+                   (WIFI.replace("105","107"),"DEFAULT_WIFI_NEW_NETWORK"),
+                   ("Active default network: none\n","DEFAULT_NETWORK_ID_UNWITNESSED"),
+                   (WIFI.replace("wlan0","eth0"),"DEFAULT_NETWORK_ID_UNWITNESSED"),
+                   ("","DEFAULT_NETWORK_ID_UNWITNESSED")):
+    assert link_relation(WIFI,raw)==status
+print("RECOVERY_DEFAULT_RELATION 5/5 finite outcomes; no raw Android Network IDs")
+
 class Radios:
     def __init__(self,data="1",wifi="1",loses=True):
         self.data=data;self.wifi=wifi;self.loses=loses;self.actions=[]
@@ -304,8 +315,8 @@ for which,missing,verdict,last in (("home",None,"VERIFIED","HOME_REPUBLISHED_NEW
     actual,state=two_surfaces(which,missing)
     assert actual==verdict and state["events"][-1]==last,(which,missing,actual,state)
     assert state["keys"]==(1 if which=="player" and verdict=="VERIFIED" else 0)
-    if which=="player" and missing=="old_connection":assert state["notes"]==["POST_WIFI_NO_NEW_GET"]
-    if which=="player" and missing is None:assert state["notes"]==["POST_WIFI_NEW_GET"]
+    if which=="player" and missing=="old_connection":assert state["notes"]==["AT_LOSS_STATUS_BUFFERING","POST_WIFI_NO_NEW_GET"]
+    if which=="player" and missing is None:assert state["notes"]==["AT_LOSS_STATUS_BUFFERING","POST_WIFI_NEW_GET"]
 print("RECOVERY_WIFI_ORCHESTRATION 8/8 fake guest; new category, delayed body, new/reused requests and same-player continuity")
 
 # Reject an initial resumed rewind rather than waiting until playback catches up.

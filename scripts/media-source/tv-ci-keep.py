@@ -7,6 +7,10 @@ import re
 class Target:
     shape: tuple
     node: object=field(compare=False, repr=False)
+    saved: bool|None=None
+
+
+DETAIL_STATE={"Keep, saved":True,"收藏，已收藏":True,"Keep, not saved":False,"收藏，未收藏":False}
 
 
 def detail_action(vod, nodes):
@@ -14,14 +18,17 @@ def detail_action(vod, nodes):
     action=vod["exact_text"](nodes,"keep",vod["HOME_LABELS"]["keep"])
     if title is None or action is None or action.get("clickable")!="true":
         return None
-    return Target((vod["bounds"](title),vod["bounds"](action)),action)
+    return Target((vod["bounds"](title),vod["bounds"](action)),action,
+                  DETAIL_STATE.get(action.get("content-desc")))
 
 
 def keep_state(vod, nodes):
+    # The caller checks exact KeepActivity + PID before and after the read.
+    # Android accessibility may flatten a non-important ProgressLayout.
     root=vod["resource"](nodes,"progressLayout")
-    if root is None:
-        return None
-    inside=list(root.iter("node"))
+    if root is None and any(vod["belongs"](n,"progressLayout") and vod["visible"](n) for n in nodes):
+        return None # ambiguity is not an omitted wrapper
+    inside=list(root.iter("node")) if root is not None else nodes
     grid=vod["resource"](inside,"recycler")
     empty=vod["exact_text"](inside,"text",vod["EMPTY_CATEGORY"])
     if grid is None:
@@ -39,6 +46,23 @@ def keep_state(vod, nodes):
             or sum(vod["belongs"](n,"name") and vod["visible"](n) for n in inside)!=1):
         return None
     return Target((*selected.shape,vod["bounds"](site)),selected.owner)
+
+
+def explain_card(vod, nodes):
+    if isinstance(state:=keep_state(vod,nodes),Target):
+        return "COLLECTION_EXACT_CARD"
+    if type(state) is tuple and state[0]=="EMPTY":
+        return "COLLECTION_EMPTY"
+    root=vod["resource"](nodes,"progressLayout")
+    inside=list(root.iter("node")) if root is not None else nodes
+    grid=vod["resource"](inside,"recycler")
+    if grid is None:
+        return "COLLECTION_LAYOUT_UNPROVEN"
+    titles=[n for n in grid.iter("node") if vod["belongs"](n,"name") and vod["visible"](n)]
+    if len(titles)!=1 or titles[0].get("text")!=vod["SHOW"]:
+        return "COLLECTION_EXACT_TITLE_UNWITNESSED"
+    return ("COLLECTION_CARD_GEOMETRY_UNPROVEN" if vod["exact_text"](grid.iter("node"),"site",{vod["SOURCE"]}) is not None
+            else "COLLECTION_EXACT_SITE_UNWITNESSED")
 
 
 def home_menu_identity(state):
@@ -158,28 +182,42 @@ def run(tv, vod, mp4, mkv, report, *, note=lambda _:None):
     def favorites(pid,window):
         return lambda:screen("KeepActivity",pid,window,lambda xml:keep_state(vod,xml))
 
-    def toggle(pid,window):
+    def must_show_collection_card(pid,window,failure):
+        try:
+            return ready(favorites(pid,window),lambda x:isinstance(x,Target),failure)
+        except tv["Stop"] as error:
+            if str(error)==failure:
+                note(screen("KeepActivity",pid,window,lambda xml:explain_card(vod,xml)))
+            raise
+
+    def toggle(pid,window,expected):
         read=lambda: screen("VideoActivity",pid,window,lambda xml:detail_action(vod,xml))
-        tap("VideoActivity",pid,window,ready(read,lambda x:isinstance(x,Target),"TV_KEEP_DETAIL_TOGGLE_UNWITNESSED"))
+        initial=ready(read,lambda x:isinstance(x,Target) and x.saved is expected,
+                      "TV_KEEP_DETAIL_TOGGLE_OR_STATE_UNWITNESSED")
+        tap("VideoActivity",pid,window,initial)
+        why="TV_KEEP_REMOVE_NOT_ACKNOWLEDGED" if expected else "TV_KEEP_ADD_NOT_ACKNOWLEDGED"
+        ready(read,lambda x:isinstance(x,Target) and x.shape==initial.shape and x.saved is not None
+              and x.saved is not expected,why)
+        note("DETAIL_FAVORITE_REMOVAL_CONFIRMED" if expected else "DETAIL_FAVORITE_ADD_CONFIRMED")
 
     with vod["catalog_server"](tv,mp4,mkv) as (origin,journal):
         owner=vod["show_catalog"](tv,origin,journal,lambda _:None)
-        toggle(owner.pid,owner.window)
+        toggle(owner.pid,owner.window,False)
         catalog=back(owner.pid,"VideoActivity",owner.window,"VodActivity")
         home=back(owner.pid,"VodActivity",catalog,"HomeActivity")
         pane=enter(owner.pid,home)
-        ready(favorites(owner.pid,pane),lambda x:isinstance(x,Target),"TV_KEEP_ADDED_CARD_MISSING")
+        must_show_collection_card(owner.pid,pane,"TV_KEEP_ADDED_CARD_MISSING")
         report("ADDED_EXACT_SERIES_AND_SITE")
         pid,home=restart(owner.pid)
         pane=enter(pid,home)
-        saved=ready(favorites(pid,pane),lambda x:isinstance(x,Target),"TV_KEEP_RESTART_CARD_MISSING")
+        saved=must_show_collection_card(pid,pane,"TV_KEEP_RESTART_CARD_MISSING")
         report("SAVED_CARD_IN_NEW_PROCESS")
         opened=journal.clock()
         tap("KeepActivity",pid,pane,saved)
         detail=wait(lambda: token("VideoActivity") if shell("pidof",pkg)==pid else None,"TV_KEEP_CARD_DID_NOT_OPEN",12)
         wait(lambda:journal.newly_completed("detail",opened),"TV_KEEP_FRESH_DETAIL_BODY_MISSING",15)
         report("SAVED_CARD_OPENED_NEW_DETAIL")
-        toggle(pid,detail)
+        toggle(pid,detail,True)
         pane=back(pid,"VideoActivity",detail,"KeepActivity")
         empty=lambda x:type(x) is tuple and x[0]=="EMPTY"
         ready(favorites(pid,pane),empty,"TV_KEEP_REMOVED_CARD_NOT_EMPTY")

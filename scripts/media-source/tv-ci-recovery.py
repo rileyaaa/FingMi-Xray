@@ -288,17 +288,23 @@ def prove_progress(tv, owner, title, received, *, min_pos=0, after=None, note=la
     proof = tv["proof"]
     anchor = None
     last="NEW_BODY_UNWITNESSED"
+    fresh_error=False
     latest={"NONE","STOPPED","PAUSED","PLAYING","BUFFERING","CONNECTING","ERROR","SESSION_MISSING",
             "SESSION_AMBIGUOUS","STATE_UNKNOWN","STATE_MISSING","STATE_AMBIGUOUS"}
 
     def sampling():
-        nonlocal anchor,last
+        nonlocal anchor,last,fresh_error
         tv["require"](window(tv, owner.kind) == owner, "RECOVERY_VIDEO_OWNER_CHANGED")
         if not received():
             return None
         p = media_read(tv, title)
         now = time.monotonic()
         tv["require"](window(tv, owner.kind) == owner, "RECOVERY_VIDEO_OWNER_CHANGED")
+        if (after is not None and p.status=="ERROR" and p.title=="TITLE_MATCH" and
+                p.owner is not None and p.owner[0]==owner.pid and p.updated is not None and p.updated>after and
+                not fresh_error):
+            note("FRESH_OWNED_ERROR_SAMPLE_AFTER_BODY")
+            fresh_error=True
         if (not proof["same_control_target"](p) or p.active is not True or p.position is None or
                 p.owner is None or p.owner[0] != owner.pid or not p.record_tag or p.updated is None):
             last="SAMPLE_"+p.status if p.status in latest else "SAMPLE_UNVERIFIED"
@@ -370,7 +376,7 @@ def cancel_buffer(tv, clip, report):
         report("FINAL_STOP")
 
 
-def default_network(raw):
+def _default_link(raw):
     # API30 ConnectivityService emits a single numeric netId or literal
     # "none", then an independent exact NetworkAgentInfo for that netId.
     if not isinstance(raw, str) or len(raw) > 256 * 1024:
@@ -380,7 +386,7 @@ def default_network(raw):
         return None
     current = statuses[0]
     if current == "none":
-        return "OFFLINE"
+        return "OFFLINE",None
     agent = [line.strip() for line in raw.splitlines() if line.lstrip().startswith("NetworkAgentInfo{")
              and f" network{{{current}}}" in line]
     if len(agent) != 1:
@@ -389,15 +395,29 @@ def default_network(raw):
     wifi = (re.search(r"\bTransports:\s+WIFI\s+Capabilities:", info) is not None and
             re.search(r"\bInterfaceName:\s+wlan[0-9]+\b", info) is not None and
             "state: CONNECTED/CONNECTED" in info)
-    return "WIFI" if wifi else "OTHER"
+    return (("WIFI" if wifi else "OTHER"),current)
+
+
+def default_network(raw):
+    link=_default_link(raw)
+    return link[0] if link is not None else None
+
+
+def relation(before, after):
+    if not before or not after or before[0]!="WIFI" or after[0]!="WIFI":
+        return "DEFAULT_NETWORK_ID_UNWITNESSED"
+    return "DEFAULT_WIFI_SAME_NETWORK" if before[1]==after[1] else "DEFAULT_WIFI_NEW_NETWORK"
 
 
 class Wifi:
     def __init__(self,tv):
         self.tv=tv
+        self.link=None
+        self.before_loss=None
 
     def check(self):
-        return default_network(self.tv["shell"]("dumpsys", "connectivity", timeout=6))
+        self.link=_default_link(self.tv["shell"]("dumpsys", "connectivity", timeout=6))
+        return self.link[0] if self.link is not None else None
 
     def observed(self, state, label, seconds=14):
         return self.tv["wait"](lambda: self.check()==state, label, seconds)
@@ -410,6 +430,7 @@ class Wifi:
 
     def drop(self):
         self.tv["require"](self.check()=="WIFI", "RECOVERY_WIFI_CHANGED_BEFORE_DROP")
+        self.before_loss=self.link
         self.action("wifi",False)
         self.observed("OFFLINE","RECOVERY_NO_DEFAULT_LOSS")
         time.sleep(1.0)  # Product default-network loss debounce is 850 ms.
@@ -420,6 +441,7 @@ class Wifi:
         fence()
         self.action("wifi",True)
         self.observed("WIFI","RECOVERY_NO_WIFI_RETURN",19)
+        return relation(self.before_loss,self.link)
 
 
 @contextmanager
@@ -572,8 +594,13 @@ def wifi_player(tv,hls,report,*,note=lambda _:None,external=False):
                          p.status in ("BUFFERING","CONNECTING","ERROR")) else None
 
         paused=wait(stalled,"RECOVERY_PLAYER_DID_NOT_REPORT_NETWORK_STALL",13)
+        note({"BUFFERING":"AT_LOSS_STATUS_BUFFERING",
+              "CONNECTING":"AT_LOSS_STATUS_CONNECTING",
+              "ERROR":"AT_LOSS_STATUS_ERROR"}[paused.status])
         report("ANDROID_NO_DEFAULT_AND_PLAYER_STALLED")
-        radio.connect(lambda:journal.restore(release=False))
+        link=radio.connect(lambda:journal.restore(release=False))
+        if link in ("DEFAULT_WIFI_SAME_NETWORK","DEFAULT_WIFI_NEW_NETWORK","DEFAULT_NETWORK_ID_UNWITNESSED"):
+            note(link)
         report("ANDROID_WIFI_RETURNED")
         # Nothing from the held segment set may be sent until Android has
         # the Wi-Fi default again. A still-valid TCP connection may resume;

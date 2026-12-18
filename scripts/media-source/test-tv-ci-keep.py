@@ -21,7 +21,7 @@ def node(id="",box="[0,0][1000,600]",text="",**attrs):
                               "bounds":box,"text":text,"enabled":"true",**attrs})
 
 
-def keep_view(*, present=False, other=False, duplicate=False, both=False, delete=False):
+def keep_view(*, present=False, other=False, duplicate=False, both=False, delete=False, flattened=False):
     scope=node("progressLayout")
     if not present or both:
         scope.append(node("text","[10,10][50,40]",next(iter(V["EMPTY_CATEGORY"]))))
@@ -34,7 +34,7 @@ def keep_view(*, present=False, other=False, duplicate=False, both=False, delete
                          node("site",f"[1,{y+3}][30,{y+32}]","Other" if other else V["SOURCE"])))
             if delete:card.append(node("delete",f"[0,{y}][150,{y+130}]"))
             grid.append(card)
-    return list(scope.iter("node"))
+    return list(scope.iter("node"))[1 if flattened else 0:]
 
 
 def home_view(focus, shift=0):
@@ -54,14 +54,15 @@ def home_view(focus, shift=0):
     return list(frame.iter("node"))
 
 
-def detail_view(*, duplicate=False):
+def detail_view(*, duplicate=False, saved=False, unknown=False):
     title=node("name","[10,10][90,35]",V["SHOW"])
-    action=node("keep","[20,60][75,100]",next(iter(V["HOME_LABELS"]["keep"])),clickable="true")
+    description={} if unknown else {"content-desc":"Keep, saved" if saved else "Keep, not saved"}
+    action=node("keep","[20,60][75,100]",next(iter(V["HOME_LABELS"]["keep"])),clickable="true",**description)
     return [title,action,action] if duplicate else [title,action]
 
 
 class Fixture:
-    def __init__(self,*, lost=False,no_fresh=False,sticky=False,scroll=False,skip=False):
+    def __init__(self,*, lost=False,no_fresh=False,sticky=False,scroll=False,skip=False,ignored=False,wrong_site=False,flattened=False):
         self.pid=100
         self.window="VideoActivity"
         self.home_focus="title"
@@ -76,6 +77,7 @@ class Fixture:
         self.notes=[]
         self.scroll,self.skip=scroll,skip
         self.shift=0
+        self.ignored,self.wrong_site,self.flattened=ignored,wrong_site,flattened
 
     @contextmanager
     def catalog_server(self,tv,mp4,mkv):
@@ -107,7 +109,7 @@ class Fixture:
         if args[:2]==("input","tap"):
             if self.window=="VideoActivity":
                 self.toggle+=1
-                if not (self.sticky and self.toggle==2):
+                if not self.ignored and not (self.sticky and self.toggle==2):
                     self.saved=not self.saved
             elif self.window=="KeepActivity":
                 assert self.saved
@@ -122,8 +124,8 @@ class Fixture:
         raise AssertionError(args)
 
     def ui(self):
-        if self.window=="VideoActivity":return detail_view()
-        if self.window=="KeepActivity":return keep_view(present=self.saved)
+        if self.window=="VideoActivity":return detail_view(saved=self.saved)
+        if self.window=="KeepActivity":return keep_view(present=self.saved,other=self.wrong_site,flattened=self.flattened)
         assert self.window=="HomeActivity"
         return home_view(self.home_focus,self.shift)
 
@@ -158,6 +160,24 @@ class Keep(unittest.TestCase):
         for opts in ("other","duplicate","both","delete"):
             with self.subTest(opts=opts):
                 self.assertIsNone(K["keep_state"](V,keep_view(present=True,**{opts:True})))
+    def test_detail_ack_not_same_as_storage_and_site(self):
+        f=Fixture(ignored=True)
+        with self.assertRaisesRegex(Stop,"TV_KEEP_ADD_NOT_ACKNOWLEDGED"):f.run()
+        self.assertEqual((f.toggle,f.stop,f.traces),(1,0,[]))
+        self.assertEqual(f.notes,[])
+        other=Fixture(wrong_site=True)
+        with self.assertRaisesRegex(Stop,"TV_KEEP_ADDED_CARD_MISSING"):other.run()
+        self.assertEqual(other.notes,["DETAIL_FAVORITE_ADD_CONFIRMED","COLLECTION_EXACT_SITE_UNWITNESSED"])
+        self.assertEqual(other.traces,[])
+
+    def test_flattened_wrapper_keeps_exact_card_and_empty_witness(self):
+        f=Fixture(flattened=True)
+        f.run()
+        self.assertEqual(f.traces[-1],"REMOVED_CARD_STAYS_REMOVED_AFTER_RESTART")
+        self.assertIsNone(K["keep_state"](V,keep_view(present=True,other=True,flattened=True)))
+        self.assertEqual(K["explain_card"](V,keep_view(present=True,other=True,flattened=True)),
+                         "COLLECTION_EXACT_SITE_UNWITNESSED")
+
     def test_two_detail_actions_not_actionable(self):
         self.assertIsNotNone(K["detail_action"](V,detail_view()))
         self.assertIsNone(K["detail_action"](V,detail_view(duplicate=True)))
@@ -185,7 +205,7 @@ class Keep(unittest.TestCase):
     def test_wrong_neighbor_is_not_accepted_or_activated(self):
         f=Fixture(skip=True)
         with self.assertRaisesRegex(Stop,"TV_KEEP_FOCUS_DID_NOT_MOVE"):f.run()
-        self.assertEqual(f.notes,["HOME_MOVE_NOT_CONFIRMED"])
+        self.assertEqual(f.notes,["DETAIL_FAVORITE_ADD_CONFIRMED","HOME_MOVE_NOT_CONFIRMED"])
         self.assertEqual(f.traces,[])
         self.assertEqual((f.toggle,f.stop),(1,0))
 
@@ -202,7 +222,7 @@ class Keep(unittest.TestCase):
 
     def test_never_mark_removal_if_card_is_still_present(self):
         f=Fixture(sticky=True)
-        with self.assertRaisesRegex(Stop,"TV_KEEP_REMOVED_CARD_NOT_EMPTY"):f.run()
+        with self.assertRaisesRegex(Stop,"TV_KEEP_REMOVE_NOT_ACKNOWLEDGED"):f.run()
         self.assertEqual(f.stop,1)
         self.assertTrue(f.saved)
         self.assertNotIn("REMOVED_CARD_STAYS_REMOVED_AFTER_RESTART",f.traces)
