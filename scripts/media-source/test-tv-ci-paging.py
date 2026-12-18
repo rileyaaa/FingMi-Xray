@@ -1,5 +1,6 @@
 """Stock V02 path simulation + real synthetic HTTP; no ADB or Android."""
-from contextlib import contextmanager
+from contextlib import contextmanager,redirect_stdout
+from io import StringIO
 from http.client import HTTPConnection
 import json
 from pathlib import Path
@@ -34,12 +35,15 @@ class Rig:
 
     def read(self):
         if self.fault=="window swap" and self.do:raise Stop("V02_WINDOW_REPLACED")
+        if self.do and (self.fault=="post-key no view" or
+                        self.fault=="post-key mixed" and int(self.t*4)%2==0):
+            return None
         p=self.pos//36+1
         return (1 if p==1 else 2,1 if p==1 else 2,p,self.pos%36)
 
     def cmd(self,key):
         self.do.append(key);self.t+=.25
-        if self.fault=="first input stays":return
+        if self.fault in ("first input stays","post-key no view","post-key mixed"):return
         if self.fault=="wrong direction" and self.pos==0:self.pos=17;return
         self.pos=max(0,min(71,self.pos+{"DPAD_UP":-self.width,"DPAD_DOWN":self.width,"DPAD_RIGHT":1}[key]))
         if self.pos>=36 and not any(p==2 for p,_ in self.sent):
@@ -70,7 +74,7 @@ class Rig:
             self.sent.append((4,self.now()-.01))
 
     def run(self):
-        return V["navigate"](SimpleNamespace(wait=self.wait,require=self.require,read=self.read,key=self.cmd,
+        return V["navigate"](SimpleNamespace(wait=self.wait,require=self.require,Stop=Stop,read=self.read,key=self.cmd,
                         owner=(42,"window"),now=self.now,delay=self.delay),self,self.out.append,anchor=self.start,deadline=300.)
 
 
@@ -87,14 +91,17 @@ class Tests(unittest.TestCase):
 
     def test_proof_not_inferred_from_stationary_or_wrong_focus_or_extra_request(self):
         for flaw,reason in (
-             ("first input stays","V02_FOCUS_MOVE_UNWITNESSED"),("wrong direction","V02_UNEXPECTED_FOCUS_DIRECTION_OR_PAGE"),
+             ("first input stays","V02_POST_KEY_FOCUS_STATIONARY"),
+             ("post-key no view","V02_POST_KEY_READBACK_UNAVAILABLE"),
+             ("post-key mixed","V02_FOCUS_MOVE_UNWITNESSED"),
+             ("wrong direction","V02_UNEXPECTED_FOCUS_DIRECTION_OR_PAGE"),
              ("window swap","V02_WINDOW_REPLACED"),("missing body","V02_SECOND_PAGE_NOT_WITNESSED"),
              ("extra page","V02_UNEXPECTED_FOCUS_DIRECTION_OR_PAGE"),("late extra page","V02_EXTRA_PAGE_AFTER_TERMINAL")):
             with self.subTest(flaw=flaw):
                 trial=Rig(6,flaw)
                 with self.assertRaisesRegex(Stop,reason):trial.run()
                 self.assertNotIn("DECLARED_EMPTY_TERMINAL_NO_EXTRA_AFTER_THREE_RETURNS",trial.out)
-                if flaw=="first input stays":self.assertEqual(trial.do,["DPAD_DOWN"])
+                if flaw in ("first input stays","post-key no view","post-key mixed"):self.assertEqual(trial.do,["DPAD_DOWN"])
 
     def test_known_wire_only_never_resource_text_or_window(self):
         for value,ok in (("1,2,2,35",True),("2,2,1,30",False),("1,2,2,36",False),
@@ -176,8 +183,12 @@ class Tests(unittest.TestCase):
             env=dict(REPORT=receipt,adb=adb,shell=shell,
                 package_info=lambda *a:stages.append("INSTALL"),manifest=lambda *a:stages.append("A02"),start=lambda:None,
                 MEDIA={"MEDIA":{},"helper":helper},runpy=SimpleNamespace(run_path=load))
-            with patch.dict(batch.__globals__,env):
+            with StringIO() as test_output, patch.dict(batch.__globals__,env), redirect_stdout(test_output):
                 outcome=batch("arm64-v8a",root/"arm64.apk",root,"a"*64,regression=({"MKV":{"/tracks.mkv":b"synthetic"}},time.monotonic()+300.))
+                simulated=test_output.getvalue().splitlines()
+            scoped=[s for s in simulated if s.startswith("arm64-v8a TV_ACCEPTANCE_CASE_START ")]
+            self.assertEqual(tuple(line.split()[-1] for line in scoped),R["PAGING_CASES"])
+            print("HOST_STOCK_DISPATCH_CHECKED",len(scoped),"mock ADB; not Android")
             self.assertEqual(stages,["INSTALL","A02","V02_CATEGORY","P05_AV1"])
             self.assertEqual(outcome,["P05_AV1"])
             self.assertEqual(calls.count(("pm","clear",runner["PKG"])),2)

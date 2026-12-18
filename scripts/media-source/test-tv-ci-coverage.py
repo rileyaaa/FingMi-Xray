@@ -1,6 +1,7 @@
 """Ordinary stock V10/P05, only synthetic fixtures and fake Android observations."""
 from dataclasses import dataclass,replace
-from contextlib import contextmanager
+from contextlib import contextmanager,redirect_stdout
+from io import StringIO
 from unittest.mock import patch
 import time
 import hashlib
@@ -108,8 +109,12 @@ class Wiring(unittest.TestCase):
             env=dict(REPORT=receipt,adb=adb,shell=shell,
                 package_info=lambda *a:stages.append("INSTALL"),manifest=lambda *a:stages.append("A02"),start=lambda:None,
                 MEDIA={"MEDIA":{},"helper":helper},runpy=SimpleNamespace(run_path=load))
-            with patch.dict(batch.__globals__,env):
+            with StringIO() as test_output, patch.dict(batch.__globals__,env), redirect_stdout(test_output):
                 outcome=batch("arm64-v8a",root/"arm64.apk",root,"a"*64,regression=({"MKV":{"/tracks.mkv":b"synthetic"}},time.monotonic()+300.))
+                simulated=test_output.getvalue().splitlines()
+            scoped=[s for s in simulated if s.startswith("arm64-v8a TV_ACCEPTANCE_CASE_START ")]
+            self.assertEqual(tuple(line.split()[-1] for line in scoped),CI["COVERAGE_CASES"])
+            print("HOST_STOCK_DISPATCH_CHECKED",len(scoped),"mock ADB; not Android")
             self.assertEqual(stages,["INSTALL","A02","V10_QUEUE","P05_VP9","P05_HEVC","P05_AV1"])
             self.assertEqual(outcome,["P05_HEVC"])
             self.assertEqual(calls.count(("pm","clear",runner["PKG"])),4)

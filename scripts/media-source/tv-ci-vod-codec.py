@@ -4,12 +4,15 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
 import socket
 import time
 
 CODECS={"P05_VP9":"vp9","P05_HEVC":"hevc","P05_AV1":"av1"}
 FIXTURE_LOCK=(22688,"6c189d686d5c3a56fda1418cb7102bfb2d6d1977098eb701bc20e5b897f53cf0")
 WINDOWS={"PALETTE_EARLY":(500,8000),"PALETTE_LATE":(10_000,16_800)}
+PACED_LOCK=(12239,"8438de7bf0d83813acbcf10f5cf2bc40e689e61f1ddd1f8a89f41e7831018530")
+PACED_WINDOWS={"PALETTE_EARLY":(1000,15_500),"PALETTE_LATE":(19_600,33_800)}
 
 
 def fixture(case,*,folder=Path(__file__).resolve().with_name("fixtures")):
@@ -37,6 +40,47 @@ def fixture(case,*,folder=Path(__file__).resolve().with_name("fixtures")):
     return raw
 
 
+def paced_av1(*,folder=Path(__file__).resolve().with_name("fixtures")):
+    path=folder/"ordinary-av1-timing-palette.json"
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("CODEC_PACED_LOCK_MISSING")
+    with path.open("rb") as handle:
+        data=handle.read(PACED_LOCK[0]+1)
+    if (len(data),hashlib.sha256(data).hexdigest())!=PACED_LOCK:
+        raise ValueError("CODEC_PACED_LOCK_MISMATCH")
+    row=json.loads(data)
+    if (set(row)!={"schema","codec","duration_ms","cut_ms","bytes","sha256","base64"} or
+        row["schema"]!=1 or row["codec"]!="av1" or (row["duration_ms"],row["cut_ms"])!=(36000,18000)
+        or type(row["bytes"]) is not int or not 1<=row["bytes"]<=20_000):
+        raise ValueError("CODEC_PACED_SCHEMA")
+    raw=base64.b64decode(row["base64"].encode("ascii"),validate=True)
+    if not raw.startswith(b"\x1a\x45\xdf\xa3") or (len(raw),hashlib.sha256(raw).hexdigest())!=(row["bytes"],row["sha256"]):
+        raise ValueError("CODEC_PACED_MEDIA_MISMATCH")
+    return raw
+
+
+def guest_tick(shell):
+    # Both the Android session timestamp and /proc/uptime use elapsed
+    # boot time. Read only this virtual guest clock, never raw frames here.
+    raw=shell("cat","/proc/uptime",timeout=1.0)
+    m=re.fullmatch(r"([0-9]{1,9})[.]([0-9]{2}) [0-9]{1,12}[.][0-9]{2}",raw) if isinstance(raw,str) else None
+    return 1000*int(m[1])+10*int(m[2]) if m else None
+
+
+def paced_phase_clock(mode,before,after,first,last):
+    # Screenshots are taken between the two guest observations. Independently
+    # constrain the whole plausible frame interval to the authored phase.
+    if mode not in PACED_WINDOWS or type(first) is not int or type(last) is not int or not 0<=last-first<=3300:
+        return False
+    if not (0<=first-before.updated<=4000 and before.updated<=after.updated<=last+10 and
+            abs(after.position-before.position-(after.updated-before.updated))<=750):
+        return False
+    left,right=PACED_WINDOWS[mode]
+    low=before.position+(first-before.updated)-750
+    high=before.position+(last+10-before.updated)+750
+    return left<=low<=high<=right
+
+
 def scope(sample,owner):
     return (sample is not None and sample.owner is not None and sample.owner[0]==owner and
             sample.owner[2]==0 and sample.active is True and bool(sample.record_tag) and
@@ -49,17 +93,17 @@ def same(a,b):
     return a.owner==b.owner and a.record_tag==b.record_tag
 
 
-def frame_valid(mode,seen,before,after,*,owner):
-    if mode not in WINDOWS or seen is not True or not scope(before,owner) or not scope(after,owner):
+def frame_valid(mode,seen,before,after,*,owner,windows=WINDOWS):
+    if mode not in windows or seen is not True or not scope(before,owner) or not scope(after,owner):
         return False
-    a,b=WINDOWS[mode]
+    a,b=windows[mode]
     return (same(before,after) and after.updated>=before.updated and
             a<=before.position<=after.position<=b and
             (after.updated>before.updated or after.position==before.position))
 
 
-def distinct_clock(early,late,elapsed):
-    if not same(early,late) or not math.isfinite(elapsed) or not .3<=elapsed<=17.:
+def distinct_clock(early,late,elapsed,*,max_elapsed=17.):
+    if not same(early,late) or not math.isfinite(elapsed) or not .3<=elapsed<=max_elapsed:
         return False
     delta=late.updated-early.updated
     moved=late.position-early.position
@@ -67,11 +111,13 @@ def distinct_clock(early,late,elapsed):
             abs(delta-1000*elapsed)<=3600)
 
 
+CAPTURED=frozenset(("PALETTE_ALTERNATE_PHASE","PALETTE_DARK_SAMPLE","PALETTE_NOT_WITNESSED"))
 TRACE_ORDER=(
     ("FRAME_OBSERVED_BUT_TIME_OR_OWNER_UNCORRELATED",frozenset(("ACCEPTED_BUT_UNCORRELATED",))),
     ("CAPTURED_ALTERNATE_FIXED_PHASE",frozenset(("PALETTE_ALTERNATE_PHASE",))),
     ("CAPTURED_DARK_FIXED_SAMPLES",frozenset(("PALETTE_DARK_SAMPLE",))),
     ("CAPTURED_PATTERN_NOT_RECOGNIZED",frozenset(("PALETTE_NOT_WITNESSED",))),
+    ("OWNED_CAPTURE_NOT_ALIGNED_TO_GUEST_CLOCK",frozenset(("PACED_CLOCK_UNCORRELATED",))),
     ("NO_OWNED_CAPTURE_AVAILABLE",frozenset(("PALETTE_OWNER_UNWITNESSED","PALETTE_CAPTURE_UNAVAILABLE"))),
     ("HELPER_RECEIPT_NOT_VERIFIED",frozenset(("PROTOCOL","COMMAND_FAILED","NO_MATCH","UNCLASSIFIED"))),
     ("OWNED_PLAYING_WINDOW_ALREADY_PASSED",frozenset(("AFTER_WINDOW",))),
@@ -84,13 +130,14 @@ def summarize_trace(reasons):
         if reasons & explicit:return reason
     return "NO_ELIGIBLE_CAPTURE_ATTEMPT"
 
-def check_frames(io,report,*,deadline,note=lambda label:None):
+def check_frames(io,report,*,deadline,note=lambda label:None,paced=False):
     """Two visually distinct states need real, owned PLAYING evidence too."""
     first=None
+    windows=PACED_WINDOWS if paced else WINDOWS
     for mode,verified_mark,seconds in (
-        ("PALETTE_EARLY","EARLY_FORMAT_FRAME_AND_PLAYING",9),
-        ("PALETTE_LATE","LATE_FORMAT_FRAME_AND_PLAYING_PROGRESS",13)):
-        lo,hi=WINDOWS[mode]
+        ("PALETTE_EARLY","EARLY_FORMAT_FRAME_AND_PLAYING",14 if paced else 9),
+        ("PALETTE_LATE","LATE_FORMAT_FRAME_AND_PLAYING_PROGRESS",24 if paced else 13)):
+        lo,hi=windows[mode]
         reasons=set()
         def see():
             io.require(io.now()+8<=deadline,"CODEC_RUNTIME_EXPIRED")
@@ -105,17 +152,30 @@ def check_frames(io,report,*,deadline,note=lambda label:None):
                 io.require(same(first[0],before),"CODEC_SESSION_REPLACED")
             # This helper takes no keys or arbitrary data and keeps any
             # screenshot in guest memory. Repeated observations are read-only.
+            start_tick=io.guest_tick() if paced else None
             probe=io.controls(mode,timeout=3)
             marker=bool(probe)
             after=io.sample()
-            if not frame_valid(mode,marker,before,after,owner=io.pid):
-                tag=getattr(probe,"reason",None)
+            end_tick=io.guest_tick() if paced else None
+            # A refusal is still a real private capture when tagged as such,
+            # but only a clock-bracketed one may diagnose the authored phase.
+            tag=getattr(probe,"reason",None)
+            captured=marker or (type(tag) is str and tag in CAPTURED)
+            if paced and captured:
+                if not scope(after,io.pid) or not same(before,after):
+                    reasons.add("ACCEPTED_BUT_UNCORRELATED")
+                    return False
+                if not paced_phase_clock(mode,before,after,start_tick,end_tick):
+                    reasons.add("PACED_CLOCK_UNCORRELATED")
+                    return False
+            if not frame_valid(mode,marker,before,after,owner=io.pid,windows=windows):
                 reasons.add("ACCEPTED_BUT_UNCORRELATED" if marker else
                             tag if type(tag) is str and tag in TRACE_INPUTS else "UNCLASSIFIED")
                 return False
             mark=io.now()
             if first is not None:
-                io.require(distinct_clock(first[0],after,mark-first[1]),"CODEC_CLOCK_PROOF_NOT_MET")
+                io.require(distinct_clock(first[0],after,mark-first[1],max_elapsed=34. if paced else 17.),
+                           "CODEC_CLOCK_PROOF_NOT_MET")
             return after,mark
         try:
             accepted=io.wait(see,"CODEC_"+mode+"_UNWITNESSED",seconds)
@@ -141,7 +201,10 @@ def run(tv,vod,proof,case,mp4,controls,report,*,deadline,note=lambda label:None)
         and state["v"] in (tv["CI"]["COVERAGE_VERSION"],tv["CI"]["PAGING_VERSION"])
         and state["phase"]=="ANDROID_READY"
         and row.get("install")=="VERIFIED" and row["cases"].get(case)=="STARTED","CODEC_SCOPE")
-    data=fixture(case)
+    # Legacy coverage remains byte-for-byte; only the same paging lane
+    # gets this deliberately paced, phase-correlated AV1 repeat.
+    paced=case=="P05_AV1" and state["v"]==tv["CI"]["PAGING_VERSION"]
+    data=paced_av1() if paced else fixture(case)
     label,path=vod["EPISODES"][1],vod["MEDIA"][1]
     with vod["catalog_server"](tv,mp4,data) as (origin,journal):
         owner=vod["show_catalog"](tv,origin,journal,lambda _stage:None)
@@ -172,8 +235,14 @@ def run(tv,vod,proof,case,mp4,controls,report,*,deadline,note=lambda label:None)
         vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{label})
         key("DPAD_CENTER")
         req(view("OWNED_FULLSCREEN",timeout=5),"CODEC_FULLSCREEN_NOT_WITNESSED")
-        check_frames(SimpleNamespace(require=req,wait=wait,sample=sample,controls=view,now=now,pid=pid,Stop=tv["Stop"]),
-                     report,deadline=deadline,note=note if case=="P05_AV1" else lambda label:None)
+        def clock_probe():
+            try:
+                return guest_tick(sh)
+            except (tv["Stop"],OSError):
+                return None  # No trustworthy guest clock: do not affirm a frame.
+        check_frames(SimpleNamespace(require=req,wait=wait,sample=sample,controls=view,now=now,pid=pid,Stop=tv["Stop"],
+                                     guest_tick=clock_probe),
+                     report,deadline=deadline,note=note if case=="P05_AV1" else lambda label:None,paced=paced)
 
         verify()
         req(view("OWNED_FULLSCREEN",timeout=4),"CODEC_EXIT_SURFACE_UNWITNESSED")

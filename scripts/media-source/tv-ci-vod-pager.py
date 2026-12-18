@@ -20,7 +20,7 @@ def rank(view):
 
 def navigate(io,journal,report,*,anchor,deadline):
     """Bound all inputs by exact owned focus. Never count missing/blocked keys."""
-    wait,req=io.wait,io.require
+    wait,req,Stop=io.wait,io.require,io.Stop
     def acquire():
         view=io.read()
         return view if rank(view) is not None else None
@@ -37,15 +37,27 @@ def navigate(io,journal,report,*,anchor,deadline):
         req(acquire()==before,"V02_FOCUS_REPLACED")
         io.key(key)
         old=rank(before)
+        observations=set()
         def verify_move():
             after=acquire()
             nex=rank(after)
-            if nex is None or nex==old:return None
+            if nex is None or nex==old:
+                observations.add("UNAVAILABLE" if nex is None else "STATIONARY")
+                return None
             jump=nex-old
             good=(1<=jump<=12 if key=="DPAD_DOWN" else -12<=jump<=-1 if key=="DPAD_UP" else jump==1)
             req(good and not has_multiple_or_extra(),"V02_UNEXPECTED_FOCUS_DIRECTION_OR_PAGE")
             return after
-        return wait(verify_move,"V02_FOCUS_MOVE_UNWITNESSED",5)
+        try:
+            return wait(verify_move,"V02_FOCUS_MOVE_UNWITNESSED",5)
+        except Stop as mismatch:
+            if str(mismatch)!="V02_FOCUS_MOVE_UNWITNESSED":
+                raise
+            if observations=={"UNAVAILABLE"}:
+                raise Stop("V02_POST_KEY_READBACK_UNAVAILABLE") from None
+            if observations=={"STATIONARY"}:
+                raise Stop("V02_POST_KEY_FOCUS_STATIONARY") from None
+            raise  # Mixed observations: retain the original bounded failure.
 
     first=wait(lambda:(v if (v:=acquire()) is not None and v[2]==1 and page_sent(1) else None),
                "V02_FIRST_PAGE_NOT_WITNESSED",10)
@@ -153,7 +165,7 @@ def run(tv,vod,controls,report,*,deadline):
             obtained=controls("VOD_PAGER",timeout=4)
             owned()
             return obtained.snapshot if obtained else None
-        navigate(SimpleNamespace(wait=wait,require=req,read=read,key=key,owner=(pid,window),now=clock,delay=time.sleep),
+        navigate(SimpleNamespace(wait=wait,require=req,Stop=tv["Stop"],read=read,key=key,owner=(pid,window),now=clock,delay=time.sleep),
                  journal,report,anchor=start,deadline=deadline)
         # Back first moves a scrolled category to the top. Never send the
         # second unless the same owned category visibly returned to page one.

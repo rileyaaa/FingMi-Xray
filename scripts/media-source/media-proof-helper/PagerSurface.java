@@ -65,7 +65,7 @@ final class PagerSurface {
             }
         if(category==null)return null;
         var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        if(!scope(focus,w)||!focus.isFocused()||!ancestorOf(focus,grid,w))return null;
+        if(!in(focus,grid,w)||!focus.isFocused()||!ancestorOf(focus,grid,w))return null;
         Label chosen=null;
         var hits=new HashSet<Label>();
         int first=3,last=0;
@@ -73,17 +73,22 @@ final class PagerSurface {
             CharSequence text=label.getText();
             Label who=identify(text==null?null:text.toString());
             if(who==null)continue;
-            // Reject multiple visible nodes for one known label and any
-            // conflicting attribution of the sole input focus.
-            if(!in(label,grid,w)||!hits.add(who))return null;
-            first=Math.min(first,who.page());last=Math.max(last,who.page());
+            // During normal scrolling a neighbouring label can be visible but
+            // partly clipped by the grid. It is not page/focus evidence.
+            // Still reject duplicate labels even across a clipped edge.
+            if(!ancestorOf(label,grid,w)||!hits.add(who))return null;
+            boolean inside=in(label,grid,w);
+            Rect location=box(label);
+            if(!inside&&(location.isEmpty()||!Rect.intersects(location,box(grid))))return null;
             var control=label;
             for(int i=0;i<6&&scope(control,w)&&!control.equals(grid);i++,control=control.getParent()){
-                if(control.isClickable()&&control.isFocusable()&&
-                        (ancestorOf(focus,control,w)&&in(label,control,w))){
-                    if(chosen!=null)return null;
+                if(control.isClickable()&&control.isFocusable()&&ancestorOf(focus,control,w)){
+                    if(!inside||!in(label,control,w)||chosen!=null)return null;
                     chosen=who;break;
                 }
+            }
+            if(inside){
+                first=Math.min(first,who.page());last=Math.max(last,who.page());
             }
         }
         return chosen==null?null:new Seen(w,root,grid,focus,first,last,chosen.page(),chosen.number());
