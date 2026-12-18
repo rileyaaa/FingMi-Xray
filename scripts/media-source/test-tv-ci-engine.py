@@ -1,0 +1,204 @@
+"""Deterministic fail-closed checks for the Android P03 lane, not an emulator replacement."""
+from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
+import runpy
+import tempfile
+from types import SimpleNamespace
+
+here=Path(__file__).resolve().parent
+v=runpy.run_path(str(here/"tv-ci-vod.py"))
+media=runpy.run_path(str(here/"tv-ci-media.py"))
+e=runpy.run_path(str(here/"tv-ci-engine.py"))
+lanes=runpy.run_path(str(here/"tv-ci-lane.py"))
+ci=runpy.run_path(str(here/"tv-ci-receipt.py"))
+P=media["MEDIA"]
+Read=P["Read"]
+PKG=v["PKG"]
+TITLE=v["SHOW"]
+episode=v["EPISODES"][1]
+def timed(position,when,state="PLAYING",*,pid=2244,tag="TV"):
+    return Read("TITLE_MATCH",state,position,1.0 if state=="PLAYING" else None,
+                when,(pid,10001,0),True,False,tag)
+
+p=timed(18350,1000)
+frozen=timed(22450,2230,"PAUSED")
+for mode,origin,target,delta,fresh,expected in (
+    (False,p,timed(19300,2000),1.6,True,"VERIFIED"),
+    (False,p,timed(18300,1200),1.3,True,"VERIFIED"),
+    (False,p,timed(30,2000),1.6,True,"PLAY_POSITION_REWOUND"),
+    (False,p,timed(31000,2000),1.6,True,"PLAY_POSITION_JUMPED"),
+    (False,p,timed(19300,2000,tag="other"),1.6,True,"SESSION_REPLACED"),
+    (False,p,timed(19300,1000),1.6,True,"NO_FRESH_PUBLICATION"),
+    (False,p,timed(19300,2000),1.6,False,"NO_PROOF"),
+    (False,p,timed(19300,2000),12.1,True,"TIMING_UNPROVEN"),
+    (False,p,replace(timed(19300,2000),speed=1.25),1.6,True,"PLAY_STATE_CHANGED"),
+    (True,frozen,timed(22640,2900,"PAUSED"),1.5,True,"VERIFIED"),
+    (True,frozen,timed(112,2900,"PAUSED"),1.5,True,"PAUSED_POSITION_MOVED"),
+    (True,frozen,timed(22640,2900),1.5,True,"PAUSE_LOST"),
+    (True,frozen,timed(22640,2230,"PAUSED"),1.5,True,"NO_FRESH_PUBLICATION"),
+    (True,frozen,timed(22640,2900,"PAUSED",pid=2281),1.5,True,"SESSION_REPLACED"),
+):
+    actual=e["Transition"](origin,100.,mode).classify(target,100.+delta,fresh)
+    assert actual==expected,(expected,actual)
+print("TV_ENGINE_TRANSITIONS 14/14; actual first eligible publication required, never allow a rewind to catch up")
+
+wire=f"""    TV {PKG}/TV (userId=0)
+      ownerPid=2244, ownerUid=10001, userId=0
+      package={PKG}
+      active=true
+      metadata: size=2, description={TITLE}, {episode}
+      state=PlaybackState {{state=PAUSED(2), position=22333, speed=0.0, updated=12345}}
+"""
+got=v["observed_episode"](wire,episode,P,paused=True)
+assert got is not None and got.position==22333 and got.speed is None
+assert v["observed_episode"](wire,episode,P) is None
+assert v["observed_episode"](wire,v["EPISODES"][0],P,paused=True) is None
+def receipt(mode,mark,*,ok):
+    raw=f"""INSTRUMENTATION_STATUS: probe={mark}
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_RESULT: signal={"WITNESSED" if ok else "NO_MATCH"}
+INSTRUMENTATION_CODE: {"-1" if ok else "0"}
+"""
+    return media["parse_control_output"](mode,SimpleNamespace(stdout=raw,returncode=0))
+for mode in media["ENGINE_MODES"]:
+    assert receipt(mode,"ENGINE_REMOTE_WITNESSED",ok=True).verified
+    assert receipt(mode,"ENGINE_TARGET_FOCUS_UNWITNESSED",ok=False).reason=="ENGINE_TARGET_FOCUS_UNWITNESSED"
+    assert receipt(mode,"ENGINE_TARGET_FOCUS_UNWITNESSED",ok=True).reason=="PROTOCOL"
+    assert receipt(mode,"arbitrary disallowed text",ok=False).reason=="PROTOCOL"
+with tempfile.TemporaryDirectory() as d:
+    d=Path(d)
+    (d/".ac").mkdir()
+    marker=d/".ac/fingmi593-tv-test"
+    marker.write_bytes(b"mode=full\nscope=tv-engine\nrun=20261218t010000z-01\n")
+    assert lanes["select_mode"](d)=="full" and lanes["tv_engine"](d)
+    assert not (lanes["tv_history"](d) or lanes["tv_recovery"](d) or lanes["xray_probe"](d))
+    report=ci["Receipt"](d/"r",{"run":"1","attempt":"1","job":"android-test","source":"c"*40})
+    report.start(regression=True,engine=True)
+    body=report.load()
+    assert body["v"]==ci["ENGINE_VERSION"] and set(body["tests"])==set(ci["ABIS"])
+    assert ci["case_order"](body["v"])==("A02","P03_ENGINE")
+    for phase in ci["PHASES"][1:]:
+        report.advance(phase)
+    for abi in ci["ABIS"]:
+        report.install(abi,"STARTED");report.install(abi,"VERIFIED")
+        for case in ci["ENGINE_CASES"]:
+            report.case(abi,case,"STARTED");report.case(abi,case,"VERIFIED")
+    assert ci["complete"](report.load()) and ci["completed_label"](report.load())=="VERIFIED_TV_ENGINE_ONLY"
+print("TV_ENGINE_RECEIPT exact modes and two ABI Android proof")
+
+class Stop(Exception):
+    pass
+def require(ok,why):
+    if not ok:
+        raise Stop(why)
+
+def rehearse(fault=""):
+    now=100.
+    state="INTRO"
+    engine="EXO"
+    playback=timed(18_200,18000)
+    events=[]
+    calls=[]
+    content=v["MEDIA"][1]
+    journal=v["Journal"](clock=lambda:now)
+    def wait(fn,why,timeout=20):
+        nonlocal now,playback
+        for i in range(round(timeout*5)):
+            result=fn()
+            if result:
+                return result
+            now+=.2
+            if playback.status=="PLAYING" and state!="INTRO":
+                playback=replace(playback,position=playback.position+200,updated=playback.updated+200)
+        raise Stop(why)
+    class Owner:
+        pid="2244"
+        def verify(self,t,phase): require(state!="REPLACED",phase)
+    @contextmanager
+    def server(*_):
+        yield ("http://127.0.0.1:6132",journal)
+    def controls(mode,*,timeout):
+        nonlocal state,playback,engine,now
+        calls.append(mode)
+        if mode=="OWNED_FULLSCREEN":
+            return state=="FULL"
+        if mode=="ENGINE_SWITCH_MPV":
+            require(state=="FULL" and engine=="EXO","wrong MPV switch owner")
+            now+=.5
+            if fault!="NO_MEDIA":
+                journal.complete(content,now)
+            playback=timed(0 if fault=="REWIND" else playback.position+500,playback.updated+500,
+                           pid=2277 if fault=="WRONG_SESSION" else 2244)
+            engine="MPV"
+        elif mode=="ENGINE_CHECK_MPV":
+            require(engine=="MPV","wrong MPV readback")
+            if fault=="NO_MPV_READBACK":
+                return False
+        elif mode=="ENGINE_SWITCH_EXO":
+            require(state=="FULL" and engine=="MPV" and playback.status=="PAUSED","wrong EXO switch owner")
+            now+=.5
+            journal.complete(content,now)
+            playback=timed(playback.position,playback.updated+500,"PLAYING" if fault=="LOST_PAUSE" else "PAUSED")
+            engine="EXO"
+        elif mode=="ENGINE_CHECK_EXO":
+            require(engine=="EXO" and playback.status=="PAUSED","wrong EXO readback")
+        return True
+    def detail_key(name):
+        nonlocal state,now
+        require(name=="DPAD_CENTER","fixture wrong detail key")
+        if state=="INTRO":
+            now+=.1
+            journal.complete(content,now)
+            state="DETAIL"
+        elif state=="DETAIL":
+            state="FULL"
+        else:
+            raise AssertionError(state)
+    def tv_key(_tv,name,reason):
+        nonlocal playback,now
+        require(name=="DPAD_CENTER" and state=="FULL","fixture wrong fullscreen key")
+        now+=.5
+        if playback.status=="PLAYING":
+            playback=timed(playback.position+500,playback.updated+500,"PAUSED")
+        else:
+            playback=timed(playback.position+300,playback.updated+500)
+    def shell(*args,timeout):
+        assert args==("dumpsys","media_session")
+        return playback
+    def episode_from(raw,_label,_proof,*,paused=False):
+        return raw if raw.status==("PAUSED" if paused else "PLAYING") else None
+    def exit_player(*_):
+        nonlocal playback
+        if fault!="SESSION_LEAK":
+            playback=replace(playback,status="SESSION_MISSING",active=None)
+    tv={"require":require,"wait":wait,"shell":shell,"Stop":Stop,"exit_player":exit_player}
+    proof={**P,"parse":lambda x,_:x,"publication_pair":lambda a,b,_,**_kw: "POSITION_ADVANCED" if b.position-a.position>=200 else "POSITION_NOT_CONFIRMED"}
+    catalog={**v,"time":SimpleNamespace(monotonic=lambda:now),"catalog_server":server,
+             "show_catalog":lambda *_:Owner(),"direct_detail":lambda *_:(lambda:True,detail_key),
+             "prime_detail":lambda *_:None,"choose_dpad":lambda *_:None,"advance_episode":lambda w,x,y,z,gate:require(gate(),"fixture old body"),
+             "dpad_key":tv_key,"observed_episode":episode_from}
+    try:
+        e["run"](tv,catalog,proof,b"",b"",controls,events.append)
+        return "VERIFIED",calls,events
+    except Stop as error:
+        return str(error),calls,events
+
+for issue,expected in (
+    ("","VERIFIED"),
+    ("NO_MEDIA","TV_ENGINE_SWITCH_NO_NEW_MEDIA_OR_POSITION"),
+    ("REWIND","TV_ENGINE_PLAY_POSITION_REWOUND"),
+    ("WRONG_SESSION","TV_ENGINE_SESSION_OWNER_CHANGED"),
+    ("NO_MPV_READBACK","TV_ENGINE_REMOTE_ENGINE_CHECK_MPV_UNWITNESSED"),
+    ("LOST_PAUSE","TV_ENGINE_PAUSE_LOST"),
+    ("SESSION_LEAK","TV_ENGINE_SESSION_NOT_RELEASED"),
+):
+    actual,calls,events=rehearse(issue)
+    assert actual==expected,(issue,actual,calls,events)
+    assert calls.count("ENGINE_SWITCH_MPV")<=1 and calls.count("ENGINE_SWITCH_EXO")<=1
+    if actual=="VERIFIED":
+        for mark in ("EXO_TO_MPV_ACTUAL_SELECTION_AND_SAME_PLAYING_POSITION",
+                     "MPV_TO_EXO_ACTUAL_SELECTION_AND_SAME_PAUSED_POSITION",
+                     "EXO_RESUMED_SAME_EPISODE_AND_CLOCK_ADVANCED"):
+            assert mark in events,(mark,events)
+print("TV_ENGINE_ORCHESTRATION 7/7 active/paused two-direction replay with failures separated")

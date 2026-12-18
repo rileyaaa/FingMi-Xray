@@ -470,6 +470,12 @@ class Test(ut.TestCase):
         self.assertIn("D07_DIRECT_PROOF_FIXTURE_CASES 29", receipt.getvalue())
         self.assertIn("INITIAL_CLIP_BROKEN get broken LIVE_NOT_PLAYING KEYS 0", receipt.getvalue())
 
+    def test_p03_engine_acceptance_rehearsal(self):
+        with contextlib.redirect_stdout(io.StringIO()) as receipt:
+            runpy.run_path(str(SRC.with_name("test-tv-ci-engine.py")))
+        for proof in ("TV_ENGINE_TRANSITIONS", "TV_ENGINE_RECEIPT", "TV_ENGINE_ORCHESTRATION"):
+            self.assertIn(proof, receipt.getvalue())
+
     def test_v06_history_acceptance_rehearsal(self):
         with contextlib.redirect_stdout(io.StringIO()) as receipt:
             runpy.run_path(str(SRC.with_name("test-tv-ci-history.py")))

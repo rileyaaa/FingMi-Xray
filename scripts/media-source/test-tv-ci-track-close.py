@@ -101,7 +101,7 @@ STUBS = {
     """,
     "android/view/KeyEvent.java": """
         package android.view; public class KeyEvent {
-          public static final int ACTION_DOWN=0,ACTION_UP=1,KEYCODE_BACK=4,KEYCODE_MENU=82,KEYCODE_TAB=61;
+          public static final int ACTION_DOWN=0,ACTION_UP=1,KEYCODE_BACK=4,KEYCODE_MENU=82,KEYCODE_TAB=61,KEYCODE_DPAD_CENTER=23,KEYCODE_DPAD_LEFT=21,KEYCODE_DPAD_RIGHT=22;
           public final long down,time; public final int action,code,source;
           public KeyEvent(long d,long t,int a,int c,int repeat,int meta,int device,int scan,int flags,int s)
             {down=d;time=t;action=a;code=c;source=s;}
@@ -117,7 +117,7 @@ STUBS = {
             ACTION_SCROLL_LEFT=new AccessibilityAction();public int getId(){return 0;}}
           public final int window;
           public String id,text,pkg="com.fongmi.android.tv"; public int w=1920,h=1080,x,y;
-          public boolean clickable, visible=true, focused, enabled=true; public AccessibilityNodeInfo focus;
+          public boolean clickable, visible=true, focused, selected, enabled=true; public AccessibilityNodeInfo focus;
           AccessibilityNodeInfo parent; public final List<AccessibilityNodeInfo> children=new ArrayList<>();
           public AccessibilityNodeInfo(int window,String id){this.window=window;this.id=id;}
           public AccessibilityNodeInfo add(String key){var c=new AccessibilityNodeInfo(window,key);c.parent=this;children.add(c);return c;}
@@ -126,7 +126,7 @@ STUBS = {
           public CharSequence getText(){return text;} public String getViewIdResourceName(){return pkg+":id/"+id;}
           public boolean isEnabled(){return enabled;}
           public boolean isFocused(){return focused;} public AccessibilityNodeInfo findFocus(int kind){return focus;}
-          public boolean refresh(){return visible;} public boolean isSelected(){return false;}
+          public boolean refresh(){return visible;} public boolean isSelected(){return selected;}
           public AccessibilityNodeInfo getParent(){return parent;}
           public List<AccessibilityAction> getActionList(){return List.of();}
           public boolean performAction(int a){throw new AssertionError("unowned or repeated click");}
@@ -145,6 +145,94 @@ STUBS = {
           public boolean isFocused(){return focused;} public boolean isActive(){return active;}
           public int getLayer(){return layer;} public int getType(){return type;}
           public void getBoundsInScreen(android.graphics.Rect r){root.getBoundsInScreen(r);}
+        }
+    """,
+    "org/fingmi593/wholeproof/EngineCases.java": """
+        package org.fingmi593.wholeproof;
+        import android.app.UiAutomation;import android.app.UiAutomation.Frame;
+        import android.view.KeyEvent;
+        import android.view.accessibility.*;
+        import java.util.*;
+        final class EngineCases {
+            static int checks;
+            static EngineRemote.Read full=new EngineRemote.Read(EngineRemote.Surface.FULL,1,"full",List.of(),"","");
+            static EngineRemote.Read strip(String focus,String running){return new EngineRemote.Read(
+                EngineRemote.Surface.STRIP,1,"strip",List.of("next","prev","player"),focus,running);}
+            static EngineRemote.Read picker(String focus,String running,int window){return new EngineRemote.Read(
+                EngineRemote.Surface.PICKER,window,"modal",List.of(),focus,running);}
+            static class Fake implements EngineRemote.Device {
+                final List<Integer> keys=new ArrayList<>();
+                final String fault; final String from,to;
+                EngineRemote.Read ui=full; boolean check;
+                Fake(String mode,String fault){
+                    this.fault=fault;check=mode.contains("CHECK");to=mode.endsWith("MPV")?"MPV":"EXO";
+                    from=check?to:to.equals("MPV")?"EXO":"MPV";
+                }
+                public EngineRemote.Read read(){return ui;}
+                public void delay(){}
+                public boolean key(int code){
+                    keys.add(code);
+                    if(fault.equals("REFUSE"))return false;
+                    if(code==82&&ui==full)ui=strip(fault.equals("BAD_FOCUS")?"fingmiXray":"next",fault.equals("BAD_ENGINE")?to:from);
+                    else if(code==22&&ui.surface()==EngineRemote.Surface.STRIP)
+                        ui=strip(fault.equals("WRONG_STRIP_MOVE")?"player":ui.focus().equals("next")?"prev":"player",from);
+                    else if(code==23&&ui.surface()==EngineRemote.Surface.STRIP&&ui.focus().equals("player")){
+                        ui=fault.equals("NO_MPV")?new EngineRemote.Read(EngineRemote.Surface.PICKER_NO_MPV,2,"modal",List.of(),"EXO","EXO"):
+                            picker(fault.equals("WRONG_PICKER_FOCUS")?to:from,from,fault.equals("SAME_WINDOW")?1:2);
+                    }else if((code==22||code==21)&&ui.surface()==EngineRemote.Surface.PICKER&&ui.focus().equals(from))
+                        ui=picker(fault.equals("WRONG_PICKER_MOVE")?from:to,fault.equals("PREMATURE_SELECTION")?to:from,fault.equals("DIFFERENT_MODAL")?3:2);
+                    else if((code==23||code==4)&&ui.surface()==EngineRemote.Surface.PICKER)
+                        ui=fault.equals("NO_RETURN")?ui:full;
+                    else throw new AssertionError("unexpected key "+code+" "+ui);
+                    return true;
+                }
+            }
+            static void trial(String mode,String fault,String expect,Integer... keys)throws Exception{
+                var d=new Fake(mode,fault);var result=EngineRemote.run(d,mode);
+                if(!result.equals(expect)||!d.keys.equals(List.of(keys)))throw new AssertionError(fault+" "+result+" "+d.keys);
+                checks++;
+            }
+            static AccessibilityNodeInfo node(AccessibilityNodeInfo p,String id,int x,int y,int w,int h,String label){
+                var n=p.add(id);n.x=x;n.y=y;n.w=w;n.h=h;n.text=label;return n;
+            }
+            static Frame frame(AccessibilityNodeInfo root){return new Frame(root,List.of(new AccessibilityWindowInfo(root,1,true,1)));}
+            static void snapshot(Frame f,EngineRemote.Surface surface,String selected,String focus){
+                var u=new UiAutomation();u.flags=7;u.frames=new Frame[]{f};
+                var read=EngineRemote.screen(u);
+                if(surface==null){if(read!=null)throw new AssertionError(read);}
+                else if(read==null||read.surface()!=surface||!read.engine().equals(selected)||!read.focus().equals(focus))throw new AssertionError(read);
+                checks++;
+            }
+            public static void main(String[] ignored)throws Exception{
+                String a="ENGINE_SWITCH_MPV", b="ENGINE_SWITCH_EXO", c="ENGINE_CHECK_MPV", ok=EngineRemote.WITNESS;
+                trial(a,"",ok,82,22,22,23,22,23);
+                trial(b,"",ok,82,22,22,23,21,23);
+                trial(c,"",ok,82,22,22,23,4);
+                trial(a,"REFUSE","ENGINE_MENU_KEY_REFUSED",82);
+                trial(a,"BAD_FOCUS","ENGINE_STRIP_FOCUS_REFUSED",82);
+                trial(a,"BAD_ENGINE","ENGINE_CURRENT_CHIP_UNWITNESSED",82);
+                trial(a,"WRONG_STRIP_MOVE","ENGINE_STRIP_MOVE_UNWITNESSED",82,22);
+                trial(a,"WRONG_PICKER_FOCUS","ENGINE_PICKER_UNWITNESSED",82,22,22,23);
+                trial(a,"SAME_WINDOW","ENGINE_PICKER_UNWITNESSED",82,22,22,23);
+                trial(a,"NO_MPV","ENGINE_MPV_OPTION_UNWITNESSED",82,22,22,23);
+                trial(a,"WRONG_PICKER_MOVE","ENGINE_TARGET_FOCUS_UNWITNESSED",82,22,22,23,22);
+                trial(a,"PREMATURE_SELECTION","ENGINE_TARGET_FOCUS_UNWITNESSED",82,22,22,23,22);
+                trial(a,"DIFFERENT_MODAL","ENGINE_TARGET_FOCUS_UNWITNESSED",82,22,22,23,22);
+                trial(c,"NO_RETURN","ENGINE_RETURN_UNWITNESSED",82,22,22,23,4);
+                var dialog=new AccessibilityNodeInfo(2,"root");
+                node(dialog,"title",10,550,150,70,"Engine");
+                var exo=node(dialog,"exo",20,680,100,65,"EXO");exo.selected=true;exo.clickable=true;exo.focused=true;dialog.focus=exo;
+                var mpv=node(dialog,"mpv",132,680,100,65,"MPV");mpv.clickable=true;
+                snapshot(frame(dialog),EngineRemote.Surface.PICKER,"EXO","EXO");
+                mpv.selected=true;snapshot(frame(dialog),null,"","");
+                mpv.selected=false;mpv.visible=false;snapshot(frame(dialog),EngineRemote.Surface.PICKER_NO_MPV,"EXO","EXO");
+                mpv.visible=true;mpv.x=60;snapshot(frame(dialog),null,"","");
+                mpv.x=132;
+                var blocker=new AccessibilityNodeInfo(3,"foreign");blocker.w=500;blocker.h=800;blocker.pkg="other.app";
+                snapshot(new Frame(dialog,List.of(new AccessibilityWindowInfo(dialog,1,true,1),
+                    new AccessibilityWindowInfo(blocker,2,false,1))),null,"","");
+                System.out.println("ACTUAL_WHOLEPROOF_ENGINE_REMOTE "+checks+"/"+checks+" exact one-pair synthetic D-pad and owned picker");
+            }
         }
     """,
     "org/fingmi593/wholeproof/CloseCases.java": """
@@ -497,8 +585,13 @@ with tempfile.TemporaryDirectory(prefix="tv-track-close-") as tmp:
         p.write_text(source, encoding="utf-8")
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-encoding", "UTF-8", "-d", tmp,
                     *map(str, dst.rglob("*.java")),
-                    *map(str, (SOURCE / n for n in ("WholeProof.java", "ChipStrip.java", "ForegroundWindow.java", "CuePixels.java")))],
+                    *map(str, (SOURCE / n for n in ("WholeProof.java", "ChipStrip.java", "ForegroundWindow.java", "CuePixels.java", "EngineRemote.java")))],
                    check=True, timeout=30)
+    if "--engine-only" in sys.argv[1:]:
+        subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.EngineCases"], check=True, timeout=25)
+        sys.exit()
+    if not set(sys.argv[1:]) & {"--fullscreen-only","--cue-only","--detail-only"}:
+        subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.EngineCases"], check=True, timeout=25)
     if "--detail-only" in sys.argv[1:]:
         subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.VodDetailCases"], check=True, timeout=30)
         sys.exit()

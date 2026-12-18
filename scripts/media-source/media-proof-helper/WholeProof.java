@@ -19,7 +19,8 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN","VOD_DETAIL");
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN","VOD_DETAIL",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
     static boolean own(AccessibilityNodeInfo n){return n!=null&&TARGET.contentEquals(n.getPackageName())&&n.isVisibleToUser();}
@@ -337,6 +338,11 @@ public final class WholeProof extends Instrumentation {
         return new OwnedFullscreen(window,layout,video,focus,viewport,player);
     }
 
+    static boolean engineReadyFullscreen(UiAutomation ui,int window) {
+        var owned=ownedVod(ui);
+        return owned!=null&&owned.window()==window;
+    }
+
     private boolean readOwnedFullscreen(UiAutomation ui) throws InterruptedException {
         OwnedFullscreen first=null;
         for(int read=0;read<8;read++){
@@ -607,6 +613,7 @@ public final class WholeProof extends Instrumentation {
         boolean live="LNAV".equals(mode);
         boolean ownedFullscreen="OWNED_FULLSCREEN".equals(mode);
         boolean vodDetail="VOD_DETAIL".equals(mode);
+        boolean engine=mode!=null&&EngineRemote.MODES.contains(mode);
         try{
             must(Build.VERSION.SDK_INT==30&&mode!=null&&MODES.contains(mode));
             UiAutomation ui=getUiAutomation();
@@ -619,6 +626,11 @@ public final class WholeProof extends Instrumentation {
             else if(live)done=liveNavigation(ui);
             else if(ownedFullscreen)done=readOwnedFullscreen(ui);
             else if(vodDetail)done=readVodDetail(ui);
+            else if(engine){
+                String receipt=EngineRemote.android(ui,mode);
+                mark(receipt);
+                done=EngineRemote.WITNESS.equals(receipt);
+            }
             else{
                 if("AUDIO".equals(mode)||"TEXT".equals(mode)){
                     done=openTrack(ui);
@@ -637,6 +649,7 @@ public final class WholeProof extends Instrumentation {
             if(live)mark("LIVE_NAV_UNAVAILABLE");
             if(ownedFullscreen)mark("OWNED_FULLSCREEN_UNAVAILABLE");
             if(vodDetail)mark("VOD_DETAIL_UNAVAILABLE");
+            if(engine)mark("ENGINE_REMOTE_UNAVAILABLE");
         }
         Bundle out=new Bundle();
         out.putString("signal",done?"WITNESSED":"NO_MATCH");

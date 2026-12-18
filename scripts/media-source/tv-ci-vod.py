@@ -681,7 +681,7 @@ def choose_dpad(tv, inspect, target_row, names):
     raise tv["Stop"]("VOD_TARGET_NOT_REACHED")
 
 
-def observed_episode(raw, label, proof):
+def observed_episode(raw, label, proof, *, paused=False):
     if label not in EPISODES:
         return None
     hits=list(re.finditer(r"(?m)^[ \t]*package=([^\r\n]*)\r?$",raw))
@@ -697,7 +697,8 @@ def observed_episode(raw, label, proof):
     if not fields or fields[0]!=SHOW or (set(fields[1:])&set(EPISODES))!={label}:
         return None
     sample=proof["parse"](raw,SHOW)
-    if (not proof["same_control_target"](sample) or sample.owner is None or sample.active is not True
+    valid=(sample.status=="PAUSED" and sample.title=="TITLE_MATCH") if paused else proof["same_control_target"](sample)
+    if (not valid or sample.owner is None or sample.active is not True
             or sample.record_tag is None or sample.position is None or sample.updated is None):
         return None
     return sample
