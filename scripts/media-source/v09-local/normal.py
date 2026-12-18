@@ -14,6 +14,14 @@ WINDOW=re.compile(r"\s*mCurrentFocus=Window\{([a-fA-F0-9]{1,16}) u0 "
 BOX=re.compile(r"\[(\d{1,4}),(\d{1,4})\]\[(\d{1,4}),(\d{1,4})\]")
 KEYS=frozenset(("DPAD_CENTER","DPAD_UP","DPAD_DOWN","DPAD_LEFT","DPAD_RIGHT","BACK"))
 FROZEN=("V09_COLLIDING_CARDS","V09_DELAYED_DETAIL","V09_REOPEN_SAME_SITE","V09_DELAYED_SEARCH","V09_NORMAL_EXIT")
+FRAME_REFUSALS=frozenset((
+    "V09_SNAPSHOT_ACTIVITY_UNWITNESSED","V09_SNAPSHOT_XML_UNWITNESSED",
+    "V09_SNAPSHOT_TREE_UNWITNESSED","V09_SNAPSHOT_OWNER_CHANGED",
+    "V09_COLLECT_TITLE_UNWITNESSED","V09_COLLECT_PAGER_UNWITNESSED",
+    "V09_COLLECT_BADGE_UNWITNESSED","V09_COLLECT_CARD_UNWITNESSED",
+    "V09_COLLECT_CARD_TITLE_UNWITNESSED","V09_COLLECT_CARD_COUNT_UNWITNESSED",
+    "V09_COLLECT_FOCUS_UNWITNESSED","V09_FRAME_OWNER_UNWITNESSED",
+    "V09_FRAME_CONTENT_UNWITNESSED"))
 need=F["need"]
 
 
@@ -101,6 +109,10 @@ def advance(roles,current,target):
 class Normal:
     def __init__(self,tv,vod,pid,deadline):
         self.tv,self.vod,self.pid,self.deadline=tv,vod,pid,deadline
+        self.frame_refusal=None
+    def miss(self,reason):
+        if reason in FRAME_REFUSALS:self.frame_refusal=reason
+        return None
     def reserve(self,n=0):
         need(time.monotonic()+24+n<self.deadline,"V09_TIME_BUDGET")
     def until(self,fn,label,seconds=8):
@@ -117,19 +129,27 @@ class Normal:
         return (m[2],m[1]) if m else None
     def snap(self,activity):
         token=self.token()
-        if token is None or token[0]!=activity:return None
+        if token is None or token[0]!=activity:return self.miss("V09_SNAPSHOT_ACTIVITY_UNWITNESSED")
         self.reserve(17)
         # No retained dump or content in output. A blocked or changing UI means not witnessed.
         path="/data/local/tmp/fm593-v09-"+str(time.monotonic_ns())+".xml"
         cmd=(f"""umask 077; f={path}; trap 'rm -f -- "$f"' EXIT; """+
              """trap 'exit 1' HUP INT TERM; uiautomator dump "$f" >/dev/null && cat -- "$f" """)
-        ans=self.tv["shell"]("sh","-c",cmd,timeout=11,check=False)
+        try:ans=self.tv["shell"]("sh","-c",cmd,timeout=11,check=False)
+        except self.tv.get("Stop",ValueError) as error:
+            if str(error)=="ADB_SHELL_TIMEOUT":
+                raise ValueError("V09_SNAPSHOT_ADB_TIMEOUT") from None
+            raise
         body=ans.stdout.strip()
-        if ans.returncode or len(body)>180000 or not body.endswith("</hierarchy>") or "<!" in body:return None
+        if ans.returncode or len(body)>180000 or not body.endswith("</hierarchy>") or "<!" in body:
+            return self.miss("V09_SNAPSHOT_XML_UNWITNESSED")
         try:tree=ET.fromstring(body)
-        except ET.ParseError:return None
+        except ET.ParseError:return self.miss("V09_SNAPSHOT_XML_UNWITNESSED")
         nodes=tuple(tree.iter("node"))
-        return (token[1],nodes) if tree.tag=="hierarchy" and locally_scoped(nodes) and self.token()==token else None
+        if tree.tag!="hierarchy" or not locally_scoped(nodes):
+            return self.miss("V09_SNAPSHOT_TREE_UNWITNESSED")
+        if self.token()!=token:return self.miss("V09_SNAPSHOT_OWNER_CHANGED")
+        return token[1],nodes
     def key(self,activity,window,key):
         self.reserve(4)
         need(self.token()==(activity,window) and key in KEYS,"V09_KEY_OWNER")
@@ -192,27 +212,29 @@ class Normal:
         if r is None:return None
         win,nodes=r
         title=resource(nodes,"result");pager=resource(nodes,"pager")
-        if title is None or pager is None or named(title) not in (
+        if title is None or named(title) not in (
                 f"Search results for {q}",f"「{q}」的搜尋結果",f"“{q}”的搜索结果"):
-            return None
+            return self.miss("V09_COLLECT_TITLE_UNWITNESSED")
+        if pager is None:return self.miss("V09_COLLECT_PAGER_UNWITNESSED")
         rows=children(pager)
         seen=[];anchors={}
         for site in F["SITES"]:
             badge=resource_by_text(rows,"site",site)
-            if badge is None:return None
+            if badge is None:return self.miss("V09_COLLECT_BADGE_UNWITNESSED")
             card=one(n for n in rows if ident(n)=="" and focusable(n) and n.get("clickable")=="true"
                      and badge in children(n) and len([b for b in children(n) if ident(b)=="site"])==1)
-            if card is None:return None
+            if card is None:return self.miss("V09_COLLECT_CARD_UNWITNESSED")
             label=resource(children(card),"name")
-            if label is None or named(label)!=cards:return None
+            if label is None or named(label)!=cards:return self.miss("V09_COLLECT_CARD_TITLE_UNWITNESSED")
             seen.append((site,named(label)))
             anchors[site]=card
         # Reject unexpected or double provider results; this catalogue has exactly two.
-        if len([n for n in rows if ident(n)=="site"])!=2:return None
+        if len([n for n in rows if ident(n)=="site"])!=2:
+            return self.miss("V09_COLLECT_CARD_COUNT_UNWITNESSED")
         focus=one(n for n in nodes if n.get("focused")=="true" and focusable(n))
         which=next((k for k,n in anchors.items() if n is focus),None)
         if which is None and all_tab_root(nodes, pager, focus):which="ALL"
-        if which is None:return None
+        if which is None:return self.miss("V09_COLLECT_FOCUS_UNWITNESSED")
         return win,tuple(seen),which,tuple((k,bounds(n)) for k,n in anchors.items())
     def select_card(self,site):
         start=self.until(lambda:self.collect("A",F["SAME_TITLE"]),"V09_CARD_LIST_NOT_WITNESSED")
@@ -272,12 +294,23 @@ class Normal:
         return self.until(lambda:self.token()==("VideoActivity",win),"V09_SYNOPSIS_CLOSE",6)
     def pair(self,reader,*,win,stage,data):
         def get():
+            self.frame_refusal=None
             r=reader()
-            if r and r[0]==win and r[1]==data:return F["Shot"](self.pid,win,stage,r[1],time.monotonic())
-            return None
-        a=self.until(get,"V09_FIRST_FRAME",8)
+            if not r:return None
+            if r[0]!=win:return self.miss("V09_FRAME_OWNER_UNWITNESSED")
+            if r[1]!=data:return self.miss("V09_FRAME_CONTENT_UNWITNESSED")
+            return F["Shot"](self.pid,win,stage,r[1],time.monotonic())
+        def observe(label,seconds):
+            try:return self.until(get,label,seconds)
+            except (self.tv.get("Stop",ValueError),ValueError) as error:
+                # Capture an enumerated last rejected normal observation only.
+                # Unrelated, device and budget errors keep their original path.
+                if str(error)==label and self.frame_refusal in FRAME_REFUSALS:
+                    raise ValueError(self.frame_refusal) from None
+                raise
+        a=observe("V09_FIRST_FRAME",8)
         time.sleep(.18)
-        b=self.until(get,"V09_SECOND_FRAME",5)
+        b=observe("V09_SECOND_FRAME",5)
         need(F["pair"](a,b,self.pid,win,stage,data),"V09_FRAME_PAIR")
         return a,b
 

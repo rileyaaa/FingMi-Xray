@@ -108,6 +108,8 @@ jobs:
             export JAVA_HOME="$JAVA_HOME_21_X64"
             export PATH="$JAVA_HOME/bin:$PATH"
             python3 -I -B -u scripts/media-source/p10-external/test-p10.py scripts/media-source
+            python3 -I -B -u scripts/media-source/v09-local/test-collect-tab.py
+            python3 -I -B -u scripts/media-source/v09-local/test-first-frame.py
             python3 -I -B -u scripts/media-source/v09-local/test-loopback.py
             exit 0
           fi
