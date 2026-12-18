@@ -415,35 +415,39 @@ public final class WholeProof extends Instrumentation {
 
     private boolean liveLineDpad(UiAutomation ui,boolean select) throws InterruptedException {
         var label=select?"Atlas Primary":"Atlas Alternate";
-        int window=-1,clear=0,moves=0;
+        int moves=0;
+        var entry=new LiveLineNav.Entry();
         var failures=new LiveLineFacts.Stable();
-        boolean menu=false;
+        boolean sawControl=false,sawMissingFocus=false;
         LineKeyRead prior=null;
         AccessibilityNodeInfo expected=null;
-        for(int i=0;i<36;i++){
+        for(int i=0;i<48;i++){
             Thread.sleep(125);
             var observed=foreground(ui);
-            if(observed.id()<0||window>=0&&window!=observed.id()){
-                mark("LIVE_LINE_WRONG_WINDOW");return false;
-            }
-            window=observed.id();
-            if(menu)failures.read(readLine(observed.root(),window,label).state(),window);
-            if(!menu&&liveExitClear(observed.root(),window)){
-                if(++clear==2){
-                    var same=foreground(ui);
-                    if(same.id()!=window||!liveExitClear(same.root(),window)){
-                        mark("LIVE_LINE_WRONG_WINDOW");return false;
-                    }
-                    if(!injectDecoderKey(ui,KeyEvent.KEYCODE_MENU)){
-                        mark("LIVE_LINE_MENU_KEY_REFUSED");return false;
-                    }
-                    menu=true;
+            int window=observed.id();
+            var facts=readLine(observed.root(),window,label).state();
+            boolean panel=facts==LiveLineFacts.State.READY||facts==LiveLineFacts.State.CHIP_ACTION_UNAVAILABLE;
+            var mode=entry.next(window,panel,!panel&&liveExitClear(observed.root(),window));
+            if(mode==LiveLineNav.Entry.Step.WRONG_WINDOW){mark("LIVE_LINE_WRONG_WINDOW");return false;}
+            boolean currentControl=facts!=LiveLineFacts.State.SURFACE_NOT_WITNESSED&&
+                facts!=LiveLineFacts.State.PANEL_UNWITNESSED&&facts!=LiveLineFacts.State.WRONG_WINDOW;
+            if(currentControl)sawControl=true;
+            if(entry.entered()||currentControl)failures.read(facts,window);
+            if(mode==LiveLineNav.Entry.Step.MENU){
+                var fresh=foreground(ui);
+                if(fresh.id()!=window||!liveExitClear(fresh.root(),window)){
+                    mark("LIVE_LINE_SNAPSHOT_UNSTABLE");return false;
                 }
-                continue;
+                if(!injectDecoderKey(ui,KeyEvent.KEYCODE_MENU)){
+                    mark("LIVE_LINE_MENU_KEY_REFUSED");return false;
+                }
             }
-            if(!menu)continue;
+            if(mode!=LiveLineNav.Entry.Step.PANEL){prior=null;continue;}
             var current=lineKeyRead(ui,label,select);
-            if(current==null){prior=null;continue;}
+            if(current==null||current.window()!=window){
+                sawMissingFocus|=select;
+                prior=null;continue;
+            }
             if(expected!=null&&!expected.equals(current.focus())){prior=null;continue;}
             if(!current.equals(prior)){prior=current;continue;}
             var exact=lineKeyRead(ui,label,select);
@@ -466,8 +470,9 @@ public final class WholeProof extends Instrumentation {
             expected=current.expected();
             prior=null;
         }
-        var result=menu?failures.result():"LIVE_LINE_SURFACE_NOT_WITNESSED";
-        mark(expected!=null?"LIVE_LINE_DPAD_FOCUS_UNWITNESSED":result);
+        var result=entry.entered()||sawControl?failures.result():"LIVE_LINE_SURFACE_NOT_WITNESSED";
+        mark(expected!=null||sawMissingFocus&&result.equals("LIVE_LINE_SNAPSHOT_UNSTABLE")?
+            "LIVE_LINE_DPAD_FOCUS_UNWITNESSED":result);
         return false;
     }
 

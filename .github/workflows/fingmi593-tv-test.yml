@@ -28,6 +28,7 @@ jobs:
              grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-natural' .ac/fingmi593-tv-test ||
+             grep -Fxq 'scope=tv-playback-proof' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle)' .ac/fingmi593-tv-test; then
             test "$GITHUB_RUN_ATTEMPT" = 1
           fi
@@ -71,6 +72,17 @@ jobs:
         if: ${{ steps.lane.outputs.mode == 'full' }}
         run: |
           set -euo pipefail
+          if grep -Fxq 'scope=tv-playback-proof' .ac/fingmi593-tv-test; then
+            export JAVA_HOME="$JAVA_HOME_21_X64"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            python3 -I -B -u scripts/media-source/test-tv-ci-live-line.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-live-line-entry.py
+            for t in budget churn fixture runtime sample; do
+              python3 -I -B -u "scripts/media-source/test-tv-ci-resource-$t.py"
+            done
+            python3 -I -B -u scripts/media-source/test-tv-ci-playback-proof-plan.py
+            exit 0
+          fi
           if grep -Eqx 'scope=tv-(settings-subtitle|comments-storage)' .ac/fingmi593-tv-test; then
             export JAVA_HOME="$JAVA_HOME_21_X64"
             export PATH="$JAVA_HOME/bin:$PATH"
@@ -233,7 +245,7 @@ jobs:
           if grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-natural' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle|comments-storage)' .ac/fingmi593-tv-test; then
+             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle|comments-storage|playback-proof)' .ac/fingmi593-tv-test; then
             bash scripts/xray-android-repro/check-tv.sh --stage-package
           else
             FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner

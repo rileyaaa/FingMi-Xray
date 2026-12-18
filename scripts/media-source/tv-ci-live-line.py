@@ -218,7 +218,7 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
 
 def run(tv,vod,numeric,guide,first,alt,controls,report,note,*,deadline,version,clock=time.monotonic,dpad=False):
     req,receipt=tv["require"],tv.get("REPORT")
-    req((not dpad or version==32) and receipt is not None and callable(controls) and {name for _,name in socket.if_nameindex()}=={"lo"},
+    req((not dpad or version in (32,35)) and receipt is not None and callable(controls) and {name for _,name in socket.if_nameindex()}=={"lo"},
         "LINE_WRONG_SCOPE")
     req(type(deadline) is float and 125<=deadline-clock()<=200,"LINE_BUDGET")
     state=receipt.load()
