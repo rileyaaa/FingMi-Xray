@@ -10,6 +10,9 @@ import time
 PLAYLIST="/live.m3u"
 PRIMARY="/atlas-line-one.mp4"
 ALTERNATE="/atlas-line-two.mp4"
+LINE_REFUSALS=frozenset(("LIVE_LINE_WRONG_WINDOW","LIVE_LINE_PANEL_UNWITNESSED","LIVE_LINE_CHIP_UNWITNESSED",
+    "LIVE_LINE_ALIAS_UNWITNESSED","LIVE_LINE_ACTION_REFUSED","LIVE_LINE_MENU_KEY_REFUSED",
+    "LIVE_LINE_SURFACE_NOT_WITNESSED"))
 LABELS=("Atlas Primary", "Atlas Alternate")
 TITLE="Fixture0"
 PATHS=(PLAYLIST,PRIMARY,ALTERNATE)
@@ -147,6 +150,21 @@ def click_latest(before,after,guest_ms):
     return None
 
 
+def await_clear(wait,controls,own,reason):
+    """Normal Live info and control overlays may take five seconds to hide."""
+    def clear():
+        own()
+        state=controls("LIVE_EXIT_READY",timeout=5)
+        own()
+        return bool(state)
+    return wait(clear,reason,10)
+
+
+def action_failure(result):
+    code=getattr(result,"reason",None)
+    return ("LINE_CONTROL_"+code) if code in LINE_REFUSALS else "LINE_CONTROL_NOT_ACTIVATED"
+
+
 def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,clock):
     req,wait,shell=tv["require"],tv["wait"],tv["shell"]
     journal=host.journal
@@ -164,6 +182,7 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
     wait(lambda:witnesses(first,PRIMARY),"LINE_INITIAL_NOT_PLAYING",25)
     req(journal.full(PLAYLIST) and not journal.full(ALTERNATE),"LINE_INITIAL_WRONG_BODY")
     report("LINE_PRIMARY_SAME_STATION_PLAYING")
+    await_clear(wait,controls,own,"LINE_PLAYER_SURFACE_UNWITNESSED")
     try:journal.arm()
     except ValueError:raise tv["Stop"]("LINE_ALREADY_REQUESTED") from None
     own()
@@ -171,7 +190,7 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
     before=calibrate()
     req(before is not None,"LINE_ACTION_CLOCK_UNWITNESSED")
     action=controls("LIVE_LINE_SELECT",timeout=9)
-    req(action and type(getattr(action,"guest_ms",None)) is int,"LINE_CONTROL_NOT_ACTIVATED")
+    req(action and type(getattr(action,"guest_ms",None)) is int,action_failure(action))
     after=calibrate()
     own()
     edge=click_latest(before,after,action.guest_ms)
@@ -185,7 +204,10 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
         note(journal.summary(edge))
         raise
     report("LINE_ALTERNATE_NEW_BODY_AND_SAME_STATION_PLAYING")
-    req(controls("LIVE_LINE_READ",timeout=9),"LINE_ALTERNATE_LABEL_NOT_READ")
+    await_clear(wait,controls,own,"LINE_ALTERNATE_SURFACE_UNWITNESSED")
+    label=controls("LIVE_LINE_READ",timeout=9)
+    req(label,"LINE_ALTERNATE_LABEL_NOT_READ" if getattr(label,"reason",None) not in LINE_REFUSALS else
+        "LINE_ALTERNATE_"+label.reason)
     own()
     report("LINE_EXACT_ALTERNATE_LABEL")
     numeric["exit_without_overlay"](tv,controls,pid,deadline=deadline,clock=clock,station="0")

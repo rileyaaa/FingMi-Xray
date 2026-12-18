@@ -517,7 +517,7 @@ ENGINE_MODES = ("ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGI
 ENGINE_REFUSALS = frozenset("ENGINE_MODE_REFUSED ENGINE_FULLSCREEN_UNWITNESSED ENGINE_MENU_KEY_REFUSED ENGINE_CURRENT_CHIP_UNWITNESSED ENGINE_STRIP_FOCUS_REFUSED ENGINE_STRIP_KEY_REFUSED ENGINE_STRIP_MOVE_UNWITNESSED ENGINE_PICKER_OPEN_KEY_REFUSED ENGINE_PICKER_UNWITNESSED ENGINE_MPV_OPTION_UNWITNESSED ENGINE_PICKER_MOVE_KEY_REFUSED ENGINE_TARGET_FOCUS_UNWITNESSED ENGINE_APPLY_KEY_REFUSED ENGINE_READBACK_CLOSE_KEY_REFUSED ENGINE_RETURN_UNWITNESSED ENGINE_REMOTE_UNAVAILABLE".split())
 GUIDE_MODES = ("LG_PLAYER","LG_LIST","LG_ROWS")
 KEEP_MODES = ("KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY")
-MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","OWNED_FULLSCREEN","VOD_DETAIL","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE",*GUIDE_MODES,*KEEP_MODES,*ENGINE_MODES)
+MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","OWNED_FULLSCREEN","VOD_DETAIL","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE","GRID_DIAG_EARLY","GRID_DIAG_LATE","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ",*GUIDE_MODES,*KEEP_MODES,*ENGINE_MODES)
 SUBTITLE_PRESELECTED = "TRACK_SUBTITLE_PRESELECTED"
 CLOSE_WITNESS = "TRACK_CLOSE_WITNESSED"
 CLOSE_REFUSALS = frozenset({"TRACK_CLOSE_WRONG_SURFACE", "TRACK_CLOSE_CHANGED", "TRACK_CLOSE_KEY_REFUSED",
@@ -551,6 +551,9 @@ class SpeedActionEvidence(NamedTuple):
         return self.verified
 
 
+LINE_CONTROL_REFUSALS=frozenset(("LIVE_LINE_WRONG_WINDOW","LIVE_LINE_PANEL_UNWITNESSED","LIVE_LINE_CHIP_UNWITNESSED",
+    "LIVE_LINE_ALIAS_UNWITNESSED","LIVE_LINE_ACTION_REFUSED","LIVE_LINE_MENU_KEY_REFUSED","LIVE_LINE_SURFACE_NOT_WITNESSED"))
+
 def speed_action_packet(result, *, line=False):
     if result.returncode!=0:return SpeedActionEvidence(False,"COMMAND_FAILED")
     raw=result.stdout
@@ -560,8 +563,11 @@ def speed_action_packet(result, *, line=False):
         return SpeedActionEvidence(False,"PROTOCOL")
     if lines[2:]==["INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"]:
         bounded=lines[0].removeprefix("INSTRUMENTATION_STATUS: probe=")
-        if lines[0].startswith("INSTRUMENTATION_STATUS: probe=") and bounded in TRACK_REFUSALS:
-            return SpeedActionEvidence(False,"SPEED_CHIP_NOT_WITNESSED")
+        if lines[0].startswith("INSTRUMENTATION_STATUS: probe="):
+            if line and bounded in LINE_CONTROL_REFUSALS:
+                return SpeedActionEvidence(False,bounded)
+            if not line and bounded in TRACK_REFUSALS:
+                return SpeedActionEvidence(False,"SPEED_CHIP_NOT_WITNESSED")
     if lines[2:]!=["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
         return SpeedActionEvidence(False,"PROTOCOL")
     prefix="LIVE_LINE_PRIVATE" if line else "SPEED_PRIVATE"
@@ -747,7 +753,41 @@ def grid_packet(mode,result):
     return ControlEvidence(False,"PROTOCOL")
 
 
+FORMAT_DIAGNOSTIC={
+    "GRID_DIAG_EARLY": frozenset(("GRID_DIAG_DARK_CROP","GRID_DIAG_NONMATCHING_CROP",
+        "GRID_DIAG_SHIFTED_EXPECTED","GRID_DIAG_OPPOSITE_PATTERN","GRID_DIAG_EXACT_PATTERN")),
+    "MPV_HARDWARE_PREPARE":frozenset(("MPV_HARDWARE_PREFERENCE_READBACK",)),
+    "MPV_HARDWARE_READ":frozenset(("MPV_HARDWARE_PREFERENCE_READBACK",)),
+    "AV1_CAPS": frozenset(("AV1_HW_AND_SW_ADVERTISED","AV1_HW_ADVERTISED","AV1_SW_ADVERTISED",
+        "AV1_UNCLASSIFIED_ADVERTISED","AV1_NOT_ADVERTISED")),
+}
+FORMAT_DIAGNOSTIC["GRID_DIAG_LATE"]=FORMAT_DIAGNOSTIC["GRID_DIAG_EARLY"]
+
+class FormatDiagnostic(NamedTuple):
+    observation: str | None
+    reason: str
+
+    def __bool__(self):
+        # An advisory classification cannot satisfy any earlier media gate.
+        return False
+
+
+def format_diagnostic_packet(mode,reply):
+    raw=getattr(reply,"stdout",None)
+    if getattr(reply,"returncode",None)!=0 or mode not in FORMAT_DIAGNOSTIC or not isinstance(raw,str) or not 0<len(raw)<=512:
+        return FormatDiagnostic(None,"PROTOCOL")
+    pre="INSTRUMENTATION_STATUS: probe="
+    tail=("INSTRUMENTATION_STATUS_CODE: 1","INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1")
+    lines=raw.splitlines()
+    if len(lines)!=4 or tuple(lines[1:])!=tail or not lines[0].startswith(pre):
+        return FormatDiagnostic(None,"UNWITNESSED")
+    code=lines[0][len(pre):]
+    return FormatDiagnostic(code,"ADVISORY_ONLY") if code in FORMAT_DIAGNOSTIC[mode] else FormatDiagnostic(None,"PROTOCOL")
+
+
 def parse_control_output(mode, result):
+    if mode in FORMAT_DIAGNOSTIC:
+        return format_diagnostic_packet(mode,result)
     if mode in GRID_PHASES:
         return grid_packet(mode,result)
     if mode=="ENGINE_SETTING":
@@ -790,7 +830,7 @@ def parse_control_output(mode, result):
         marked="KEEP_STATE_WITNESSED"
     refusals={
         "LIVE_EXIT_READY":{"LIVE_EXIT_NOT_READY","LIVE_EXIT_UNAVAILABLE"},
-        "LIVE_LINE_READ":{"LIVE_LINE_SURFACE_NOT_WITNESSED"},
+        "LIVE_LINE_READ":LINE_CONTROL_REFUSALS,
         "LNAV":{"LIVE_NAV_CHANGED","LIVE_NAV_PANEL_CHANGED","LIVE_NAV_KEY_REFUSED","LIVE_NAV_NOT_READY","LIVE_NAV_UNAVAILABLE"},
         "OWNED_FULLSCREEN":{"OWNED_FULLSCREEN_NOT_READY","OWNED_FULLSCREEN_CHANGED","OWNED_FULLSCREEN_UNAVAILABLE"},
         "CUEEMPTY":{"TRACK_CUE_NOT_WITNESSED","TRACK_CUE_UNAVAILABLE"},

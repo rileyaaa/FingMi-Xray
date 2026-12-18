@@ -28,7 +28,7 @@ jobs:
              grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-natural' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity)' .ac/fingmi593-tv-test; then
+             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence)' .ac/fingmi593-tv-test; then
             test "$GITHUB_RUN_ATTEMPT" = 1
           fi
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
@@ -71,6 +71,14 @@ jobs:
         if: ${{ steps.lane.outputs.mode == 'full' }}
         run: |
           set -euo pipefail
+          if grep -Fxq 'scope=tv-format-evidence' .ac/fingmi593-tv-test; then
+            python3 -I -B -u scripts/media-source/test-tv-ci-format-evidence-plan.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-format-diagnosis.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-format-start.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-format-pair.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-live-line.py
+            exit 0
+          fi
           if grep -Fxq 'scope=tv-continuity' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/test-tv-ci-continuity-plan.py
             python3 -I -B -u scripts/media-source/test-tv-ci-keep-site.py
@@ -188,7 +196,7 @@ jobs:
           if grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-natural' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity)' .ac/fingmi593-tv-test; then
+             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence)' .ac/fingmi593-tv-test; then
             bash scripts/xray-android-repro/check-tv.sh --stage-package
           else
             FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner

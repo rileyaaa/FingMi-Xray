@@ -89,7 +89,7 @@ class Lines(unittest.TestCase):
         self.assertEqual(routes,{})
         self.assertEqual(len([r for r in calls if r[1]=="--remove"]),1)
 
-    def drive(self,*,early=False,action=True,playing=True,read=True,stale=False):
+    def drive(self,*,early=False,action=True,playing=True,read=True,stale=False,clear=True,refusal=None):
         events=[];notes=[];window=[(12,"aa")]
         j=line["Lines"](line["Fixture"](18020,M,N).data)
         base=time.monotonic()
@@ -105,6 +105,9 @@ class Lines(unittest.TestCase):
             return (at+(1.01 if follows else 0),at+(1.01 if follows else 0),11.01 if follows else 10.)
         def controls(mode,*,timeout):
             events.append(mode)
+            if mode=="LIVE_EXIT_READY":return clear
+            if mode=="LIVE_LINE_SELECT" and refusal is not None:
+                return SimpleNamespace(reason=refusal)
             if mode=="LIVE_LINE_SELECT" and action:
                 deliver(K[2])
                 if stale:window[0]=(13,"bb")
@@ -133,8 +136,8 @@ class Lines(unittest.TestCase):
     def test_order_has_one_action_one_read_and_verified_back(self):
         result,stages,notes=self.drive()
         self.assertTrue(result)
-        self.assertEqual(stages,["PLAYLIST","LINE_PRIMARY_SAME_STATION_PLAYING","LIVE_LINE_SELECT",
-          "LINE_EXACT_CONTROL_ACTIVATED","LINE_ALTERNATE_NEW_BODY_AND_SAME_STATION_PLAYING","LIVE_LINE_READ",
+        self.assertEqual(stages,["PLAYLIST","LINE_PRIMARY_SAME_STATION_PLAYING","LIVE_EXIT_READY","LIVE_LINE_SELECT",
+          "LINE_EXACT_CONTROL_ACTIVATED","LINE_ALTERNATE_NEW_BODY_AND_SAME_STATION_PLAYING","LIVE_EXIT_READY","LIVE_LINE_READ",
           "LINE_EXACT_ALTERNATE_LABEL","BACK_RELEASE","LINE_NORMAL_EXIT"])
         self.assertEqual(notes,[])
 
@@ -144,12 +147,32 @@ class Lines(unittest.TestCase):
            ({"playing":False},"LINE_ALTERNATE_NOT_PLAYING"),
            ({"read":False},"LINE_ALTERNATE_LABEL_NOT_READ"),
            ({"stale":True},"LINE_OWNER_CHANGED"),
-           ({"early":True},"LINE_INITIAL_WRONG_BODY")]:
+           ({"early":True},"LINE_INITIAL_WRONG_BODY"),
+           ({"clear":False},"LINE_PLAYER_SURFACE_UNWITNESSED"),
+           ({"refusal":"LIVE_LINE_CHIP_UNWITNESSED"},"LINE_CONTROL_LIVE_LINE_CHIP_UNWITNESSED")]:
             result,events,notes=self.drive(**kwargs)
             self.assertEqual(result,error)
             self.assertNotIn("BACK_RELEASE",events)
             self.assertNotIn("LINE_NORMAL_EXIT",events)
             if not kwargs.get("playing",True):self.assertEqual(notes,["LINE_NEW_COMPLETE_BODY"])
+            if not kwargs.get("clear",True):self.assertNotIn("LIVE_LINE_SELECT",events)
+
+    def test_real_five_second_banner_outlasts_old_helper(self):
+        polls=[]
+        redraw=[0]
+        def controls(mode,*,timeout):
+            self.assertEqual((mode,timeout),("LIVE_EXIT_READY",5))
+            redraw[0]+=125
+            polls.append(redraw[0])
+            return redraw[0]>=5000
+        def wait(predicate,reason,limit):
+            self.assertEqual(limit,10)
+            for i in range(80):
+                if predicate():return True
+            raise Stop(reason)
+        self.assertFalse(any(t>=5000 for t in range(125,30*125+1,125)))
+        self.assertTrue(line["await_clear"](wait,controls,lambda:None,"WRONG"))
+        self.assertEqual(polls[-1],5000)
 
     def test_alt_get_must_follow_real_click_not_menu_or_preflight(self):
         f=line["click_latest"]

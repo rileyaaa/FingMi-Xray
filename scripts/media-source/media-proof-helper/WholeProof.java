@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE","SPEED_CLOCK",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -96,11 +96,11 @@ public final class WholeProof extends Instrumentation {
         Collections.sort(seen);return String.join(",",seen);
     }
     private boolean openTrack(UiAutomation ui) throws InterruptedException {
-        final boolean speed="SPEED_TOGGLE".equals(mode);
+        final boolean speed="SPEED_TOGGLE".equals(mode), decoder="MPV_HARDWARE_PREPARE".equals(mode)||"MPV_HARDWARE_READ".equals(mode);
         final int clickAction=speed?AccessibilityNodeInfo.ACTION_LONG_CLICK:AccessibilityNodeInfo.ACTION_CLICK;
         ChipStrip.Plan plan=new ChipStrip.Plan();
         String last="WAIT";
-        String target=speed?"speed":mode.equals("AUDIO")?"audio":"text";
+        String target=speed?"speed":decoder?"decoder":mode.equals("AUDIO")?"audio":"text";
         int trackWindow=-1;
         AccessibilityNodeInfo scrollingStrip=null;
         for(int round=0;round<18;round++) {
@@ -109,7 +109,7 @@ public final class WholeProof extends Instrumentation {
             var root=initial.root();
             if(!own(root)&&trackWindow<0&&round<7)continue;
             if(trackWindow>=0&&(!own(root)||trackWindow!=initial.id())){
-                mark("TRACK_FOREGROUND_CHANGED");return false;
+                mark(decoder?"DECODER_ACTION_UNWITNESSED":"TRACK_FOREGROUND_CHANGED");return false;
             }
             if(own(root))trackWindow=initial.id();
             var panel=id(root,"control");
@@ -141,7 +141,7 @@ public final class WholeProof extends Instrumentation {
                  }
                  long issued=speed?SystemClock.elapsedRealtime():0;
                  if(current.performAction(clickAction)){
-                     mark(speed?"SPEED_PRIVATE;"+issued:"TRACK_CHIP_CLICKED");return true;
+                     if(!decoder)mark(speed?"SPEED_PRIVATE;"+issued:"TRACK_CHIP_CLICKED");return true;
                  }
                  mark("TRACK_CHIP_CLICK_REFUSED");return false;
                case SHOW_PANEL:
@@ -328,35 +328,42 @@ public final class WholeProof extends Instrumentation {
         String expected=select?"Atlas Primary":"Atlas Alternate";
         AccessibilityNodeInfo prior=null;
         int window=-1, clear=0;
+        boolean panelSeen=false,chipSeen=false;
         boolean menu=false;
         for(int i=0;i<30;i++){
             Thread.sleep(125);
             var screen=foreground(ui);var root=screen.root();
-            if(window>=0&&window!=screen.id())return false;
+            if(window>=0&&window!=screen.id()){mark("LIVE_LINE_WRONG_WINDOW");return false;}
             if(own(root))window=screen.id();
+            var panel=id(root,"control");var strip=id(panel,"action");
+            panelSeen |= under(panel,root,window)&&under(strip,panel,window);
+            chipSeen |= under(id(strip,"line"),strip,window);
             var line=liveLineNode(root,window,expected);
             if(line!=null&&line.equals(prior)&&line.refresh()){
                 var exact=foreground(ui);
-                if(exact.id()!=window||!line.equals(liveLineNode(exact.root(),window,expected)))return false;
+                if(exact.id()!=window||!line.equals(liveLineNode(exact.root(),window,expected))){
+                    mark("LIVE_LINE_WRONG_WINDOW");return false;
+                }
                 long sent=select?SystemClock.elapsedRealtime():0;
-                if(select&&!line.performAction(AccessibilityNodeInfo.ACTION_CLICK))return false;
+                if(select&&!line.performAction(AccessibilityNodeInfo.ACTION_CLICK)){mark("LIVE_LINE_ACTION_REFUSED");return false;}
                 mark(select?"LIVE_LINE_PRIVATE;"+sent:"LIVE_LINE_ALTERNATE_LABEL");return true;
             }
             prior=line;
             if(!menu&&liveExitClear(root,window)){
                 if(++clear==2){
                     var finalWindow=foreground(ui);
-                    if(finalWindow.id()!=window||!liveExitClear(finalWindow.root(),window))return false;
+                    if(finalWindow.id()!=window||!liveExitClear(finalWindow.root(),window)){mark("LIVE_LINE_WRONG_WINDOW");return false;}
                     long t=SystemClock.uptimeMillis();
                     var down=new KeyEvent(t,t,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_MENU,0,0,-1,0,0,InputDevice.SOURCE_DPAD);
                     boolean pressed=ui.injectInputEvent(down,true),
                         released=ui.injectInputEvent(KeyEvent.changeAction(down,KeyEvent.ACTION_UP),true);
-                    if(!(pressed&&released))return false;
+                    if(!(pressed&&released)){mark("LIVE_LINE_MENU_KEY_REFUSED");return false;}
                     menu=true;
                 }
             }else clear=0;
         }
-        mark("LIVE_LINE_SURFACE_NOT_WITNESSED");return false;
+        mark(chipSeen?"LIVE_LINE_ALIAS_UNWITNESSED":panelSeen?"LIVE_LINE_CHIP_UNWITNESSED":menu?
+             "LIVE_LINE_PANEL_UNWITNESSED":"LIVE_LINE_SURFACE_NOT_WITNESSED");return false;
     }
 
     private record OwnedFullscreen(int window,AccessibilityNodeInfo layout,AccessibilityNodeInfo video,
@@ -859,6 +866,120 @@ public final class WholeProof extends Instrumentation {
         }finally{scratch.recycle();}
     }
 
+    private record DecoderShape(int window,AccessibilityNodeInfo auto,AccessibilityNodeInfo hard,
+                                AccessibilityNodeInfo ff,String selection) {}
+
+    private static MpvDecoderPanel.Row decoderRow(AccessibilityNodeInfo node,int window) {
+        if(!own(node)||node.getWindowId()!=window)return null;
+        var title=id(node,"title");
+        if(!under(title,node,window)||title.getText()==null||!guideBox(node).contains(guideBox(title)))return null;
+        return new MpvDecoderPanel.Row(title.getText().toString(),node.isSelected(),true,
+                                       node.isEnabled(),node.isFocusable(),node.isClickable());
+    }
+
+    private static DecoderShape decoderShape(UiAutomation ui) {
+        var owner=foreground(ui);var root=owner.root();int window=owner.id();
+        if(!own(root)||window<0||root.getWindowId()!=window||!ids(root,"tabGroup").isEmpty()||
+                !ids(root,"tabAudio").isEmpty()||!ids(root,"software").isEmpty())return null;
+        var a=id(root,"auto");var h=id(root,"hardware");var f=id(root,"ffmpeg");
+        if(!under(a,root,window)||!under(h,root,window)||!under(f,root,window))return null;
+        var group=a.getParent();
+        if(a.equals(h)||a.equals(f)||h.equals(f)||!under(group,root,window)||
+                !group.equals(h.getParent())||!group.equals(f.getParent()))return null;
+        String selected=MpvDecoderPanel.selection(true,decoderRow(a,window),decoderRow(h,window),decoderRow(f,window));
+        return selected==null?null:new DecoderShape(window,a,h,f,selected);
+    }
+
+    private static boolean sameDecoderOwner(DecoderShape a,DecoderShape b) {
+        return a!=null&&b!=null&&a.window()==b.window()&&a.auto().equals(b.auto())&&
+               a.hard().equals(b.hard())&&a.ff().equals(b.ff());
+    }
+
+    private static boolean injectDecoderKey(UiAutomation ui,int key) {
+        long t=SystemClock.uptimeMillis();
+        var down=new KeyEvent(t,t,KeyEvent.ACTION_DOWN,key,0,0,-1,0,0,InputDevice.SOURCE_DPAD);
+        boolean first=ui.injectInputEvent(down,true),
+                second=ui.injectInputEvent(KeyEvent.changeAction(down,KeyEvent.ACTION_UP),true);
+        return first&&second;
+    }
+
+    private boolean prepareMpvHardware(UiAutomation ui,boolean readOnly) throws InterruptedException {
+        var initial=ownedVod(ui);
+        if(initial==null){mark("DECODER_START_SURFACE_UNWITNESSED");return false;}
+        if(!openTrack(ui))return false;
+        DecoderShape prior=null, bound=null;
+        boolean askedFocus=false, clicked=false, back=false;
+        for(int i=0;i<32;i++){
+            Thread.sleep(125);
+            var sample=decoderShape(ui);
+            if(back){
+                var video=ownedVod(ui);
+                if(video!=null&&video.window()==initial.window()&&video.video().equals(initial.video())){
+                    mark("MPV_HARDWARE_PREFERENCE_READBACK");return true;
+                }
+                continue;
+            }
+            if(!sameDecoderOwner(sample,prior)||sample==null||!sample.equals(prior)){
+                if(bound!=null&&!sameDecoderOwner(sample,bound)){mark("DECODER_OWNER_CHANGED");return false;}
+                prior=sample;continue;
+            }
+            if(bound==null)bound=sample;
+            if(!sameDecoderOwner(sample,bound)){mark("DECODER_OWNER_CHANGED");return false;}
+            var exact=decoderShape(ui);
+            if(!sample.equals(exact)){mark("DECODER_OWNER_CHANGED");return false;}
+            if(clicked||readOnly){
+                if(!"HARDWARE".equals(exact.selection())){
+                    if(readOnly){mark("DECODER_HARDWARE_NOT_WITNESSED");return false;}
+                    continue;
+                }
+                back=injectDecoderKey(ui,KeyEvent.KEYCODE_BACK);
+                if(!back){mark("DECODER_BACK_REFUSED");return false;}
+                continue;
+            }
+            if(!"AUTO".equals(exact.selection())){mark("DECODER_START_NOT_AUTO");return false;}
+            var focus=exact.hard();
+            if(!focus.isFocused()){
+                if(askedFocus)continue;
+                if(!actionAvailable(focus,AccessibilityNodeInfo.ACTION_FOCUS)||!focus.performAction(AccessibilityNodeInfo.ACTION_FOCUS)){
+                    mark("DECODER_HARDWARE_FOCUS_REFUSED");return false;
+                }
+                askedFocus=true;continue;
+            }
+            clicked=injectDecoderKey(ui,KeyEvent.KEYCODE_DPAD_CENTER);
+            if(!clicked){mark("DECODER_CONFIRM_REFUSED");return false;}
+        }
+        mark("DECODER_HARDWARE_NOT_WITNESSED");return false;
+    }
+
+    private boolean readFrameDiagnosis(UiAutomation ui) throws InterruptedException {
+        var anchor=ownedVod(ui);
+        if(anchor==null){mark(GridDiagnostic.UNKNOWN);return false;}
+        Thread.sleep(125);
+        if(!anchor.equals(ownedVod(ui))){mark(GridDiagnostic.UNKNOWN);return false;}
+        Bitmap raw=ui.takeScreenshot();
+        if(raw==null){mark(GridDiagnostic.UNKNOWN);return false;}
+        try{
+            if(!anchor.equals(ownedVod(ui))){mark(GridDiagnostic.UNKNOWN);return false;}
+            Rect box=new Rect(anchor.player());
+            if(raw.getWidth()>4096||raw.getHeight()>4096||box.left<0||box.top<0||
+                    box.right>raw.getWidth()||box.bottom>raw.getHeight()||box.width()<160||box.height()<90){
+                mark(GridDiagnostic.UNKNOWN);return false;
+            }
+            int w=Math.min(box.width(),box.height()*16/9),h=w*9/16;
+            if(w<160||h<90){mark(GridDiagnostic.UNKNOWN);return false;}
+            int l=box.centerX()-w/2,t=box.centerY()-h/2;
+            Bitmap pic=raw.getConfig()==Bitmap.Config.HARDWARE?raw.copy(Bitmap.Config.ARGB_8888,false):raw;
+            if(pic==null){mark(GridDiagnostic.UNKNOWN);return false;}
+            try{
+                String expected="GRID_DIAG_EARLY".equals(mode)?FrameGrid.FIRST:FrameGrid.SECOND;
+                String receipt=GridDiagnostic.observe((x,y)->pic.getPixel(l+(2*x+1)*w/320,t+(2*y+1)*h/180),expected);
+                if(!anchor.equals(ownedVod(ui))){mark(GridDiagnostic.UNKNOWN);return false;}
+                mark(receipt);
+                return !GridDiagnostic.UNKNOWN.equals(receipt);  // Classification, not media success.
+            }finally{if(pic!=raw)pic.recycle();}
+        }finally{raw.recycle();}
+    }
+
     private boolean readFrameGrid(UiAutomation ui) throws InterruptedException {
         var anchor=ownedVod(ui);
         if(anchor==null){mark("GRID_OWNER_UNWITNESSED");return false;}
@@ -1103,6 +1224,14 @@ public final class WholeProof extends Instrumentation {
             else if("SPEED_TOGGLE".equals(mode))done=openTrack(ui);
             else if(palette)done=readPalette(ui);
             else if(gridPhase)done=readFrameGrid(ui);
+            else if("GRID_DIAG_EARLY".equals(mode)||"GRID_DIAG_LATE".equals(mode))done=readFrameDiagnosis(ui);
+            else if("MPV_HARDWARE_PREPARE".equals(mode)||"MPV_HARDWARE_READ".equals(mode))
+                done=prepareMpvHardware(ui,"MPV_HARDWARE_READ".equals(mode));
+            else if("AV1_CAPS".equals(mode)){
+                String advertised=Av1Advertised.read();
+                mark(advertised);
+                done=!Av1Advertised.UNKNOWN.equals(advertised);
+            }
             else if(pager)done=readPager(ui);
             else if(engineSettingMode)done=readEngineSetting(ui);
             else if(queue){
