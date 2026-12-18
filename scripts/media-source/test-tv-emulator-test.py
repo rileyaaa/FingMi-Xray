@@ -473,7 +473,7 @@ class Test(ut.TestCase):
     def test_v06_history_acceptance_rehearsal(self):
         with contextlib.redirect_stdout(io.StringIO()) as receipt:
             runpy.run_path(str(SRC.with_name("test-tv-ci-history.py")))
-        for proof in ("TV_HISTORY_VIEW 8/8", "TV_HISTORY_RECEIPT", "TV_HISTORY_ORCHESTRATION 8/8"):
+        for proof in ("TV_HISTORY_VIEW 8/8", "TV_HISTORY_RECEIPT", "TV_HISTORY_ORCHESTRATION 10/10"):
             self.assertIn(proof, receipt.getvalue())
 
     def test_synthetic_bytes(self):

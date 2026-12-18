@@ -6,6 +6,7 @@ RECOMMEND = {"Recommend", "更新推薦", "更新推荐"}
 POSITION_FLOOR_MS = 12_000
 POSITION_MARGIN_MS = 2_500
 REOPEN_PROOF_SECONDS = 7.0
+LEAVE_PROOF_SECONDS = 5.0
 
 
 @dataclass(frozen=True)
@@ -50,9 +51,10 @@ def live_card(vod, nodes):
     return HistoryCard(picked.shape, active is picked.owner)
 
 
-def position_continuity(saved, sample, wall):
+def position_continuity(saved, sample, wall, *, exit_seconds=0.0):
     """A clock starting from zero must not be able to catch up into this grant."""
-    if saved < POSITION_FLOOR_MS or not 0 <= wall <= REOPEN_PROOF_SECONDS:
+    if (saved < POSITION_FLOOR_MS or not 0 <= wall <= REOPEN_PROOF_SECONDS
+            or not 0 <= exit_seconds <= LEAVE_PROOF_SECONDS):
         return False
     if sample is None or sample.status != "PLAYING":
         return False
@@ -60,7 +62,16 @@ def position_continuity(saved, sample, wall):
         return False
     floor = saved - POSITION_MARGIN_MS
     return (floor > wall * 1000 and floor <= sample.position
-            <= saved + (wall * 1_100) + POSITION_MARGIN_MS)
+            <= saved + ((wall+exit_seconds) * 1_100) + POSITION_MARGIN_MS)
+
+
+def back_to(tv,vod,pid,activity,verify):
+    verify()
+    vod["dpad_key"](tv,"BACK","TV_HISTORY_BACK_KEY")
+    def window():
+        tv["require"](tv["shell"]("pidof",vod["PKG"])==pid,"TV_HISTORY_EXIT_OWNER_REPLACED")
+        return vod["current_window"](tv,activity)
+    return tv["wait"](window,"TV_HISTORY_BACK_DESTINATION_UNWITNESSED",LEAVE_PROOF_SECONDS)
 
 
 def run(tv, vod, proof, mp4, mkv, controls, report, *, note=lambda _: None):
@@ -91,10 +102,10 @@ def run(tv, vod, proof, mp4, mkv, controls, report, *, note=lambda _: None):
         vod["advance_episode"](tv,proof,label,owner,lambda:journal.follows(media,opened))
         report("EPISODE_TWO_INITIAL_REAL_PLAY")
 
-        def read(owned=owner, *, state="PLAYING"):
+        def read(owned=owner):
             owned.verify(tv,"TV_HISTORY_VIDEO_REPLACED")
             raw = shell("dumpsys","media_session")
-            sample = vod["observed_episode"](raw,label,proof,state=state)
+            sample = vod["observed_episode"](raw,label,proof)
             owned.verify(tv,"TV_HISTORY_VIDEO_REPLACED")
             if sample is not None:
                 req(sample.owner[0]==int(owned.pid),"TV_HISTORY_SESSION_OWNER")
@@ -103,19 +114,25 @@ def run(tv, vod, proof, mp4, mkv, controls, report, *, note=lambda _: None):
         before = wait(lambda: (p if (p:=read()) is not None and p.status=="PLAYING" and
                                      p.position>=POSITION_FLOOR_MS else None),
                       "TV_HISTORY_INITIAL_POSITION",22)
-        # No alternate key/second pause; exact owner was playing before sending the standard TV media key.
-        owner.verify(tv,"TV_HISTORY_VIDEO_REPLACED")
-        req(before.button_route,"TV_HISTORY_MEDIA_KEY_ROUTE_UNWITNESSED")
-        ack = shell("input","keyevent","KEYCODE_MEDIA_PAUSE",timeout=6,check=False)
-        req(ack.returncode==0 and not ack.stdout.strip(),"TV_HISTORY_PAUSE_KEY")
-        saved = wait(lambda: (p if (p:=read(state="PAUSED")) is not None and p.status=="PAUSED" and
-                              p.owner==before.owner and p.record_tag==before.record_tag and
-                              p.updated>before.updated and before.position-300<=p.position<=before.position+3500 else None),
-                     "TV_HISTORY_PAUSE_RECEIPT",6)
-        req(saved.position>=POSITION_FLOOR_MS,"TV_HISTORY_POSITION_NOT_SAVEABLE")
-        report("PAUSED_OWNED_EPISODE_AT_NONZERO_POSITION")
-
-        tv["exit_player"]("TV","HISTORY_PERSIST_PRE_RESTART")
+        # Leaving via the TV Activity's own Back is the persistence path.
+        # A device-wide media-button route is not a precondition for history.
+        detail=inspect()
+        req(detail is not None and detail.focus is not None and detail.order.count(label)==1
+            and detail.focus[0] in (*vod["ALLOWED_ROWS"],"video"),
+            "TV_HISTORY_EXIT_DETAIL_FOCUS_UNWITNESSED")
+        anchor=read()
+        req(anchor is not None and anchor.owner==before.owner and anchor.record_tag==before.record_tag
+            and anchor.position>=before.position and anchor.updated>=before.updated,
+            "TV_HISTORY_EXIT_BASELINE_CHANGED")
+        start_leave=journal.clock()
+        catalog=back_to(tv,vod,owner.pid,"VodActivity",lambda:owner.verify(tv,"TV_HISTORY_VIDEO_REPLACED"))
+        exit_seconds=journal.clock()-start_leave
+        req(0<=exit_seconds<=LEAVE_PROOF_SECONDS,"TV_HISTORY_EXIT_TIME_NOT_BOUNDED")
+        report("OWNED_BACK_LEFT_NONZERO_EPISODE")
+        def verify_catalog():
+            req(vod["current_window"](tv,"VodActivity")==catalog and shell("pidof",pkg)==owner.pid,
+                "TV_HISTORY_CATALOG_REPLACED")
+        back_to(tv,vod,owner.pid,"HomeActivity",verify_catalog)
         old_home, old_read = home_context(owner.pid)
         wait(lambda:live_card(vod,old_read()),"TV_HISTORY_OLD_CARD_MISSING",12)
         old_home()
@@ -152,7 +169,7 @@ def run(tv, vod, proof, mp4, mkv, controls, report, *, note=lambda _: None):
                 return None
             p=read(incoming)
             elapsed=journal.clock()-start
-            return (p,journal.clock()) if position_continuity(saved.position,p,elapsed) else None
+            return (p,journal.clock()) if position_continuity(anchor.position,p,elapsed,exit_seconds=exit_seconds) else None
         baseline, stamp = wait(restored,"TV_HISTORY_NONZERO_POSITION_NOT_RESTORED",REOPEN_PROOF_SECONDS)
         report("NEW_DETAIL_AND_EPISODE_BODY_AT_RESTORED_POSITION")
         def progress_after_restore():
@@ -164,4 +181,9 @@ def run(tv, vod, proof, mp4, mkv, controls, report, *, note=lambda _: None):
             return proof["publication_pair"](baseline,p,journal.clock()-stamp)=="POSITION_ADVANCED"
         wait(progress_after_restore,"TV_HISTORY_RESTORED_POSITION_NOT_ADVANCING",10)
         report("RESTORED_EPISODE_REAL_POSITION_ADVANCED")
-        tv["exit_player"]("TV","HISTORY_PERSIST_FINISH")
+        back_to(tv,vod,pid,"HomeActivity",lambda:incoming.verify(tv,"TV_HISTORY_RESTORED_OWNER_REPLACED"))
+        def released():
+            scope=proof["parse"](shell("dumpsys","media_session"),vod["SHOW"])
+            return scope.status=="SESSION_MISSING" or scope.active is False or scope.status in ("NONE","STOPPED")
+        wait(released,"TV_HISTORY_RESTORED_SESSION_NOT_RELEASED",8)
+        report("NORMAL_BACK_RESTORED_SESSION_RELEASED")

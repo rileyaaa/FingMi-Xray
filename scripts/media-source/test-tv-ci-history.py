@@ -20,10 +20,9 @@ paused_raw=f"""    TV {PKG}/TV (userId=0)
       metadata: size=2, description={v['SHOW']}, {v['EPISODES'][1]}
       state=PlaybackState {{state=PAUSED(2), position=15123, speed=0.0, updated=12345}}
 """
-paused=v["observed_episode"](paused_raw,v["EPISODES"][1],p,state="PAUSED")
-assert paused is not None and paused.position==15123 and paused.speed is None
+paused=p["parse"](paused_raw,v["SHOW"])
+assert paused.status=="PAUSED" and paused.position==15123 and paused.speed is None
 assert v["observed_episode"](paused_raw,v["EPISODES"][1],p) is None
-assert v["observed_episode"](paused_raw,v["EPISODES"][0],p,state="PAUSED") is None
 
 def node(a,n,bound,**extra):
     return SubElement(a,"node",attrib={"resource-id":PKG+":id/"+n,"package":PKG,"bounds":bound,
@@ -118,7 +117,6 @@ def trial(fault=None):
     lifecycle="OLD_VIDEO"
     signals=[]
     updates=[]
-    media_witness=True
     history_picks=0
     saved=15_000
 
@@ -143,10 +141,7 @@ def trial(fault=None):
             return "7999" if lifecycle.startswith("NEW") else "622"
         if args==("dumpsys","media_session"):
             return lifecycle
-        if args==("input","keyevent","KEYCODE_MEDIA_PAUSE"):
-            req(lifecycle=="OLD_VIDEO","TEST_BAD_PAUSE_ORDER")
-            lifecycle="OLD_PAUSED"
-        elif args==("am","force-stop",PKG):
+        if args==("am","force-stop",PKG):
             req(lifecycle=="OLD_HOME","TEST_BAD_FORCE_STOP_ORDER")
             lifecycle="STOPPED"
         else:
@@ -156,7 +151,9 @@ def trial(fault=None):
     def window(tv,name):
         if name=="HomeActivity":
             return {"OLD_HOME":"a31","NEW_HOME":"b31"}.get(lifecycle)
-        return {"OLD_VIDEO":"a41","OLD_PAUSED":"a41","NEW_VIDEO":"b41"}.get(lifecycle)
+        if name=="VodActivity":
+            return "a33" if lifecycle=="OLD_CATALOG" else None
+        return {"OLD_VIDEO":"a41","NEW_VIDEO":"b41"}.get(lifecycle)
 
     @contextmanager
     def synthetic(*args):
@@ -168,15 +165,13 @@ def trial(fault=None):
         now+=0.01
         journal.complete(v["MEDIA"][1],clock())
 
-    def episode(raw,label,proof,*,state):
-        if raw not in ("OLD_VIDEO","OLD_PAUSED","NEW_VIDEO"):
+    def episode(raw,label,proof):
+        if raw not in ("OLD_VIDEO","NEW_VIDEO"):
             return None
-        status="PAUSED" if raw=="OLD_PAUSED" else "PLAYING"
-        if state!=status:
-            return None
+        status="PLAYING"
         if fault=="WRONG_EPISODE" and raw=="NEW_VIDEO":
             return None
-        p=saved+(500 if status=="PAUSED" else 0)
+        p=saved
         owner=622
         if raw=="NEW_VIDEO":
             owner=7999
@@ -186,12 +181,11 @@ def trial(fault=None):
             if updates and fault=="REWIND":
                 p=50
             updates.append(p)
-        return SimpleNamespace(status=status,speed=1.,position=p,button_route=fault!="FOREIGN_ROUTE",
-                               owner=(owner,1,0),record_tag=raw[0:3],updated=10 if status=="PLAYING" else 11)
+        return SimpleNamespace(status=status,speed=1.,position=p,button_route=False,
+                               owner=(owner,1,0),record_tag=raw[0:3],updated=10)
 
-    def exit_player(*_):
-        nonlocal lifecycle
-        lifecycle="OLD_HOME" if lifecycle=="OLD_PAUSED" else "NEW_HOME"
+    def inspect():
+        return None if fault=="DETAIL_LOST" and journal.has(v["MEDIA"][1]) else SimpleNamespace(focus=("episode",v["EPISODES"][1]),order=v["EPISODES"])
 
     def start():
         nonlocal lifecycle
@@ -199,9 +193,20 @@ def trial(fault=None):
             lifecycle="OLD_HOME"
         else:
             lifecycle="NEW_HOME"
-    def dpad(*_):
+    def dpad(_,name,*rest):
         nonlocal lifecycle, history_picks, now
-        req(lifecycle=="NEW_HOME","TEST_ACTIVATING_NONHISTORY")
+        if name=="BACK":
+            if lifecycle=="OLD_VIDEO":
+                lifecycle="OLD_CATALOG" if fault!="WRONG_BACK_DESTINATION" else "OLD_HOME"
+            elif lifecycle=="OLD_CATALOG":
+                lifecycle="OLD_HOME"
+            elif lifecycle=="NEW_VIDEO":
+                lifecycle="NEW_HOME"
+            else:
+                raise AssertionError((lifecycle,name))
+            now+=0.08
+            return
+        req(name=="DPAD_CENTER" and lifecycle=="NEW_HOME","TEST_ACTIVATING_NONHISTORY")
         history_picks+=1
         lifecycle="NEW_VIDEO"
         now+=0.1
@@ -212,10 +217,10 @@ def trial(fault=None):
 
     def advance(*a):
         req(a[-1](),"TEST_INITIAL_BODY_REQUIRED")
-    tv={"require":req,"wait":wait,"shell":shell,"ui":lambda:home("VALID"),"start":start,"exit_player":exit_player}
+    tv={"require":req,"wait":wait,"shell":shell,"ui":lambda:home("VALID"),"start":start}
     used={**v,"catalog_server":synthetic,
           "show_catalog":lambda *_:v["DetailOwner"]("622","a41"),
-          "direct_detail":lambda *_:(lambda:True,key),"prime_detail":lambda *_:None,"choose_dpad":lambda *_:None,
+          "direct_detail":lambda *_:(inspect,key),"prime_detail":lambda *_:None,"choose_dpad":lambda *_:None,
           "advance_episode":advance,"observed_episode":episode,"dpad_key":dpad,"current_window":window}
     # The case uses its own owner binder; emulate its same process/window checks.
     class Owner:
@@ -226,21 +231,25 @@ def trial(fault=None):
     used.update(DetailOwner=Owner,show_catalog=lambda *_:Owner("622","a41"))
     now=1.0
     try:
-        h["run"](tv,used,{"publication_pair":lambda a,b,_:"POSITION_ADVANCED"},
+        def finished_state(*_):
+            return SimpleNamespace(status="PLAYING" if fault=="SESSION_LEAK" else "SESSION_MISSING",active=fault=="SESSION_LEAK")
+        h["run"](tv,used,{"publication_pair":lambda a,b,_:"POSITION_ADVANCED","parse":finished_state},
                  b"",b"",None,signals.append)
         return "VERIFIED",history_picks,signals
     except Stop as e:
         return str(e),history_picks,signals
 
 for fault,expected,picks in (
-    (None,"VERIFIED",1),("FOREIGN_ROUTE","TV_HISTORY_MEDIA_KEY_ROUTE_UNWITNESSED",0),
+    (None,"VERIFIED",1),("DETAIL_LOST","TV_HISTORY_EXIT_DETAIL_FOCUS_UNWITNESSED",0),
+    ("WRONG_BACK_DESTINATION","TV_HISTORY_BACK_DESTINATION_UNWITNESSED",0),
     ("SAME_OLD_PROCESS","TV_HISTORY_FRESH_PROCESS_UNWITNESSED",0),
     ("NO_NEW_DETAIL","TV_HISTORY_NONZERO_POSITION_NOT_RESTORED",1),
     ("NO_NEW_MEDIA","TV_HISTORY_NONZERO_POSITION_NOT_RESTORED",1),
     ("WRONG_EPISODE","TV_HISTORY_NONZERO_POSITION_NOT_RESTORED",1),
     ("ZERO_POSITION","TV_HISTORY_NONZERO_POSITION_NOT_RESTORED",1),
     ("REWIND","TV_HISTORY_RESTORED_POSITION_REWOUND",1),
+    ("SESSION_LEAK","TV_HISTORY_RESTORED_SESSION_NOT_RELEASED",1),
 ):
     result,actual,events=trial(fault)
     assert (result,actual)==(expected,picks),(fault,result,actual,events)
-print("TV_HISTORY_ORCHESTRATION 8/8 fake TV; exact one owned history activation; no replacement/stale body/rewind credit")
+print("TV_HISTORY_ORCHESTRATION 10/10 fake TV; app-owned Back path, exact history activation, rejects zero/stale/replacement/rewind")
