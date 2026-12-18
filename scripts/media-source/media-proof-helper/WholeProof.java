@@ -610,28 +610,43 @@ public final class WholeProof extends Instrumentation {
         return new GuideRows.Box(r.left,r.top,r.right,r.bottom);
     }
 
+    private record GuideChannel(AccessibilityNodeInfo pane,AccessibilityNodeInfo label,
+                                AccessibilityNodeInfo focus,GuideRows.Box box) {}
+    private record GuideList(GuideChannel row,String refusal) {}
+
+    private static GuideList liveGuideList(AccessibilityNodeInfo root,int window) {
+        if(!own(root)||root.getWindowId()!=window||!fullscreenShape(root)||!ids(root,"control").isEmpty())
+            return new GuideList(null,"SHAPE_UNAVAILABLE");
+        var drawer=ids(root,"recycler");
+        var channels=ids(root,"channel");
+        var guides=ids(root,"epgData");
+        if(drawer.isEmpty()&&channels.isEmpty()&&guides.isEmpty())return new GuideList(null,"DRAWER_ABSENT");
+        if(drawer.size()!=1||channels.size()!=1||!guides.isEmpty()||!under(channels.get(0),drawer.get(0),window))
+            return new GuideList(null,"SHAPE_UNAVAILABLE");
+        var pane=channels.get(0);
+        AccessibilityNodeInfo label=null;
+        for(var n:ids(pane,"name")){
+            if(n.getText()==null||!"Fixture0".contentEquals(n.getText()))continue;
+            if(label!=null)return new GuideList(null,"STATION_UNWITNESSED");
+            label=n;
+        }
+        if(!under(label,pane,window))return new GuideList(null,"STATION_UNWITNESSED");
+        var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if(!under(focus,pane,window)||!focus.isFocused()||!focus.isEnabled()||!focus.isFocusable()||!focus.isClickable())
+            return new GuideList(null,"FOCUS_UNWITNESSED");
+        var box=guideBox(focus);
+        if(!focus.equals(pane)&&under(label,focus,window)&&guideBox(pane).contains(box)&&box.contains(guideBox(label)))
+            return new GuideList(new GuideChannel(pane,label,focus,box),null);
+        return new GuideList(null,"FOCUS_UNWITNESSED");
+    }
+
     private static Object liveGuideShape(AccessibilityNodeInfo root,int window,String mode) {
         if(!own(root)||root.getWindowId()!=window||!fullscreenShape(root)||!ids(root,"control").isEmpty())return null;
         var channels=ids(root,"channel");
         var guides=ids(root,"epgData");
-        if("LG_PLAYER".equals(mode))return channels.isEmpty()&&guides.isEmpty()?guideBox(root):null;
-        if("LG_LIST".equals(mode)){
-            if(channels.size()!=1||!guides.isEmpty())return null;
-            var pane=channels.get(0);
-            AccessibilityNodeInfo label=null;
-            for(var n:ids(pane,"name")){
-                if(n.getText()==null||!"Fixture0".contentEquals(n.getText()))continue;
-                if(label!=null)return null;
-                label=n;
-            }
-            if(label==null||pane.getWindowId()!=window)return null;
-            var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-            if(!own(focus)||focus.getWindowId()!=window||!focus.isEnabled()||!focus.isFocusable())return null;
-            for(int i=0;i<4&&own(label)&&!pane.equals(label)&&label.getWindowId()==window;i++,label=label.getParent()){
-                if(focus.equals(label)&&focus.isClickable()&&guideBox(pane).contains(guideBox(focus)))return guideBox(focus);
-            }
-            return null;
-        }
+        if("LG_PLAYER".equals(mode))
+            return channels.isEmpty()&&guides.isEmpty()&&ids(root,"recycler").isEmpty()&&ids(root,"group").isEmpty()
+                    ?guideBox(root):null;
         if(!"LG_ROWS".equals(mode)||guides.size()!=1||!channels.isEmpty())return null;
         var pane=guides.get(0);
         if(pane.getWindowId()!=window)return null;
@@ -657,18 +672,28 @@ public final class WholeProof extends Instrumentation {
 
     private boolean readLiveGuide(UiAutomation ui) throws InterruptedException {
         Object previous=null;
+        boolean listMode="LG_LIST".equals(mode);
+        String refusal=null,stableRefusal=null;
         int window=-1;
         for(int tick=0;tick<18;tick++){
             Thread.sleep(125);
             var observed=foreground(ui);
-            var current=liveGuideShape(observed.root(),observed.id(),mode);
+            if(window>=0&&observed.id()>=0&&window!=observed.id()){
+                stableRefusal=null;break;
+            }
+            var list=listMode&&observed.id()>=0?liveGuideList(observed.root(),observed.id()):null;
+            var current=listMode?(list==null?null:list.row()):liveGuideShape(observed.root(),observed.id(),mode);
             if(previous!=null&&current!=null&&window==observed.id()&&previous.equals(current)){
                 mark("LIVE_GUIDE_STATE_WITNESSED");return true;
             }
-            window=observed.id();
+            var detail=list==null?null:list.refusal();
+            stableRefusal=detail!=null&&window==observed.id()&&detail.equals(refusal)?detail:null;
+            if(observed.id()>=0)window=observed.id();
+            refusal=detail;
             previous=current;
         }
-        mark("LIVE_GUIDE_STATE_NOT_WITNESSED");return false;
+        mark(stableRefusal==null?"LIVE_GUIDE_STATE_NOT_WITNESSED":"LIVE_GUIDE_LIST_"+stableRefusal);
+        return false;
     }
 
     private static final Set<String> KEEP_MODES=Set.of("KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");

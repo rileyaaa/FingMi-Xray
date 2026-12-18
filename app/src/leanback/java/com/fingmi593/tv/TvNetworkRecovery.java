@@ -209,7 +209,12 @@ public final class TvNetworkRecovery {
         // not in a second queued task that could see a different episode.
         final boolean foregroundCallbackOnMain = foregroundVideo != null && Build.VERSION.SDK_INT >= 26;
         callback = new ConnectivityManager.NetworkCallback() {
-            @Override public void onAvailable(Network network) { changed(token, this); }
+            @Override public void onAvailable(Network network) {
+                // An explicit new default invalidates only an unconfirmed loss hint.
+                if (foregroundCallbackOnMain && registration == token && this == callback && !monitorBlocked)
+                    pendingVideoLoss = null;
+                changed(token, this);
+            }
             @Override public void onLost(Network network) {
                 if (foregroundCallbackOnMain && registration == token && current != null
                         && this == callback && !monitorBlocked) rememberForegroundLossHint(network);
@@ -483,11 +488,19 @@ public final class TvNetworkRecovery {
 
     private static void confirmForegroundLoss(Network active) {
         VideoLossHint hint = pendingVideoLoss;
-        pendingVideoLoss = null;
-        if (hint == null || active != null || current == null || hint.visibility() != foregroundVisibility
-                || !hint.network().equals(NETWORK.network())) return;
+        if (hint == null) return;
         long age = SystemClock.elapsedRealtime() - hint.at();
-        if (age < 0 || age > LOSS_CONFIRM_WINDOW || !foregroundVideoOwner(current)) return;
+        if (current == null || hint.visibility() != foregroundVisibility || !hint.network().equals(NETWORK.network())
+                || age < 0 || age > LOSS_CONFIRM_WINDOW || !foregroundVideoOwner(current)) {
+            pendingVideoLoss = null;
+            return;
+        }
+        // A query just after onLost can still name the very same old default.
+        // It grants nothing; the next real no-default sample may confirm it
+        // within the existing deadline. A different active default is a handover.
+        if (hint.network().equals(active)) return;
+        pendingVideoLoss = null;
+        if (active != null) return;
         try {
             var last = recordedVideoLoss;
             boolean restored = defaultReturnedAfterVideoLoss;

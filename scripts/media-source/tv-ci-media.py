@@ -678,6 +678,9 @@ def parse_control_output(mode, result):
         refusals=ENGINE_REFUSALS
     if mode in GUIDE_MODES:
         refusals={"LIVE_GUIDE_STATE_NOT_WITNESSED","LIVE_GUIDE_STATE_UNAVAILABLE"}
+        if mode=="LG_LIST":
+            refusals.update("LIVE_GUIDE_LIST_"+detail for detail in
+                            ("DRAWER_ABSENT","SHAPE_UNAVAILABLE","STATION_UNWITNESSED","FOCUS_UNWITNESSED"))
     if mode in KEEP_MODES:
         refusals={"KEEP_STATE_NOT_WITNESSED","KEEP_STATE_WINDOW_CHANGED","KEEP_STATE_ACTION_REFUSED","KEEP_STATE_UNAVAILABLE"}
     probe=None

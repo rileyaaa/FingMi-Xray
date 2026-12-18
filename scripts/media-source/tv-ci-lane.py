@@ -140,7 +140,7 @@ def select_mode(folder, *, record=False):
             elif raw.startswith(b"mode=full\nscope=tv-acceptance\n"):
                 name="TV_TEST_ARM64_ACCEPTANCE_WITHOUT_XRAY"
             elif raw.startswith(b"mode=full\nscope=tv-followup\n"):
-                name="TV_TEST_ARM64_KEEP_WIFI_FOLLOWUP"
+                name="TV_TEST_ARM64_POST_SWEEP_FOUR"
             else:
                 name="TV_TEST_DUAL_ABI_CATALOG_ONLY" if raw.startswith(b"mode=full\nscope=tv-vod\n") else "TV_TEST_DUAL_ABI_REGRESSION_WITHOUT_XRAY"
             print(name, file=sys.stderr)

@@ -355,12 +355,22 @@ class Lifecycle:
         self.req((ident,held)==(self.record,self.service),"BG_RECORD_CHANGED")
         return Point(point,self.clock())
 
-    def advance(self,scene,*,after=None,accept=lambda _: True,seconds=10):
-        anchor=None
+    def advance(self,scene,*,after=None,accept=lambda _: True,seconds=10,off_return_note=None):
+        anchor=last=None
+        coalesced=False
+        off_limit=self.clock()+seconds if off_return_note is not None else None
         def measure():
-            nonlocal anchor
+            nonlocal anchor,last,coalesced
+            if off_limit is not None:
+                self.req(self.clock()<off_limit,"BG_OFF_RETURN_BUDGET_EXPIRED")
             point=self.read(scene,enroll=self.record is None)
-            if point is None or not is_playing(self.proof,point.media):
+            if off_limit is not None:
+                self.req(self.clock()<off_limit,"BG_OFF_RETURN_BUDGET_EXPIRED")
+            if point is None:
+                return None
+            if not is_playing(self.proof,point.media):
+                if off_return_note is not None and anchor is not None:
+                    self.req(False,"BG_OFF_RETURN_PLAY_STATE_CHANGED")
                 return None
             if after is not None and point.media.updated<=after.media.updated:
                 self.req(point.media.updated==after.media.updated and
@@ -371,12 +381,35 @@ class Lifecycle:
                 # The first new playable state is the return edge. Waiting
                 # for a reset-to-zero player to catch up could fake continuity.
                 self.req(accept(point),"BG_POSITION_CONTINUITY_UNPROVEN")
-                anchor=point
+                anchor=last=point
                 return None
+            if off_return_note is not None:
+                previous, current=last.media,point.media
+                self.req(current.updated>=previous.updated,"BG_OFF_RETURN_PUBLICATION_REGRESSED")
+                self.req(current.position>=previous.position,"BG_OFF_RETURN_POSITION_REWOUND")
+                self.req(current.speed==anchor.media.speed,"BG_OFF_RETURN_RATE_CHANGED")
+                publisher_delta=current.updated-previous.updated
+                if publisher_delta==0:
+                    self.req(current.position==previous.position,"BG_OFF_RETURN_PUBLICATION_CONTRADICTORY")
+                    return None
+                elapsed=current.updated-anchor.media.updated
+                self.req(elapsed<=6000,"BG_OFF_RETURN_PUBLICATION_GAP")
+                margin=self.proof["PROGRESS_JITTER_MS"]
+                self.req(current.position-previous.position<=math.ceil(publisher_delta*current.speed)+margin
+                         and current.position-anchor.media.position<=math.ceil(elapsed*current.speed)+margin,
+                         "BG_OFF_RETURN_POSITION_JUMPED")
+                last=point
+                if elapsed<200 or point.at-anchor.at<0.2 or current.position-anchor.media.position<250:
+                    # Keep the first same-position PLAYING edge. A rapid update
+                    # may not be a timed pair; never allow a rewind to catch up.
+                    coalesced=True
+                    return None
             proof=self.proof["publication_pair"](anchor.media,point.media,point.at-anchor.at)
             if proof=="POSITION_PUBLICATION_STALE":
                 return None
             self.req(proof=="POSITION_ADVANCED","BG_PROGRESS_UNCONFIRMED")
+            if coalesced:
+                off_return_note("OFF_RETURN_COALESCED_PUBLICATION_RECOVERED")
             return point
         return self.wait(measure,"BG_PLAYBACK_NOT_ADVANCING",seconds)
 
@@ -440,7 +473,8 @@ class Lifecycle:
         held=self.wait(hold,"BG_OFF_POSITION_NOT_HELD",3)
         report("OFF_PAUSED_HELD")
         self.back()
-        restored=self.advance("foreground",after=held,accept=lambda p:self.follows(held,p,5200))
+        restored=self.advance("foreground",after=held,accept=lambda p:self.follows(held,p,5200),
+                              off_return_note=report)
         report("OFF_RESUMED_ORIGINAL_TIME")
         self.req(restored.media.position<=FIXTURE_HEADROOM,"BG_FIXTURE_HEADROOM")
         away=self.away()

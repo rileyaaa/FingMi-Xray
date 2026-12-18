@@ -1,4 +1,4 @@
-"""Scope + receipt rehearsal of the narrow ARM64 recovery/favorites cases (no guest)."""
+"""Historical and new narrow ARM64 follow-up receipt and isolation rehearsals (no guest)."""
 from pathlib import Path
 import re
 import runpy
@@ -108,6 +108,64 @@ class Followup(unittest.TestCase):
             block=step.split("        run: |\n",1)[1]
             sh="\n".join(x[10:] for x in block.splitlines() if x.startswith("          "))
             subprocess.run(["/bin/bash","-n"],input=sh,text=True,check=True,timeout=5)
+
+
+class PostSweep(unittest.TestCase):
+    version=C["POST_SWEEP_VERSION"]
+    cases=("A02","N01_PLAYER","X14_OFF","L06_GUIDE","P03_ENGINE")
+    config_pass="VERIFIED_TV_ARM64_POST_SWEEP_FOUR"
+
+    def prepare(self,path):
+        receipt=C["Receipt"](path,WHO)
+        receipt.start(regression=True,post_sweep=True)
+        for phase in ("RUNNER_READY","AVD_READY","ANDROID_READY"):
+            receipt.advance(phase)
+        return receipt
+
+    def rehearse(self,**opts):
+        t=A["Acceptance"]()
+        t.prepare=self.prepare
+        return t.rehearse(**opts)
+
+    def test_four_prior_unmet_paths_only_and_one_install_check(self):
+        failed,b,trace=self.rehearse()
+        self.assertFalse(failed)
+        self.assertEqual(C["expected_abis"](self.version),("arm64-v8a",))
+        self.assertEqual(C["case_order"](self.version),self.cases)
+        self.assertEqual(b["v"],self.version)
+        self.assertEqual(b["final"],self.config_pass)
+        self.assertEqual(b["tests"]["arm64-v8a"]["apk_sha256"],APK)
+        self.assertEqual(trace,["INSTALL","A02","FRESH","START","N01_PLAYER",
+                 "FRESH","START","X14_OFF","FRESH","START","L06_GUIDE",
+                 "FRESH","START","P03_ENGINE","UNINSTALL"])
+
+    def test_downstream_after_one_failure_and_no_coverage_for_budget_skip(self):
+        failures,receipt,trace=self.rehearse(fails="N01_PLAYER")
+        self.assertEqual(failures,["N01_PLAYER"])
+        self.assertEqual(trace[-1],"UNINSTALL")
+        self.assertEqual(receipt["tests"]["arm64-v8a"]["cases"],
+                         dict.fromkeys(self.cases,"VERIFIED")|{"N01_PLAYER":"ASSERTION_NOT_MET"})
+        failures,receipt,trace=self.rehearse(budget=2)
+        self.assertEqual(failures,list(self.cases[1:]))
+        self.assertEqual(receipt["final"],"INCOMPLETE")
+        self.assertEqual(trace,["INSTALL","A02","UNINSTALL"])
+        self.assertEqual(receipt["tests"]["arm64-v8a"]["cases"],dict.fromkeys(self.cases,"NOT_RUN")|{"A02":"VERIFIED"})
+
+    def test_reject_legacy_case_wrong_digest_old_receipt_or_duplicate_attempt(self):
+        with tempfile.TemporaryDirectory() as d:
+            r=self.prepare(Path(d)/"a")
+            r.install("arm64-v8a","STARTED")
+            with self.assertRaises(ValueError):r.install("arm64-v8a","VERIFIED",apk_sha256="not a hash")
+            r.install("arm64-v8a","VERIFIED",apk_sha256=APK)
+            with self.assertRaises(ValueError):C["decode"](C["encode"](r.load()),dict(WHO,attempt="2"))
+            for case in ("B01-B08","D09","X14_ON","V06_KEEP","N01_EXTERNAL","D07","MEDIA_DASH"):
+                with self.subTest(case=case),self.assertRaises(ValueError):
+                    r.case("arm64-v8a",case,"STARTED")
+            with self.assertRaises(ValueError):
+                C["Receipt"](Path(d)/"b",WHO).start(regression=True,post_sweep=True,guide_sweep=True)
+            self.assertEqual(C["case_order"](17),CASES)
+            self.assertNotEqual(C["completed_label"](r.load()),C["completed_label"]({"v":18}))
+            self.assertLessEqual(len(C["encode"](r.load())),8192)
 
 
 if __name__=="__main__":

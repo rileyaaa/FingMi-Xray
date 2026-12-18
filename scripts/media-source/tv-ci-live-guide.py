@@ -137,6 +137,7 @@ def loopback_guide(tv, *, epoch, offset_minutes, sample):
 
 
 KNOWN=("LG_PLAYER","LG_LIST","LG_ROWS")
+LIST_REFUSALS=frozenset(("DRAWER_ABSENT","SHAPE_UNAVAILABLE","STATION_UNWITNESSED","FOCUS_UNWITNESSED"))
 
 def run_test(tv,vod,guide,sample,controls,report,*,abi,deadline):
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
@@ -167,16 +168,31 @@ def run_test(tv,vod,guide,sample,controls,report,*,abi,deadline):
             req(deadline-time.monotonic()>=14,"GUIDE_TIME_NOT_WITNESSED")
             reply=controls(mode,timeout=8)
             owned()
-            req(bool(reply),"GUIDE_"+mode+"_NOT_WITNESSED")
+            reason = "GUIDE_"+mode+"_NOT_WITNESSED"
+            detail = getattr(reply,"reason","")
+            if mode=="LG_LIST" and isinstance(detail,str) and detail.startswith("LIVE_GUIDE_LIST_"):
+                detail = detail.removeprefix("LIVE_GUIDE_LIST_")
+                if detail in LIST_REFUSALS:
+                    reason += "_"+detail
+            req(bool(reply),reason)
             req(media_owned(),"GUIDE_SAME_PLAYBACK_LOST")
         def key(name):
-            owned()
+            req(deadline-time.monotonic()>=14,"GUIDE_TIME_NOT_WITNESSED")
+            req(media_owned(),"GUIDE_SAME_PLAYBACK_LOST")
             vod["dpad_key"](tv,name,"GUIDE_DPAD_ACK_REQUIRED")
         wait(lambda:completed(guide["GUIDE"]),"GUIDE_XML_BODY_NOT_WITNESSED",12)
         gate("LG_PLAYER")
+        # Real D-pad CENTER may only leave touch mode. Reuse the read-verified
+        # TAB navigation transition already used for D07; never repeat CENTER.
+        req(deadline-time.monotonic()>=21,"GUIDE_TIME_NOT_WITNESSED")
+        navigation=controls("LNAV",timeout=7)
+        owned()
+        req(bool(navigation),"GUIDE_NAVIGATION_NOT_READY")
         key("DPAD_CENTER")
         gate("LG_LIST")
-        key("DPAD_CENTER")
+        # The actual focused ChannelAdapter row handles RIGHT as showEpg.
+        # No default-channel activation or fallback click is sent.
+        key("DPAD_RIGHT")
         gate("LG_ROWS")
         report("COMPLETE_XML_AND_EXACT_CURRENT_PLUS_NEXT_ROWS")
         wait(lambda:completed(guide["LOGOS"][0]),"GUIDE_LOGO_BODY_NOT_WITNESSED",8)

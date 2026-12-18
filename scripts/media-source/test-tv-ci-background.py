@@ -147,9 +147,10 @@ class Fake:
             self.ops.append("LAUNCHER_ENTRY")
             if self.kind=="return_ack":
                 return SimpleNamespace(returncode=1,stdout="Status: error")
-            if self.enabled and self.on_return:
+            if self.on_return and (self.enabled or self.backgrounds==1):
                 proved=BG["episode_read"](PROOF,self.last_media)
                 self.return_baseline=(proved.position,proved.updated)
+            else:self.return_baseline=None
             self.now+=.35
             if self.pstamp is not None:
                 self.segment=self.now
@@ -283,6 +284,35 @@ class Tests(unittest.TestCase):
                 with self.assertRaisesRegex(Stop,"^"+reason+"$"):f.run()
                 self.assertEqual(f.ops,ops)
                 self.assertNotIn("NORMAL_BACK_SESSION_SERVICE_RELEASED",f.report)
+
+    def test_off_first_return_waits_for_mature_publications_without_second_launch(self):
+        f=Fake(enabled=False)
+        f.on_return=[(3,100,100,None),(3,140,150,None),(3,800,880,None),(3,1450,1525,None)]
+        f.run()
+        self.assertEqual(f.ops,["HOME","LAUNCHER_ENTRY","HOME","LAUNCHER_ENTRY","BACK"])
+        self.assertEqual(f.report[:4],["OFF_PAUSED_HELD","OFF_RETURN_COALESCED_PUBLICATION_RECOVERED",
+                                      "OFF_RESUMED_ORIGINAL_TIME","OFF_QUICK_RETURN_ORIGINAL"])
+        late=Fake(enabled=False)
+        late.on_return=f.on_return
+        late.return_delay=3.5
+        with self.assertRaisesRegex(Stop,"^BG_OFF_RETURN_BUDGET_EXPIRED$"):late.run()
+        self.assertEqual(late.report,["OFF_PAUSED_HELD"])
+        self.assertEqual(late.ops,["HOME","LAUNCHER_ENTRY"])
+
+    def test_off_micro_edges_never_override_rewind_or_lost_output(self):
+        expected=(3,100,120,None)
+        for name,sequence,reason in (
+                ("rewind",[expected,(3,90,170,None),(3,950,1050,None)],"BG_OFF_RETURN_POSITION_REWOUND"),
+                ("clock",[expected,(3,150,110,None),(3,950,1050,None)],"BG_OFF_RETURN_PUBLICATION_REGRESSED"),
+                ("jump",[expected,(3,4000,170,None),(3,4200,1050,None)],"BG_OFF_RETURN_POSITION_JUMPED"),
+                ("pause",[expected,(2,110,180,None),(3,950,1050,None)],"BG_OFF_RETURN_PLAY_STATE_CHANGED"),
+                ("no mature evidence",[expected,(3,120,380,None)],"BG_OFF_RETURN_BUDGET_EXPIRED"),
+                ("far delayed",[expected,(3,500,7120,None)],"BG_OFF_RETURN_PUBLICATION_GAP")):
+            with self.subTest(name=name):
+                f=Fake(enabled=False);f.on_return=sequence
+                with self.assertRaisesRegex(Stop,"^"+reason+"$"):f.run()
+                self.assertEqual(f.ops,["HOME","LAUNCHER_ENTRY"])
+                self.assertEqual(f.report,["OFF_PAUSED_HELD"])
 
     def test_real_on_return_accepts_only_mature_same_owner_publications(self):
         # These models are possible sources of the old aggregate failure,

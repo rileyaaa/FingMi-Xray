@@ -67,6 +67,42 @@ public final class ForegroundLossContract {
         require(!TvNetworkRecovery.canRetryForegroundNetwork(tv, first), "never retries while offline");
         require(claim() == null, "initial loss consumed once");
         switch (scenario) {
+            case "stale-then-absent", "stale-then-handover", "stale-then-confirmed-return",
+                    "stale-occurrence-replaced", "stale-expired", "stale-owner-paused" -> {
+                available(OTHER_WIFI);
+                current = b;
+                net.dispatchLost(OTHER_WIFI, null);
+                after(0); // The queued sampler still sees the very default just reported lost.
+                require(claim() == null, "stale active is still not proof of an outage");
+                after(280);
+                if (scenario.equals("stale-then-handover")) {
+                    net.active = WIFI;
+                    net.callback.onLinkPropertiesChanged(WIFI,net.links);
+                    after(0);
+                }
+                if (scenario.equals("stale-then-confirmed-return")) {
+                    net.callback.onAvailable(OTHER_WIFI);
+                    after(0);
+                }
+                if (scenario.equals("stale-occurrence-replaced")) current = item("episode-c", 3);
+                if (scenario.equals("stale-expired")) after(1000);
+                if (scenario.equals("stale-owner-paused")) {
+                    TvNetworkRecovery.paused(tv);
+                    TvNetworkRecovery.resumedVideo(tv, () -> true, () -> ownerRecoveries++, () -> current);
+                }
+                net.active = null; // Independent Activity error-side sample, not another onLost.
+                var second = claim();
+                if (scenario.equals("stale-then-absent")) {
+                    require(second != null && second.matches(b) && !second.matches(a),
+                            "actual no-default after stale read still belongs to the exact media");
+                    require(!TvNetworkRecovery.canRetryForegroundNetwork(tv, second), "before actual return never prepare");
+                    require(claim() == null, "outage can issue one permit only");
+                    available(OTHER_WIFI);
+                    require(TvNetworkRecovery.canRetryForegroundNetwork(tv, second), "after that exact item default returns");
+                } else {
+                    require(second == null, "handover/reconfirmation/changed item/expired/paused hint cannot authorize");
+                }
+            }
             case "callback-races-default-publication", "fast-player-error", "item-changed-before-sample",
                     "handover-is-not-offline", "loss-confirmation-expired" -> {
                 available(OTHER_WIFI);

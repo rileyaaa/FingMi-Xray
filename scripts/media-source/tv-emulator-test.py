@@ -80,7 +80,7 @@ def regression_version(mode):
         return None
     project = Path(__file__).resolve().parents[2]
     if LANES["tv_followup"](project):
-        return CI["FOLLOWUP_VERSION"]
+        return CI["POST_SWEEP_VERSION"]
     if LANES["tv_acceptance"](project):
         return CI["GUIDE_SWEEP_VERSION"]
     if LANES["tv_engine"](project):
@@ -1189,6 +1189,9 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     ("MKV_VISUAL", lambda: playback("MKV", visual=True)))
             acceptance = profile in CI["FULL_ARM64_TV_VERSIONS"]
             followup = profile == CI["FOLLOWUP_VERSION"]
+            post_sweep = profile == CI["POST_SWEEP_VERSION"]
+            if post_sweep:
+                plan = base[:1]
             if profile in (CI["CATALOG_VERSION"],CI["CATALOG_FOCUS_VERSION"],*CI["FULL_ARM64_TV_VERSIONS"]):
                 def vod_detail():
                     if deadline-time.monotonic()<105:
@@ -1211,7 +1214,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     return True
                 # The distinct catalog receipt cannot imply other playback trials took place.
                 plan=(*(base[:1] if profile==CI["CATALOG_FOCUS_VERSION"] else plan),("VOD_DETAIL",vod_detail))
-            if profile in (CI["ENGINE_VERSION"],*CI["FULL_ARM64_TV_VERSIONS"]):
+            if profile in (CI["ENGINE_VERSION"],CI["POST_SWEEP_VERSION"],*CI["FULL_ARM64_TV_VERSIONS"]):
                 def engine_switch():
                     if deadline-time.monotonic()<180:
                         print(abi,"P03_ENGINE","NOT_RUN_TIME")
@@ -1232,7 +1235,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         raise Stop(str(error) if str(error) in finite else "TV_ENGINE_PROOF_NOT_MET") from None
                     return True
                 plan=(*plan[:len(base)],("P03_ENGINE",engine_switch),*plan[len(base):]) if acceptance else (*base[:1],("P03_ENGINE",engine_switch))
-            if isolated_tv:
+            if isolated_tv and not post_sweep:
                 def vod_keep():
                     if deadline-time.monotonic()<140:
                         print(abi,"V06_KEEP","NOT_RUN_TIME")
@@ -1311,9 +1314,10 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                                         assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON")
                     return True
                 names = (("P13","N01_HOME","N01_PLAYER","N01_EXTERNAL","X14_OFF","X14_ON") if acceptance else
-                         ("N01_EXTERNAL","N01_PLAYER") if followup else CI["case_order"](profile)[1:])
+                         ("N01_EXTERNAL","N01_PLAYER") if followup else ("N01_PLAYER","X14_OFF") if post_sweep
+                         else CI["case_order"](profile)[1:])
                 plan=(*(plan if isolated_tv else base[:1]),*((label,lambda label=label:lifecycle_case(label)) for label in names))
-            if profile == CI["GUIDE_SWEEP_VERSION"]:
+            if profile in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"]):
                 def live_guide():
                     if deadline-time.monotonic()<110:
                         print(abi,"L06_GUIDE","NOT_RUN_TIME")
@@ -1350,7 +1354,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             result = "VERIFIED"
             if REPORT is not None:
                 REPORT.case(abi, label, "STARTED")
-            if profile in CI["FULL_ARM64_TV_VERSIONS"]:
+            if profile in (*CI["FULL_ARM64_TV_VERSIONS"], CI["POST_SWEEP_VERSION"]):
                 print(abi,"TV_ACCEPTANCE_CASE_START",label)
             if isolated_tv and label not in ("A02", "A03-A07") and deadline-time.monotonic()<36:
                 REPORT.case(abi, label, "NOT_RUN")
@@ -1718,7 +1722,7 @@ def main():
                          lifecycle=profile==CI["LIFECYCLE_VERSION"], recovery=profile==CI["RECOVERY_VERSION"],
                          history=profile==CI["HISTORY_VERSION"], engine=profile==CI["ENGINE_VERSION"],
                          acceptance=profile==CI["ACCEPTANCE_VERSION"], followup=profile==CI["FOLLOWUP_VERSION"],
-                         guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"])
+                         guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"],post_sweep=profile==CI["POST_SWEEP_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

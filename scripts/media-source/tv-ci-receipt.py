@@ -22,10 +22,13 @@ ENGINE_VERSION = 15
 ACCEPTANCE_VERSION = 16
 FOLLOWUP_VERSION = 17
 GUIDE_SWEEP_VERSION = 18
+POST_SWEEP_VERSION = 19
 FULL_ARM64_TV_VERSIONS = (ACCEPTANCE_VERSION, GUIDE_SWEEP_VERSION)
-ARM64_TV_VERSIONS = (*FULL_ARM64_TV_VERSIONS, FOLLOWUP_VERSION)
+ARM64_TV_VERSIONS = (*FULL_ARM64_TV_VERSIONS, FOLLOWUP_VERSION, POST_SWEEP_VERSION)
 FOLLOWUP_SUITE = "TV593_ANDROID11_SYNTHETIC_ARM64_KEEP_WIFI_FOLLOWUP"
 FOLLOWUP_CASES = ("A02", "V06_KEEP", "N01_EXTERNAL", "N01_PLAYER")
+POST_SWEEP_SUITE = "TV593_ANDROID11_SYNTHETIC_ARM64_POST_SWEEP_FOUR"
+POST_SWEEP_CASES = ("A02", "N01_PLAYER", "X14_OFF", "L06_GUIDE", "P03_ENGINE")
 ACCEPTANCE_SUITE = "TV593_ANDROID11_SYNTHETIC_ARM64_TV_ACCEPTANCE"
 ACCEPTANCE_CASES = ("A02", "A03-A07", "V06_KEEP", "N01_EXTERNAL", "D07", "D08", "MEDIA_HLS", "MEDIA_DASH",
                     "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "P13", "N01_HOME",
@@ -132,6 +135,8 @@ def case_order(version):
         return GUIDE_SWEEP_CASES
     if version == FOLLOWUP_VERSION:
         return FOLLOWUP_CASES
+    if version == POST_SWEEP_VERSION:
+        return POST_SWEEP_CASES
     if version == ENGINE_VERSION:
         return ENGINE_CASES
     if version == HISTORY_VERSION:
@@ -150,7 +155,7 @@ def case_order(version):
 
 
 def completed_label(body):
-    return {1: "VERIFIED_BATCH", REGRESSION_VERSION: "VERIFIED_TV_REGRESSION", CATALOG_VERSION: "VERIFIED_TV_CATALOG", CATALOG_FOCUS_VERSION: "VERIFIED_TV_CATALOG_ONLY", LIFECYCLE_VERSION: "VERIFIED_TV_LIFECYCLE_ONLY", RECOVERY_VERSION: "VERIFIED_TV_RECOVERY_ONLY", HISTORY_VERSION: "VERIFIED_TV_HISTORY_ONLY", ENGINE_VERSION: "VERIFIED_TV_ENGINE_ONLY", ACCEPTANCE_VERSION: "VERIFIED_TV_ARM64_ACCEPTANCE", FOLLOWUP_VERSION: "VERIFIED_TV_ARM64_KEEP_WIFI_FOLLOWUP", GUIDE_SWEEP_VERSION: "VERIFIED_TV_ARM64_GUIDE_SWEEP", MEDIA_VERSION: "VERIFIED_MEDIA", MKV_TRANSPORT_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS", MKV_TRACK_VERSION: "VERIFIED_MKV_TRACKS", MKV_VISUAL_VERSION: "VERIFIED_MKV_VISUAL"}[body["v"]]
+    return {1: "VERIFIED_BATCH", REGRESSION_VERSION: "VERIFIED_TV_REGRESSION", CATALOG_VERSION: "VERIFIED_TV_CATALOG", CATALOG_FOCUS_VERSION: "VERIFIED_TV_CATALOG_ONLY", LIFECYCLE_VERSION: "VERIFIED_TV_LIFECYCLE_ONLY", RECOVERY_VERSION: "VERIFIED_TV_RECOVERY_ONLY", HISTORY_VERSION: "VERIFIED_TV_HISTORY_ONLY", ENGINE_VERSION: "VERIFIED_TV_ENGINE_ONLY", ACCEPTANCE_VERSION: "VERIFIED_TV_ARM64_ACCEPTANCE", FOLLOWUP_VERSION: "VERIFIED_TV_ARM64_KEEP_WIFI_FOLLOWUP", GUIDE_SWEEP_VERSION: "VERIFIED_TV_ARM64_GUIDE_SWEEP", POST_SWEEP_VERSION: "VERIFIED_TV_ARM64_POST_SWEEP_FOUR", MEDIA_VERSION: "VERIFIED_MEDIA", MKV_TRANSPORT_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS", MKV_TRACK_VERSION: "VERIFIED_MKV_TRACKS", MKV_VISUAL_VERSION: "VERIFIED_MKV_VISUAL"}[body["v"]]
 CASE_EVIDENCE = {"STARTED", "VERIFIED", "ASSERTION_NOT_MET", "APP_CRASH_OR_ANR"}
 
 def require(ok, label):
@@ -187,7 +192,7 @@ def complete(body):
         for row in body["tests"].values())
 
 def suite_for(version):
-    return {1: SUITE, REGRESSION_VERSION: REGRESSION_SUITE, CATALOG_VERSION: CATALOG_SUITE, CATALOG_FOCUS_VERSION: CATALOG_FOCUS_SUITE, LIFECYCLE_VERSION: LIFECYCLE_SUITE, RECOVERY_VERSION: RECOVERY_SUITE, HISTORY_VERSION: HISTORY_SUITE, ENGINE_VERSION: ENGINE_SUITE, ACCEPTANCE_VERSION: ACCEPTANCE_SUITE, FOLLOWUP_VERSION: FOLLOWUP_SUITE, GUIDE_SWEEP_VERSION: GUIDE_SWEEP_SUITE, HLS_VERSION: HLS_SUITE, MKV_TRACK_VERSION: MKV_TRACK_SUITE, MKV_VISUAL_VERSION: MKV_VISUAL_SUITE}.get(version, MEDIA_SUITE)
+    return {1: SUITE, REGRESSION_VERSION: REGRESSION_SUITE, CATALOG_VERSION: CATALOG_SUITE, CATALOG_FOCUS_VERSION: CATALOG_FOCUS_SUITE, LIFECYCLE_VERSION: LIFECYCLE_SUITE, RECOVERY_VERSION: RECOVERY_SUITE, HISTORY_VERSION: HISTORY_SUITE, ENGINE_VERSION: ENGINE_SUITE, ACCEPTANCE_VERSION: ACCEPTANCE_SUITE, FOLLOWUP_VERSION: FOLLOWUP_SUITE, GUIDE_SWEEP_VERSION: GUIDE_SWEEP_SUITE, POST_SWEEP_VERSION: POST_SWEEP_SUITE, HLS_VERSION: HLS_SUITE, MKV_TRACK_VERSION: MKV_TRACK_SUITE, MKV_VISUAL_VERSION: MKV_VISUAL_SUITE}.get(version, MEDIA_SUITE)
 
 def check(body):
     keys = {"v","suite","identity","phase","cause","final","tests"}
@@ -345,13 +350,13 @@ class Receipt:
         self.folder, self.who = Path(folder), who
         exact_identity(who)
 
-    def start(self, *, media=False, hls_only=False, mkv_only=False, mkv_visual=False, regression=False, catalog=False, catalog_focus=False, lifecycle=False, recovery=False, history=False, engine=False, acceptance=False, followup=False, guide_sweep=False):
+    def start(self, *, media=False, hls_only=False, mkv_only=False, mkv_visual=False, regression=False, catalog=False, catalog_focus=False, lifecycle=False, recovery=False, history=False, engine=False, acceptance=False, followup=False, guide_sweep=False, post_sweep=False):
         require(not (hls_only and mkv_only) and (media or not (hls_only or mkv_only)) and
                 (mkv_only or not mkv_visual) and not (regression and media) and (not catalog or regression)
-                and sum((bool(catalog),bool(catalog_focus),bool(lifecycle),bool(recovery),bool(history),bool(engine),bool(acceptance),bool(followup)))<=1
-                and (not (catalog_focus or lifecycle or recovery or history or engine or acceptance or followup) or regression), "RECEIPT_LANE_MISMATCH")
+                and sum((bool(catalog),bool(catalog_focus),bool(lifecycle),bool(recovery),bool(history),bool(engine),bool(acceptance),bool(followup),bool(guide_sweep),bool(post_sweep)))<=1
+                and (not (catalog_focus or lifecycle or recovery or history or engine or acceptance or followup or guide_sweep or post_sweep) or regression), "RECEIPT_LANE_MISMATCH")
         self.folder.mkdir(mode=0o700)
-        version = (MKV_VISUAL_VERSION if mkv_visual else MKV_TRACK_VERSION) if mkv_only else HLS_VERSION if hls_only else MKV_TRANSPORT_VERSION if media else FOLLOWUP_VERSION if followup else GUIDE_SWEEP_VERSION if guide_sweep else ACCEPTANCE_VERSION if acceptance else ENGINE_VERSION if engine else HISTORY_VERSION if history else RECOVERY_VERSION if recovery else LIFECYCLE_VERSION if lifecycle else CATALOG_FOCUS_VERSION if catalog_focus else CATALOG_VERSION if catalog else REGRESSION_VERSION if regression else 1
+        version = (MKV_VISUAL_VERSION if mkv_visual else MKV_TRACK_VERSION) if mkv_only else HLS_VERSION if hls_only else MKV_TRANSPORT_VERSION if media else FOLLOWUP_VERSION if followup else POST_SWEEP_VERSION if post_sweep else GUIDE_SWEEP_VERSION if guide_sweep else ACCEPTANCE_VERSION if acceptance else ENGINE_VERSION if engine else HISTORY_VERSION if history else RECOVERY_VERSION if recovery else LIFECYCLE_VERSION if lifecycle else CATALOG_FOCUS_VERSION if catalog_focus else CATALOG_VERSION if catalog else REGRESSION_VERSION if regression else 1
         body = dict(v=version,suite=suite_for(version),
                     identity=self.who, phase="INITIAL", cause=None, final=None,
                     tests={a:dict(install="NOT_RUN",cases={}) for a in expected_abis(version)})

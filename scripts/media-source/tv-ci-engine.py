@@ -83,6 +83,16 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,note=lambda _:None):
                 reason=getattr(answer,"reason","NO_MATCH")
                 if reason in KNOWN_ENGINE_REASONS:
                     note(reason)
+                if mode=="ENGINE_SWITCH_EXO" and reason=="ENGINE_RETURN_UNWITNESSED":
+                    # This finite reason comes only after the target choice
+                    # key was accepted. Never send that choice again. A fresh
+                    # read-only probe still has to see the original window,
+                    # and after_switch must read back EXO and the paused clock.
+                    retry_view=controls("OWNED_FULLSCREEN",timeout=4)
+                    owner.verify(tv,"TV_ENGINE_SCREEN_REPLACED")
+                    if retry_view:
+                        note("EXO_RETURN_SAME_OWNER_REOBSERVED")
+                        return retry_view
                 raise tv["Stop"]("TV_ENGINE_REMOTE_"+mode+"_UNWITNESSED")
             return answer
 

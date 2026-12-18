@@ -110,6 +110,11 @@ def require(ok,why):
     if not ok:
         raise Stop(why)
 
+class Refused:
+    def __init__(self,reason):self.reason=reason
+    def __bool__(self):return False
+
+
 def rehearse(fault=""):
     now=100.
     state="INTRO"
@@ -158,12 +163,18 @@ def rehearse(fault=""):
                 return False
         elif mode=="ENGINE_SWITCH_EXO":
             require(state=="FULL" and engine=="MPV" and playback.status=="PAUSED","wrong EXO switch owner")
+            if fault=="EXO_KEY_REFUSED":
+                return Refused("ENGINE_APPLY_KEY_REFUSED")
             now+=.5
             journal.complete(content,now)
             playback=timed(playback.position,playback.updated+500,"PLAYING" if fault=="LOST_PAUSE" else "PAUSED")
-            engine="EXO"
+            engine="MPV" if fault=="WRONG_AFTER_REOBSERVE" else "EXO"
+            if fault=="EXO_PICKER_REMAINS":state="PICKER"
+            if fault=="EXO_WRONG_WINDOW":state="REPLACED"
+            if fault in ("EXO_DELAYED_RETURN","EXO_PICKER_REMAINS","EXO_WRONG_WINDOW","WRONG_AFTER_REOBSERVE"):
+                return Refused("ENGINE_RETURN_UNWITNESSED")
         elif mode=="ENGINE_CHECK_EXO":
-            require(engine=="EXO","wrong EXO readback")
+            if engine!="EXO":return Refused("ENGINE_CURRENT_CHIP_UNWITNESSED")
         return True
     def detail_key(name):
         nonlocal state,now
@@ -215,6 +226,11 @@ for issue,expected in (
     ("NO_MPV_READBACK","TV_ENGINE_REMOTE_ENGINE_CHECK_MPV_UNWITNESSED"),
     ("LOST_PAUSE","TV_ENGINE_PAUSE_LOST"),
     ("SESSION_LEAK","TV_ENGINE_SESSION_NOT_RELEASED"),
+    ("EXO_DELAYED_RETURN","VERIFIED"),
+    ("EXO_PICKER_REMAINS","TV_ENGINE_REMOTE_ENGINE_SWITCH_EXO_UNWITNESSED"),
+    ("EXO_WRONG_WINDOW","TV_ENGINE_SCREEN_REPLACED"),
+    ("EXO_KEY_REFUSED","TV_ENGINE_REMOTE_ENGINE_SWITCH_EXO_UNWITNESSED"),
+    ("WRONG_AFTER_REOBSERVE","TV_ENGINE_REMOTE_ENGINE_CHECK_EXO_UNWITNESSED"),
 ):
     actual,calls,events,notes=rehearse(issue)
     assert actual==expected,(issue,actual,calls,events)
@@ -223,9 +239,18 @@ for issue,expected in (
         assert "MPV_NO_NEW_HTTP_GET" in notes and "MPV_ACTIVE_ENGINE_READBACK" in events
     if issue=="GET_WITHOUT_BODY":
         assert "MPV_NEW_GET_WITHOUT_COMPLETE_BODY" in notes and "MPV_ACTIVE_ENGINE_READBACK" in events
+    if issue=="EXO_DELAYED_RETURN":
+        assert "EXO_RETURN_SAME_OWNER_REOBSERVED" in notes
+        i=calls.index("ENGINE_SWITCH_EXO")
+        assert calls[i+1:i+3]==["OWNED_FULLSCREEN","ENGINE_CHECK_EXO"]
+    if issue in ("EXO_PICKER_REMAINS","EXO_WRONG_WINDOW","EXO_KEY_REFUSED","WRONG_AFTER_REOBSERVE"):
+        assert "MPV_TO_EXO_ACTUAL_SELECTION_AND_SAME_PAUSED_POSITION" not in events
+        i=calls.index("ENGINE_SWITCH_EXO")
+        if issue in ("EXO_WRONG_WINDOW","EXO_KEY_REFUSED"):
+            assert calls[i+1:]==[]
     if actual=="VERIFIED":
         for mark in ("EXO_TO_MPV_ACTUAL_SELECTION_AND_SAME_PLAYING_POSITION",
                      "MPV_TO_EXO_ACTUAL_SELECTION_AND_SAME_PAUSED_POSITION",
                      "EXO_RESUMED_SAME_EPISODE_AND_CLOCK_ADVANCED"):
             assert mark in events,(mark,events)
-print("TV_ENGINE_ORCHESTRATION 9/9 active/paused two-direction replay with failures separated")
+print("TV_ENGINE_ORCHESTRATION 14/14 active/paused two-direction replay with failures separated")
