@@ -1,0 +1,107 @@
+"""Verify the exact isolated scope, clocks and finite failure handling; fake Android only."""
+from ast import FunctionDef,Module,parse
+from contextlib import contextmanager,redirect_stdout
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace as N
+import re,runpy,subprocess,time,unittest
+D=Path(__file__).resolve().parent
+R=D/'tv-emulator-test.py'; C=runpy.run_path(str(D/'tv-ci-receipt.py')); L=runpy.run_path(str(D/'tv-ci-lane.py'))
+P=runpy.run_path(str(D/'p08-offset/offset-case.py'))
+CASE='P08_OFFSET'; ABI='arm64-v8a'; SHA='b'*64; WHO={'run':'905','attempt':'1','job':'android-test','source':'e'*40}
+
+class Stop(Exception):pass
+
+def req(condition,message):
+    if not condition:raise Stop(message)
+
+class Proof(unittest.TestCase):
+    def run_fake(self,variant='good',*,budget=1120):
+        invoked=[]
+        with TemporaryDirectory() as temp:
+            root=Path(temp); apk=root/'synthetic.apk'; apk.write_bytes(b'fake attested candidate')
+            rec=C['Receipt'](root/'receipt',WHO); rec.start(regression=True,subtitle_offset=True)
+            for state in C['PHASES'][1:]:rec.advance(state)
+            def offset(tv,vod,proof,codec,control,scope,media,report,*,deadline):
+                self.assertTrue(P['allowable'](scope))
+                self.assertEqual(media.name,'synthetic-sidecar-intro.mp4')
+                self.assertTrue(callable(control)); self.assertTrue(620<=deadline-time.monotonic()<=1120)
+                b=tv['REPORT'].load();self.assertEqual(b['identity'],WHO)
+                self.assertEqual(b['tests'][ABI].get('cases',{}),{CASE:'STARTED'})
+                self.assertEqual(b['tests'][ABI]['apk_sha256'],SHA)
+                invoked.append('offset')
+                if variant=='unsupported':raise P['NotWitnessed']('OFFSET_ENVIRONMENT_NOT_RUN')
+                for part in P['STAGES'][:2 if variant in ('partial','leak') else None]:report(part)
+                if variant=='partial':raise P['NotWitnessed']('OFFSET_EDGE_UNWITNESSED')
+                if variant=='leak':raise P['NotWitnessed']('foreign secret-like raw output')
+                return True
+            def load(path):
+                f=Path(path).name
+                if f=='offset-case.py':return {'run':offset,'Scope':P['Scope']}
+                if f in ('tv-ci-vod.py','tv-ci-vod-codec.py'):return {}
+                raise AssertionError('unexpected scoped fixture: '+f)
+            @contextmanager
+            def helper(*_):
+                invoked.append('controls')
+                try:yield lambda *_: True
+                finally:invoked.append('helper-removed')
+            def shell(*a,**_):
+                if a==('dumpsys','activity','lastanr'):return ''
+                if a==('pm','clear','com.fongmi.android.tv'):
+                    invoked.append('fresh');return 'Success'
+                raise AssertionError(a)
+            def adb(*a,**_):
+                if a==('uninstall','com.fongmi.android.tv'):
+                    invoked.append('uninstalled');return 'Success'
+                if a[:1]==('logcat',):return ''
+                raise AssertionError(a)
+            def apk_proof(abi,path,sha):self.assertEqual((abi,path,sha),(ABI,apk,SHA))
+            def forbidden(*a,**k):raise AssertionError('unrelated old case or native diagnosis')
+            env=dict(CI=C,REPORT=rec,PKG='com.fongmi.android.tv',MEDIA={'MEDIA':{},'helper':helper},
+                     require=req,Stop=Stop,shell=shell,adb=adb,package_info=apk_proof,start=lambda:None,
+                     Path=Path,runpy=N(run_path=load),__file__=str(R),re=re,time=time,sp=subprocess,
+                     ET=N(ParseError=LookupError),failure_codes=lambda *_:(),manifest=forbidden,
+                     resume_suite=forbidden,draft_suite=forbidden,media_suite=forbidden,clean_activity=forbidden)
+            [node]=[x for x in parse(R.read_text()).body if isinstance(x,FunctionDef) and x.name=='batch']
+            exec(compile(Module([node],[]),'OFFSET_SCOPED_BATCH','exec'),env)
+            output=StringIO()
+            with redirect_stdout(output):res=env['batch'](ABI,apk,root,SHA,regression=({},time.monotonic()+budget))
+            rec.finish(); b=rec.load(); self.assertLessEqual(len(C['encode'](b)),8192)
+            return b,res,invoked,output.getvalue()
+
+    def test_one_actual_batch_wrapper_only_offsets_no_old_subtitle_or_a02(self):
+        body,failed,seen,_=self.run_fake()
+        self.assertEqual(body['final'],'VERIFIED_TV_ARM64_SUBTITLE_OFFSET')
+        self.assertEqual(body['tests'][ABI]['proof'],{CASE:list(P['STAGES'])})
+        self.assertEqual(body['tests'][ABI]['cases'],{CASE:'VERIFIED'})
+        self.assertEqual(failed,[])
+        self.assertEqual(seen,['fresh','controls','offset','helper-removed','uninstalled'])
+
+    def test_partial_or_untrusted_reason_not_passed_or_echoed(self):
+        for v,err in [('partial','OFFSET_EDGE_UNWITNESSED'),('leak','OFFSET_EVIDENCE_CONTRACT_REFUSED')]:
+            b,fail,seen,log=self.run_fake(v)
+            self.assertEqual(fail,[CASE]);self.assertEqual(b['tests'][ABI]['cases'],{CASE:'ASSERTION_NOT_MET'})
+            self.assertEqual(b['tests'][ABI]['proof'],{CASE:list(P['STAGES'][:2])})
+            self.assertIn(err,log);self.assertNotIn('foreign secret-like',log);self.assertEqual(seen[-1],'uninstalled')
+
+    def test_no_story_when_timing_or_android_scope_missing(self):
+        for v,budget in [('good',651),('unsupported',1120)]:
+            body,failed,seen,_=self.run_fake(v,budget=budget)
+            self.assertEqual(failed,[CASE]);self.assertEqual(body['tests'][ABI]['cases'],{CASE:'NOT_RUN'})
+            self.assertEqual(body['tests'][ABI]['proof'],{});self.assertEqual(seen[-1],'uninstalled')
+            if v=='good':self.assertNotIn('controls',seen)
+
+    def test_existing_single_trigger_and_exact_new_gate(self):
+        raw=b'mode=full\nscope=tv-subtitle-offset\nrun=20261218t181201z-01\n'
+        self.assertTrue(L['tv_regression_marker'](raw));self.assertFalse(L['xray_probe_marker'](raw))
+        self.assertFalse(L['tv_regression_marker'](raw+b'\n'))
+        self.assertEqual(C['case_order'](36),(CASE,));self.assertNotIn(CASE,C['case_order'](35))
+        flow=(D.parent.parent/'.github/workflows/fingmi593-tv-test.yml').read_text()
+        self.assertIn("paths: ['.ac/fingmi593-tv-test']",flow);self.assertNotIn('workflow_dispatch:',flow)
+        regular=flow.split("if grep -Fxq 'scope=tv-subtitle-offset' .ac/fingmi593-tv-test; then",1)[1].split('exit 0',1)[0]
+        self.assertNotRegex(regular,r'xray|diagnostic|deploy|release|upload|sign')
+        self.assertIn('test-tv-ci-offset-plan.py',regular)
+        self.assertRegex(flow,r'\|subtitle-offset\).*\n +bash scripts/xray-android-repro/check-tv.sh --stage-package')
+
+if __name__=='__main__':unittest.main(verbosity=2)

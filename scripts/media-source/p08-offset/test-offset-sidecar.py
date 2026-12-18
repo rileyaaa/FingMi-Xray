@@ -1,0 +1,322 @@
+"""Local ownership, key/slider, and timestamp controls; device facade only."""
+from dataclasses import replace
+from pathlib import Path
+import runpy
+import sys
+from types import SimpleNamespace as N
+import unittest
+import xml.etree.ElementTree as ET
+
+HERE=Path(__file__).resolve().parent
+SRC=Path(sys.argv.pop(1))
+C=runpy.run_path(str(HERE/"offset-case.py"))
+# Optional read-only Runner A/B: import only the old controller, keeping
+# the same fixtures and test assertions.
+REMOTE=Path(sys.argv.pop(1)) if len(sys.argv)>1 and not sys.argv[1].startswith("-") and sys.argv[1].endswith(".py") else HERE/"offset-remote.py"
+R=runpy.run_path(str(REMOTE))
+V=runpy.run_path(str(SRC/"tv-ci-vod-codec.py"))
+PKG=R["PKG"]
+def req(value,code):
+    if not value:raise ValueError(code)
+
+def shellshape(mode,focus,value=None,*,wrong=False):
+    root=ET.Element("root")
+    def node(parent,id,box,text="",**props):
+        return ET.SubElement(parent,"node",{"package":PKG,"resource-id":PKG+":id/"+id,
+            "bounds":box,"enabled":"true","focusable":"true","clickable":"true",
+            "focused":str(id==focus).lower(),"text":text,**props})
+    if mode in ("STRIP","FULL"):
+        layout=node(root,"progressLayout","[0,0][1280,720]",focusable="false",clickable="false")
+        player=node(layout,"video","[0,0][1280,720]",focusable="true",clickable="false")
+        player.set("focused",str(mode=="FULL").lower())
+        if mode=="STRIP":
+            panel=node(player,"control","[0,450][1250,700]",focusable="false",clickable="false")
+            row=node(panel,"action","[0,490][1250,600]",focusable="false",clickable="false")
+            for i,role in enumerate(R["RAIL"][:12]):
+                node(row,role,f"[{5+100*i},500][{90+100*i},580]")
+    if mode=="TRACK":
+        node(root,"title","[5,5][250,50]","Select subtitle track")
+        node(root,"setting","[440,5][500,70]",**{"content-desc":"Subtitle settings"})
+        rec=node(root,"recycler","[0,82][520,240]")
+        node(rec,"row","[5,85][510,125]","Atlas Offset")
+    if mode=="SETTINGS":
+        node(root,"heading","[810,0][1170,50]","Subtitle settings",focusable="false",clickable="false")
+        tabs=node(root,"tabGroup","[810,60][1210,112]")
+        for i,role in enumerate(R["TABS"]):node(tabs,role,f"[{810+100*i},60][{900+100*i},112]")
+        if value is not None:
+            node(root,"subtitleResetOffset","[1150,10][1210,55]")
+            panel=node(root,"offset","[810,120][1210,310]")
+            main=node(panel,"timeOffset","[810,130][1210,290]")
+            node(main,"value","[1050,140][1200,180]",f"{value/1000:+.3f}s")
+            node(main,"slider","[815,200][1195,252]",**{"content-desc":"Subtitle offset"})
+            if wrong:node(panel,"secondaryOffset","[810,296][1210,315]")
+    return list(root.iter("node"))
+
+class Device:
+    def __init__(self,fail=""):
+        self.fail=fail;self.state="FULL";self.focus="";self.value=0;self.visible=None;self.keys=[]
+        self.snapshots=0;self.hidden_reads=0
+        self.chart={"STRIP":"a1","TRACK":"a2","SETTINGS":"a3","FULL":"a1"}
+        self.owner=N(window="a1",pid="42")
+        self.io=R["OffsetRemote"]({"shell":self.shell,"ui":self.ui},self.controls,self.owner,
+                                    lambda:sample(15000,5002),V,self.wait,lambda _extra=0:None)
+    def wait(self,check,code,seconds):
+        for _ in range(10):
+            if (v:=check()):return v
+        raise ValueError(code)
+    @staticmethod
+    def _expect_readonly_scope(command,options):
+        import re
+        assert options=={"timeout":12,"check":False}
+        assert re.fullmatch(r"umask 077; f=/data/local/tmp/fm593-offset-\d{1,24}\.xml; trap 'rm -f -- .*",command)
+        assert 'uiautomator dump "$f" >/dev/null && cat -- "$f"' in command
+        assert "input " not in command
+    def ui(self):
+        return shellshape(self.state,self.focus,self.visible,wrong=self.fail=="secondary")
+    def controls(self,mode,**kw):
+        if mode=="OWNED_FULLSCREEN":
+            self.hidden_reads+=1
+            return self.state=="FULL" and self.fail!="listed_overlay"
+        return False
+    def shell(self,*a,**k):
+        if a==("pidof",PKG):return "42"
+        if a==("dumpsys","window"):
+            ours=f"  mCurrentFocus=Window{{{self.chart[self.state]} u0 {PKG}/.ui.activity.VideoActivity}}"
+            foreign="  mCurrentFocus=Window{b9 u0 org.example.synthetic/.Popup}"
+            if self.fail=="foreign_window":return foreign
+            return ours+"\n"+foreign if self.fail=="duplicate_window" else ours
+        if a[:2]==("sh","-c"):
+            self._expect_readonly_scope(a[2],k)
+            root=ET.Element("hierarchy")
+            self.snapshots+=1
+            if self.fail=="hidden_changed" and self.snapshots==3:
+                self.state="STRIP";self.focus="text"
+            for n in self.ui():
+                if R["ident"](n) in ("progressLayout","title","heading","tabGroup","setting","recycler","subtitleResetOffset","offset"):
+                    root.append(n)
+            if self.fail=="ambiguous_visible" and self.state=="STRIP":
+                root.find(".//node[@resource-id='"+PKG+":id/action']").append(
+                    ET.Element("node",{"resource-id":PKG+":id/action","package":PKG,
+                                       "bounds":"[0,490][1250,600]","enabled":"true"}))
+            if self.fail=="foreign_tree":
+                root.append(ET.Element("node",{"package":"org.example.synthetic","bounds":"[80,80][600,300]"}))
+            answer=ET.tostring(root,encoding="unicode")
+            return N(returncode=0,stdout=answer)
+        req(a[:3]==("input","dpad","keyevent"),"FAKE_UNSCOPED")
+        key=a[-1].removeprefix("KEYCODE_")
+        flag="--longpress" in a
+        self.keys.append((self.state,self.focus,key,flag))
+        if key=="MENU":
+            req(self.state in ("FULL","STRIP") and not flag,"MENU_ON_NON_PLAYER")
+            # Branch from the separately compiled exact VideoActivity.onToggle.
+            self.state,self.focus=("STRIP","next") if self.state=="FULL" else ("FULL","")
+        elif key=="BACK":
+            req(self.state=="SETTINGS","WRONG_BACK")
+            self.state="FULL";self.focus=""
+        elif key=="DPAD_RIGHT" and self.state=="STRIP":
+            idx=R["RAIL"].index(self.focus)
+            self.focus=R["RAIL"][idx+1]
+        elif key in ("DPAD_RIGHT","DPAD_LEFT") and self.state=="SETTINGS":
+            if self.focus=="slider":
+                req(flag,"NOT_ONE_LONG_PRESS")
+                if self.fail!="ignored_long":
+                    self.value+=(30100 if key=="DPAD_RIGHT" else -30100)
+                self.visible=self.value
+            else:
+                req(not flag,"WRONG_LONG_PRESS")
+                idx=R["TABS"].index(self.focus)
+                self.focus=R["TABS"][idx+(1 if key=="DPAD_RIGHT" else -1)]
+        elif key=="DPAD_DOWN" and self.focus=="tabOffset":
+            self.focus="slider"
+        elif key=="DPAD_DOWN" and self.focus=="subtitleResetOffset":
+            self.focus="tabOffset"
+        elif key=="DPAD_UP" and self.focus=="tabOffset":
+            self.focus="subtitleResetOffset"
+        elif key=="DPAD_CENTER":
+            if self.state=="STRIP" and self.focus=="text":
+                self.state="TRACK";self.focus="setting"
+            elif self.state=="STRIP" and self.focus=="replay":
+                self.state="FULL";self.focus=""
+            elif self.state=="TRACK" and self.focus=="setting":
+                self.state="SETTINGS";self.visible=None;self.focus="tabAppearance"
+            elif self.state=="SETTINGS" and self.focus=="tabOffset":
+                self.visible=self.value
+            elif self.state=="SETTINGS" and self.focus=="subtitleResetOffset":
+                self.value=0;self.visible=0
+            else:raise AssertionError("wrong fake action")
+        else:raise AssertionError("unsupported key")
+        return N(returncode=0,stdout="")
+
+def sample(p,u,*,tag="Session",owner=(42,10042,0)):
+    return N(position=p,updated=u,title="TITLE_MATCH",status="PLAYING",speed=1.,owner=owner,
+             active=True,record_tag=tag)
+
+class Band:
+    def __init__(self,phase,negative=""):
+        self.phase=phase;self.part=0;self.sample_count=0;self.ticks=0;self.clock0=10000
+        self.asks=[];self.negative=negative;self.records=[]
+        self.parts=C["SLICES"][phase][1]
+    def wait(self,fn,label,_seconds):
+        self.sample_count=0;self.ticks=0
+        s=fn()
+        if not s:raise ValueError(label)
+        self.part+=1
+        return s
+    def sample(self):
+        a,b,_=self.parts[self.part]
+        self.sample_count+=1
+        return sample((a+b)//2+(self.sample_count-1)*550,
+            self.clock0+50000*self.part+(self.sample_count-1)*550,
+            tag="OTHER" if self.negative=="different_owner" and self.sample_count==2 else "Session")
+    def tick(self):
+        self.ticks+=1
+        return self.clock0+50000*self.part+(self.ticks-1)*550+50+(4000 if self.negative=="slow" and self.ticks==2 else 0)
+    def view(self,mode,*,timeout):
+        self.asks.append(mode)
+        flag=self.parts[self.part][2]
+        return self.negative!="wrong_pixels" and mode==("CUEOVERLAY" if flag else "CUEEMPTY")
+
+class Test(unittest.TestCase):
+    def test_real_offset_control_route_both_signs_and_reset(self):
+        d=Device()
+        for prev,ops,target in ((0,(),0),(0,("RIGHT_LONG",),30100),(30100,("RESET","LEFT_LONG"),-30100),
+                                (-30100,("RESET",),0)):
+            d.io.setting(prev,ops,target)
+        self.assertEqual(d.state,"FULL")
+        self.assertEqual([(area,focus,key) for area,focus,key,long in d.keys if long],
+                         [("SETTINGS","slider","DPAD_RIGHT"),("SETTINGS","slider","DPAD_LEFT")])
+        self.assertEqual(sum(p=="subtitleResetOffset" and k=="DPAD_CENTER" for _,p,k,_ in d.keys),2)
+        self.assertFalse(any(p in ("fingmiXray","replay") and k=="DPAD_CENTER" for _,p,k,_ in d.keys))
+    def test_bad_or_duplicate_snapshot_never_authorizes_a_key(self):
+        for raw,code in (("ignored",0),("<!DOCTYPE hierarchy><hierarchy></hierarchy>",0),
+                         ("<hierarchy></hierarchy>",1),("<hierarchy></other></hierarchy>",0),
+                         ("<hierarchy></hierarchy>"+"x"*180_000,0)):
+            self.assertEqual(R["snapshot"]({"shell":lambda *_a,**_k:N(returncode=code,stdout=raw)}),())
+    def test_visible_stable_strip_never_sends_menu(self):
+        d=Device();d.state="STRIP";d.focus="replay"
+        d.io.replay()
+        self.assertEqual(d.keys,[("STRIP","replay","DPAD_CENTER",False)])
+        self.assertEqual(d.hidden_reads,0)
+    def test_clean_hidden_strip_has_one_menu_after_two_witnesses(self):
+        d=Device()
+        d.io.replay()
+        self.assertEqual(sum(k=="MENU" for _,_,k,_ in d.keys),1)
+        self.assertGreaterEqual(d.hidden_reads,2)
+    def test_foreign_or_ambiguous_player_never_sends_menu(self):
+        for failure in ("ambiguous_visible","foreign_tree","foreign_window","duplicate_window","listed_overlay"):
+            with self.subTest(failure=failure):
+                d=Device(failure)
+                if failure=="ambiguous_visible":d.state="STRIP";d.focus="text"
+                with self.assertRaisesRegex(ValueError,"SURFACE_NOT_WITNESSED"):
+                    d.io.strip("text")
+                self.assertEqual(d.keys,[])
+    def test_clean_player_that_changes_before_menu_rejects_the_key(self):
+        d=Device("hidden_changed")
+        with self.assertRaisesRegex(ValueError,"HIDDEN_SURFACE_CHANGED"):
+            d.io.strip("text")
+        self.assertEqual(d.keys,[])
+    def test_replay_is_one_normal_activation(self):
+        d=Device()
+        d.io.replay()
+        self.assertEqual([k for _,role,k,_ in d.keys if role=="replay"],["DPAD_CENTER"])
+    def test_ignored_long_key_or_visible_secondary_never_gets_repeated(self):
+        for reason in ("ignored_long","secondary"):
+            d=Device(reason)
+            with self.assertRaisesRegex(ValueError,"SETTINGS_NOT_WITNESSED"):
+                d.io.setting(0,("RIGHT_LONG",),30100)
+            self.assertEqual(sum(a[3] for a in d.keys),int(reason=="ignored_long"))
+    def test_duplicate_and_foreign_controls(self):
+        for faulty in (True,False):
+            nodes=shellshape("SETTINGS","slider",30100,wrong=faulty)
+            if not faulty:
+                target=next(n for n in nodes if R["ident"](n)=="subtitleResetOffset")
+                target.set("package","org.example.synthetic")
+            self.assertIsNone(R["read"](nodes,"a3","SETTINGS"))
+    def test_protocol_ownership_and_scope(self):
+        self.assertTrue(C["allowable"](C["Scope"]("arm64-v8a",30,"P08_OFFSET","1",True,True)))
+        for changes in ({"sdk":28},{"attempt":"2"},{"abi":"armeabi-v7a"},{"case":"P08_SRT"},{"exact_stock":1}):
+            self.assertFalse(C["allowable"](replace(C["Scope"]("arm64-v8a",30,"P08_OFFSET","1",True,True),**changes)))
+    def test_all_temporal_phases_and_kept_clock_required(self):
+        for index,phase in enumerate(C["SLICES"]):
+            op=Band(phase)
+            C["observe"](op,V,phase,42,sample(100,1000),op.records.append)
+            self.assertEqual(op.asks,["CUEEMPTY","CUEOVERLAY","CUEEMPTY"])
+            self.assertEqual(op.records,[C["STAGES"][index]])
+    def test_mismatched_visual_or_old_playback_is_no_credit(self):
+        for reason in ("wrong_pixels","different_owner","slow"):
+            ops=Band("DELAY",reason)
+            with self.assertRaisesRegex(ValueError,"EDGE_UNWITNESSED"):
+                C["observe"](ops,V,"DELAY",42,sample(100,1000),ops.records.append)
+            self.assertEqual(ops.records,[])
+    def test_unowned_step_old_clock_and_out_of_phase_rejected(self):
+        before=sample(75000,10000);after=sample(75500,10500)
+        band=(73000,81500)
+        self.assertTrue(C["in_sample"](before,after,10100,10600,*band,42,V))
+        for a,b,x,y in ((before,after,9000,11000),(before,after,10100,14000),
+                        (before,sample(75500,10500,owner=(43,10042,0)),10100,10600),
+                        (sample(72000,10000),after,10100,10600),(before,after,10100,10450)):
+            self.assertFalse(C["in_sample"](a,b,x,y,*band,42,V))
+    def test_all_phases_use_one_attested_movie_then_back_and_release(self):
+        # Exercise the actual composition point; network, UI and guest clock are mocked here.
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        G=C["run"].__globals__
+        stamps=[]; events=[]; state=N(mode="START",seq=0,old=7000)
+        owner=N(pid="42",window="aa",verify=lambda *_:None)
+        @contextmanager
+        def catalog(_,mp4,mkv):
+            self.assertEqual(mkv,(HERE/"data/timed.mkv").read_bytes())
+            self.assertEqual(mp4,b"PINNED-TEST-INTRO");events.append("start")
+            try:yield "http://127.0.0.1:38101",N(untouched_media_gate=lambda p:8,
+                full_file_after=lambda path,gate:(path,gate)==("/atlas-ep02.mkv",8))
+            finally:events.append("reverse_removed")
+        def next_sample():
+            state.old+=1
+            return sample(7500 if state.mode!="REPLAY" else 950,15000+state.old)
+        def shell(*args,**kw):
+            if args[0]=="getprop":return "30" if args[1]=="ro.build.version.sdk" else "1"
+            if args[0]=="pidof":return "42"
+            self.assertEqual(args[:2],("dumpsys","media_session"))
+            return "MEDIA SESSION SERVICE (dumpsys media_session)\nUser Records:\n"
+        def key(k):
+            events.append(k)
+        class Ui:
+            def __init__(self,*_):pass
+            def setting(self,old,commands,new):
+                events.append((old,commands,new));state.mode="SET"
+            def replay(self):state.mode="REPLAY";events.append("replay")
+        def wait(fn,label,seconds):
+            v=fn()
+            req(v,label)
+            return v
+        def replay_phase(io,codec,phase,pid,prior,report):
+            inner=Band(phase)
+            inner.clock0=prior.updated+1000
+            result=C["observe"](inner,V,phase,pid,prior,report)
+            self.assertGreater(result.position,1000)
+        fake_runpy=N(run_path=lambda _:{ "OffsetRemote":Ui})
+        def fake_fixture(p,pin):
+            return (HERE/"data/timed.mkv").read_bytes() if pin==C["MOVIE"] else b"PINNED-TEST-INTRO"
+        def prime_detail(tv_arg,detail,inspect,detail_key,report):
+            self.assertIs(tv_arg,tv)
+            self.assertIs(detail_key,key)
+            self.assertEqual(detail.order,vod["EPISODES"])
+            self.assertEqual(inspect(),detail)
+        vod={"catalog_server":catalog,"EPISODES":("one","two","three"),"SHOW":"Atlas Series 593",
+             "MEDIA":("/atlas-ep01.mp4","/atlas-ep02.mkv","/atlas-ep03.mp4"),
+             "show_catalog":lambda *_:owner,
+             "direct_detail":lambda *_:(lambda:N(order=vod["EPISODES"]),key),
+             "prime_detail":prime_detail,"choose_dpad":lambda *_:None,
+             "observed_episode":lambda *_:next_sample(),"current_window":lambda *_:"home"}
+        tv={"shell":shell,"wait":wait,"adb":lambda *_a,**_k:""}
+        proof={"parse":lambda *_:N(status="SESSION_MISSING")}
+        scope=C["Scope"]("arm64-v8a",30,"P08_OFFSET","1",True,True)
+        with patch.dict(G,runpy=fake_runpy,fixture=fake_fixture,observe=replay_phase,
+                        socket=N(if_nameindex=lambda:[(1,"lo")]),time=N(monotonic=lambda:100.)):
+            self.assertTrue(C["run"](tv,vod,proof,V,lambda *_a,**_k:True,
+                                     scope,"pinned.mp4",stamps.append,deadline=800.))
+        self.assertEqual(stamps,list(C["STAGES"]))
+        self.assertEqual(events.count("replay"),4)
+        self.assertEqual(events[-3:],["BACK","BACK","reverse_removed"])
+
+if __name__=="__main__":unittest.main(verbosity=2)

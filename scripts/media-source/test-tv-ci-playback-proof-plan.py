@@ -133,6 +133,6 @@ class Cases(unittest.TestCase):
         host=flow.split("if grep -Fxq 'scope=tv-playback-proof' .ac/fingmi593-tv-test; then",1)[1].split('exit 0',1)[0]
         self.assertNotRegex(host,r'xray|diagnostic|deploy|release|upload|sign')
         self.assertIn('test-tv-ci-playback-proof-plan.py',host)
-        self.assertRegex(flow,r'comments-storage\|playback-proof\).*\n +bash scripts/xray-android-repro/check-tv.sh --stage-package')
+        self.assertRegex(flow,r'comments-storage\|playback-proof(?:\|subtitle-offset)?\).*\n +bash scripts/xray-android-repro/check-tv.sh --stage-package')
 
 if __name__=='__main__':unittest.main(verbosity=2)
