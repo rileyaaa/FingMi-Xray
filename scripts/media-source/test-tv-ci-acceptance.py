@@ -101,6 +101,7 @@ class Acceptance(unittest.TestCase):
             if path.name=="tv-ci-recovery.py":return {"cancel_buffer":operation("P13"),
                 "wifi_home":operation("N01_HOME"),
                 "wifi_player":lambda *a,external=False,**kw:operation("N01_EXTERNAL" if external else "N01_PLAYER")()}
+            if path.name=="tv-ci-remote-seek.py":return {"run":operation("P07_SEEK")}
             if path.name=="tv-ci-live-number.py":
                 return {"make_target":lambda:b"only a fake test-source witness",
                         "run":lambda *a,**kw:operation("L05_NUMBER")() and not number_skips}

@@ -35,9 +35,9 @@ class StockRemote(unittest.TestCase):
                 self.assertFalse(L["tv_remote"](fake))
                 with self.assertRaises(ValueError):L["select_mode"](fake)
         y=(HERE.parents[1]/".github/workflows/fingmi593-tv-test.yml").read_text()
-        self.assertIn("scope=tv-(return|remote)",y.split("test \"$GITHUB_RUN_ATTEMPT\" = 1",1)[0])
+        self.assertIn("scope=tv-(return|remote|navigation)",y.split("test \"$GITHUB_RUN_ATTEMPT\" = 1",1)[0])
         java_check=y.split("Type-check all TV App sources",1)[1].split("Assemble both TV",1)[0]
-        self.assertIn("scope=tv-(return|remote)",java_check.split("else",1)[0])
+        self.assertIn("scope=tv-(return|remote|navigation)",java_check.split("else",1)[0])
         self.assertIn("--stage-package",java_check.split("else",1)[0])
         self.assertNotIn("--runner",java_check.split("else",1)[0])
         stock=(HERE/"tv-test-apk.py").read_text().split("if module(\"ci-lane\")[\"tv_return\"]",1)[1]

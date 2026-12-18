@@ -1,7 +1,6 @@
 """One normal remote numeric tune on an isolated Android TV acceptance guest."""
 from contextlib import contextmanager
 import http.server
-import os
 import re
 import socket
 import subprocess
@@ -124,8 +123,17 @@ def qualifies(before,after,trip,received,whole):
 
 def run(tv,first,target,report,*,abi,helper,deadline,clock=time.monotonic):
     req,wait,shell=tv["require"],tv["wait"],tv["shell"]
+    receipt=tv.get("REPORT")
     req(abi=="arm64-v8a" and callable(helper) and {n for _,n in socket.if_nameindex()}=={"lo"} and
-        os.environ.get("GITHUB_RUN_ATTEMPT")=="1","NUMERIC_SCOPE")
+        receipt is not None,"NUMERIC_SCOPE")
+    # The isolated child intentionally gets no GitHub job environment.
+    # The parent passes the exact run identity through the existing CLI,
+    # and Receipt.load verifies that tuple on the same checkpoint.
+    job=receipt.load()
+    row=job["tests"].get(abi,{})
+    req(job["identity"]==receipt.who and receipt.who["attempt"]=="1" and
+        job["v"] in (tv["CI"]["STOCK_REMOTE_VERSION"],tv["CI"]["NAVIGATION_VERSION"]) and job["phase"]=="ANDROID_READY" and
+        row.get("install")=="VERIFIED" and row["cases"].get("L05_NUMBER")=="STARTED","NUMERIC_SCOPE")
     with server(tv,first,target) as (origin,catalog,journal):
         tv["select_playlist"](origin,catalog)
         tv["d07_initial"](abi,catalog)

@@ -3,6 +3,8 @@ from http.client import HTTPConnection
 from pathlib import Path
 from types import SimpleNamespace
 import runpy
+import os
+from tempfile import TemporaryDirectory
 import subprocess
 import time
 import unittest
@@ -82,7 +84,8 @@ class Contract(unittest.TestCase):
         self.assertIsNone(NUM["private_trip"](SimpleNamespace(returncode=0,stdout=VALID.replace("251090","252100"))))
         self.assertIsNone(NUM["private_trip"](SimpleNamespace(returncode=0,stdout=VALID+"extra\n")))
 
-    def exercise(self,*,began=501.160,owner_final=True):
+    def exercise(self,*,began=501.160,owner_final=True,attempt="1",other_lane=False,started=True,
+                 supplied_environment=None):
         recorded=[]; ops=[]; got=0; inhome=False; reads=0; elapsed=[500.00,500.05,500.25,502.0,502.04]+[503.5+i*.55 for i in range(8)]
         synthetic=SimpleNamespace(target=lambda:(None,False) if got==0 else (began,True))
         @contextmanager
@@ -116,11 +119,26 @@ class Contract(unittest.TestCase):
                 D07Progress=RUNNER["D07Progress"],d07_session=media,key=key,media_state=lambda:(2,4))
         app=NUM["run"]
         module=app.__globals__
-        with patch.dict(module,server=server),patch.object(module["socket"],"if_nameindex",lambda:[(1,"lo")]),patch.dict(module["os"].environ,GITHUB_RUN_ATTEMPT="1"):
-            try:
-                out=app(tv,b"",b"x",recorded.append,abi="arm64-v8a",helper=lambda:None,deadline=595,clock=lambda:elapsed.pop(0))
-            except Stop as error:
-                out=str(error)
+        ci=RUNNER["CI"]
+        with TemporaryDirectory() as directory:
+            who=dict(run="701",attempt=attempt,source="a"*40,job="android-test")
+            receipt=ci["Receipt"](Path(directory)/"receipt",who)
+            receipt.start(regression=True,return_witness=other_lane,stock_remote=not other_lane)
+            for phase in ("RUNNER_READY","AVD_READY","ANDROID_READY"):receipt.advance(phase)
+            receipt.install("arm64-v8a","STARTED")
+            receipt.install("arm64-v8a","VERIFIED",apk_sha256="e"*64)
+            receipt.case("arm64-v8a","A02","STARTED")
+            receipt.case("arm64-v8a","A02","VERIFIED")
+            if not other_lane:
+                receipt.case("arm64-v8a","X14_OFF","STARTED")
+                receipt.case("arm64-v8a","X14_OFF","ASSERTION_NOT_MET")
+                if started:receipt.case("arm64-v8a","L05_NUMBER","STARTED")
+            tv.update(REPORT=receipt,CI=ci)
+            with patch.dict(module,server=server),patch.object(module["socket"],"if_nameindex",lambda:[(1,"lo")]),patch.dict(os.environ,supplied_environment or {},clear=True):
+                try:
+                    out=app(tv,b"",b"x",recorded.append,abi="arm64-v8a",helper=lambda:None,deadline=595,clock=lambda:elapsed.pop(0))
+                except Stop as error:
+                    out=str(error)
         return out,recorded,ops
 
     def test_only_one_remote_sequence_and_real_observable_path_required(self):
@@ -136,6 +154,12 @@ class Contract(unittest.TestCase):
         got,p,ops=self.exercise(owner_final=False)
         self.assertEqual(got,"NUMERIC_NORMAL_EXIT_UNWITNESSED")
         self.assertNotIn("NUMERIC_NORMAL_EXIT",p)
+
+    def test_isolated_child_accepts_authenticated_receipt_not_ambient_env(self):
+        self.assertIs(self.exercise()[0],True)
+        for reason in (dict(attempt="2",supplied_environment={"GITHUB_RUN_ATTEMPT":"1"}),dict(other_lane=True),dict(started=False)):
+            got,checks,ops=self.exercise(**reason)
+            self.assertEqual((got,checks,ops),("NUMERIC_SCOPE",[],[]))
 
 if __name__=="__main__":
     unittest.main(verbosity=2)

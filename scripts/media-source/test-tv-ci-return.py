@@ -122,11 +122,11 @@ class Return(unittest.TestCase):
     def test_workflow_retains_old_package_only_branch_both_checks(self):
         file=(HERE.parents[1]/".github/workflows/fingmi593-tv-test.yml").read_text()
         step=file.split("Type-check all TV App sources",1)[1].split("Assemble both TV test ABIs",1)[0]
-        self.assertIn("grep -Eqx 'scope=tv-(return|remote)' .ac/fingmi593-tv-test; then",step.split("else")[0])
+        self.assertIn("grep -Eqx 'scope=tv-(return|remote|navigation)' .ac/fingmi593-tv-test; then",step.split("else")[0])
         self.assertIn("check-tv.sh --stage-package",step.split("else")[0])
         self.assertNotIn("--runner",step.split("else")[0])
         select=file.split("Select exactly one lane",1)[1].split("Verify only publisher-locked dependencies",1)[0]
-        self.assertIn("grep -Eqx 'scope=tv-(return|remote)' .ac/fingmi593-tv-test; then",select)
+        self.assertIn("grep -Eqx 'scope=tv-(return|remote|navigation)' .ac/fingmi593-tv-test; then",select)
         self.assertIn('test "$GITHUB_RUN_ATTEMPT" = 1',select)
 
     def invoke(self, *, enabled=True, readbacks=None, windows=None, stop_after=False):

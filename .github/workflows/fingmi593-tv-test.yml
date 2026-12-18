@@ -26,7 +26,7 @@ jobs:
           case "$mode" in full|synthetic-media|synthetic-hls|synthetic-mkv|dependency-only) ;; *) exit 2 ;; esac
           if [ "$mode" = synthetic-hls ] || [ "$mode" = synthetic-media ] || [ "$mode" = synthetic-mkv ] ||
              grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(return|remote)' .ac/fingmi593-tv-test; then
+             grep -Eqx 'scope=tv-(return|remote|navigation)' .ac/fingmi593-tv-test; then
             test "$GITHUB_RUN_ATTEMPT" = 1
           fi
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
@@ -81,17 +81,22 @@ jobs:
             fi
             python3 -I -B -u scripts/media-source/test-tv-ci-keep.py
           fi
-          if grep -Eqx 'scope=tv-(lifecycle|recovery|acceptance|followup|return|remote)' .ac/fingmi593-tv-test; then
+          if grep -Eqx 'scope=tv-(lifecycle|recovery|acceptance|followup|return|remote|navigation)' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/test-tv-ci-recovery.py
             python3 -I -B -u scripts/media-source/test-tv-ci-background.py
           fi
-          if grep -Eqx 'scope=tv-(return|remote)' .ac/fingmi593-tv-test; then
+          if grep -Eqx 'scope=tv-(return|remote|navigation)' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/test-tv-ci-return.py
             python3 -I -B -u scripts/media-source/test-tv-ci-background-optical.py
           fi
-          if grep -Fxq 'scope=tv-remote' .ac/fingmi593-tv-test; then
+          if grep -Eqx 'scope=tv-(remote|navigation)' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/test-tv-ci-stock-remote.py
             python3 -I -B -u scripts/media-source/test-tv-ci-live-number.py
+          fi
+          if grep -Fxq 'scope=tv-navigation' .ac/fingmi593-tv-test; then
+            python3 -I -B -u scripts/media-source/test-tv-ci-navigation.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-remote-seek.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-remote-seek-flow.py
           fi
       - name: Verify paired open session and decoder AARs (no Gradle / APK / signing)
         if: ${{ steps.lane.outputs.mode == 'full' }}
@@ -124,7 +129,7 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           python3 -I -B scripts/fingmi593-tv-resources.py "$ANDROID_HOME/build-tools/37.0.0"
           if grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(return|remote)' .ac/fingmi593-tv-test; then
+             grep -Eqx 'scope=tv-(return|remote|navigation)' .ac/fingmi593-tv-test; then
             bash scripts/xray-android-repro/check-tv.sh --stage-package
           else
             FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner
