@@ -243,6 +243,23 @@ public class ConfigDialog extends BaseAlertDialog {
     }
 
     private void commit(String currentUrl, String name, String text) {
+        if (edit && type == 1 && !text.isEmpty() && !TextUtils.equals(currentUrl, text)) {
+            // A changed live URL is not the restart default until its load
+            // succeeds. Room returns detached rows; keep the original row ID
+            // for a replacement, but do not overwrite an existing target row.
+            Config previous = null;
+            Config target = null;
+            for (Config item : Config.getAll(type)) {
+                if (TextUtils.equals(item.getUrl(), currentUrl)) previous = item;
+                if (TextUtils.equals(item.getUrl(), text)) target = item;
+            }
+            Config input = target != null ? target : previous != null ? previous : Config.create(type);
+            input.url(text);
+            if (!name.isEmpty()) input.name(name);
+            ((ConfigListener) requireActivity()).setConfig(input);
+            dismiss();
+            return;
+        }
         if (edit) Config.find(currentUrl, type).url(text).update();
         if (text.isEmpty()) Config.delete(edit ? currentUrl : url, type);
         if (name.isEmpty()) ((ConfigListener) requireActivity()).setConfig(Config.find(text, type));
