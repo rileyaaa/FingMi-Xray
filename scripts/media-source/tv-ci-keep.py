@@ -1,0 +1,151 @@
+"""A fresh TV's public Favorites flow, using only the run-owned catalog."""
+from dataclasses import dataclass, field
+import re
+
+
+@dataclass(frozen=True)
+class Target:
+    shape: tuple
+    node: object=field(compare=False, repr=False)
+
+
+def detail_action(vod, nodes):
+    title=vod["exact_text"](nodes,"name",{vod["SHOW"]})
+    action=vod["exact_text"](nodes,"keep",vod["HOME_LABELS"]["keep"])
+    if title is None or action is None or action.get("clickable")!="true":
+        return None
+    return Target((vod["bounds"](title),vod["bounds"](action)),action)
+
+
+def keep_state(vod, nodes):
+    root=vod["resource"](nodes,"progressLayout")
+    if root is None:
+        return None
+    inside=list(root.iter("node"))
+    grid=vod["resource"](inside,"recycler")
+    empty=vod["exact_text"](inside,"text",vod["EMPTY_CATEGORY"])
+    if grid is None:
+        return ("EMPTY",vod["bounds"](empty)) if empty is not None else None
+    if empty is not None:
+        return None
+    selected=vod["scoped_pick"](grid,"name",{vod["SHOW"]},())
+    if selected is None or selected.owner.get("focusable")!="true":
+        return None
+    # A name alone, even the exact show in another catalog, is not our card.
+    children=list(selected.owner.iter("node"))
+    site=vod["exact_text"](children,"site",{vod["SOURCE"]})
+    if (site is None or not vod["in_rect"](vod["bounds"](selected.owner),vod["bounds"](site))
+            or vod["resource"](children,"delete") is not None
+            or sum(vod["belongs"](n,"name") and vod["visible"](n) for n in inside)!=1):
+        return None
+    return Target((*selected.shape,vod["bounds"](site)),selected.owner)
+
+
+def run(tv, vod, mp4, mkv, report):
+    req, wait, shell = tv["require"], tv["wait"], tv["shell"]
+    pkg=vod["PKG"]
+    keep_window=re.compile(r"^[ \t]*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 "
+            +re.escape(pkg)+r"/(?:(?:"+re.escape(pkg)+r")?\.ui\.activity\.)KeepActivity\}[ \t]*$")
+
+    def token(activity):
+        if activity!="KeepActivity":
+            return vod["current_window"](tv,activity)
+        matches=[s for s in shell("dumpsys","window").splitlines() if s.lstrip().startswith("mCurrentFocus=")]
+        hit=keep_window.fullmatch(matches[0]) if len(matches)==1 else None
+        return hit[1] if hit is not None else None
+
+    def own(activity,pid,expected):
+        req(shell("pidof",pkg)==pid and token(activity)==expected,"TV_KEEP_WINDOW_OWNER_CHANGED")
+
+    def screen(activity,pid,expected,read):
+        own(activity,pid,expected)
+        state=read(tv["ui"]())
+        own(activity,pid,expected)
+        return state
+
+    def ready(read, condition, failure):
+        chosen=wait(lambda: (found if condition(found:=read()) else None),failure,15)
+        req(read()==chosen,"TV_KEEP_READBACK_CHANGED")
+        return chosen
+
+    def back(pid, from_activity, from_token, destination):
+        own(from_activity,pid,from_token)
+        vod["dpad_key"](tv,"BACK","TV_KEEP_BACK_UNCONFIRMED")
+        return wait(lambda: token(destination) if shell("pidof",pkg)==pid else None,
+                    "TV_KEEP_BACK_DESTINATION",10)
+
+    def enter(pid,home_window):
+        read=lambda:screen("HomeActivity",pid,home_window,vod["home_state"])
+        state=ready(read,lambda x:x is not None and "keep" in x.roles,"TV_KEEP_HOME_MENU")
+        anchor=state
+        for _ in range(7):
+            if state.focus=="keep":
+                req(read()==state,"TV_KEEP_HOME_FOCUS_CHANGED")
+                own("HomeActivity",pid,home_window)
+                vod["dpad_key"](tv,"DPAD_CENTER","TV_KEEP_OPEN_UNCONFIRMED")
+                return wait(lambda: token("KeepActivity") if shell("pidof",pkg)==pid else None,
+                            "TV_KEEP_SCREEN_NOT_OPEN",10)
+            req(state.focus=="title" or state.focus in state.roles,"TV_KEEP_HOME_FOCUS_UNKNOWN")
+            initial=state
+            if state.focus=="title":
+                key="DPAD_DOWN"
+                expected=frozenset(anchor.roles)
+            else:
+                i=state.roles.index(state.focus)
+                j=state.roles.index("keep")
+                key="DPAD_RIGHT" if i<j else "DPAD_LEFT"
+                expected={state.roles[i+(1 if i<j else -1)]}
+            own("HomeActivity",pid,home_window)
+            vod["dpad_key"](tv,key,"TV_KEEP_FOCUS_KEY_UNCONFIRMED")
+            state=ready(read,lambda x:x is not None and x.surface==anchor.surface
+                        and x.shapes==anchor.shapes and x.roles==anchor.roles
+                        and x.focus in expected and x!=initial,"TV_KEEP_FOCUS_DID_NOT_MOVE")
+        raise tv["Stop"]("TV_KEEP_FOCUS_BOUND")
+
+    def tap(activity,pid,window,target):
+        own(activity,pid,window)
+        x1,y1,x2,y2=vod["bounds"](target.node)
+        result=shell("input","tap",(x1+x2)//2,(y1+y2)//2,timeout=6,check=False)
+        req(result.returncode==0 and not result.stdout.strip(),"TV_KEEP_ACTION_UNCONFIRMED")
+
+    def restart(pid):
+        result=shell("am","force-stop",pkg,timeout=8,check=False)
+        req(result.returncode==0 and not result.stdout.strip(),"TV_KEEP_FORCE_STOP_UNCONFIRMED")
+        wait(lambda:not shell("pidof",pkg,timeout=5,check=False).stdout.strip(),"TV_KEEP_PROCESS_STILL_RUNNING",8)
+        fresh=tv["start"]()
+        req(re.fullmatch(r"[1-9][0-9]{0,9}",fresh) is not None and fresh!=pid,"TV_KEEP_NEW_PROCESS_UNWITNESSED")
+        home=wait(lambda: token("HomeActivity") if shell("pidof",pkg)==fresh else None,"TV_KEEP_RESTART_HOME",12)
+        return fresh,home
+
+    def favorites(pid,window):
+        return lambda:screen("KeepActivity",pid,window,lambda xml:keep_state(vod,xml))
+
+    def toggle(pid,window):
+        read=lambda: screen("VideoActivity",pid,window,lambda xml:detail_action(vod,xml))
+        tap("VideoActivity",pid,window,ready(read,lambda x:isinstance(x,Target),"TV_KEEP_DETAIL_TOGGLE_UNWITNESSED"))
+
+    with vod["catalog_server"](tv,mp4,mkv) as (origin,journal):
+        owner=vod["show_catalog"](tv,origin,journal,lambda _:None)
+        toggle(owner.pid,owner.window)
+        catalog=back(owner.pid,"VideoActivity",owner.window,"VodActivity")
+        home=back(owner.pid,"VodActivity",catalog,"HomeActivity")
+        pane=enter(owner.pid,home)
+        ready(favorites(owner.pid,pane),lambda x:isinstance(x,Target),"TV_KEEP_ADDED_CARD_MISSING")
+        report("ADDED_EXACT_SERIES_AND_SITE")
+        pid,home=restart(owner.pid)
+        pane=enter(pid,home)
+        saved=ready(favorites(pid,pane),lambda x:isinstance(x,Target),"TV_KEEP_RESTART_CARD_MISSING")
+        report("SAVED_CARD_IN_NEW_PROCESS")
+        opened=journal.clock()
+        tap("KeepActivity",pid,pane,saved)
+        detail=wait(lambda: token("VideoActivity") if shell("pidof",pkg)==pid else None,"TV_KEEP_CARD_DID_NOT_OPEN",12)
+        wait(lambda:journal.newly_completed("detail",opened),"TV_KEEP_FRESH_DETAIL_BODY_MISSING",15)
+        report("SAVED_CARD_OPENED_NEW_DETAIL")
+        toggle(pid,detail)
+        pane=back(pid,"VideoActivity",detail,"KeepActivity")
+        empty=lambda x:type(x) is tuple and x[0]=="EMPTY"
+        ready(favorites(pid,pane),empty,"TV_KEEP_REMOVED_CARD_NOT_EMPTY")
+        pid,home=restart(pid)
+        pane=enter(pid,home)
+        ready(favorites(pid,pane),empty,"TV_KEEP_REMOVAL_NOT_PERSISTED")
+        report("REMOVED_CARD_STAYS_REMOVED_AFTER_RESTART")

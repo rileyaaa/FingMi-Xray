@@ -79,6 +79,8 @@ def regression_version(mode):
     if not tv_regression_mode(mode):
         return None
     project = Path(__file__).resolve().parents[2]
+    if LANES["tv_acceptance"](project):
+        return CI["ACCEPTANCE_VERSION"]
     if LANES["tv_engine"](project):
         return CI["ENGINE_VERSION"]
     if LANES["tv_history"](project):
@@ -1152,7 +1154,11 @@ def batch(abi, apk, root, expected=None, *, regression=None):
         REPORT.install(abi, "STARTED")
     install_app()
     if REPORT is not None:
-        REPORT.install(abi, "VERIFIED")
+        if profile == CI["ACCEPTANCE_VERSION"]:
+            # package_info attested this SHA twice, before and after installation.
+            REPORT.install(abi, "VERIFIED", apk_sha256=expected)
+        else:
+            REPORT.install(abi, "VERIFIED")
     owned = True
     failed = []
     try:
@@ -1170,7 +1176,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     ("MEDIA_DASH", lambda: playback("DASH")),
                     ("MKV_TRANSPORT", lambda: playback("MKV", transport_only=True)),
                     ("MKV_VISUAL", lambda: playback("MKV", visual=True)))
-            if profile in (CI["CATALOG_VERSION"],CI["CATALOG_FOCUS_VERSION"]):
+            acceptance = profile == CI["ACCEPTANCE_VERSION"]
+            if profile in (CI["CATALOG_VERSION"],CI["CATALOG_FOCUS_VERSION"],CI["ACCEPTANCE_VERSION"]):
                 def vod_detail():
                     if deadline-time.monotonic()<105:
                         print(abi,"VOD_DETAIL NOT_RUN_TIME")
@@ -1192,7 +1199,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     return True
                 # The distinct catalog receipt cannot imply other playback trials took place.
                 plan=(*(base[:1] if profile==CI["CATALOG_FOCUS_VERSION"] else plan),("VOD_DETAIL",vod_detail))
-            if profile==CI["ENGINE_VERSION"]:
+            if profile in (CI["ENGINE_VERSION"],CI["ACCEPTANCE_VERSION"]):
                 def engine_switch():
                     if deadline-time.monotonic()<180:
                         print(abi,"P03_ENGINE","NOT_RUN_TIME")
@@ -1212,8 +1219,24 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         finite={"VOD_MEDIA_ALREADY_REQUESTED","VOD_FIXTURE_SCOPE","VOD_FIXTURE_BYTES"}
                         raise Stop(str(error) if str(error) in finite else "TV_ENGINE_PROOF_NOT_MET") from None
                     return True
-                plan=(*base[:1],("P03_ENGINE",engine_switch))
-            if profile==CI["HISTORY_VERSION"]:
+                plan=(*plan[:len(base)],("P03_ENGINE",engine_switch),*plan[len(base):]) if acceptance else (*base[:1],("P03_ENGINE",engine_switch))
+            if acceptance:
+                def vod_keep():
+                    if deadline-time.monotonic()<140:
+                        print(abi,"V06_KEEP","NOT_RUN_TIME")
+                        return False
+                    folder=Path(__file__).resolve().parent
+                    candidate=runpy.run_path(str(folder/"tv-ci-keep.py"))
+                    catalog=runpy.run_path(str(folder/"tv-ci-vod.py"))
+                    try:
+                        candidate["run"](dict(globals()),catalog,(root/"sample.mp4").read_bytes(),
+                                         assets["MKV"]["/tracks.mkv"],
+                                         lambda phase:print(abi,"V06_KEEP",phase,"VERIFIED"))
+                    except ValueError:
+                        raise Stop("TV_KEEP_PROOF_NOT_MET") from None
+                    return True
+                plan=(*plan[:3],("V06_KEEP",vod_keep),*plan[3:])
+            if profile in (CI["HISTORY_VERSION"],CI["ACCEPTANCE_VERSION"]):
                 def vod_history():
                     if deadline-time.monotonic()<145:
                         print(abi,"V06_HISTORY","NOT_RUN_TIME")
@@ -1233,28 +1256,29 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     except ValueError as error:
                         raise Stop(str(error) if str(error) in req else "TV_HISTORY_PROOF_NOT_MET") from None
                     return True
-                plan=(*base[:1],("V06_HISTORY",vod_history))
-            if profile in CI["LIFECYCLE_VERSIONS"]:
+                plan=(*(plan if acceptance else base[:1]),("V06_HISTORY",vod_history))
+            if profile in (*CI["LIFECYCLE_VERSIONS"],CI["ACCEPTANCE_VERSION"]):
                 def lifecycle_case(label):
                     if deadline-time.monotonic()<125:
                         print(abi,label,"NOT_RUN_TIME")
                         return False
                     env={**globals(),"proof":MEDIA["MEDIA"]}
                     report=lambda stage:print(abi,label,stage,"VERIFIED")
-                    if label in ("N01_PLAYER","X14_OFF","X14_ON"):
+                    if not acceptance and label in ("N01_PLAYER","X14_OFF","X14_ON"):
                         # This is the run-owned, attested installation, never
                         # user state. Independent synthetic scenarios must not
                         # inherit a prior URL or playback setting.
                         require(shell("pm","clear",PKG,timeout=22)=="Success","LIFECYCLE_PROFILE_RESET_FAILED")
                         start()
-                    if label in ("P13","N01_HOME","N01_PLAYER"):
+                    if label in ("P13","N01_HOME","N01_PLAYER","N01_EXTERNAL"):
                         item=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-recovery.py")))
                         env["vod_fixture"]=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-vod.py")))
                         try:
                             if label=="P13":item["cancel_buffer"](env,(root/"sample.mp4").read_bytes(),report)
                             elif label=="N01_HOME":item["wifi_home"](env,report)
                             else:item["wifi_player"](env,assets["HLS"],report,
-                                                     note=lambda phase:print(abi,label,"OBSERVATION",phase))
+                                                     note=lambda phase:print(abi,label,"OBSERVATION",phase),
+                                                     **({"external":True} if label=="N01_EXTERNAL" else {}))
                         except Stop as error:
                             if str(error) not in ("RECOVERY_RADIO_PREFLIGHT_UNAVAILABLE","RECOVERY_WIFI_BASELINE_UNAVAILABLE",
                                                   "RECOVERY_ALTERNATE_NETWORK_NOT_DISABLED"):
@@ -1269,8 +1293,14 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             item["run"](env,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
                                         assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON")
                     return True
-                plan=(*base[:1],*((label,lambda label=label:lifecycle_case(label)) for label in CI["case_order"](profile)[1:]))
-            require(tuple(label for label, _ in plan) == CI["case_order"](profile), "RECEIPT_LANE_MISMATCH")
+                names = ("P13","N01_HOME","N01_PLAYER","N01_EXTERNAL","X14_OFF","X14_ON") if acceptance else CI["case_order"](profile)[1:]
+                plan=(*(plan if acceptance else base[:1]),*((label,lambda label=label:lifecycle_case(label)) for label in names))
+            order=CI["case_order"](profile)
+            if acceptance:
+                by_case=dict(plan)
+                require(len(by_case)==len(plan) and set(by_case)==set(order),"RECEIPT_LANE_MISMATCH")
+                plan=tuple((label,by_case[label]) for label in order)
+            require(tuple(label for label, _ in plan) == order, "RECEIPT_LANE_MISMATCH")
             print(abi, "TV_REGRESSION_ONLY Xray save/check/runtime NOT_RUN")
         else:
             plan = (*base, ("B01-B08", lambda: draft_suite(abi)),
@@ -1282,7 +1312,15 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             result = "VERIFIED"
             if REPORT is not None:
                 REPORT.case(abi, label, "STARTED")
+            if profile == CI["ACCEPTANCE_VERSION"] and label not in ("A02", "A03-A07") and deadline-time.monotonic()<36:
+                REPORT.case(abi, label, "NOT_RUN")
+                print(abi, "TV_REGRESSION_CASE", label, "NOT_RUN")
+                failed.append(label)
+                continue
+            prior_anr = ""
             try:
+                if profile == CI["ACCEPTANCE_VERSION"]:
+                    prior_anr = shell("dumpsys", "activity", "lastanr")
                 if label == "D09":
                     # The initial install was accepted only after confirming the
                     # package was absent and reading its exact SHA on this isolated
@@ -1293,10 +1331,13 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     owned = True
                     print(abi, "D09 verified fresh test installation")
                     start()
+                elif profile == CI["ACCEPTANCE_VERSION"] and label not in ("A02", "A03-A07"):
+                    require(shell("pm","clear",PKG,timeout=15)=="Success","TV_ACCEPTANCE_PROFILE_RESET_FAILED")
+                    start()
                 elif label not in ("A02", "A03-A07"):
                     clean_activity()
                 outcome = task()
-                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "P03_ENGINE", *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
+                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "V06_KEEP", "P03_ENGINE", "N01_EXTERNAL", *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
                     failed.append(label)
                     result = "NOT_RUN"
                     print(abi, label, "NOT_RUN no completed playback control evidence")
@@ -1305,7 +1346,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 failed.append(label)
                 result = "ASSERTION_NOT_MET"
             crash = adb("logcat", "-d", "-b", "crash")
-            failure = failure_codes(crash, shell("dumpsys", "activity", "lastanr"))
+            anr = shell("dumpsys", "activity", "lastanr")
+            failure = failure_codes(crash, "" if profile == CI["ACCEPTANCE_VERSION"] and anr == prior_anr else anr)
             if failure:
                 print(abi, label, "FAIL", *failure, "raw logs withheld")
                 failed.append(label)
@@ -1515,13 +1557,15 @@ def isolated(root, sdk, pair, *, mode="full"):
             require(file.is_file() and not file.is_symlink(), "MISSING_" + abi)
     emulator = sdk / "emulator/emulator"
     call("KVM_ACCEL", emulator, "-accel-check")
+    acceptance = regression and REPORT.load()["v"] == CI["ACCEPTANCE_VERSION"]
     if not media and not native:
         make_clip(root)
-        adb("start-server")
+        if not acceptance:
+            adb("start-server")
     proc = None
     failures = []
     try:
-        if media or native:
+        if media or native or acceptance:
             # Starting can time out after actually spawning the daemon.
             adb("start-server")
         proc = sp.Popen([emulator, "-avd", AVD, "-port", "5554", "-no-window", "-no-audio",
@@ -1542,7 +1586,8 @@ def isolated(root, sdk, pair, *, mode="full"):
         require(shell("settings", "get", "secure", "show_ime_with_hard_keyboard") == "0",
                 "HARDWARE_IME_SETTING")
         shell("settings", "put", "system", "screen_off_timeout", "1800000")
-        for abi in (CI["MEDIA_ABIS"] if media else ABIS):
+        selected_abis = CI["expected_abis"](REPORT.load()["v"]) if REPORT is not None else ABIS
+        for abi in selected_abis:
             if abi not in abis:
                 print(abi, "NOT_RUN ABI not advertised by official image")
                 failures.append(abi)
@@ -1560,7 +1605,7 @@ def isolated(root, sdk, pair, *, mode="full"):
                 else:
                     failures.extend(batch(abi, apk, root, pins[abi]) if pins else batch(abi, apk, root))
     finally:
-        if media or native:
+        if media or native or acceptance:
             primary_failed = sys.exc_info()[0] is not None
             if not stop_media_runner(proc):
                 print("MEDIA_RUNNER_CLEANUP_UNVERIFIED")
@@ -1629,7 +1674,8 @@ def main():
                          mkv_visual=opt.mode==LANES["MKV_MODE"], regression=profile is not None,
                          catalog=profile==CI["CATALOG_VERSION"], catalog_focus=profile==CI["CATALOG_FOCUS_VERSION"],
                          lifecycle=profile==CI["LIFECYCLE_VERSION"], recovery=profile==CI["RECOVERY_VERSION"],
-                         history=profile==CI["HISTORY_VERSION"], engine=profile==CI["ENGINE_VERSION"])
+                         history=profile==CI["HISTORY_VERSION"], engine=profile==CI["ENGINE_VERSION"],
+                         acceptance=profile==CI["ACCEPTANCE_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

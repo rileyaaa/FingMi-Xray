@@ -346,3 +346,62 @@ for label,code in (("Network Connection Failed","IO_NETWORK_CONNECTION_FAILED"),
     with patch.dict(L["player_error_class"].__globals__,window=lambda *_:video):
         assert L["player_error_class"]({"ui":lambda:[box],"Stop":Stop},video)==code
 print("RECOVERY_CONFIGURED_AND_ERROR_WIRE only scoped provider, fresh replies, fixed error codes; no raw text")
+
+# A distinct public entry and Back destination. Unlike a configured catalog,
+# no direct catalog function may run under this scenario. Synthetic callbacks
+# below never open a socket, device, network interface or Android app.
+def external_view_trial(variant):
+    j=L["Journal"]()
+    state=dict(events=[],radio="WIFI",progress=0,pressed=False,starts=0)
+    def opened(_tv,origin,path,title):
+        assert origin=="http://127.0.0.1:4123" and (path,title)==(L["PLAYLIST"],L["WIFI_TITLE"])
+        state["starts"]+=1
+        if variant=="other_process":return L["Owner"](99,video.token,video.kind)
+        for item in [L["PLAYLIST"],*sorted(L["FIRST"])]:j.delivered(item,j.clock())
+        j.begin(next(iter(L["REST"])))
+        return video
+    def continuing(_tv,who,title,received,**kwargs):
+        assert (who,title)==(video,L["WIFI_TITLE"])
+        req(received(),"RECOVERY_PLAY_CLOCK_UNWITNESSED")
+        state["progress"]+=1
+        if state["progress"]==2 and variant=="no_progress":
+            raise Stop("RECOVERY_PLAY_CLOCK_UNWITNESSED")
+        return SimpleNamespace(position=2000,updated=12000)
+    class Wireless:
+        def drop(self):state["radio"]="OFFLINE"
+        def connect(self,callback):
+            callback();state["radio"]="WIFI"
+    def check(probe,reason,seconds):
+        if reason=="RECOVERY_POST_WIFI_BODY_UNDELIVERED":
+            item=next(iter(L["REST"]))
+            j.delivered(item,j.clock())
+        return await_check(probe,reason,seconds)
+    def read(*_):
+        if state["radio"]=="OFFLINE":
+            return SimpleNamespace(title="TITLE_MATCH",owner=(video.pid,10001,0),updated=13000,status="BUFFERING")
+        return SimpleNamespace(status="SESSION_MISSING")
+    def owned(_tv, kind):
+        if (not state["starts"] or state["pressed"]) and kind=="HomeActivity":
+            return home if variant!="wrong_exit" or not state["pressed"] else None
+        return video if kind=="VideoActivity" else None
+    def back(_tv,key):
+        assert key=="BACK"
+        state["pressed"]=True
+    with patch.dict(L["wifi_player"].__globals__,only_wifi=lambda _:nullcontext(Wireless()),
+                    server=lambda _,**kw:nullcontext(("http://127.0.0.1:4123",j)),
+                    configured_player=lambda *_:(_ for _ in ()).throw(AssertionError("catalog not requested")),
+                    open_media=opened,prove_progress=continuing,media_read=read,window=owned,key=back):
+        try:
+            L["wifi_player"]({"require":req,"wait":check,"Stop":Stop},files,state["events"].append,external=True)
+        except Stop as e:
+            return str(e),state
+        return "VERIFIED",state
+
+for which,want in (("ok","VERIFIED"),("other_process","RECOVERY_VIEW_PLAYER_OWNER_UNWITNESSED"),
+                   ("no_progress","RECOVERY_PLAY_CLOCK_UNWITNESSED"),("wrong_exit","RECOVERY_WIFI_PLAYER_EXIT_MISSING")):
+    observed, fixture=external_view_trial(which)
+    assert observed==want and fixture["starts"]==1,(which,observed,fixture)
+    assert ("FINAL_STOP" in fixture["events"]) == (which=="ok")
+    assert ("SAME_PLAYER_POST_RECONNECT_MEDIA" in fixture["events"]) == (which in ("ok","wrong_exit"))
+    assert "DIRECT_NO_FALLBACK_SOURCE_OPEN" not in fixture["events"]
+print("RECOVERY_EXTERNAL_VIEW 4/4 fake ADB; distinct normal entry, reject foreign process, no progress and wrong Back destination")

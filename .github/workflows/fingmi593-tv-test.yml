@@ -24,7 +24,8 @@ jobs:
           set -euo pipefail
           mode=$(python3 -I -B -u scripts/media-source/tv-ci-lane.py .)
           case "$mode" in full|synthetic-media|synthetic-hls|synthetic-mkv|dependency-only) ;; *) exit 2 ;; esac
-          if [ "$mode" = synthetic-hls ] || [ "$mode" = synthetic-media ] || [ "$mode" = synthetic-mkv ]; then
+          if [ "$mode" = synthetic-hls ] || [ "$mode" = synthetic-media ] || [ "$mode" = synthetic-mkv ] ||
+             grep -Fxq 'scope=tv-acceptance' .ac/fingmi593-tv-test; then
             test "$GITHUB_RUN_ATTEMPT" = 1
           fi
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
@@ -71,7 +72,11 @@ jobs:
           python3 -I -B -u scripts/media-source/test-tv-ci-track-gate.py
           python3 -I -B -u scripts/media-source/test-tv-ci-dpad-transport.py
           python3 -I -B -u scripts/media-source/test-tv-ci-vod.py
-          if grep -Eqx 'scope=tv-(lifecycle|recovery)' .ac/fingmi593-tv-test; then
+          if grep -Fxq 'scope=tv-acceptance' .ac/fingmi593-tv-test; then
+            python3 -I -B -u scripts/media-source/test-tv-ci-acceptance.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-keep.py
+          fi
+          if grep -Eqx 'scope=tv-(lifecycle|recovery|acceptance)' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/test-tv-ci-recovery.py
             python3 -I -B -u scripts/media-source/test-tv-ci-background.py
           fi
@@ -105,7 +110,11 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           python3 -I -B scripts/fingmi593-tv-resources.py "$ANDROID_HOME/build-tools/37.0.0"
-          FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner
+          if grep -Fxq 'scope=tv-acceptance' .ac/fingmi593-tv-test; then
+            bash scripts/xray-android-repro/check-tv.sh --stage-package
+          else
+            FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner
+          fi
           export FINGMI_AAR="$RUNNER_TEMP/fingmi593-owned/bridge.aar"
           python3 -I -B -u scripts/media-source/tv-compile.py "$RUNNER_TEMP/open-media" --extras "$RUNNER_TEMP/tv-compiler-inputs" | tee "$RUNNER_TEMP/test-inputs/attribution"
       - name: Assemble both TV test ABIs offline, verify native inputs and apply a disposable signature

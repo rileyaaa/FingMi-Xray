@@ -547,10 +547,17 @@ def player_error_class(tv,owner):
     return allowed.get(note,"BAD_HTTP_STATUS" if re.fullmatch(r"HTTP [45][0-9]{2}",note) else "ERROR_OTHER")
 
 
-def wifi_player(tv,hls,report,*,note=lambda _:None):
+def wifi_player(tv,hls,report,*,note=lambda _:None,external=False):
     req,wait=tv["require"],tv["wait"]
     with only_wifi(tv) as radio,server(tv,mode="wifi_player",hls=hls) as (origin,journal):
-        player=configured_player(tv,origin,journal,report)
+        if external:
+            home=window(tv,"HomeActivity")
+            req(home is not None and not journal.view("entered"),"RECOVERY_VIEW_BASELINE_UNVERIFIED")
+            player=open_media(tv,origin,PLAYLIST,WIFI_TITLE)
+            req(player.pid==home.pid and player.token!=home.token,"RECOVERY_VIEW_PLAYER_OWNER_UNWITNESSED")
+            report("EXTERNAL_VIEW_SOURCE_OPEN")
+        else:
+            player=configured_player(tv,origin,journal,report)
         before=prove_progress(tv,player,WIFI_TITLE,lambda:PLAYLIST in journal.view("complete") and
                               len(journal.view("complete")&FIRST)>=2)
         req(not (journal.view("complete")&REST),"RECOVERY_FUTURE_SEGMENTS_ALREADY_CACHED")
@@ -590,7 +597,8 @@ def wifi_player(tv,hls,report,*,note=lambda _:None):
             raise
         report("SAME_PLAYER_POST_RECONNECT_MEDIA")
         key(tv,"BACK")
-        catalog=wait(lambda:window(tv,"VodActivity"),"RECOVERY_WIFI_PLAYER_EXIT_MISSING",10)
-        req(catalog.pid==player.pid,"RECOVERY_WIFI_PLAYER_EXIT_RESTARTED")
+        expected_exit="HomeActivity" if external else "VodActivity"
+        destination=wait(lambda:window(tv,expected_exit),"RECOVERY_WIFI_PLAYER_EXIT_MISSING",10)
+        req(destination.pid==player.pid,"RECOVERY_WIFI_PLAYER_EXIT_RESTARTED")
         wait(lambda:inactive(media_read(tv,WIFI_TITLE)),"RECOVERY_WIFI_PLAYER_STILL_PLAYING",8)
         report("FINAL_STOP")

@@ -1,0 +1,167 @@
+"""Ordinary Favorites fixture: no network, Android, storage API or user content."""
+from contextlib import contextmanager
+from pathlib import Path
+import runpy
+from types import SimpleNamespace
+import unittest
+import xml.etree.ElementTree as ET
+
+HERE=Path(__file__).resolve().parent
+V=runpy.run_path(str(HERE/"tv-ci-vod.py"))
+K=runpy.run_path(str(HERE/"tv-ci-keep.py"))
+PKG=V["PKG"]
+
+
+class Stop(Exception):
+    pass
+
+
+def node(id="",box="[0,0][1000,600]",text="",**attrs):
+    return ET.Element("node",{"resource-id":PKG+":id/"+id if id else "", "package":PKG,
+                              "bounds":box,"text":text,"enabled":"true",**attrs})
+
+
+def keep_view(*, present=False, other=False, duplicate=False, both=False, delete=False):
+    scope=node("progressLayout")
+    if not present or both:
+        scope.append(node("text","[10,10][50,40]",next(iter(V["EMPTY_CATEGORY"]))))
+    if present:
+        grid=node("recycler")
+        scope.append(grid)
+        for y in (0,200) if duplicate else (0,):
+            card=node("",f"[0,{y}][150,{y+150}]",clickable="true",focusable="true")
+            card.extend((node("name",f"[3,{y+90}][130,{y+125}]",V["SHOW"]),
+                         node("site",f"[1,{y+3}][30,{y+32}]","Other" if other else V["SOURCE"])))
+            if delete:card.append(node("delete",f"[0,{y}][150,{y+130}]"))
+            grid.append(card)
+    return list(scope.iter("node"))
+
+
+def detail_view(*, duplicate=False):
+    title=node("name","[10,10][90,35]",V["SHOW"])
+    action=node("keep","[20,60][75,100]",next(iter(V["HOME_LABELS"]["keep"])),clickable="true")
+    return [title,action,action] if duplicate else [title,action]
+
+
+class Fixture:
+    def __init__(self,*, lost=False,no_fresh=False,sticky=False):
+        self.pid=100
+        self.window="VideoActivity"
+        self.home_focus="title"
+        self.active=True
+        self.saved=False
+        self.return_to="VodActivity"
+        self.new=False
+        self.toggle=0
+        self.stop=0
+        self.lost,self.no_fresh,self.sticky=lost,no_fresh,sticky
+        self.traces=[]
+
+    @contextmanager
+    def catalog_server(self,tv,mp4,mkv):
+        yield object(),SimpleNamespace(clock=lambda:10,
+                newly_completed=lambda *a:self.new and a==("detail",10) and not self.no_fresh)
+
+    def nav(self,pressed):
+        if pressed=="BACK":
+            self.window={"VideoActivity":self.return_to,"VodActivity":"HomeActivity"}[self.window]
+            self.home_focus="title"
+        elif pressed=="DPAD_DOWN":self.home_focus="vod"
+        elif pressed=="DPAD_RIGHT":self.home_focus={"vod":"search","search":"keep"}[self.home_focus]
+        elif pressed=="DPAD_CENTER":
+            assert (self.window,self.home_focus)==("HomeActivity","keep")
+            self.window="KeepActivity"
+        else:raise AssertionError(pressed)
+
+    def shell(self,*args,timeout=None,check=True):
+        ack=SimpleNamespace(returncode=0,stdout="")
+        if args==("dumpsys","window"):
+            return "  mCurrentFocus=Window{fa u0 "+PKG+"/.ui.activity."+self.window+"}"
+        if args==("pidof",PKG):
+            out=str(self.pid) if self.active else ""
+            return out if check else SimpleNamespace(returncode=(0 if out else 1),stdout=out)
+        if args[:3]==("input","dpad","keyevent"):
+            self.nav(args[3].removeprefix("KEYCODE_"));return ack
+        if args[:2]==("input","tap"):
+            if self.window=="VideoActivity":
+                self.toggle+=1
+                if not (self.sticky and self.toggle==2):
+                    self.saved=not self.saved
+            elif self.window=="KeepActivity":
+                assert self.saved
+                self.window,self.return_to,self.new="VideoActivity","KeepActivity",True
+            else:raise AssertionError(self.window)
+            return ack
+        if args==("am","force-stop",PKG):
+            self.stop+=1
+            self.active=False
+            if self.lost:self.saved=False
+            return ack
+        raise AssertionError(args)
+
+    def ui(self):
+        if self.window=="VideoActivity":return detail_view()
+        if self.window=="KeepActivity":return keep_view(present=self.saved)
+        assert self.window=="HomeActivity"
+        return self.home_focus
+
+    def start(self):
+        assert not self.active
+        self.pid+=1
+        self.window,self.home_focus,self.active="HomeActivity","title",True
+        return str(self.pid)
+
+    @staticmethod
+    def req(good,label):
+        if not good:raise Stop(label)
+
+    @staticmethod
+    def wait(probe,reason,seconds):
+        out=probe()
+        if not out:raise Stop(reason)
+        return out
+
+    def run(self):
+        tv=dict(require=self.req,wait=self.wait,shell=self.shell,ui=self.ui,start=self.start,Stop=Stop)
+        vod=dict(V,catalog_server=self.catalog_server,
+                 show_catalog=lambda *a:V["DetailOwner"](str(self.pid),"fa"),
+                 home_state=lambda focused:V["HomeState"](("stable",),("vod","search","keep"),(),focused))
+        K["run"](tv,vod,b"synthetic mp4",b"synthetic mkv",self.traces.append)
+
+
+class Keep(unittest.TestCase):
+    def test_exact_owned_card_or_exact_empty(self):
+        self.assertIsInstance(K["keep_state"](V,keep_view(present=True)),K["Target"])
+        empty=K["keep_state"](V,keep_view())
+        self.assertEqual(empty[0],"EMPTY")
+        for opts in ("other","duplicate","both","delete"):
+            with self.subTest(opts=opts):
+                self.assertIsNone(K["keep_state"](V,keep_view(present=True,**{opts:True})))
+    def test_two_detail_actions_not_actionable(self):
+        self.assertIsNotNone(K["detail_action"](V,detail_view()))
+        self.assertIsNone(K["detail_action"](V,detail_view(duplicate=True)))
+    def test_synthetic_add_reopen_open_remove_reopen(self):
+        f=Fixture()
+        f.run()
+        self.assertEqual((f.toggle,f.stop,f.saved),(2,2,False))
+        self.assertEqual(f.traces, ["ADDED_EXACT_SERIES_AND_SITE","SAVED_CARD_IN_NEW_PROCESS",
+                        "SAVED_CARD_OPENED_NEW_DETAIL","REMOVED_CARD_STAYS_REMOVED_AFTER_RESTART"])
+    def test_shallow_open_and_stale_detail_do_not_mark_persistence(self):
+        f=Fixture(lost=True)
+        with self.assertRaisesRegex(Stop,"TV_KEEP_RESTART_CARD_MISSING"):f.run()
+        self.assertEqual(f.traces,["ADDED_EXACT_SERIES_AND_SITE"])
+        self.assertEqual(f.toggle,1)
+        f=Fixture(no_fresh=True)
+        with self.assertRaisesRegex(Stop,"TV_KEEP_FRESH_DETAIL_BODY_MISSING"):f.run()
+        self.assertNotIn("SAVED_CARD_OPENED_NEW_DETAIL",f.traces)
+        self.assertEqual(f.toggle,1)
+    def test_never_mark_removal_if_card_is_still_present(self):
+        f=Fixture(sticky=True)
+        with self.assertRaisesRegex(Stop,"TV_KEEP_REMOVED_CARD_NOT_EMPTY"):f.run()
+        self.assertEqual(f.stop,1)
+        self.assertTrue(f.saved)
+        self.assertNotIn("REMOVED_CARD_STAYS_REMOVED_AFTER_RESTART",f.traces)
+
+
+if __name__=="__main__":
+    unittest.main(verbosity=2)

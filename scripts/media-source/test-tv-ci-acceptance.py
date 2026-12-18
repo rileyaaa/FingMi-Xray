@@ -1,0 +1,154 @@
+"""Rehearse the ARM64 TV-wide runner without invoking Android or a network."""
+import contextlib
+from pathlib import Path
+import runpy
+import tempfile
+import time
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+SCRIPTS = Path(__file__).resolve().parent
+RUNNER = runpy.run_path(str(SCRIPTS / "tv-emulator-test.py"))
+CI = RUNNER["CI"]
+L = RUNNER["LANES"]
+V = CI["ACCEPTANCE_VERSION"]
+CASES = CI["ACCEPTANCE_CASES"]
+WHO = dict(run="193",attempt="1",source="a"*40,job=CI["JOB"])
+APK = "2"*64
+
+
+class Acceptance(unittest.TestCase):
+    def test_exact_marker_is_not_legacy(self):
+        prefix = b"mode=full\nscope=tv-acceptance\n"
+        stamp = b"run=20261218t020304z-01\n"
+        self.assertTrue(L["tv_regression_marker"](prefix+stamp))
+        self.assertFalse(L["xray_probe_marker"](prefix+stamp))
+        for bad in (prefix, prefix+stamp+b"\n", prefix+stamp.replace(b"1218",b"1232"),
+                    prefix.replace(b"full",b"synthetic-media")+stamp, prefix.replace(b"acceptance",b"absolute")+stamp):
+            self.assertFalse(L["tv_regression_marker"](bad))
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td); (p/".ac").mkdir()
+            (p/".ac/fingmi593-tv-test").write_bytes(prefix+stamp)
+            self.assertTrue(L["tv_acceptance"](p))
+            self.assertFalse(L["tv_engine"](p))
+            self.assertEqual(L["select_mode"](p),"full")
+
+    def prepare(self,dest):
+        r=CI["Receipt"](dest,WHO)
+        r.start(regression=True,acceptance=True)
+        self.assertEqual(r.load()["v"],V)
+        for step in ("RUNNER_READY","AVD_READY","ANDROID_READY"):r.advance(step)
+        return r
+
+    def test_receipt_separates_partial_and_attests_apk(self):
+        self.assertEqual(CI["expected_abis"](V),("arm64-v8a",))
+        self.assertEqual(CI["expected_abis"](CI["ENGINE_VERSION"]),("arm64-v8a","armeabi-v7a"))
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            r=self.prepare(root/"case")
+            with self.assertRaises(KeyError):r.install("armeabi-v7a","STARTED")
+            r.install("arm64-v8a","STARTED")
+            with self.assertRaises(ValueError):r.install("arm64-v8a","VERIFIED")
+            with self.assertRaises(ValueError):r.install("arm64-v8a","VERIFIED",apk_sha256="incorrect")
+            r.install("arm64-v8a","VERIFIED",apk_sha256=APK)
+            body=r.load();body["final"]=CI["completed_label"](body)
+            with self.assertRaises(ValueError):CI["encode"](body)
+            for case in CASES:
+                r.case("arm64-v8a",case,"STARTED")
+                r.case("arm64-v8a",case,"VERIFIED")
+            r.finish()
+            self.assertEqual(r.load()["tests"]["arm64-v8a"]["apk_sha256"],APK)
+            self.assertEqual(r.load()["final"],"VERIFIED_TV_ARM64_ACCEPTANCE")
+            raw=(root/"case/receipt.json").read_bytes()
+            self.assertLessEqual(len(raw),8192)
+            with self.assertRaises(ValueError):CI["decode"](raw,dict(WHO,run="194"))
+            failed=r.export(root/"failed-export","failure")
+            self.assertEqual(failed["final"],"INCOMPLETE")
+
+    def rehearse(self, *, fails="", budget=900):
+        g=RUNNER["batch"].__globals__
+        calls=[]
+        names={}
+        def operation(label):
+            def run(*a,**k):
+                calls.append(label)
+                if fails==label:raise g["Stop"]("TV_ENGINE_PLAY_POSITION_REWOUND")
+                return True
+            return run
+        def adb(*a,**k):
+            if a[:2]==("uninstall",RUNNER["PKG"]):
+                calls.append("UNINSTALL")
+                return "Success"
+            if a[0]=="logcat":
+                return ""
+            raise AssertionError(a)
+        def shell(*a,**k):
+            if tuple(a)==("pm","clear",RUNNER["PKG"]):
+                calls.append("FRESH")
+                return "Success"
+            if tuple(a)==("dumpsys","activity","lastanr"):
+                # An archived ANR from a previous case isn't a new event.
+                return "ANR in "+RUNNER["PKG"]+" prior-case"
+            raise AssertionError(a)
+        def chosen(path):
+            path=Path(path)
+            if path.name=="tv-ci-vod.py":return {"run":operation("VOD_DETAIL")}
+            if path.name=="tv-ci-engine.py":return {"run":operation("P03_ENGINE")}
+            if path.name=="tv-ci-history.py":return {"run":operation("V06_HISTORY")}
+            if path.name=="tv-ci-keep.py":return {"run":operation("V06_KEEP")}
+            if path.name=="tv-ci-recovery.py":return {"cancel_buffer":operation("P13"),
+                "wifi_home":operation("N01_HOME"),
+                "wifi_player":lambda *a,external=False,**kw:operation("N01_EXTERNAL" if external else "N01_PLAYER")()}
+            if path.name=="tv-ci-background.py":
+                return {"run":lambda *a,enabled,**kw:operation("X14_ON" if enabled else "X14_OFF")()}
+            raise AssertionError(path.name)
+        def media(_abi, _pair, _assets, family, _deadline, *, tracks_only, **kw):
+            return operation("MEDIA_"+family if family!="MKV" else "MKV_VISUAL" if tracks_only else "MKV_TRANSPORT")()
+        def package(abi,path,expected):
+            self.assertEqual((abi,path.name,expected),("arm64-v8a","arm64-v8a.apk",APK))
+            calls.append("INSTALL")
+        names.update(package_info=package,manifest=operation("A02"),resume_suite=operation("A03-A07"),
+            direct_live_suite=operation("D07"),media_suite=operation("D08"),run_media_case=media,
+            adb=adb,shell=shell,start=operation("START"),runpy=SimpleNamespace(run_path=chosen),
+            MEDIA={"helper":lambda *a,**kw:contextlib.nullcontext(object()),"MEDIA":{}},
+            clean_activity=lambda: (_ for _ in ()).throw(AssertionError("unisolated legacy route")),
+            draft_suite=lambda: (_ for _ in ()).throw(AssertionError("unexpected draft")),
+            qr_suite=lambda: (_ for _ in ()).throw(AssertionError("unexpected QR")))
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            r=self.prepare(root/"result")
+            names["REPORT"]=r
+            (root/"sample.mp4").write_bytes(b"fixture sample (not real media)")
+            assets={"MKV":{"/tracks.mkv":b"fixture tracks"},"HLS":{}}
+            with patch.dict(g,names),contextlib.redirect_stdout(None):
+                returned=g["batch"]("arm64-v8a",root/"arm64-v8a.apk",root,APK,
+                                    regression=(assets,time.monotonic()+budget))
+            r.finish()
+            return returned,r.load(),calls
+
+    def test_candidate_invokes_exact_synthetic_entry_points(self):
+        failed,body,trace=self.rehearse()
+        self.assertEqual(failed,[])
+        self.assertEqual([i for i in trace if i not in {"INSTALL","UNINSTALL","FRESH","START"}],list(CASES))
+        self.assertEqual((trace[0],trace[-1],trace.count("FRESH")),("INSTALL","UNINSTALL",len(CASES)-2))
+        self.assertEqual(body["final"],"VERIFIED_TV_ARM64_ACCEPTANCE")
+
+    def test_failed_external_never_passes_but_preserves_later_results(self):
+        failed,body,trace=self.rehearse(fails="N01_EXTERNAL")
+        self.assertEqual(failed,["N01_EXTERNAL"])
+        self.assertEqual(body["tests"]["arm64-v8a"]["cases"]["N01_EXTERNAL"],"ASSERTION_NOT_MET")
+        self.assertEqual(body["tests"]["arm64-v8a"]["cases"]["X14_ON"],"VERIFIED")
+        self.assertEqual(body["final"],"INCOMPLETE")
+        self.assertEqual(trace[-1],"UNINSTALL")
+
+    def test_no_time_remains_unrun(self):
+        failed,body,trace=self.rehearse(budget=5)
+        self.assertEqual(failed,list(CASES[2:]))
+        self.assertEqual(trace,["INSTALL","A02","A03-A07","UNINSTALL"])
+        self.assertEqual(body["final"],"INCOMPLETE")
+        self.assertTrue(all(body["tests"]["arm64-v8a"]["cases"][x]=="NOT_RUN" for x in CASES[2:]))
+
+
+if __name__=="__main__":
+    unittest.main()
