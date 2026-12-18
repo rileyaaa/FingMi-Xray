@@ -29,14 +29,14 @@ jobs:
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-natural' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-playback-proof' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(subtitle-offset|external-search|local-sources|live-import)' .ac/fingmi593-tv-test ||
+             grep -Eqx 'scope=tv-(subtitle-offset|external-search|local-sources|local-lines|live-import)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle)' .ac/fingmi593-tv-test; then
             test "$GITHUB_RUN_ATTEMPT" = 1
           fi
           if [ "$mode" = full ] && grep -Fxq 'scope=tv-external-search' .ac/fingmi593-tv-test; then
             printf 'external_search=true\n' >> "$GITHUB_OUTPUT"
           fi
-          if [ "$mode" = full ] && grep -Eqx 'scope=tv-(local-sources|live-import)' .ac/fingmi593-tv-test; then
+          if [ "$mode" = full ] && grep -Eqx 'scope=tv-(local-sources|local-lines|live-import)' .ac/fingmi593-tv-test; then
             printf 'local_sources=true\n' >> "$GITHUB_OUTPUT"
           fi
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
@@ -82,6 +82,16 @@ jobs:
           if grep -Fxq 'scope=tv-live-import' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/test-tv-ci-live-import.py
             python3 -I -B -u scripts/media-source/test-tv-ci-import-batch.py
+            exit 0
+          fi
+          if grep -Fxq 'scope=tv-local-lines' .ac/fingmi593-tv-test; then
+            export JAVA_HOME="$JAVA_HOME_21_X64"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            python3 -I -B -u scripts/media-source/test-tv-ci-live-line-entry.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-line-role.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-line-remote.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-live-line.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-local-sources.py LinesOnly
             exit 0
           fi
           if grep -Fxq 'scope=tv-local-sources' .ac/fingmi593-tv-test; then
@@ -258,7 +268,7 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           dest="$RUNNER_TEMP/open-media"
           flags=(--fetch)
-          if grep -Eqx 'scope=tv-(local-sources|live-import)' .ac/fingmi593-tv-test; then
+          if grep -Eqx 'scope=tv-(local-sources|local-lines|live-import)' .ac/fingmi593-tv-test; then
             guava="$RUNNER_TEMP/test-inputs/m2/com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.jar"
             flags+=(--package-only --package-guava "$guava")
           fi
@@ -286,7 +296,7 @@ jobs:
           if grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-natural' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle|comments-storage|playback-proof|subtitle-offset|external-search|local-sources|live-import)' .ac/fingmi593-tv-test; then
+             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle|comments-storage|playback-proof|subtitle-offset|external-search|local-sources|local-lines|live-import)' .ac/fingmi593-tv-test; then
             bash scripts/xray-android-repro/check-tv.sh --stage-package
           else
             FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner
@@ -299,7 +309,7 @@ jobs:
           set -euo pipefail
           if grep -Fxq 'scope=tv-live-import' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/tv-test-apk.py assemble-import
-          elif grep -Fxq 'scope=tv-local-sources' .ac/fingmi593-tv-test; then
+          elif grep -Eqx 'scope=tv-(local-sources|local-lines)' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/tv-test-apk.py assemble-l04
           else
             python3 -I -B -u scripts/media-source/tv-test-apk.py assemble
@@ -350,7 +360,7 @@ jobs:
           set -euo pipefail
           case "$TV_TEST_MODE" in
             full)
-              if grep -Eqx 'scope=tv-(local-sources|live-import)' .ac/fingmi593-tv-test; then
+              if grep -Eqx 'scope=tv-(local-sources|local-lines|live-import)' .ac/fingmi593-tv-test; then
                 pair=tv-local-sources-work/pair
               else
                 pair=test-pair

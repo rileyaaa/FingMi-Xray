@@ -86,8 +86,9 @@ class Device:
             return "Success"
         raise AssertionError(a)
 
-    def line(self, runner,media,report,apk,record,stop,clock):
-        self.trace.append(("line",self.pid))
+    def line(self, runner,media,report,apk,record,stop,clock,*,isolated_lines=False):
+        assert report.load()["v"]==(40 if isolated_lines else 38)
+        self.trace.append(("remote-line" if isolated_lines else "line",self.pid))
         self.at+=.025
         if self.fault=="line_leak":
             self.mapping=True
@@ -130,10 +131,10 @@ def receipt(root, name="receipt", **kwargs):
 
 
 class Lane(unittest.TestCase):
-    def exercise(self, fault="", budget=1010):
+    def exercise(self, fault="", budget=1010, *, single=False):
         d=Device(fault)
         with tempfile.TemporaryDirectory() as p:
-            root=Path(p); r=receipt(root)
+            root=Path(p); r=receipt(root,**({"local_lines":True} if single else {}))
             candidate=L["drive"].__globals__
             get=candidate["load"]
             drive=L["drive"]
@@ -296,7 +297,7 @@ class Lane(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"L04_STAGE_CLEANUP_MOUNT"):
             S["no_mounts"](work,[r"1 2 8:1 / /safe/work/mount\040point rw - ext4 /dev/test rw"])
 
-    def isolate_trace(self, fault=""):
+    def isolate_trace(self, fault="", *, version=38):
         runner_path=HERE/"tv-emulator-test.py"
         tree=ast.parse(runner_path.read_bytes())
         only=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="isolated")
@@ -312,7 +313,7 @@ class Lane(unittest.TestCase):
             return pair/(ABI+".apk"),PIN
         def run_local(ci,media,runner,report,apk,abi,pin,root,cut):
             assert apk.name==ABI+".apk" and pin==PIN and abi==ABI and cut==1130.
-            state.append("ARM64 two L04 cases")
+            state.append("ARM64 remote lines only" if report.load()["v"]==40 else "ARM64 two L04 cases")
             return []
         def select(fn):
             path=Path(fn)
@@ -334,7 +335,7 @@ class Lane(unittest.TestCase):
         def popen(*a,**kw):
             state.append("emulator placeholder")
             return SimpleNamespace()
-        report=SimpleNamespace(who=WHO,load=lambda:{"v":38},
+        report=SimpleNamespace(who=WHO,load=lambda:{"v":version},
                                advance=lambda x:state.append(x),
                                install=lambda abi,why:state.append((abi,why)))
         with tempfile.TemporaryDirectory() as t:
@@ -374,5 +375,83 @@ class Lane(unittest.TestCase):
         self.assertIn('if not media and not native and not local_sources:',body)
         self.assertLess(L["MIN_REMAINING"],1120)
 
+
+class LinesOnly(unittest.TestCase):
+    def run_one(self, fault="", budget=510):
+        return Lane.exercise(self,fault,budget,single=True)
+
+    def test_exact_marker_uses_new_line_scope_not_import_or_strm_or_probe(self):
+        with tempfile.TemporaryDirectory() as p:
+            root=Path(p); (root/".ac").mkdir()
+            file=root/".ac/fingmi593-tv-test"
+            nextmark=b"mode=full\nscope=tv-local-lines\nrun="+STAMP+b"\n"
+            file.write_bytes(nextmark)
+            self.assertEqual(M["select_mode"](root),"full")
+            self.assertTrue(M["tv_local_lines"](root))
+            for other in ("tv_local_sources","tv_live_import","xray_probe"):
+                self.assertFalse(M[other](root))
+            for invalid in (nextmark+b"\n", nextmark.replace(b"z-01",b"z-00"),
+                            nextmark.replace(b"tv-local-lines",b"tv-local-lines/")):
+                file.write_bytes(invalid)
+                with self.assertRaisesRegex(ValueError,"TV_TEST_MODE_REQUIRED"):
+                    M["select_mode"](root)
+            file.write_bytes(MARK)
+            self.assertTrue(M["tv_local_sources"](root))
+            self.assertFalse(M["tv_local_lines"](root))
+
+    def test_only_owned_remote_lines_are_written_and_released(self):
+        fail,data,d,export=self.run_one()
+        row=data["tests"][ABI]
+        self.assertEqual((fail,data["v"],data["suite"]),([],40,"TV593_ANDROID11_STOCK_ARM64_LOCAL_LINES"))
+        self.assertEqual(data["final"],"VERIFIED_TV_ARM64_LOCAL_LINES")
+        self.assertEqual(row["cases"],{"L04_LINES":"VERIFIED"})
+        self.assertEqual(tuple(row["proof"]["L04_LINES"]),C["LOCAL_LINES_STEPS"]["L04_LINES"])
+        self.assertEqual(d.trace.count(("install",ABI)),1)
+        self.assertEqual(d.trace.count(("pm","clear",PKG)),1)
+        self.assertEqual(d.trace.count(("uninstall",PKG)),1)
+        self.assertEqual([x[0] for x in d.trace if x[0] in ("line","remote-line","strm")],["remote-line"])
+        self.assertEqual(export,data)
+
+    def test_no_remote_key_path_when_budget_is_below_the_fixed_floor(self):
+        fail,data,d,_=self.run_one(budget=L["MIN_LINES"]-.1)
+        self.assertEqual(fail,["L04_LINES"])
+        self.assertEqual(data["tests"][ABI]["cases"],{"L04_LINES":"NOT_RUN"})
+        self.assertFalse(any(x[0] in {"remote-line","strm","line"} or x[:2]==("pm","clear") for x in d.trace))
+
+    def test_incomplete_proof_or_fixture_leak_does_not_become_a_pass(self):
+        for error,steps in (("line_fail",1),("phase_free",0),("bad_order",0),("line_leak",0)):
+            with self.subTest(error=error):
+                fail,data,d,_=self.run_one(error)
+                row=data["tests"][ABI]
+                self.assertEqual((fail, data["final"]),(["L04_LINES"],"INCOMPLETE"))
+                self.assertEqual(row["cases"],{"L04_LINES":"ASSERTION_NOT_MET"})
+                self.assertEqual(len(row["proof"].get("L04_LINES",())),steps)
+                self.assertFalse(any(x[0]=="strm" for x in d.trace))
+        self.assertEqual(Lane.isolate_trace(self,version=40),
+                         ["private-probe","signed-staging","KVM gate","new private ADB","emulator placeholder",
+                          "ANDROID_READY","ARM64 remote lines only","isolated cleanup"])
+
+    def test_signed_scope_and_upload_no_legacy_path_under_exact_v40_profile(self):
+        self.assertEqual(Lane.isolate_trace(self,"pair",version=40),
+                         ["private-probe","signed-staging","APK_INPUT_REFUSED"])
+        seen=Lane.isolate_trace(self,"abi",version=40)
+        self.assertNotIn("ARM64 remote lines only",seen)
+        self.assertEqual(seen[-3:],[(ABI,"UNADVERTISED"),"isolated cleanup","INCOMPLETE_BATCH"])
+        bad=Lane.exercise(self,"different_apk",510,single=True)
+        self.assertEqual(bad[0],"L04_STOCK_CLEANUP_IDENTITY")
+        self.assertFalse(any(t[0] in {"remote-line","line","strm","uninstall"} for t in bad[2].trace))
+
+    def test_v40_cannot_fall_back_to_v38_legacy_entrance(self):
+        remote=runpy.run_path(str(HERE/"tv-ci-live-line.py"))
+        seen=[]
+        def fail(ok,reason):
+            seen.append(reason)
+            if not ok:raise ValueError(reason)
+        with patch.object(remote["socket"],"if_nameindex",return_value=[(1,"lo")]):
+            with self.assertRaisesRegex(ValueError,"^LINE_WRONG_SCOPE$"):
+                remote["run"]({"require":fail,"REPORT":object()},None,None,None,b"",b"",
+                              lambda *_:False,None,None,deadline=190.,version=40,
+                              dpad=True,open_by_long_ok=True,focus_long_ok=False)
+        self.assertEqual(seen,["LINE_WRONG_SCOPE","LINE_WRONG_SCOPE","LINE_WRONG_SCOPE"])
 
 if __name__=="__main__":unittest.main(verbosity=2)

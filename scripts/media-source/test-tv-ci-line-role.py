@@ -99,6 +99,8 @@ final class LineRoleProjection {
  static final class InputDevice {static final int SOURCE_DPAD=513;}
  static final class Thread {static void sleep(int t){}}
  static final class SystemClock {static long uptimeMillis(){return 100;}static long elapsedRealtime(){return 100;}}
+ record LineRemoteOwner(int window,AccessibilityNodeInfo root){}
+ static LineRemoteOwner lineRemoteOwner(UiAutomation u){throw new AssertionError("legacy path must not enter remote gate");}
  static final class Scene {
    final AccessibilityNodeInfo screen=new AccessibilityNodeInfo("root",43,FULL);
    final AccessibilityNodeInfo frame=screen.put("video",FULL);

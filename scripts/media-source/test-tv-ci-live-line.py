@@ -89,13 +89,13 @@ class Lines(unittest.TestCase):
         self.assertEqual(routes,{})
         self.assertEqual(len([r for r in calls if r[1]=="--remove"]),1)
 
-    def drive(self,*,early=False,action=True,playing=True,read=True,stale=False,clear=True,refusal=None,by_long=False,long_rejected=False,replace_after_long=False,request_on_long=False,timed=False):
+    def drive(self,*,early=False,action=True,playing=True,read=True,stale=False,clear=True,refusal=None,by_long=False,long_rejected=False,replace_after_long=False,request_on_long=False,timed=False,remote=False,late=False):
         events=[];notes=[];window=[(12,"aa")]
         j=line["Lines"](line["Fixture"](18020,M,N).data)
         base=time.monotonic()
         tick=[base]
-        select="LIVE_LINE_SELECT_OPEN" if by_long else "LIVE_LINE_SELECT"
-        read_mode="LIVE_LINE_READ_OPEN" if by_long else "LIVE_LINE_READ"
+        select="LIVE_LINE_SELECT_REMOTE" if remote else "LIVE_LINE_SELECT_OPEN" if by_long else "LIVE_LINE_SELECT"
+        read_mode="LIVE_LINE_READ_REMOTE" if remote else "LIVE_LINE_READ_OPEN" if by_long else "LIVE_LINE_READ"
         def deliver(path):
             ts=(base+0.6 if path==K[2] and not early else time.monotonic())
             j.start_catalog(path,ts)
@@ -113,13 +113,16 @@ class Lines(unittest.TestCase):
             if mode==select and refusal is not None:
                 return SimpleNamespace(reason=refusal)
             if mode==select and action:
+                if remote and request_on_long:
+                    j.start_catalog(K[2],base+0.10);j.complete_media_file(K[2],base+0.10)
                 if timed:
                     click_ms=round((10.+tick[0]-base+4.)*1000)
                     stamp=tick[0]+4.3
-                    j.start_catalog(K[2],stamp);j.complete_media_file(K[2],stamp)
-                    tick[0]+=4.75
+                    if not request_on_long:
+                        j.start_catalog(K[2],stamp);j.complete_media_file(K[2],stamp)
+                    tick[0]+=(10.05 if late else 4.75)
                     return SimpleNamespace(guest_ms=click_ms)
-                deliver(K[2])
+                if not (remote and request_on_long):deliver(K[2])
                 if stale:window[0]=(13,"bb")
                 return SimpleNamespace(guest_ms=10500)
             return mode==read_mode and read
@@ -129,7 +132,7 @@ class Lines(unittest.TestCase):
             raise Stop(reason)
         def shell(*args,timeout,check):
             self.assertEqual(args,("input","dpad","keyevent","--longpress","KEYCODE_DPAD_CENTER"))
-            self.assertTrue(by_long and not check and timeout==5)
+            self.assertTrue(by_long and not remote and not check and timeout==5)
             events.append("LONG_OK")
             if timed:tick[0]+=5.75
             if replace_after_long:window[0]=(13,"replacement")
@@ -148,7 +151,8 @@ class Lines(unittest.TestCase):
         try:
             result=line["exercise"](tv,vod,{"exit_without_overlay":end,"clock_read":calibrate},guide,controls,
                  "http://127.0.0.1:18020",SimpleNamespace(journal=j),events.append,notes.append,
-                 deadline=time.monotonic()+160.,clock=(lambda:tick[0]) if timed else time.monotonic,dpad=by_long,open_by_long_ok=by_long)
+                 deadline=time.monotonic()+160.,clock=(lambda:tick[0]) if timed else time.monotonic,dpad=by_long,
+                 open_by_long_ok=by_long,focus_long_ok=remote)
         except Stop as exc:result=str(exc)
         return result,events,notes
 
@@ -193,6 +197,41 @@ class Lines(unittest.TestCase):
             self.assertEqual(stage.count("LONG_OK"),0 if changes.get("clear") is False else 1)
             if changes.get("request_on_long"):self.assertEqual(notes,["LINE_GET_PREDATES_ACTION"])
             else:self.assertNotIn("LINE_EXACT_CONTROL_ACTIVATED",stage)
+
+    def test_combined_remote_separate_entry_and_never_use_external_long_ok(self):
+        results,steps,diag=self.drive(by_long=True,remote=True,timed=True)
+        self.assertTrue(results)
+        self.assertEqual(steps,["PLAYLIST","LINE_PRIMARY_SAME_STATION_PLAYING","LIVE_EXIT_READY",
+            "LIVE_LINE_SELECT_REMOTE","LINE_EXACT_CONTROL_ACTIVATED","LINE_ALTERNATE_NEW_BODY_AND_SAME_STATION_PLAYING",
+            "LIVE_EXIT_READY","LIVE_LINE_READ_REMOTE","LINE_EXACT_ALTERNATE_LABEL","BACK_RELEASE","LINE_NORMAL_EXIT"])
+        self.assertEqual(diag,[])
+
+    def test_combined_remote_refuses_body_before_line_or_unbounded_calibration(self):
+        for opts,why in (({"request_on_long":True},"LINE_ALTERNATE_NOT_PLAYING"),
+                         ({"late":True},"LINE_ACTION_CLOCK_UNWITNESSED"),
+                         ({"read":False},"LINE_ALTERNATE_LABEL_NOT_READ")):
+            with self.subTest(opts=opts):
+                outcome,steps,diag=self.drive(by_long=True,remote=True,timed=True,**opts)
+                self.assertEqual(outcome,why)
+                self.assertNotIn("BACK_RELEASE",steps)
+                if opts.get("request_on_long"):
+                    self.assertEqual(diag,["LINE_GET_PREDATES_ACTION"])
+
+    def test_new_remote_strict_fixed_wire(self):
+        media=runpy.run_path(str(D/"tv-ci-media.py"))
+        fact=media["parse_control_output"]
+        denied="LIVE_LINE_REMOTE_FOCUS_UNWITNESSED"
+        def packet(mark,success=True):
+            return ("INSTRUMENTATION_STATUS: probe="+mark+"\nINSTRUMENTATION_STATUS_CODE: 1\n"
+                    +"INSTRUMENTATION_RESULT: signal="+("WITNESSED" if success else "NO_MATCH")+"\n"
+                    +"INSTRUMENTATION_CODE: "+("-1" if success else "0"))
+        self.assertEqual(fact("LIVE_LINE_SELECT_REMOTE",SimpleNamespace(returncode=0,stdout=packet("LIVE_LINE_PRIVATE;123"))).guest_ms,123)
+        self.assertTrue(fact("LIVE_LINE_READ_REMOTE",SimpleNamespace(returncode=0,stdout=packet("LIVE_LINE_ALTERNATE_LABEL"))))
+        for scope in ("LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE"):
+            self.assertEqual(fact(scope,SimpleNamespace(returncode=0,stdout=packet(denied,False))).reason,denied)
+            for raw in (packet(denied),packet("LIVE_LINE_ALTERNATE_LABEL")+"\nEXTRA",
+                        packet(denied+" UNEXPECTED",False),"outside\n"+packet("LIVE_LINE_PRIVATE;123")):
+                self.assertFalse(fact(scope,SimpleNamespace(returncode=0,stdout=raw)))
 
     def test_long_ok_readiness_does_not_consume_click_calibration(self):
         result,stages,notes=self.drive(by_long=True,timed=True)

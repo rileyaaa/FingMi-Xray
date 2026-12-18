@@ -19,10 +19,14 @@ final class Project {
  static final class Thread { static void sleep(int t) {} }
  static final class KeyEvent { static final int KEYCODE_MENU=82, KEYCODE_DPAD_CENTER=23, KEYCODE_DPAD_RIGHT=22, KEYCODE_DPAD_LEFT=21; }
  record AccessibilityNodeInfo(int key){}
- record LineKeyRead(int window,LiveLineNav.Key key,AccessibilityNodeInfo target,AccessibilityNodeInfo focus,AccessibilityNodeInfo expected){}
+ record LineRemoteOwner(int window,AccessibilityNodeInfo root){}
+ static LineRemoteOwner lineRemoteOwner(UiAutomation u){throw new AssertionError("legacy path must not enter remote gate");}
+ record LineKeyRead(int window,LiveLineNav.Key key,AccessibilityNodeInfo target,AccessibilityNodeInfo focus,AccessibilityNodeInfo expected){
+    AccessibilityNodeInfo root(){throw new AssertionError("legacy path must not query remote root");}
+ }
  record Screen(String root,int id){}
  record LineRead(LiveLineFacts.State state){}
- static final class SystemClock {static long elapsedRealtime(){return 10;}}
+ static final class SystemClock {static long elapsedRealtime(){return 10;}static long uptimeMillis(){return 10;}}
  static final AccessibilityNodeInfo LINE=new AccessibilityNodeInfo(1), SIDE=new AccessibilityNodeInfo(2);
  static final class UiAutomation {
    final String scenario; int reads,stripReads; boolean opened,moved;

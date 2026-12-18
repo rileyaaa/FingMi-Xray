@@ -13,7 +13,8 @@ ALTERNATE="/atlas-line-two.mp4"
 LINE_REFUSALS=frozenset(("LIVE_LINE_WRONG_WINDOW","LIVE_LINE_PANEL_UNWITNESSED","LIVE_LINE_CHIP_UNWITNESSED",
     "LIVE_LINE_ALIAS_UNWITNESSED","LIVE_LINE_TEXT_NOT_AVAILABLE","LIVE_LINE_ALIAS_MISMATCH",
     "LIVE_LINE_CHIP_NOT_ENABLED","LIVE_LINE_CHIP_ACTION_UNAVAILABLE","LIVE_LINE_CHIP_OUTSIDE_CONTROL_BOUNDS","LIVE_LINE_SNAPSHOT_UNSTABLE","LIVE_LINE_DPAD_FOCUS_UNWITNESSED","LIVE_LINE_ACTION_REFUSED","LIVE_LINE_MENU_KEY_REFUSED",
-    "LIVE_LINE_SURFACE_NOT_WITNESSED"))
+    "LIVE_LINE_SURFACE_NOT_WITNESSED",
+    "LIVE_LINE_REMOTE_SURFACE_UNWITNESSED", "LIVE_LINE_REMOTE_FOCUS_CHANGED", "LIVE_LINE_REMOTE_TAB_REFUSED", "LIVE_LINE_REMOTE_LONG_OK_REFUSED", "LIVE_LINE_REMOTE_FOCUS_UNWITNESSED", "LIVE_LINE_REMOTE_UNAVAILABLE"))
 LABELS=("Atlas Primary", "Atlas Alternate")
 TITLE="Fixture0"
 PATHS=(PLAYLIST,PRIMARY,ALTERNATE)
@@ -177,8 +178,9 @@ def open_owned_controls(tv,own):
     own()
 
 
-def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,clock,dpad=False,open_by_long_ok=False):
+def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,clock,dpad=False,open_by_long_ok=False,focus_long_ok=False):
     req,wait,shell=tv["require"],tv["wait"],tv["shell"]
+    req(not focus_long_ok or (open_by_long_ok is True and dpad is True),"LINE_WRONG_SCOPE")
     journal=host.journal
     tv["select_playlist"](origin,host)
     window=wait(lambda:guide["live_owner"](tv),"LINE_OWNER_UNWITNESSED",8)
@@ -198,13 +200,16 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
     try:journal.arm()
     except ValueError:raise tv["Stop"]("LINE_ALREADY_REQUESTED") from None
     own()
-    if open_by_long_ok:open_owned_controls(tv,own)
-    # Only calibrate the exact line action, not the preceding menu open.
-    # The HTTP ledger was already armed and still rejects pre-click GET.
+    if open_by_long_ok and not focus_long_ok:open_owned_controls(tv,own)
+    # Only the witnessed line activation timestamp qualifies a GET, never
+    # the normal long OK or TAB. The optional combined helper has the same
+    # outer calibration/timeout and an internal input deadline.
     calibrate=lambda:numeric["clock_read"](shell,clock)
     before=calibrate()
     req(before is not None,"LINE_ACTION_CLOCK_UNWITNESSED")
-    action=controls("LIVE_LINE_SELECT_OPEN" if open_by_long_ok else
+    if focus_long_ok:own()
+    action=controls("LIVE_LINE_SELECT_REMOTE" if focus_long_ok else
+                    "LIVE_LINE_SELECT_OPEN" if open_by_long_ok else
                     "LIVE_LINE_SELECT_DPAD" if dpad else "LIVE_LINE_SELECT",timeout=9)
     req(action and type(getattr(action,"guest_ms",None)) is int,action_failure(action))
     after=calibrate()
@@ -221,8 +226,10 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
         raise
     report("LINE_ALTERNATE_NEW_BODY_AND_SAME_STATION_PLAYING")
     await_clear(wait,controls,own,"LINE_ALTERNATE_SURFACE_UNWITNESSED")
-    if open_by_long_ok:open_owned_controls(tv,own)
-    label=controls("LIVE_LINE_READ_OPEN" if open_by_long_ok else
+    if open_by_long_ok and not focus_long_ok:open_owned_controls(tv,own)
+    if focus_long_ok:own()
+    label=controls("LIVE_LINE_READ_REMOTE" if focus_long_ok else
+                   "LIVE_LINE_READ_OPEN" if open_by_long_ok else
                    "LIVE_LINE_READ_DPAD" if dpad else "LIVE_LINE_READ",timeout=9)
     req(label,"LINE_ALTERNATE_LABEL_NOT_READ" if getattr(label,"reason",None) not in LINE_REFUSALS else
         "LINE_ALTERNATE_"+label.reason)
@@ -233,10 +240,13 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
     return True
 
 
-def run(tv,vod,numeric,guide,first,alt,controls,report,note,*,deadline,version,clock=time.monotonic,dpad=False,open_by_long_ok=False):
+def run(tv,vod,numeric,guide,first,alt,controls,report,note,*,deadline,version,clock=time.monotonic,dpad=False,open_by_long_ok=False,focus_long_ok=False):
     req,receipt=tv["require"],tv.get("REPORT")
-    req((not dpad or version in (32,35,37,38)) and (not open_by_long_ok or (dpad is True and version in (37,38))) and receipt is not None and callable(controls) and {name for _,name in socket.if_nameindex()}=={"lo"},
+    req((not dpad or version in (32,35,37,38,40)) and (not open_by_long_ok or (dpad is True and version in (37,38,40))) and receipt is not None and callable(controls) and {name for _,name in socket.if_nameindex()}=={"lo"},
         "LINE_WRONG_SCOPE")
+    req(type(focus_long_ok) is bool and (not focus_long_ok or
+        (version in (38,40) and open_by_long_ok is True and dpad is True)),"LINE_WRONG_SCOPE")
+    req(version!=40 or focus_long_ok is True,"LINE_WRONG_SCOPE")
     req(type(deadline) is float and 125<=deadline-clock()<=200,"LINE_BUDGET")
     state=receipt.load()
     tv_arm=state["tests"].get("arm64-v8a",{})
@@ -244,4 +254,4 @@ def run(tv,vod,numeric,guide,first,alt,controls,report,note,*,deadline,version,c
         and state["phase"]=="ANDROID_READY" and tv_arm.get("install")=="VERIFIED"
         and tv_arm.get("cases",{}).get("L04_LINES")=="STARTED","LINE_WRONG_SCOPE")
     with server(tv,vod,first,alt) as (origin,host):
-        return exercise(tv,vod,numeric,guide,controls,origin,host,report,note,deadline=deadline,clock=clock,dpad=dpad,open_by_long_ok=open_by_long_ok)
+        return exercise(tv,vod,numeric,guide,controls,origin,host,report,note,deadline=deadline,clock=clock,dpad=dpad,open_by_long_ok=open_by_long_ok,focus_long_ok=focus_long_ok)

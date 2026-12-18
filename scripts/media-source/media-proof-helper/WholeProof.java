@@ -19,7 +19,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","OWNED_FULLSCREEN","VOD_DETAIL","OFFSET_READ_ONLY",
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","OFFSET_READ_ONLY",
         "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
@@ -450,6 +450,10 @@ public final class WholeProof extends Instrumentation {
     }
 
     private boolean liveLineDpad(UiAutomation ui,boolean select,boolean mayOpen) throws InterruptedException {
+        return liveLineDpad(ui,select,mayOpen,null,0);
+    }
+
+    private boolean liveLineDpad(UiAutomation ui,boolean select,boolean mayOpen,LineRemoteOwner remote,long cut) throws InterruptedException {
         var label=select?"Atlas Primary":"Atlas Alternate";
         int moves=0;
         var entry=new LiveLineNav.Entry();
@@ -457,10 +461,14 @@ public final class WholeProof extends Instrumentation {
         boolean sawControl=false,sawMissingFocus=false;
         LineKeyRead prior=null;
         AccessibilityNodeInfo expected=null;
-        for(int i=0;i<48;i++){
+        for(int i=0;i<48&&(remote==null||SystemClock.uptimeMillis()<cut);i++){
             Thread.sleep(125);
             var observed=foreground(ui);
             int window=observed.id();
+            if(remote!=null&&(!remote.equals(lineRemoteOwner(ui))||window!=remote.window()||
+                    !remote.root().equals(observed.root()))){
+                mark("LIVE_LINE_WRONG_WINDOW");return false;
+            }
             var facts=readLine(observed.root(),window,label).state();
             boolean panel=facts==LiveLineFacts.State.READY||facts==LiveLineFacts.State.CHIP_ACTION_UNAVAILABLE;
             var mode=entry.next(window,panel,mayOpen&&!panel&&liveExitClear(observed.root(),window));
@@ -487,7 +495,10 @@ public final class WholeProof extends Instrumentation {
             if(expected!=null&&!expected.equals(current.focus())){prior=null;continue;}
             if(!current.equals(prior)){prior=current;continue;}
             var exact=lineKeyRead(ui,label,select);
-            if(!current.equals(exact)){mark("LIVE_LINE_SNAPSHOT_UNSTABLE");return false;}
+            if(!current.equals(exact)||remote!=null&&(!remote.equals(lineRemoteOwner(ui))||
+                    !remote.root().equals(exact.root())||SystemClock.uptimeMillis()>=cut)){
+                mark("LIVE_LINE_SNAPSHOT_UNSTABLE");return false;
+            }
             if(!select){
                 mark("LIVE_LINE_ALTERNATE_LABEL");return true;
             }
@@ -1412,6 +1423,118 @@ public final class WholeProof extends Instrumentation {
         mark("KEEP_STATE_NOT_WITNESSED");return false;
     }
 
+    private record LineRemoteOwner(int window,AccessibilityNodeInfo root) {}
+    private record LineRemoteFocus(LineRemoteOwner owner,AccessibilityNodeInfo input) {}
+
+    private static LineRemoteOwner lineRemoteOwner(UiAutomation ui) {
+        var root=ui.getRootInActiveWindow();
+        if(!own(root)||root.getWindowId()<0)return null;
+        var windows=ui.getWindows();
+        if(windows.isEmpty()||windows.size()>24)return null;
+        AccessibilityWindowInfo target=null;
+        for(var win:windows){
+            if(win.getId()==root.getWindowId()){
+                if(target!=null||win.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION||
+                        !win.isActive()||!win.isFocused()||!root.equals(win.getRoot()))return null;
+                target=win;
+            }else if(win.isActive()||win.isFocused())return null;
+        }
+        if(target==null)return null;
+        Rect screen=new Rect();target.getBoundsInScreen(screen);
+        if(screen.isEmpty())return null;
+        for(var win:windows)if(win.getId()!=target.getId()&&win.getLayer()>=target.getLayer()&&
+                win.getType()==AccessibilityWindowInfo.TYPE_APPLICATION){
+            Rect area=new Rect();win.getBoundsInScreen(area);
+            if(Rect.intersects(screen,area))return null;
+        }
+        return new LineRemoteOwner(target.getId(),root);
+    }
+
+    private static boolean noLineInputFocus(LineRemoteOwner owner) {
+        // A missing findFocus() is not enough if the window tree contradicts
+        // it or cannot be read. Do not guess Android's touch mode.
+        var pending=new ArrayDeque<AccessibilityNodeInfo>();
+        var visited=new HashSet<AccessibilityNodeInfo>();
+        pending.add(owner.root());
+        while(!pending.isEmpty()){
+            var n=pending.remove();
+            if(n.isFocused()||n.getWindowId()!=owner.window()||!visited.add(n)||visited.size()>320)return false;
+            if(!n.isVisibleToUser())continue;
+            if(!own(n)||n.getChildCount()>100)return false;
+            for(int i=0;i<n.getChildCount();i++){
+                var child=n.getChild(i);
+                if(child==null||pending.size()+visited.size()>=320)return false;
+                pending.add(child);
+            }
+        }
+        return true;
+    }
+
+    private static LineRemoteFocus lineRemoteFocus(UiAutomation ui,LineRemoteOwner held) {
+        var owner=lineRemoteOwner(ui);
+        if(owner==null||held!=null&&!owner.equals(held)||!liveExitClear(owner.root(),owner.window()))return null;
+        var focus=owner.root().findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if(focus==null){
+            return noLineInputFocus(owner)?new LineRemoteFocus(owner,null):null;
+        }
+        var video=id(owner.root(),"video");
+        if(!under(focus,video,owner.window())||!focus.isFocused()||!focus.isEnabled()||
+                !focus.isFocusable()||!guideBox(video).contains(guideBox(focus)))return null;
+        return new LineRemoteFocus(owner,focus);
+    }
+
+    private static boolean lineRemoteGesture(UiAutomation ui,boolean tab) {
+        long now=SystemClock.uptimeMillis();
+        var down=new KeyEvent(now,now,KeyEvent.ACTION_DOWN,tab?KeyEvent.KEYCODE_TAB:KeyEvent.KEYCODE_DPAD_CENTER,
+                0,0,-1,0,0,tab?InputDevice.SOURCE_KEYBOARD:InputDevice.SOURCE_DPAD);
+        boolean first=false,repeated=tab,up;
+        try{
+            first=ui.injectInputEvent(down,true);
+            if(first&&!tab)repeated=ui.injectInputEvent(KeyEvent.changeTimeRepeat(down,now,1,KeyEvent.FLAG_LONG_PRESS),true);
+        }finally{
+            // A partial DOWN attempt must also be released; never retry it.
+            up=ui.injectInputEvent(KeyEvent.changeAction(down,KeyEvent.ACTION_UP),true);
+        }
+        return first&&repeated&&up;
+    }
+
+    private boolean remoteLine(UiAutomation ui,boolean select) throws InterruptedException {
+        final long cut=SystemClock.uptimeMillis()+7400;
+        LineRemoteOwner owner=null;
+        LineRemoteFocus prior=null;
+        boolean tabbed=false,sawFocus=false;
+        for(int round=0;round<22&&SystemClock.uptimeMillis()<cut;round++){
+            Thread.sleep(125);
+            var view=lineRemoteFocus(ui,owner);
+            if(view==null){mark("LIVE_LINE_REMOTE_SURFACE_UNWITNESSED");return false;}
+            owner=view.owner();
+            if(view.input()!=null){
+                if(sawFocus&&prior!=null&&!view.equals(prior)){
+                    mark("LIVE_LINE_REMOTE_FOCUS_CHANGED");return false;
+                }
+                sawFocus=true;
+            }else if(sawFocus){mark("LIVE_LINE_REMOTE_FOCUS_CHANGED");return false;}
+            if(!view.equals(prior)){prior=view;continue;}
+            if(view.input()==null&&tabbed)continue;
+            var exact=lineRemoteFocus(ui,owner);
+            if(!view.equals(exact)||SystemClock.uptimeMillis()>=cut){
+                mark("LIVE_LINE_REMOTE_FOCUS_CHANGED");return false;
+            }
+            if(view.input()==null){
+                if(!lineRemoteGesture(ui,true)){mark("LIVE_LINE_REMOTE_TAB_REFUSED");return false;}
+                tabbed=true;
+                prior=null;
+                continue;
+            }
+            if(!lineRemoteGesture(ui,false)){mark("LIVE_LINE_REMOTE_LONG_OK_REFUSED");return false;}
+            // Observe the chosen control immediately in the same UiAutomation
+            // connection, before the ordinary 5s auto-hide can win a second
+            // instrumentation startup. This does not count the long OK as a switch.
+            return liveLineDpad(ui,select,false,owner,cut);
+        }
+        mark("LIVE_LINE_REMOTE_FOCUS_UNWITNESSED");return false;
+    }
+
     private void mark(String label) {
         Bundle b=new Bundle();b.putString("probe",label);sendStatus(1,b);
     }
@@ -1421,6 +1544,7 @@ public final class WholeProof extends Instrumentation {
         boolean cue="CUEEMPTY".equals(mode)||"CUEOVERLAY".equals(mode);
         boolean live="LNAV".equals(mode);
         boolean liveExit="LIVE_EXIT_READY".equals(mode);
+        boolean lineRemote="LIVE_LINE_SELECT_REMOTE".equals(mode)||"LIVE_LINE_READ_REMOTE".equals(mode);
         boolean ownedFullscreen="OWNED_FULLSCREEN".equals(mode);
         boolean vodDetail="VOD_DETAIL".equals(mode);
         boolean engine=mode!=null&&EngineRemote.MODES.contains(mode);
@@ -1445,6 +1569,7 @@ public final class WholeProof extends Instrumentation {
             else if("LIVE_LINE_SELECT".equals(mode)||"LIVE_LINE_READ".equals(mode))done=liveLine(ui,"LIVE_LINE_SELECT".equals(mode));
             else if("LIVE_LINE_SELECT_DPAD".equals(mode)||"LIVE_LINE_READ_DPAD".equals(mode))
                 done=liveLineDpad(ui,"LIVE_LINE_SELECT_DPAD".equals(mode));
+            else if(lineRemote)done=remoteLine(ui,"LIVE_LINE_SELECT_REMOTE".equals(mode));
             else if("LIVE_LINE_SELECT_OPEN".equals(mode)||"LIVE_LINE_READ_OPEN".equals(mode))
                 done=liveLineDpad(ui,"LIVE_LINE_SELECT_OPEN".equals(mode),false);
             else if(ownedFullscreen)done=readOwnedFullscreen(ui);
@@ -1507,6 +1632,7 @@ public final class WholeProof extends Instrumentation {
             if(cue)mark("TRACK_CUE_UNAVAILABLE");
             if(live)mark("LIVE_NAV_UNAVAILABLE");
             if(liveExit)mark("LIVE_EXIT_UNAVAILABLE");
+            if(lineRemote)mark("LIVE_LINE_REMOTE_UNAVAILABLE");
             if(ownedFullscreen)mark("OWNED_FULLSCREEN_UNAVAILABLE");
             if("OFFSET_READ_ONLY".equals(mode))mark("OFFSET_READ_ONLY_UNWITNESSED");
             if(vodDetail)mark("VOD_DETAIL_UNAVAILABLE");

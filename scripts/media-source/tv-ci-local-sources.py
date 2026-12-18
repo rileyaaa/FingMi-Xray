@@ -26,6 +26,7 @@ STRM_FLOOR = 380
 STRM_RESERVE = FRESH + STRM_FLOOR + 2*HANDOFF
 MIN_REMAINING = (FRESH + HELPER_SETUP + LINES_ACTIVE + LINES_CLEANUP + 2*HANDOFF
                  + STRM_RESERVE + APP_CLEANUP + 5)
+MIN_LINES = FRESH + HELPER_SETUP + LINES_ACTIVE + LINES_CLEANUP + 2*HANDOFF + APP_CLEANUP + 5
 FIXED_NOT_RUN = {"STRM_NOT_RUN_WRONG_CASE_OR_BUDGET", "STRM_NOT_RUN_WRONG_GUEST",
                  "STRM_NOT_RUN_NO_TV_OWNER", "STRM_NOT_RUN_NOT_PRISTINE_HOME",
                  "STORAGE_PERMISSION_SURFACE_NOT_RUN", "STORAGE_PERMISSION_TARGET_NOT_RUN",
@@ -139,7 +140,7 @@ def line_gateway(runner, helper, staged, action_cut, cleanup_cut, clock):
         bindings["adb"]=original
 
 
-def lines(runner, media, report, apk, record, stop, clock):
+def lines(runner, media, report, apk, record, stop, clock, *, isolated_lines=False):
     candidate=load("tv-ci-live-line.py")
     strm=load("tv-ci-local-strm.py")
     vod=load("tv-ci-vod.py")
@@ -165,8 +166,8 @@ def lines(runner, media, report, apk, record, stop, clock):
                 need(clock()<active[0],"L04_LINE_DEADLINE")
                 record(phase)
             result=candidate["run"](timed,vod,numeric,guide,first,alternate,controls,
-                                    timely,note,deadline=active[0],version=38,clock=clock,
-                                    dpad=True,open_by_long_ok=True)
+                                    timely,note,deadline=active[0],version=40 if isolated_lines else 38,clock=clock,
+                                    dpad=True,open_by_long_ok=True,focus_long_ok=isolated_lines)
             return result is True and clock()<active[0]
 
 
@@ -175,7 +176,7 @@ def attested(ci, report, abi, expected):
     row=body.get("tests",{}).get(abi,{})
     return (abi==ABI and re.fullmatch("[a-f0-9]{64}", expected) is not None
             and {n for _,n in socket.if_nameindex()}=={"lo"}
-            and body.get("v")==ci["LOCAL_SOURCES_VERSION"]==38
+            and body.get("v") in (ci["LOCAL_SOURCES_VERSION"],ci["LOCAL_LINES_VERSION"])
             and body.get("identity")==report.who and report.who.get("attempt")=="1"
             and body.get("phase")=="ANDROID_READY" and set(body["tests"])=={ABI}
             and row.get("install")=="VERIFIED" and row.get("apk_sha256")==expected)
@@ -186,13 +187,14 @@ def drive(ci, media, runner, report, apk, abi, expected, scratch, deadline,
     need(attested(ci,report,abi,expected),"L04_STOCK_OWNER")
     cut=deadline-APP_CLEANUP
     helper=media["PACKAGE"]
-    strm=load("tv-ci-local-strm.py")
+    isolated_lines=report.load()["v"]==ci["LOCAL_LINES_VERSION"]
     store=load("tv-ci-source-storage.py")
-    floors=(MIN_REMAINING-APP_CLEANUP,STRM_RESERVE)
+    selection=ci["LOCAL_LINES_CASES"] if isolated_lines else CASES
+    floors=(MIN_LINES-APP_CLEANUP,) if isolated_lines else (MIN_REMAINING-APP_CLEANUP,STRM_RESERVE)
     failed=[]
-    for i, case in enumerate(CASES):
+    for i, case in enumerate(selection):
         report.case(abi,case,"STARTED")
-        phases=ci["LOCAL_SOURCES_STEPS"][case]
+        phases=(ci["LOCAL_LINES_STEPS"] if isolated_lines else ci["LOCAL_SOURCES_STEPS"])[case]
         written=[]
         def record(phase):
             need(clock()<cut and len(written)<len(phases) and phase==phases[len(written)],"L04_PHASE_REFUSED")
@@ -209,9 +211,11 @@ def drive(ci, media, runner, report, apk, abi, expected, scratch, deadline,
                 elif fresh(runner,expected,min(cut,clock()+FRESH),store,clock,sleep):
                     entered=True
                     if i==0:
-                        edge=cut-STRM_RESERVE-HANDOFF
-                        ok=lines(runner,media,report,apk,record,edge,clock)
+                        edge=cut-HANDOFF-(0 if isolated_lines else STRM_RESERVE)
+                        ok=lines(runner,media,report,apk,record,edge,clock,
+                                 **({"isolated_lines":True} if isolated_lines else {}))
                     else:
+                        strm=load("tv-ci-local-strm.py")
                         strm_cut=cut-HANDOFF
                         def timely(phase):
                             need(clock()<strm_cut,"L04_CASE_DEADLINE")
@@ -241,7 +245,7 @@ def batch(ci, media, runner, report, apk, abi, expected, scratch, deadline):
     body=report.load()
     need(abi==ABI and re.fullmatch("[a-f0-9]{64}",expected) is not None
          and type(deadline) is float and {n for _,n in socket.if_nameindex()}=={"lo"}
-         and body["v"]==ci["LOCAL_SOURCES_VERSION"] and body["phase"]=="ANDROID_READY"
+         and body["v"] in (ci["LOCAL_SOURCES_VERSION"],ci["LOCAL_LINES_VERSION"]) and body["phase"]=="ANDROID_READY"
          and body["identity"]==report.who and report.who.get("attempt")=="1"
          and set(body["tests"])=={ABI}, "L04_STOCK_SCOPE")
     sh=runner["shell"]; adb=runner["adb"]
