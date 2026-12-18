@@ -79,6 +79,8 @@ def regression_version(mode):
     if not tv_regression_mode(mode):
         return None
     project = Path(__file__).resolve().parents[2]
+    if LANES["tv_return"](project):
+        return CI["RETURN_WITNESS_VERSION"]
     if LANES["tv_followup"](project):
         return CI["POST_SWEEP_VERSION"]
     if LANES["tv_acceptance"](project):
@@ -1190,7 +1192,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             acceptance = profile in CI["FULL_ARM64_TV_VERSIONS"]
             followup = profile == CI["FOLLOWUP_VERSION"]
             post_sweep = profile == CI["POST_SWEEP_VERSION"]
-            if post_sweep:
+            return_witness = profile == CI["RETURN_WITNESS_VERSION"]
+            if post_sweep or return_witness:
                 plan = base[:1]
             if profile in (CI["CATALOG_VERSION"],CI["CATALOG_FOCUS_VERSION"],*CI["FULL_ARM64_TV_VERSIONS"]):
                 def vod_detail():
@@ -1235,7 +1238,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         raise Stop(str(error) if str(error) in finite else "TV_ENGINE_PROOF_NOT_MET") from None
                     return True
                 plan=(*plan[:len(base)],("P03_ENGINE",engine_switch),*plan[len(base):]) if acceptance else (*base[:1],("P03_ENGINE",engine_switch))
-            if isolated_tv and not post_sweep:
+            if isolated_tv and not (post_sweep or return_witness):
                 def vod_keep():
                     if deadline-time.monotonic()<140:
                         print(abi,"V06_KEEP","NOT_RUN_TIME")
@@ -1284,6 +1287,16 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         return False
                     env={**globals(),"proof":MEDIA["MEDIA"]}
                     report=lambda stage:print(abi,label,stage,"VERIFIED")
+                    def note(phase):
+                        print(abi,label,"OBSERVATION",phase)
+                        if return_witness and phase in CI["RETURN_TRACE_OUTCOMES"].get(label, ()):
+                            try:
+                                REPORT.return_trace(abi,label,phase)
+                            except (ValueError,OSError):
+                                # A diagnostic may be absent, but never replace the
+                                # functional result or leak a raw device readback.
+                                print(abi,label,"RETURN_DIAGNOSTIC_RECEIPT_UNAVAILABLE")
+
                     if not isolated_tv and label in ("N01_PLAYER","X14_OFF","X14_ON"):
                         # This is the run-owned, attested installation, never
                         # user state. Independent synthetic scenarios must not
@@ -1297,8 +1310,9 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             if label=="P13":item["cancel_buffer"](env,(root/"sample.mp4").read_bytes(),report)
                             elif label=="N01_HOME":item["wifi_home"](env,report)
                             else:item["wifi_player"](env,assets["HLS"],report,
-                                                     note=lambda phase:print(abi,label,"OBSERVATION",phase),
-                                                     **({"external":True} if label=="N01_EXTERNAL" else {}))
+                                                     note=note,
+                                                     **({"external":True} if label=="N01_EXTERNAL" else
+                                                        {"synthetic_trace":True} if return_witness and label=="N01_PLAYER" else {}))
                         except Stop as error:
                             if str(error) not in ("RECOVERY_RADIO_PREFLIGHT_UNAVAILABLE","RECOVERY_WIFI_BASELINE_UNAVAILABLE",
                                                   "RECOVERY_ALTERNATE_NETWORK_NOT_DISABLED"):
@@ -1311,10 +1325,11 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
                             require(controls is not None,"LIFECYCLE_HELPER_NOT_STAGED")
                             item["run"](env,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
-                                        assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON")
+                                        assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON",
+                                        **({"x14_note":note} if return_witness and label=="X14_OFF" else {}))
                     return True
                 names = (("P13","N01_HOME","N01_PLAYER","N01_EXTERNAL","X14_OFF","X14_ON") if acceptance else
-                         ("N01_EXTERNAL","N01_PLAYER") if followup else ("N01_PLAYER","X14_OFF") if post_sweep
+                         ("N01_EXTERNAL","N01_PLAYER") if followup else ("N01_PLAYER","X14_OFF") if post_sweep or return_witness
                          else CI["case_order"](profile)[1:])
                 plan=(*(plan if isolated_tv else base[:1]),*((label,lambda label=label:lifecycle_case(label)) for label in names))
             if profile in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"]):
@@ -1354,7 +1369,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             result = "VERIFIED"
             if REPORT is not None:
                 REPORT.case(abi, label, "STARTED")
-            if profile in (*CI["FULL_ARM64_TV_VERSIONS"], CI["POST_SWEEP_VERSION"]):
+            if profile in (*CI["FULL_ARM64_TV_VERSIONS"], CI["POST_SWEEP_VERSION"], CI["RETURN_WITNESS_VERSION"]):
                 print(abi,"TV_ACCEPTANCE_CASE_START",label)
             if isolated_tv and label not in ("A02", "A03-A07") and deadline-time.monotonic()<36:
                 REPORT.case(abi, label, "NOT_RUN")
@@ -1722,7 +1737,8 @@ def main():
                          lifecycle=profile==CI["LIFECYCLE_VERSION"], recovery=profile==CI["RECOVERY_VERSION"],
                          history=profile==CI["HISTORY_VERSION"], engine=profile==CI["ENGINE_VERSION"],
                          acceptance=profile==CI["ACCEPTANCE_VERSION"], followup=profile==CI["FOLLOWUP_VERSION"],
-                         guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"],post_sweep=profile==CI["POST_SWEEP_VERSION"])
+                         guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"],post_sweep=profile==CI["POST_SWEEP_VERSION"],
+                         return_witness=profile==CI["RETURN_WITNESS_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

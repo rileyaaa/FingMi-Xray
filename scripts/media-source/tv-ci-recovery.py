@@ -1,5 +1,5 @@
 """TV-only playback interruption and virtual Wi-Fi recovery proofs for the isolated AVD."""
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 import http.server
 import json
@@ -569,9 +569,43 @@ def player_error_class(tv,owner):
     return allowed.get(note,"BAD_HTTP_STATUS" if re.fullmatch(r"HTTP [45][0-9]{2}",note) else "ERROR_OTHER")
 
 
-def wifi_player(tv,hls,report,*,note=lambda _:None,external=False):
+@contextmanager
+def optional_recovery_trace(tv,owner,note,*,enabled):
+    if not enabled:
+        yield
+        return
+    # These two snapshots cannot change the functional proof or reissue an
+    # input. The hosted caller alone sets this flag after isolated install.
+    from pathlib import Path
+    import runpy
+    trace=runpy.run_path(str(Path(__file__).with_name("tv-ci-n01-witness.py")))
+    def one():
+        if window(tv,owner.kind)!=owner:
+            return None
+        raw=tv["adb"](*trace["logcat_args"](str(owner.pid)),timeout=4)
+        return trace["snapshot"](raw,str(owner.pid)) if window(tv,owner.kind)==owner else None
+    try:
+        before=one()
+    except (tv["Stop"], OSError, ValueError):
+        before=None
+    try:
+        yield
+    finally:
+        result="N01_TRACE_UNAVAILABLE"
+        if before is not None:
+            try:
+                after=one()
+                result=("N01_TRACE_OWNER_CHANGED" if after is None else
+                        trace["classify"](before,after,active_owner=True))
+            except (tv["Stop"], OSError, ValueError):
+                pass
+        note(result)
+
+
+def wifi_player(tv,hls,report,*,note=lambda _:None,external=False,synthetic_trace=False):
     req,wait=tv["require"],tv["wait"]
-    with only_wifi(tv) as radio,server(tv,mode="wifi_player",hls=hls) as (origin,journal):
+    req(not synthetic_trace or not external,"RECOVERY_TRACE_SCOPE")
+    with only_wifi(tv) as radio,server(tv,mode="wifi_player",hls=hls) as (origin,journal),ExitStack() as observer:
         if external:
             home=window(tv,"HomeActivity")
             req(home is not None and not journal.view("entered"),"RECOVERY_VIEW_BASELINE_UNVERIFIED")
@@ -585,6 +619,8 @@ def wifi_player(tv,hls,report,*,note=lambda _:None,external=False):
         req(not (journal.view("complete")&REST),"RECOVERY_FUTURE_SEGMENTS_ALREADY_CACHED")
         report("BASELINE_PLAYER_ADVANCING")
         wait(lambda:journal.view("entered")&REST,"RECOVERY_PLAYER_NO_PENDING_NETWORK_DATA",8)
+        if synthetic_trace:
+            observer.enter_context(optional_recovery_trace(tv,player,note,enabled=True))
         radio.drop()
 
         def stalled():
@@ -623,6 +659,7 @@ def wifi_player(tv,hls,report,*,note=lambda _:None,external=False):
                 note("ERROR_OBSERVATION_UNAVAILABLE")
             raise
         report("SAME_PLAYER_POST_RECONNECT_MEDIA")
+        observer.close()  # Take the final witness while this same Player window is still visible.
         key(tv,"BACK")
         expected_exit="HomeActivity" if external else "VodActivity"
         destination=wait(lambda:window(tv,expected_exit),"RECOVERY_WIFI_PLAYER_EXIT_MISSING",10)

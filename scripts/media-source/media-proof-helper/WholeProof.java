@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","OWNED_FULLSCREEN","VOD_DETAIL",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","BG_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -696,6 +696,56 @@ public final class WholeProof extends Instrumentation {
         return false;
     }
 
+    private record BgTarget(int window,AccessibilityNodeInfo node,Rect crop) {}
+    private static BgTarget bgTarget(UiAutomation ui) {
+        var detail=vodDetail(ui);
+        if(detail==null)return null; // The owned synthetic detail, not fullscreen/another title/overlay.
+        var root=detail.root();
+        var window=root.getWindowId();
+        var video=id(detail.layout(),"video");
+        var box=vodArea(video,window,detail.viewport());
+        if(box==null||!under(video,detail.layout(),window)||box.width()<160||box.height()<90)return null;
+        int width=Math.min(box.width(),box.height()*16/9),height=width*9/16;
+        if(width<160||height<90)return null;
+        int x=box.centerX()-width/2,y=box.centerY()-height/2;
+        return new BgTarget(window,video,new Rect(x,y,x+width,y+height));
+    }
+
+    private boolean bgClock(UiAutomation ui) throws InterruptedException {
+        BgTarget bound=null;
+        StringJoiner samples=new StringJoiner("/","BG_CLOCK_PRIVATE;","");
+        long until=SystemClock.elapsedRealtime()+3500;
+        int count=0;
+        for(int i=0;i<9&&SystemClock.elapsedRealtime()<until;i++){
+            var target=bgTarget(ui);
+            if(target==null){if(bound!=null)return false;}
+            else{
+                if(bound!=null&&!bound.equals(target))return false;
+                bound=target;
+                long at=SystemClock.elapsedRealtime();
+                Bitmap raw=ui.takeScreenshot();
+                long seen=SystemClock.elapsedRealtime();
+                if(raw==null)return false;
+                try{
+                    if(!target.equals(bgTarget(ui)))return false;
+                    var b=target.crop();
+                    if(raw.getWidth()>4096||raw.getHeight()>4096||b.left<0||b.top<0||
+                            b.right>raw.getWidth()||b.bottom>raw.getHeight())return false;
+                    Bitmap pic=raw.getConfig()==Bitmap.Config.HARDWARE?raw.copy(Bitmap.Config.ARGB_8888,false):raw;
+                    if(pic==null)return false;
+                    try{
+                        int tick=BgClock.decode((x,y)->pic.getPixel(b.left+(2*x+1)*b.width()/320,
+                                b.top+(2*y+1)*b.height()/180));
+                        if(tick>=0&&seen-at<=120){samples.add(at+","+seen+","+tick);count++;}
+                    }finally{if(pic!=raw)pic.recycle();}
+                }finally{raw.recycle();}
+            }
+            if(i<8)Thread.sleep(200);
+        }
+        if(count<3)return false;
+        mark(samples.toString());return true; // Private pipe; host publishes only a finite interpretation.
+    }
+
     private static final Set<String> KEEP_MODES=Set.of("KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     private static final String KEEP_SERIES="Atlas Series 593", KEEP_SOURCE="Atlas TV Source";
     private static final Set<String> KEEP_SAVED=Set.of("Keep, saved","收藏，已收藏");
@@ -816,6 +866,7 @@ public final class WholeProof extends Instrumentation {
             else if(live)done=liveNavigation(ui);
             else if(ownedFullscreen)done=readOwnedFullscreen(ui);
             else if(vodDetail)done=readVodDetail(ui);
+            else if("BG_CLOCK".equals(mode))done=bgClock(ui);
             else if(guide)done=readLiveGuide(ui);
             else if(keep)done=keepRead(ui);
             else if(engine){

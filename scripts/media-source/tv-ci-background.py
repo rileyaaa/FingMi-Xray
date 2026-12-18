@@ -4,6 +4,7 @@ from pathlib import Path
 import math
 import re
 import runpy
+import socket
 import time
 
 VOD=runpy.run_path(str(Path(__file__).with_name("tv-ci-vod.py")))
@@ -216,6 +217,7 @@ def set_background(tv,pid,enabled):
 class Point:
     media: object
     at: float
+    wire: tuple | None = None
 
 
 class WarmPublications:
@@ -303,6 +305,7 @@ class Lifecycle:
         self.task,self.record,self.service=None,None,None
         self.launcher=None
         self.return_window=None
+        self.optical=None
 
     def read_activity(self):
         return activity_records(self.sh("dumpsys","activity","activities",timeout=5))
@@ -332,9 +335,16 @@ class Lifecycle:
             return active
         return active if scene=="launcher" and active.component==self.launcher else None
 
+    def optical_owner(self):
+        win=window_owner(self.sh("dumpsys","window",timeout=0.8))
+        pid=self.sh("pidof",PKG,timeout=0.8)
+        return (win,pid) if win is not None and win[1]==component(VIDEO) and pid==self.owner.pid else None
+
     def read(self,scene,*,enroll=False):
         self.req(self.detect(scene),"BG_SURFACE_UNWITNESSED")
+        began=round(self.clock()*1000) if self.optical is not None and scene=="foreground" else None
         raw=self.sh("dumpsys","media_session",timeout=5)
+        wire=(began,round(self.clock()*1000)) if began is not None else None
         point=episode_read(self.proof,raw)
         held=service_state(self.sh("dumpsys","activity","services",SERVICE,timeout=5))
         self.req(self.detect(scene),"BG_SURFACE_CHANGED")
@@ -353,7 +363,7 @@ class Lifecycle:
         if enroll and self.record is None:
             self.record,self.service=ident,held
         self.req((ident,held)==(self.record,self.service),"BG_RECORD_CHANGED")
-        return Point(point,self.clock())
+        return Point(point,self.clock(),wire)
 
     def advance(self,scene,*,after=None,accept=lambda _: True,seconds=10,off_return_note=None):
         anchor=last=None
@@ -395,9 +405,11 @@ class Lifecycle:
                 elapsed=current.updated-anchor.media.updated
                 self.req(elapsed<=6000,"BG_OFF_RETURN_PUBLICATION_GAP")
                 margin=self.proof["PROGRESS_JITTER_MS"]
-                self.req(current.position-previous.position<=math.ceil(publisher_delta*current.speed)+margin
-                         and current.position-anchor.media.position<=math.ceil(elapsed*current.speed)+margin,
-                         "BG_OFF_RETURN_POSITION_JUMPED")
+                bounded_edge=current.position-previous.position<=math.ceil(publisher_delta*current.speed)+margin
+                bounded_total=current.position-anchor.media.position<=math.ceil(elapsed*current.speed)+margin
+                if not (bounded_edge and bounded_total) and self.optical is not None:
+                    self.optical.observe_failure(last if not bounded_edge else anchor,point)
+                self.req(bounded_edge and bounded_total,"BG_OFF_RETURN_POSITION_JUMPED")
                 last=point
                 if elapsed<200 or point.at-anchor.at<0.2 or current.position-anchor.media.position<250:
                     # Keep the first same-position PLAYING edge. A rapid update
@@ -455,7 +467,7 @@ class Lifecycle:
         return (0.2<=elapsed<=18 and now.updated>prior.updated and
                 0<=now.position-prior.position<=limit)
 
-    def disabled(self,baseline,report):
+    def disabled(self,baseline,report,*,optical=None):
         self.away()
         def paused():
             p=self.read("launcher")
@@ -473,8 +485,16 @@ class Lifecycle:
         held=self.wait(hold,"BG_OFF_POSITION_NOT_HELD",3)
         report("OFF_PAUSED_HELD")
         self.back()
-        restored=self.advance("foreground",after=held,accept=lambda p:self.follows(held,p,5200),
-                              off_return_note=report)
+        self.optical=optical
+        try:
+            if optical is not None:
+                optical.start()
+            restored=self.advance("foreground",after=held,accept=lambda p:self.follows(held,p,5200),
+                                  off_return_note=report)
+        finally:
+            self.optical=None
+            if optical is not None:
+                optical.finish()
         report("OFF_RESUMED_ORIGINAL_TIME")
         self.req(restored.media.position<=FIXTURE_HEADROOM,"BG_FIXTURE_HEADROOM")
         away=self.away()
@@ -541,7 +561,7 @@ class Lifecycle:
         report("NORMAL_BACK_SESSION_SERVICE_RELEASED")
 
 
-def run(tv,proof,mp4,mkv,report,*,controls,enabled):
+def run(tv,proof,mp4,mkv,report,*,controls,enabled,x14_note=None):
     """A single independently prepared case. Caller supplies fresh data before entry.
 
     A direct synthetic route establishes visible lifecycle only. It does not
@@ -551,6 +571,16 @@ def run(tv,proof,mp4,mkv,report,*,controls,enabled):
     req(type(enabled) is bool and callable(controls),"BG_CASE_SCOPE")
     pid=tv["shell"]("pidof",PKG,timeout=5)
     req(re.fullmatch(r"[1-9][0-9]{0,9}",pid),"BG_PID_UNWITNESSED")
+    capture=None
+    if x14_note is not None:
+        req(callable(x14_note) and not enabled and {n for _,n in socket.if_nameindex()}=={"lo"},"BG_OPTICAL_SCOPE")
+        side=runpy.run_path(str(Path(__file__).with_name("tv-ci-background-optical.py")))
+        marked=side["fixture"]()
+        if marked is None:
+            x14_note(side["UNAVAILABLE"])
+        else:
+            mkv=marked
+            capture=side["Observation"]
     set_background(tv,pid,enabled)
     report("SETTING_ON_READBACK" if enabled else "SETTING_OFF_READBACK")
     with VOD["catalog_server"](tv,mp4,mkv) as (origin,journal):
@@ -572,7 +602,9 @@ def run(tv,proof,mp4,mkv,report,*,controls,enabled):
         report("OWNED_SECOND_EPISODE_PLAYING")
         if enabled:
             trial.enabled(baseline,report)
-        else:
+        elif capture is None:
             trial.disabled(baseline,report)
+        else:
+            trial.disabled(baseline,report,optical=capture(trial.sh,trial.optical_owner,x14_note))
         trial.stop(controls,report)
     return True

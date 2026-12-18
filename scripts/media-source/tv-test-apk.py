@@ -315,6 +315,14 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False):
         project = work / "proof"
         names, pins, stock = O["materialize"](tmp / "open-media", tmp / "fingmi593-owned/bridge.aar",
                                                project, sdk / "ndk/30.0.16248370", pin)
+        if module("ci-lane")["tv_return"](A["ROOT"]):
+            # The ordinary canonical product graph has already been attested.
+            # Add fixed test evidence only to the throwaway hosted projection.
+            require(not media and not xray_probe and os.environ.get("GITHUB_ACTIONS")=="true"
+                    and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
+                    and os.environ.get("GITHUB_JOB")=="android-test", "N01_TRACE_WRONG_SOURCE_OR_SCOPE")
+            module("ci-n01-witness")["add_to_disposable"](project,A["ROOT"],synthetic_isolated=True)
+            print("TV_SYNTHETIC_RETURN_TEST_APK FIXED_EVENTS_ONLY NOT_RELEASE",flush=True)
         deps = A["modules"](root, stock, project / "media")
         entries = A["offline_repo"](root / "m2", MIRROR, project / "verified")
         replacements = derived(root, project / "derived")
