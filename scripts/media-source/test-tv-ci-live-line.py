@@ -89,10 +89,13 @@ class Lines(unittest.TestCase):
         self.assertEqual(routes,{})
         self.assertEqual(len([r for r in calls if r[1]=="--remove"]),1)
 
-    def drive(self,*,early=False,action=True,playing=True,read=True,stale=False,clear=True,refusal=None):
+    def drive(self,*,early=False,action=True,playing=True,read=True,stale=False,clear=True,refusal=None,by_long=False,long_rejected=False,replace_after_long=False,request_on_long=False,timed=False):
         events=[];notes=[];window=[(12,"aa")]
         j=line["Lines"](line["Fixture"](18020,M,N).data)
         base=time.monotonic()
+        tick=[base]
+        select="LIVE_LINE_SELECT_OPEN" if by_long else "LIVE_LINE_SELECT"
+        read_mode="LIVE_LINE_READ_OPEN" if by_long else "LIVE_LINE_READ"
         def deliver(path):
             ts=(base+0.6 if path==K[2] and not early else time.monotonic())
             j.start_catalog(path,ts)
@@ -100,27 +103,43 @@ class Lines(unittest.TestCase):
         deliver(K[0]);deliver(K[1])
         if early:deliver(K[2])
         def calibrate(*_):
-            follows="LIVE_LINE_SELECT" in events
+            if timed:return (tick[0],tick[0],10.+tick[0]-base)
+            follows=select in events
             at=base
             return (at+(1.01 if follows else 0),at+(1.01 if follows else 0),11.01 if follows else 10.)
         def controls(mode,*,timeout):
             events.append(mode)
             if mode=="LIVE_EXIT_READY":return clear
-            if mode=="LIVE_LINE_SELECT" and refusal is not None:
+            if mode==select and refusal is not None:
                 return SimpleNamespace(reason=refusal)
-            if mode=="LIVE_LINE_SELECT" and action:
+            if mode==select and action:
+                if timed:
+                    click_ms=round((10.+tick[0]-base+4.)*1000)
+                    stamp=tick[0]+4.3
+                    j.start_catalog(K[2],stamp);j.complete_media_file(K[2],stamp)
+                    tick[0]+=4.75
+                    return SimpleNamespace(guest_ms=click_ms)
                 deliver(K[2])
                 if stale:window[0]=(13,"bb")
                 return SimpleNamespace(guest_ms=10500)
-            return mode=="LIVE_LINE_READ" and read
+            return mode==read_mode and read
         def wait(fn,reason,seconds):
             for _ in range(3):
                 if got:=fn():return got
             raise Stop(reason)
-        tv={"require":req,"wait":wait,"shell":None,"Stop":Stop,
+        def shell(*args,timeout,check):
+            self.assertEqual(args,("input","dpad","keyevent","--longpress","KEYCODE_DPAD_CENTER"))
+            self.assertTrue(by_long and not check and timeout==5)
+            events.append("LONG_OK")
+            if timed:tick[0]+=5.75
+            if replace_after_long:window[0]=(13,"replacement")
+            if request_on_long:
+                j.start_catalog(K[2],base+0.10);j.complete_media_file(K[2],base+0.10)
+            return SimpleNamespace(returncode=1 if long_rejected else 0,stdout="")
+        tv={"require":req,"wait":wait,"shell":shell,"Stop":Stop,
             "D07Progress":lambda expected:SimpleNamespace(witnessed=lambda sample,_:
                    expected==sample[0] and sample[1]==3),
-            "d07_session":lambda:("0",3 if playing or "LIVE_LINE_SELECT" not in events else 2,1000),
+            "d07_session":lambda:("0",3 if playing or select not in events else 2,1000),
             "select_playlist":lambda origin,_:events.append("PLAYLIST")}
         guide={"live_owner":lambda *_:window[0]}
         def end(*args,station,**kwargs):
@@ -129,7 +148,7 @@ class Lines(unittest.TestCase):
         try:
             result=line["exercise"](tv,vod,{"exit_without_overlay":end,"clock_read":calibrate},guide,controls,
                  "http://127.0.0.1:18020",SimpleNamespace(journal=j),events.append,notes.append,
-                 deadline=time.monotonic()+160.,clock=time.monotonic)
+                 deadline=time.monotonic()+160.,clock=(lambda:tick[0]) if timed else time.monotonic,dpad=by_long,open_by_long_ok=by_long)
         except Stop as exc:result=str(exc)
         return result,events,notes
 
@@ -156,6 +175,31 @@ class Lines(unittest.TestCase):
             self.assertNotIn("LINE_NORMAL_EXIT",events)
             if not kwargs.get("playing",True):self.assertEqual(notes,["LINE_NEW_COMPLETE_BODY"])
             if not kwargs.get("clear",True):self.assertNotIn("LIVE_LINE_SELECT",events)
+
+    def test_long_ok_is_single_per_open_and_not_the_alternate_click(self):
+        result,stage,notes=self.drive(by_long=True)
+        self.assertTrue(result)
+        self.assertEqual(stage,["PLAYLIST","LINE_PRIMARY_SAME_STATION_PLAYING","LIVE_EXIT_READY","LONG_OK",
+                                "LIVE_LINE_SELECT_OPEN","LINE_EXACT_CONTROL_ACTIVATED",
+                                "LINE_ALTERNATE_NEW_BODY_AND_SAME_STATION_PLAYING","LIVE_EXIT_READY","LONG_OK",
+                                "LIVE_LINE_READ_OPEN","LINE_EXACT_ALTERNATE_LABEL","BACK_RELEASE","LINE_NORMAL_EXIT"])
+        self.assertEqual(notes,[])
+        for changes,why in [({"long_rejected":True},"LINE_LONG_OK_NOT_ACKNOWLEDGED"),
+                            ({"replace_after_long":True},"LINE_OWNER_CHANGED"),
+                            ({"request_on_long":True},"LINE_ALTERNATE_NOT_PLAYING"),
+                            ({"clear":False},"LINE_PLAYER_SURFACE_UNWITNESSED")]:
+            result,stage,notes=self.drive(by_long=True,**changes)
+            self.assertEqual(result,why); self.assertNotIn("LINE_NORMAL_EXIT",stage)
+            self.assertEqual(stage.count("LONG_OK"),0 if changes.get("clear") is False else 1)
+            if changes.get("request_on_long"):self.assertEqual(notes,["LINE_GET_PREDATES_ACTION"])
+            else:self.assertNotIn("LINE_EXACT_CONTROL_ACTIVATED",stage)
+
+    def test_long_ok_readiness_does_not_consume_click_calibration(self):
+        result,stages,notes=self.drive(by_long=True,timed=True)
+        self.assertIs(result,True)
+        self.assertEqual(stages.count("LIVE_LINE_SELECT_OPEN"),1)
+        self.assertEqual(stages[-1],"LINE_NORMAL_EXIT")
+        self.assertEqual(notes,[])
 
     def test_real_five_second_banner_outlasts_old_helper(self):
         polls=[]

@@ -79,6 +79,8 @@ def regression_version(mode):
     if not tv_regression_mode(mode):
         return None
     project = Path(__file__).resolve().parents[2]
+    if LANES["tv_local_sources"](project):
+        return CI["LOCAL_SOURCES_VERSION"]
     if LANES["tv_external_search"](project):
         return CI["EXTERNAL_SEARCH_VERSION"]
     if LANES["tv_subtitle_offset"](project):
@@ -2085,6 +2087,7 @@ def isolated(root, sdk, pair, *, mode="full"):
         require(REPORT.who["attempt"]=="1","XRAY_CALL_PROBE_SCOPE")
         xray=runpy.run_path(str(XRAY_TEST / "call-probe/probe-runner.py"))
     profile=REPORT.load()["v"] if regression else None
+    local_sources=profile==CI["LOCAL_SOURCES_VERSION"]
     _,work_seconds=hosted_limits("isolated",mode,profile)
     deadline = time.monotonic() + work_seconds
     probe()
@@ -2103,6 +2106,12 @@ def isolated(root, sdk, pair, *, mode="full"):
                 attest_media_checkout(assets)
         except (OSError, ValueError, ET.ParseError):
             raise Stop("MEDIA_FIXTURES_NOT_STAGED") from None
+    elif local_sources:
+        try:
+            local_stage=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-local-sources-stage.py")))
+            local_apk,local_pin=local_stage["verify"](CI,pair,REPORT.who)
+        except (OSError,ValueError):
+            raise Stop("APK_INPUT_REFUSED") from None
     else:
         try:
             pins = CI["signed_pair"](pair, REPORT.who) if REPORT is not None else None
@@ -2117,7 +2126,7 @@ def isolated(root, sdk, pair, *, mode="full"):
     emulator = sdk / "emulator/emulator"
     call("KVM_ACCEL", emulator, "-accel-check")
     acceptance = profile in CI["ARM64_TV_VERSIONS"]
-    if not media and not native:
+    if not media and not native and not local_sources:
         make_clip(root)
         if not acceptance:
             adb("start-server")
@@ -2155,6 +2164,10 @@ def isolated(root, sdk, pair, *, mode="full"):
                 continue
             if media:
                 failures.extend(media_batch(abi, media_file, media_pin, assets, deadline, mode=mode))
+            elif local_sources:
+                local_batch=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-local-sources.py")))
+                failures.extend(local_batch["batch"](CI,MEDIA,dict(globals()),REPORT,
+                                                    local_apk,abi,local_pin,root,deadline))
             elif native:
                 xray["run"](dict(globals()),abi,pair/(abi+".apk"),pins[abi],helper,helper_pin,REPORT)
             else:
@@ -2237,7 +2250,8 @@ def main():
                          acceptance=profile==CI["ACCEPTANCE_VERSION"], followup=profile==CI["FOLLOWUP_VERSION"],
                          guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"],post_sweep=profile==CI["POST_SWEEP_VERSION"],
                          return_witness=profile==CI["RETURN_WITNESS_VERSION"],stock_remote=profile==CI["STOCK_REMOTE_VERSION"],navigation=profile==CI["NAVIGATION_VERSION"],
-                         coverage=profile==CI["COVERAGE_VERSION"],paging=profile==CI["PAGING_VERSION"],natural=profile==CI["NATURAL_VERSION"],av1_ab=profile==CI["AV1_AB_VERSION"],stock_detail=profile==CI["STOCK_DETAIL_VERSION"],av1_control=profile==CI["AV1_CONTROL_VERSION"],continuity=profile==CI["CONTINUITY_VERSION"],format_evidence=profile==CI["FORMAT_EVIDENCE_VERSION"],local_replay=profile==CI["LOCAL_REPLAY_VERSION"],visual_followup=profile==CI["VISUAL_FOLLOWUP_VERSION"],settings_subtitle=profile==CI["SETTINGS_SUBTITLE_VERSION"],comments_storage=profile==CI["COMMENTS_STORAGE_VERSION"],playback_proof=profile==CI["PLAYBACK_PROOF_VERSION"],subtitle_offset=profile==CI["SUBTITLE_OFFSET_VERSION"],external_search=profile==CI["EXTERNAL_SEARCH_VERSION"])
+                         coverage=profile==CI["COVERAGE_VERSION"],paging=profile==CI["PAGING_VERSION"],natural=profile==CI["NATURAL_VERSION"],av1_ab=profile==CI["AV1_AB_VERSION"],stock_detail=profile==CI["STOCK_DETAIL_VERSION"],av1_control=profile==CI["AV1_CONTROL_VERSION"],continuity=profile==CI["CONTINUITY_VERSION"],format_evidence=profile==CI["FORMAT_EVIDENCE_VERSION"],local_replay=profile==CI["LOCAL_REPLAY_VERSION"],visual_followup=profile==CI["VISUAL_FOLLOWUP_VERSION"],settings_subtitle=profile==CI["SETTINGS_SUBTITLE_VERSION"],comments_storage=profile==CI["COMMENTS_STORAGE_VERSION"],playback_proof=profile==CI["PLAYBACK_PROOF_VERSION"],subtitle_offset=profile==CI["SUBTITLE_OFFSET_VERSION"],external_search=profile==CI["EXTERNAL_SEARCH_VERSION"],
+                         local_sources=profile==CI["LOCAL_SOURCES_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return
@@ -2258,7 +2272,8 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        pair_folder = tmp / ("media-pair" if media else "test-pair")
+        local_sources=regression_version(opt.mode)==CI["LOCAL_SOURCES_VERSION"]
+        pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")
         require(bool(os.environ.get("ANDROID_HOME")), "SDK_REQUIRED")
@@ -2285,7 +2300,7 @@ def main():
             try:
                 private("isolated", root, sdk, pair_folder, mode=opt.mode)
             finally:
-                if native or tv_regression_mode(opt.mode):
+                if native or (tv_regression_mode(opt.mode) and not local_sources):
                     # Disposable test pair only; receipts are stored separately.
                     require(shutil.rmtree.avoids_symlink_attacks,"TEST_PAIR_CLEANUP")
                     CI["exact_dir"](pair_folder)

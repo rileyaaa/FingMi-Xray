@@ -19,7 +19,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","OWNED_FULLSCREEN","VOD_DETAIL","OFFSET_READ_ONLY",
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","OWNED_FULLSCREEN","VOD_DETAIL","OFFSET_READ_ONLY",
         "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
@@ -414,6 +414,10 @@ public final class WholeProof extends Instrumentation {
     }
 
     private boolean liveLineDpad(UiAutomation ui,boolean select) throws InterruptedException {
+        return liveLineDpad(ui,select,true);
+    }
+
+    private boolean liveLineDpad(UiAutomation ui,boolean select,boolean mayOpen) throws InterruptedException {
         var label=select?"Atlas Primary":"Atlas Alternate";
         int moves=0;
         var entry=new LiveLineNav.Entry();
@@ -427,7 +431,7 @@ public final class WholeProof extends Instrumentation {
             int window=observed.id();
             var facts=readLine(observed.root(),window,label).state();
             boolean panel=facts==LiveLineFacts.State.READY||facts==LiveLineFacts.State.CHIP_ACTION_UNAVAILABLE;
-            var mode=entry.next(window,panel,!panel&&liveExitClear(observed.root(),window));
+            var mode=entry.next(window,panel,mayOpen&&!panel&&liveExitClear(observed.root(),window));
             if(mode==LiveLineNav.Entry.Step.WRONG_WINDOW){mark("LIVE_LINE_WRONG_WINDOW");return false;}
             boolean currentControl=facts!=LiveLineFacts.State.SURFACE_NOT_WITNESSED&&
                 facts!=LiveLineFacts.State.PANEL_UNWITNESSED&&facts!=LiveLineFacts.State.WRONG_WINDOW;
@@ -1409,6 +1413,8 @@ public final class WholeProof extends Instrumentation {
             else if("LIVE_LINE_SELECT".equals(mode)||"LIVE_LINE_READ".equals(mode))done=liveLine(ui,"LIVE_LINE_SELECT".equals(mode));
             else if("LIVE_LINE_SELECT_DPAD".equals(mode)||"LIVE_LINE_READ_DPAD".equals(mode))
                 done=liveLineDpad(ui,"LIVE_LINE_SELECT_DPAD".equals(mode));
+            else if("LIVE_LINE_SELECT_OPEN".equals(mode)||"LIVE_LINE_READ_OPEN".equals(mode))
+                done=liveLineDpad(ui,"LIVE_LINE_SELECT_OPEN".equals(mode),false);
             else if(ownedFullscreen)done=readOwnedFullscreen(ui);
             else if("OFFSET_READ_ONLY".equals(mode)) {
                 String snapshot=OffsetUi.stable(ui);

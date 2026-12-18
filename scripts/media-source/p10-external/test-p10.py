@@ -136,7 +136,9 @@ class Fake:
         if a==("dumpsys","window"):
             tok,component=self.component().split(" ")
             return f"  mCurrentFocus=Window{{{tok} u0 {component}}}\n"
-        if a[0]=="uiautomator":self.xml[a[-1]]=self.tree();return ""
+        if a[0]=="uiautomator":
+            self.xml[a[-1]]=self.tree()
+            return SimpleNamespace(returncode=0,stdout="UI hierchary dumped to: "+a[-1]+"\n")
         if a==("cat","/proc/uptime"):return f"{(self.u+20)/1000:.2f} 123.00\n"
         if a[0]=="cat":return self.xml.get(a[1],"")
         if a[0]=="rm":self.xml.pop(a[-1],None);return ""
@@ -309,6 +311,53 @@ class P10(unittest.TestCase):
                 remote.shell("uiautomator","dump",timeout=4)
             self.assertFalse(trace)
             self.assertEqual(remote.shell("dumpsys","window",timeout=3),"done")
+    def test_api30_busy_player_window_has_enough_time_for_one_observation(self):
+        class ShellStop(RuntimeError):pass
+        f=Fake();f.state="STRIP";f.focus="next"; calls=[]
+        def transport(*a,**opts):
+            if a[0]=="uiautomator":
+                calls.append(opts["timeout"])
+                # UI has legitimate events for four seconds, then is quiet for one.
+                if opts["timeout"]<5:raise ShellStop("ADB_SHELL_TIMEOUT")
+                f.tick+=5
+            return f.shell(*a,**opts)
+        with patch.object(s["time"],"monotonic",f.monotonic):
+            got=s["Remote"]({"shell":transport,"Stop":ShellStop},115.).read("STRIP")
+        self.assertEqual(got.kind,"STRIP");self.assertEqual(calls,[s["DUMP_SECONDS"]])
+        self.assertFalse(f.trace or f.xml)
+
+    def test_idle_ack_and_host_timeout_are_distinct_and_never_issue_keys(self):
+        class ShellStop(RuntimeError):pass
+        for mode,want in (("idle","DUMP_IDLE_UNWITNESSED"),("host","DUMP_ADB_TIMEOUT"),
+                          ("exit","DUMP_EXIT"),("bad_ack","DUMP_UNWITNESSED")):
+            with self.subTest(mode=mode):
+                f=Fake();f.state="STRIP";f.focus="next";calls=[]
+                def transport(*a,**opts):
+                    if a[0]=="uiautomator":
+                        calls.append("dump")
+                        if mode=="host":raise ShellStop("ADB_SHELL_TIMEOUT")
+                        return SimpleNamespace(returncode=int(mode=="exit"),stdout=(
+                               "ERROR: could not get idle state.\n" if mode=="idle" else "unexpected"))
+                    if a[0]=="rm":calls.append("cleanup")
+                    return f.shell(*a,**opts)
+                with patch.object(s["time"],"monotonic",f.monotonic):
+                    with self.assertRaisesRegex(s["Rejected"],"^P10_STRIP_"+want+"$"):
+                        s["Remote"]({"shell":transport,"Stop":ShellStop},115.).read("STRIP")
+                self.assertEqual(calls,["dump","cleanup"]);self.assertFalse(f.trace or f.xml)
+
+    def test_abandoned_or_late_read_cannot_be_a_witness(self):
+        f=Fake();f.state="STRIP";f.focus="next";calls=[]
+        def transport(*a,**opts):
+            if a[0]=="uiautomator":calls.append("dump");f.tick=200
+            if a[0]=="rm":calls.append("cleanup")
+            return f.shell(*a,**opts)
+        with patch.object(s["time"],"monotonic",f.monotonic):
+            for cut in (96.,115.):
+                with self.assertRaisesRegex(s["Rejected"],"P10_DEADLINE"):
+                    s["Remote"]({"shell":transport},cut).read("STRIP")
+                if cut==96.:self.assertFalse(calls)
+        self.assertEqual(calls,["dump","cleanup"]);self.assertFalse(f.trace or f.xml)
+
     def test_late_guest_return_is_not_a_new_witness(self):
         ticks=iter((100.5,105.0))
         remote=s["Remote"]({"shell":lambda *_a,**_k:"late"},104.0)

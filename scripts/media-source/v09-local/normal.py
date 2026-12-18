@@ -211,10 +211,7 @@ class Normal:
         if len([n for n in rows if ident(n)=="site"])!=2:return None
         focus=one(n for n in nodes if n.get("focused")=="true" and focusable(n))
         which=next((k for k,n in anchors.items() if n is focus),None)
-        tabs=[n for n in nodes if ident(n)=="text" and named(n) in ("All","全部") and
-              focus is not None and (n is focus or n in children(focus)) and
-              bounds(n) is not None and bounds(n)[3]<=bounds(pager)[1]]
-        if len(tabs)==1 and which is None and focus.get("clickable")!="true":which="ALL"
+        if which is None and all_tab_root(nodes, pager, focus):which="ALL"
         if which is None:return None
         return win,tuple(seen),which,tuple((k,bounds(n)) for k,n in anchors.items())
     def select_card(self,site):
@@ -283,6 +280,24 @@ class Normal:
         b=self.until(get,"V09_SECOND_FRAME",5)
         need(F["pair"](a,b,self.pid,win,stage,data),"V09_FRAME_PAIR")
         return a,b
+
+
+def all_tab_root(nodes,pager,focus):
+    # CollectAdapter binds the `text` root with setOnClickListener(null).
+    # API 30 still exposes clickable=true. It's a tab for DOWN navigation,
+    # not an actionable card or evidence of an installed click listener.
+    if (focus is None or focus.get("package")!=PKG or ident(focus)!="text"
+            or named(focus) not in ("All","全部")):
+        return False
+    panel=bounds(pager)
+    b=bounds(focus)
+    if b is None or panel is None or b[3]>panel[1] or focus in children(pager):
+        return False
+    header=one(n for n in nodes if n.get("package")==PKG and ident(n)=="recycler" and shown(n)
+               and n not in children(pager) and focus in children(n)
+               and (h:=bounds(n))[0]<=b[0]<b[2]<=h[2] and
+               h[1]<=b[1]<b[3]<=h[3]<=panel[1])
+    return header is not None
 
 
 def seen_site(text,value):

@@ -166,7 +166,18 @@ def action_failure(result):
     return ("LINE_CONTROL_"+code) if code in LINE_REFUSALS else "LINE_CONTROL_NOT_ACTIVATED"
 
 
-def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,clock,dpad=False):
+def open_owned_controls(tv,own):
+    # One ordinary remote long OK; no trusted witness from key exit status.
+    # The separate helper must now observe an already-open exact control row
+    # and must not repair it with another Menu or a touch event.
+    own()
+    call=tv["shell"]("input","dpad","keyevent","--longpress","KEYCODE_DPAD_CENTER",
+                     timeout=5,check=False)
+    tv["require"](call.returncode==0 and not call.stdout.strip(),"LINE_LONG_OK_NOT_ACKNOWLEDGED")
+    own()
+
+
+def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,clock,dpad=False,open_by_long_ok=False):
     req,wait,shell=tv["require"],tv["wait"],tv["shell"]
     journal=host.journal
     tv["select_playlist"](origin,host)
@@ -187,10 +198,14 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
     try:journal.arm()
     except ValueError:raise tv["Stop"]("LINE_ALREADY_REQUESTED") from None
     own()
+    if open_by_long_ok:open_owned_controls(tv,own)
+    # Only calibrate the exact line action, not the preceding menu open.
+    # The HTTP ledger was already armed and still rejects pre-click GET.
     calibrate=lambda:numeric["clock_read"](shell,clock)
     before=calibrate()
     req(before is not None,"LINE_ACTION_CLOCK_UNWITNESSED")
-    action=controls("LIVE_LINE_SELECT_DPAD" if dpad else "LIVE_LINE_SELECT",timeout=9)
+    action=controls("LIVE_LINE_SELECT_OPEN" if open_by_long_ok else
+                    "LIVE_LINE_SELECT_DPAD" if dpad else "LIVE_LINE_SELECT",timeout=9)
     req(action and type(getattr(action,"guest_ms",None)) is int,action_failure(action))
     after=calibrate()
     own()
@@ -206,7 +221,9 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
         raise
     report("LINE_ALTERNATE_NEW_BODY_AND_SAME_STATION_PLAYING")
     await_clear(wait,controls,own,"LINE_ALTERNATE_SURFACE_UNWITNESSED")
-    label=controls("LIVE_LINE_READ_DPAD" if dpad else "LIVE_LINE_READ",timeout=9)
+    if open_by_long_ok:open_owned_controls(tv,own)
+    label=controls("LIVE_LINE_READ_OPEN" if open_by_long_ok else
+                   "LIVE_LINE_READ_DPAD" if dpad else "LIVE_LINE_READ",timeout=9)
     req(label,"LINE_ALTERNATE_LABEL_NOT_READ" if getattr(label,"reason",None) not in LINE_REFUSALS else
         "LINE_ALTERNATE_"+label.reason)
     own()
@@ -216,9 +233,9 @@ def exercise(tv,vod,numeric,guide,controls,origin,host,report,note,*,deadline,cl
     return True
 
 
-def run(tv,vod,numeric,guide,first,alt,controls,report,note,*,deadline,version,clock=time.monotonic,dpad=False):
+def run(tv,vod,numeric,guide,first,alt,controls,report,note,*,deadline,version,clock=time.monotonic,dpad=False,open_by_long_ok=False):
     req,receipt=tv["require"],tv.get("REPORT")
-    req((not dpad or version in (32,35)) and receipt is not None and callable(controls) and {name for _,name in socket.if_nameindex()}=={"lo"},
+    req((not dpad or version in (32,35,37,38)) and (not open_by_long_ok or (dpad is True and version in (37,38))) and receipt is not None and callable(controls) and {name for _,name in socket.if_nameindex()}=={"lo"},
         "LINE_WRONG_SCOPE")
     req(type(deadline) is float and 125<=deadline-clock()<=200,"LINE_BUDGET")
     state=receipt.load()
@@ -227,4 +244,4 @@ def run(tv,vod,numeric,guide,first,alt,controls,report,note,*,deadline,version,c
         and state["phase"]=="ANDROID_READY" and tv_arm.get("install")=="VERIFIED"
         and tv_arm.get("cases",{}).get("L04_LINES")=="STARTED","LINE_WRONG_SCOPE")
     with server(tv,vod,first,alt) as (origin,host):
-        return exercise(tv,vod,numeric,guide,controls,origin,host,report,note,deadline=deadline,clock=clock,dpad=dpad)
+        return exercise(tv,vod,numeric,guide,controls,origin,host,report,note,deadline=deadline,clock=clock,dpad=dpad,open_by_long_ok=open_by_long_ok)

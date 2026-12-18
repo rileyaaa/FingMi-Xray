@@ -594,6 +594,13 @@ def subtitle_offset_panel(src):
     }""")
 
 
+def local_strm(src):
+    return one(src, r'''        return Path.readOrThrow(Path.open(UriUtil.uri(url), "Unable to open STRM file")).split("\\R", 2)[0];''',
+               r'''        String target = Path.readOrThrow(Path.open(UriUtil.uri(url), "Unable to open STRM file")).split("\\R", 2)[0];
+        // A UTF-8 byte-order mark is file encoding, not part of the playback address.
+        return target.startsWith("\uFEFF") ? target.substring(1) : target;''')
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -601,6 +608,7 @@ def stage(dest):
     original = REPO / "app/src/main/java"
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
+               app / "player/extractor/Strm.java": local_strm,
                app / "model/ModuleViewModel.java": module_health,
                EXO.parent / "engine/PlayerEngineFactory.java": player_engine,
                EXO.parent / "media/MediaItemFactory.java": media_item,

@@ -31,10 +31,20 @@ def fresh_home(runner,deadline):
     # Fresh disposable stock data per case, with a whole handoff bound.
     # Same normal launcher intent and content-owner validation as start().
     cut=min(deadline,time.monotonic()+45)
-    def sh(*parts,timeout):
+    def sh(*parts,timeout,check=True):
         left=cut-time.monotonic()
         if left<.20:raise runner["Stop"]("TV_EXTERNAL_SEARCH_FRESH_HOME_TIMEOUT")
-        return runner["shell"](*parts,timeout=min(timeout,left-.10))
+        return runner["shell"](*parts,timeout=min(timeout,left-.10),check=check)
+    # A failed preceding scenario may leave its test companion or reverse map.
+    # Check before resetting stock, never clean an unproven owner or run V09 in it.
+    for helper in (COMPANION,"org.fingmi593.wholeproof"):
+        installed=sh("pm","path",helper,timeout=3,check=False)
+        if installed.returncode not in (0,1) or installed.stdout.strip():
+            raise runner["Stop"]("TV_EXTERNAL_SEARCH_PREVIOUS_FIXTURE_PRESENT")
+    left=cut-time.monotonic()
+    if left<.20:raise runner["Stop"]("TV_EXTERNAL_SEARCH_FRESH_HOME_TIMEOUT")
+    if runner["adb"]("reverse","--list",timeout=min(4,left-.10)):
+        raise runner["Stop"]("TV_EXTERNAL_SEARCH_PREVIOUS_FIXTURE_PRESENT")
     if sh("pm","clear",PKG,timeout=15)!="Success":
         raise runner["Stop"]("TV_EXTERNAL_SEARCH_FIXTURE_RESET_FAILED")
     start=sh("am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER",

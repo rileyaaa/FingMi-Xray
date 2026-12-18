@@ -91,7 +91,15 @@ final class Project {
    expect("occluded-after-panel",true,false,List.of(),"LIVE_LINE_WRONG_WINDOW");
    expect("exact-recheck-changes",true,false,List.of(),"LIVE_LINE_SNAPSHOT_UNSTABLE");
    consecutive();
-   System.out.println("L04 normal independent visible/hidden and stale-owner projections 12/12; fake Android surface, NOT Android");
+   try{
+      var p=new Project();var closed=new UiAutomation("stable-closed");
+      if(p.liveLineDpad(closed,true,false)||!closed.keys.isEmpty())throw new AssertionError("open-only must never send Menu");
+      var visible=new UiAutomation("natural-right");
+      if(!p.liveLineDpad(visible,true,false)||!visible.keys.equals(List.of(22,23)))throw new AssertionError("open-only absolute live target");
+      var read=new UiAutomation("read-only");
+      if(!p.liveLineDpad(read,false,false)||!read.keys.isEmpty())throw new AssertionError("read-only must never send remote");
+   }catch(InterruptedException x){throw new AssertionError(x);}
+   System.out.println("L04 normal independent visible/hidden and stale-owner projections 15/15; fake Android surface, NOT Android");
  }
 '''
 for label,scenario in inputs:

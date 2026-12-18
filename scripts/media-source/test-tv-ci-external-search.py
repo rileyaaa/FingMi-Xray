@@ -158,6 +158,40 @@ class Tests(unittest.TestCase):
                     timed["adb"]("reverse","--remove",other)
         self.assertEqual((routes,operations),({other:other},["created","removed"]))
 
+    def test_previous_companion_help_or_reverse_blocks_any_fresh_reset(self):
+        calls=[]
+        state={"companion":"","reader":"","reverse":""}
+        def sh(*a,timeout=4,check=True):
+            calls.append(a)
+            if a[:2]==("pm","path"):
+                value=state["companion" if a[2]=="org.fingmi593.p10atlas" else "reader"]
+                return SimpleNamespace(returncode=int(not value),stdout=value)
+            if a[:2]==("pm","clear"):return "Success"
+            if a[0]=="am":return "Status: ok"
+            if a==("dumpsys","window"):return "mCurrentFocus=com.fongmi.android.tv/.activity.HomeActivity"
+            if a==("dumpsys","activity","activities"):return "ResumedActivity com.fongmi.android.tv/.activity.HomeActivity"
+            if a[0]=="pidof":return "427"
+            self.fail("unexpected guest input")
+        def reverse(*a,timeout=4):
+            self.assertEqual(a,("reverse","--list"))
+            calls.append(a)
+            return state["reverse"]
+        runner={"shell":sh,"adb":reverse,"Stop":Stopped,"HOME":"synthetic Home"}
+        for key,value in (("companion","package:/fixture/base.apk"),("reader","package:/reader/base.apk"),
+                          ("reverse","local tcp:12345 tcp:12345")):
+            with self.subTest(key=key):
+                state[key]=value
+                calls.clear()
+                with self.assertRaisesRegex(Stopped,"TV_EXTERNAL_SEARCH_PREVIOUS_FIXTURE_PRESENT"):
+                    ADAPTER["fresh_home"](runner,time.monotonic()+50.)
+                self.assertNotIn(("pm","clear","com.fongmi.android.tv"),calls)
+                self.assertFalse(any(x[0]=="am" for x in calls))
+                state[key]=""
+        calls.clear()
+        ADAPTER["fresh_home"](runner,time.monotonic()+50.)
+        self.assertEqual(calls[:3],[("pm","path","org.fingmi593.p10atlas"),("pm","path","org.fingmi593.wholeproof"),("reverse","--list")])
+        self.assertIn(("pm","clear","com.fongmi.android.tv"),calls)
+
     def test_only_exact_existing_marker_selects_new_scope(self):
         a=self.d/".ac";a.mkdir(mode=0o700)
         m=a/"fingmi593-tv-test"

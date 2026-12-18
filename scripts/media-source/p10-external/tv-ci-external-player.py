@@ -22,6 +22,10 @@ PHASES=("STOCK_AND_FIXTURE_READY","OWNED_EPISODE_PLAYING","CHOOSER_CANCEL_CONTIN
         "ABSENT_TIME_CONTINUED","EXPLICIT_NONZERO_CONTINUED","EXPLICIT_ZERO_CONTINUED","NORMAL_BACK_RELEASED")
 LIMIT=280
 CLEANUP_RESERVE=25
+# Android 11's DumpCommand waits for a 1 s idle period for up to 10 s.
+# Allow that documented operation to finish, inside the existing case cut.
+DUMP_SECONDS=12
+READ_KINDS=frozenset(("STRIP","ENGINE","CHOOSER","HELPER"))
 RECT=re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
 WINDOW=re.compile(r"^\s*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 ([a-zA-Z0-9_.$/]+)\}\s*$")
 MEDIA="/atlas-ep01.mp4"
@@ -178,22 +182,38 @@ class Remote:
     def read_win(self):
         rows=tuple(m.groups() for s in self.shell("dumpsys","window").splitlines() if (m:=WINDOW.fullmatch(s)))
         return rows[0] if len(rows)==1 else None
+    def read_step(self,kind,step,operation):
+        try:return operation()
+        except self.tv.get("Stop",Rejected) as error:
+            if str(error)=="ADB_SHELL_TIMEOUT":
+                raise Rejected("P10_"+kind+"_"+step+"_ADB_TIMEOUT") from None
+            raise
     def read(self,kind):
-        win=self.read_win()
+        require(kind in READ_KINDS,"P10_READ_SCOPE")
+        win=self.read_step(kind,"BEFORE",self.read_win)
         if win is None:return None
         package=win[1].split("/")[0]
         expected=TV if kind in ("STRIP","ENGINE") else "android" if kind=="CHOOSER" else HELPER
         if package!=expected or (kind=="CHOOSER" and win[1]!=CHOOSER) or (
                 kind=="HELPER" and win[1] not in (HELPER+"/.PlayerActivity",HELPER+"/"+HELPER+".PlayerActivity")):
             return None
+        # Check before assigning any pathname or touching the guest. No
+        # extending the case/cleanup budget for a busy accessibility window.
+        self.within(DUMP_SECONDS+3)
         p="/data/local/tmp/p10-fixture-view-"+str(time.monotonic_ns())+".xml"
         try:
-            self.shell("uiautomator","dump",p,timeout=4,check=False)
-            raw=self.shell("cat",p,timeout=2,check=False)
+            dump=self.read_step(kind,"DUMP",lambda:self.tv["shell"](
+                "uiautomator","dump",p,timeout=DUMP_SECONDS,check=False))
+            self.within()
+            result=dump.stdout.strip()
+            require(dump.returncode==0,"P10_"+kind+"_DUMP_EXIT")
+            require(result!="ERROR: could not get idle state.","P10_"+kind+"_DUMP_IDLE_UNWITNESSED")
+            require(result=="UI hierchary dumped to: "+p,"P10_"+kind+"_DUMP_UNWITNESSED")
+            raw=self.read_step(kind,"XML",lambda:self.shell("cat",p,timeout=2,check=False))
         finally:
-            # Cleanup regardless of the case's deadline.
+            # Exact synthetic filename only, even when the action cut has passed.
             self.tv["shell"]("rm","-f",p,timeout=2,check=False)
-        if self.read_win()!=win:return None
+        if self.read_step(kind,"AFTER",self.read_win)!=win:return None
         return panel(raw,win,kind)
     def stable(self,kind,condition=lambda _:True,*,attempts=3):
         last=None
