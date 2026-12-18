@@ -40,4 +40,11 @@ for v in 24 37; do
     "${run[@]}" "$jdk/bin/java" -Dfixture.sdk="$v" -cp "$work/prod:$work/test" StandbyContract "$scenario"
   done
 done
+# Normal foreground Wifi transitions: constrain an onLost hint to an
+# independent offline sample and the actual TV item on both guest API levels.
+for v in 28 30; do
+  for scenario in same-default-new-episode same-default-same-episode same-attempt-new-outage-duplicate same-attempt-item-replaced same-outage-duplicate new-default available-is-not-lost return-sample-unstable focus-loss callback-races-default-publication fast-player-error item-changed-before-sample handover-is-not-offline loss-confirmation-expired; do
+    "${run[@]}" "$jdk/bin/java" -Dfixture.sdk="$v" -cp "$work/prod:$work/test" ForegroundLossContract "$scenario" candidate
+  done
+done
 python3 -I "$here/check-entrypoints.py" "$root"

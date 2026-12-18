@@ -39,6 +39,7 @@ public final class TvNetworkRecovery {
     private static final NetworkObservation<Network> NETWORK = new NetworkObservation<>();
     private static final long TERMINAL_WAKE_WINDOW = 12_000;
     private static final long FOREGROUND_LOSS_WINDOW = 12_000;
+    private static final long LOSS_CONFIRM_WINDOW = 850;
     private static final int SCREEN_WAKE_RECHECKS = 3;
     private static final long[] STABILITY = {350, 1200, 3500};
     private static Activity current;
@@ -57,7 +58,9 @@ public final class TvNetworkRecovery {
     private static BooleanSupplier returnedHome;
     private static Supplier<MediaAttempt> foregroundVideo;
     private static ForegroundLoss foregroundLoss;
-    private static Network recordedVideoLoss;
+    private static VideoLossHint pendingVideoLoss;
+    private static RecordedVideoLoss recordedVideoLoss;
+    private static boolean defaultReturnedAfterVideoLoss;
     private static Object foregroundVisibility = new Object();
 
     /** The already playing TV item, not a URL or a user credential. */
@@ -69,6 +72,13 @@ public final class TvNetworkRecovery {
     }
 
     private record ForegroundLoss(MediaAttempt session, long at) {}
+    private record VideoLossHint(Network network, MediaAttempt session, Object visibility, long at) {}
+    // Avoid retaining old MediaItem/Player objects once an episode has changed.
+    private record RecordedVideoLoss(Network network, String playback, long attempt) {
+        boolean spent(MediaAttempt current) {
+            return playback.equals(current.playback()) && attempt == current.attempt();
+        }
+    }
 
     /** One short foreground-only authorization; holds no Activity or source URL. */
     public static final class ForegroundPermit {
@@ -202,7 +212,7 @@ public final class TvNetworkRecovery {
             @Override public void onAvailable(Network network) { changed(token, this); }
             @Override public void onLost(Network network) {
                 if (foregroundCallbackOnMain && registration == token && current != null
-                        && this == callback && !monitorBlocked) rememberForegroundLoss(network);
+                        && this == callback && !monitorBlocked) rememberForegroundLossHint(network);
                 changed(token, this);
             }
             @Override public void onLinkPropertiesChanged(Network network, LinkProperties properties) { changed(token, this); }
@@ -317,6 +327,7 @@ public final class TvNetworkRecovery {
         retireForegroundVideo();
         foregroundVideo = null;
         recordedVideoLoss = null;
+        defaultReturnedAfterVideoLoss = false;
         visit = new Object();
         returnedHome = null;
         wakeAt = -1;
@@ -459,21 +470,41 @@ public final class TvNetworkRecovery {
         });
     }
 
-    private static void rememberForegroundLoss(Network lost) {
-        if (lost == null || lost.equals(recordedVideoLoss) || currentSurface != WarmResume.Surface.VIDEO
-                || foregroundVideo == null || manager == null || initialInteractivePending
-                || !SCREEN.isInteractive() || !isInteractive() || !current.hasWindowFocus()
-                || !lost.equals(NETWORK.network())) return;
+    private static void rememberForegroundLossHint(Network lost) {
+        if (lost == null || current == null || !foregroundVideoOwner(current) || !lost.equals(NETWORK.network())) return;
         try {
-            if (manager.getActiveNetwork() != null) return; // Changing route without observed loss is not an outage.
             MediaAttempt attempt = foregroundVideo.get();
             if (attempt == null || !attempt.same(attempt)) return;
-            recordedVideoLoss = lost;
-            foregroundLoss = new ForegroundLoss(attempt, SystemClock.elapsedRealtime());
-        } catch (RuntimeException ignored) { /* Do not manufacture a loss observation from an unavailable sample. */ }
+            // ConnectivityManager callbacks permit stale synchronous queries.
+            // Keep the exact item at delivery, then verify on the next sample.
+            pendingVideoLoss = new VideoLossHint(lost, attempt, foregroundVisibility, SystemClock.elapsedRealtime());
+        } catch (RuntimeException ignored) { /* No item proof from a failed sample. */ }
+    }
+
+    private static void confirmForegroundLoss(Network active) {
+        VideoLossHint hint = pendingVideoLoss;
+        pendingVideoLoss = null;
+        if (hint == null || active != null || current == null || hint.visibility() != foregroundVisibility
+                || !hint.network().equals(NETWORK.network())) return;
+        long age = SystemClock.elapsedRealtime() - hint.at();
+        if (age < 0 || age > LOSS_CONFIRM_WINDOW || !foregroundVideoOwner(current)) return;
+        try {
+            var last = recordedVideoLoss;
+            boolean restored = defaultReturnedAfterVideoLoss;
+            defaultReturnedAfterVideoLoss = false;
+            MediaAttempt attempt = foregroundVideo.get();
+            if (!hint.session().same(attempt)) return;
+            // Neither a duplicate callback during one continuous outage nor
+            // a metadata-only update can grant another retry to the same item.
+            if (last != null && hint.network().equals(last.network())
+                    && (!restored || last.spent(attempt))) return;
+            recordedVideoLoss = new RecordedVideoLoss(hint.network(), attempt.playback(), attempt.attempt());
+            foregroundLoss = new ForegroundLoss(attempt, hint.at());
+        } catch (RuntimeException ignored) { /* No recovery authority without the exact owner sample. */ }
     }
 
     private static void retireForegroundVideo() {
+        pendingVideoLoss = null;
         foregroundLoss = null;
         foregroundVisibility = new Object();
     }
@@ -493,8 +524,14 @@ public final class TvNetworkRecovery {
     }
 
     public static ForegroundPermit deferForegroundNetworkError(Activity activity) {
+        if (!foregroundVideoOwner(activity)) return null;
+        if (pendingVideoLoss != null) {
+            // The player can report the error before the queued network sample.
+            try { confirmForegroundLoss(manager.getActiveNetwork()); }
+            catch (RuntimeException unavailable) { pendingVideoLoss = null; }
+        }
         ForegroundLoss loss = foregroundLoss;
-        if (loss == null || !foregroundVideoOwner(activity)) return null;
+        if (loss == null) return null;
         // Consume before scheduling. The player independently requires the
         // same installed source, a typed transient error and existing play intent.
         foregroundLoss = null;
@@ -552,6 +589,7 @@ public final class TvNetworkRecovery {
     private static Network observe(boolean run) {
         if (manager == null) return null;
         Network available = manager.getActiveNetwork();
+        confirmForegroundLoss(available);
         var links = available == null ? null : linkIdentity(manager.getLinkProperties(available));
         if (links == null) returnedHome = null;
         cancelSample();
@@ -564,14 +602,23 @@ public final class TvNetworkRecovery {
                     observeHint(false);
                     begin();
                 };
-                MAIN.postDelayed(pendingLoss, 850);
+                MAIN.postDelayed(pendingLoss, LOSS_CONFIRM_WINDOW);
             }
             return null;
         }
         // A quick return to the same Network is not a new epoch, but an existing
         // recovery may have exhausted its last attempt while the network was absent.
         boolean returnedDuringLoss = available != null && pendingLoss != null;
-        if (available != null) cancelLoss();
+        if (available != null) {
+            cancelLoss();
+            if (recordedVideoLoss != null && !defaultReturnedAfterVideoLoss) {
+                try {
+                    defaultReturnedAfterVideoLoss = available.equals(manager.getActiveNetwork());
+                } catch (RuntimeException unavailable) {
+                    // Do not re-arm without confirmation or change the existing recovery sample.
+                }
+            }
+        }
         boolean changed=NETWORK.submit(available,links);
         // A delayed first service lookup is the cold baseline, not a handover.
         if (changed && (networkSampled || run)) {

@@ -20,6 +20,10 @@ RECOVERY_VERSION = 13
 HISTORY_VERSION = 14
 ENGINE_VERSION = 15
 ACCEPTANCE_VERSION = 16
+FOLLOWUP_VERSION = 17
+ARM64_TV_VERSIONS = (ACCEPTANCE_VERSION, FOLLOWUP_VERSION)
+FOLLOWUP_SUITE = "TV593_ANDROID11_SYNTHETIC_ARM64_KEEP_WIFI_FOLLOWUP"
+FOLLOWUP_CASES = ("A02", "V06_KEEP", "N01_EXTERNAL", "N01_PLAYER")
 ACCEPTANCE_SUITE = "TV593_ANDROID11_SYNTHETIC_ARM64_TV_ACCEPTANCE"
 ACCEPTANCE_CASES = ("A02", "A03-A07", "V06_KEEP", "N01_EXTERNAL", "D07", "D08", "MEDIA_HLS", "MEDIA_DASH",
                     "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "P13", "N01_HOME",
@@ -35,7 +39,7 @@ LIFECYCLE_SUITE = "TV593_ANDROID11_SYNTHETIC_DUAL_ABI_LIFECYCLE"
 LIFECYCLE_CASES = ("A02", "P13", "N01_HOME", "N01_PLAYER", "X14_OFF", "X14_ON")
 CATALOG_SUITE = "TV593_ANDROID11_SYNTHETIC_DUAL_ABI_CATALOG"
 CATALOG_FOCUS_SUITE = "TV593_ANDROID11_SYNTHETIC_DUAL_ABI_CATALOG_ONLY"
-REGRESSION_VERSIONS = (REGRESSION_VERSION, CATALOG_VERSION, CATALOG_FOCUS_VERSION, HISTORY_VERSION, ENGINE_VERSION, ACCEPTANCE_VERSION, *LIFECYCLE_VERSIONS)
+REGRESSION_VERSIONS = (REGRESSION_VERSION, CATALOG_VERSION, CATALOG_FOCUS_VERSION, HISTORY_VERSION, ENGINE_VERSION, *ARM64_TV_VERSIONS, *LIFECYCLE_VERSIONS)
 REGRESSION_SUITE = "TV593_ANDROID11_SYNTHETIC_DUAL_ABI_REGRESSION"
 REGRESSION_CASES = ("A02", "A03-A07", "D07", "D08", "MEDIA_HLS", "MEDIA_DASH",
                     "MKV_TRANSPORT", "MKV_VISUAL")
@@ -114,12 +118,14 @@ def version_for_mode(mode):
 
 
 def expected_abis(version):
-    return MEDIA_ABIS if version in (*MEDIA_SCHEMA_VERSIONS, ACCEPTANCE_VERSION) else ABIS
+    return MEDIA_ABIS if version in (*MEDIA_SCHEMA_VERSIONS, *ARM64_TV_VERSIONS) else ABIS
 
 
 def case_order(version):
     if version == ACCEPTANCE_VERSION:
         return ACCEPTANCE_CASES
+    if version == FOLLOWUP_VERSION:
+        return FOLLOWUP_CASES
     if version == ENGINE_VERSION:
         return ENGINE_CASES
     if version == HISTORY_VERSION:
@@ -138,7 +144,7 @@ def case_order(version):
 
 
 def completed_label(body):
-    return {1: "VERIFIED_BATCH", REGRESSION_VERSION: "VERIFIED_TV_REGRESSION", CATALOG_VERSION: "VERIFIED_TV_CATALOG", CATALOG_FOCUS_VERSION: "VERIFIED_TV_CATALOG_ONLY", LIFECYCLE_VERSION: "VERIFIED_TV_LIFECYCLE_ONLY", RECOVERY_VERSION: "VERIFIED_TV_RECOVERY_ONLY", HISTORY_VERSION: "VERIFIED_TV_HISTORY_ONLY", ENGINE_VERSION: "VERIFIED_TV_ENGINE_ONLY", ACCEPTANCE_VERSION: "VERIFIED_TV_ARM64_ACCEPTANCE", MEDIA_VERSION: "VERIFIED_MEDIA", MKV_TRANSPORT_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS", MKV_TRACK_VERSION: "VERIFIED_MKV_TRACKS", MKV_VISUAL_VERSION: "VERIFIED_MKV_VISUAL"}[body["v"]]
+    return {1: "VERIFIED_BATCH", REGRESSION_VERSION: "VERIFIED_TV_REGRESSION", CATALOG_VERSION: "VERIFIED_TV_CATALOG", CATALOG_FOCUS_VERSION: "VERIFIED_TV_CATALOG_ONLY", LIFECYCLE_VERSION: "VERIFIED_TV_LIFECYCLE_ONLY", RECOVERY_VERSION: "VERIFIED_TV_RECOVERY_ONLY", HISTORY_VERSION: "VERIFIED_TV_HISTORY_ONLY", ENGINE_VERSION: "VERIFIED_TV_ENGINE_ONLY", ACCEPTANCE_VERSION: "VERIFIED_TV_ARM64_ACCEPTANCE", FOLLOWUP_VERSION: "VERIFIED_TV_ARM64_KEEP_WIFI_FOLLOWUP", MEDIA_VERSION: "VERIFIED_MEDIA", MKV_TRANSPORT_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS", MKV_TRACK_VERSION: "VERIFIED_MKV_TRACKS", MKV_VISUAL_VERSION: "VERIFIED_MKV_VISUAL"}[body["v"]]
 CASE_EVIDENCE = {"STARTED", "VERIFIED", "ASSERTION_NOT_MET", "APP_CRASH_OR_ANR"}
 
 def require(ok, label):
@@ -175,7 +181,7 @@ def complete(body):
         for row in body["tests"].values())
 
 def suite_for(version):
-    return {1: SUITE, REGRESSION_VERSION: REGRESSION_SUITE, CATALOG_VERSION: CATALOG_SUITE, CATALOG_FOCUS_VERSION: CATALOG_FOCUS_SUITE, LIFECYCLE_VERSION: LIFECYCLE_SUITE, RECOVERY_VERSION: RECOVERY_SUITE, HISTORY_VERSION: HISTORY_SUITE, ENGINE_VERSION: ENGINE_SUITE, ACCEPTANCE_VERSION: ACCEPTANCE_SUITE, HLS_VERSION: HLS_SUITE, MKV_TRACK_VERSION: MKV_TRACK_SUITE, MKV_VISUAL_VERSION: MKV_VISUAL_SUITE}.get(version, MEDIA_SUITE)
+    return {1: SUITE, REGRESSION_VERSION: REGRESSION_SUITE, CATALOG_VERSION: CATALOG_SUITE, CATALOG_FOCUS_VERSION: CATALOG_FOCUS_SUITE, LIFECYCLE_VERSION: LIFECYCLE_SUITE, RECOVERY_VERSION: RECOVERY_SUITE, HISTORY_VERSION: HISTORY_SUITE, ENGINE_VERSION: ENGINE_SUITE, ACCEPTANCE_VERSION: ACCEPTANCE_SUITE, FOLLOWUP_VERSION: FOLLOWUP_SUITE, HLS_VERSION: HLS_SUITE, MKV_TRACK_VERSION: MKV_TRACK_SUITE, MKV_VISUAL_VERSION: MKV_VISUAL_SUITE}.get(version, MEDIA_SUITE)
 
 def check(body):
     keys = {"v","suite","identity","phase","cause","final","tests"}
@@ -184,7 +190,7 @@ def check(body):
     require(set(body) == (keys | {"environment"} if media else keys) and
             body["suite"] == suite_for(body["v"]) and
             (not media or body["environment"] == MEDIA_ENVIRONMENT), "SCHEMA")
-    acceptance = body["v"] == ACCEPTANCE_VERSION
+    acceptance = body["v"] in ARM64_TV_VERSIONS
     abis, order = expected_abis(body["v"]), case_order(body["v"])
     row_keys = {"install","cases","observations"} if media else {"install","cases","apk_sha256"} if acceptance else {"install","cases"}
     evidence = CASE_EVIDENCE | {"NOT_RUN"} if media or body["v"] in REGRESSION_VERSIONS else CASE_EVIDENCE
@@ -333,17 +339,17 @@ class Receipt:
         self.folder, self.who = Path(folder), who
         exact_identity(who)
 
-    def start(self, *, media=False, hls_only=False, mkv_only=False, mkv_visual=False, regression=False, catalog=False, catalog_focus=False, lifecycle=False, recovery=False, history=False, engine=False, acceptance=False):
+    def start(self, *, media=False, hls_only=False, mkv_only=False, mkv_visual=False, regression=False, catalog=False, catalog_focus=False, lifecycle=False, recovery=False, history=False, engine=False, acceptance=False, followup=False):
         require(not (hls_only and mkv_only) and (media or not (hls_only or mkv_only)) and
                 (mkv_only or not mkv_visual) and not (regression and media) and (not catalog or regression)
-                and sum((bool(catalog),bool(catalog_focus),bool(lifecycle),bool(recovery),bool(history),bool(engine),bool(acceptance)))<=1
-                and (not (catalog_focus or lifecycle or recovery or history or engine or acceptance) or regression), "RECEIPT_LANE_MISMATCH")
+                and sum((bool(catalog),bool(catalog_focus),bool(lifecycle),bool(recovery),bool(history),bool(engine),bool(acceptance),bool(followup)))<=1
+                and (not (catalog_focus or lifecycle or recovery or history or engine or acceptance or followup) or regression), "RECEIPT_LANE_MISMATCH")
         self.folder.mkdir(mode=0o700)
-        version = (MKV_VISUAL_VERSION if mkv_visual else MKV_TRACK_VERSION) if mkv_only else HLS_VERSION if hls_only else MKV_TRANSPORT_VERSION if media else ACCEPTANCE_VERSION if acceptance else ENGINE_VERSION if engine else HISTORY_VERSION if history else RECOVERY_VERSION if recovery else LIFECYCLE_VERSION if lifecycle else CATALOG_FOCUS_VERSION if catalog_focus else CATALOG_VERSION if catalog else REGRESSION_VERSION if regression else 1
+        version = (MKV_VISUAL_VERSION if mkv_visual else MKV_TRACK_VERSION) if mkv_only else HLS_VERSION if hls_only else MKV_TRANSPORT_VERSION if media else FOLLOWUP_VERSION if followup else ACCEPTANCE_VERSION if acceptance else ENGINE_VERSION if engine else HISTORY_VERSION if history else RECOVERY_VERSION if recovery else LIFECYCLE_VERSION if lifecycle else CATALOG_FOCUS_VERSION if catalog_focus else CATALOG_VERSION if catalog else REGRESSION_VERSION if regression else 1
         body = dict(v=version,suite=suite_for(version),
                     identity=self.who, phase="INITIAL", cause=None, final=None,
                     tests={a:dict(install="NOT_RUN",cases={}) for a in expected_abis(version)})
-        if acceptance:
+        if version in ARM64_TV_VERSIONS:
             for row in body["tests"].values():row["apk_sha256"] = None
         if media:
             body["environment"] = MEDIA_ENVIRONMENT
@@ -373,7 +379,7 @@ class Receipt:
             row = body["tests"][abi]
             require(body["phase"] == "ANDROID_READY" and (row["install"],state) in
                     (("NOT_RUN","STARTED"),("STARTED","VERIFIED"),("NOT_RUN","UNADVERTISED")), "INSTALL_ORDER")
-            if body["v"] == ACCEPTANCE_VERSION and state == "VERIFIED":
+            if body["v"] in ARM64_TV_VERSIONS and state == "VERIFIED":
                 require(isinstance(apk_sha256,str) and re.fullmatch("[a-f0-9]{64}",apk_sha256), "APK_PROOF_MISMATCH")
                 row["apk_sha256"] = apk_sha256
             else:

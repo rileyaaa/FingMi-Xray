@@ -37,6 +37,23 @@ def keep_view(*, present=False, other=False, duplicate=False, both=False, delete
     return list(scope.iter("node"))
 
 
+def home_view(focus, shift=0):
+    frame=node()
+    title=node("title","[5,5][640,45]",V["SOURCE"],focusable="true",focused="true" if focus=="title" else "false")
+    grid=node("recycler","[0,60][950,580]")
+    row=node("row_content","[0,80][950,225]",**{"class":V["MENU_ROW"]})
+    for i,role in enumerate(("vod","search","keep")):
+        x=40+i*170+shift
+        label=sorted(V["HOME_LABELS"][role])[0]
+        item=node("",f"[{x},80][{x+150},207]",clickable="true",focusable="true",
+                  focused="true" if focus==role else "false")
+        item.append(node("text",f"[{x+3},103][{x+105},149]",label))
+        row.append(item)
+    grid.append(row)
+    frame.extend((title,grid))
+    return list(frame.iter("node"))
+
+
 def detail_view(*, duplicate=False):
     title=node("name","[10,10][90,35]",V["SHOW"])
     action=node("keep","[20,60][75,100]",next(iter(V["HOME_LABELS"]["keep"])),clickable="true")
@@ -44,7 +61,7 @@ def detail_view(*, duplicate=False):
 
 
 class Fixture:
-    def __init__(self,*, lost=False,no_fresh=False,sticky=False):
+    def __init__(self,*, lost=False,no_fresh=False,sticky=False,scroll=False,skip=False):
         self.pid=100
         self.window="VideoActivity"
         self.home_focus="title"
@@ -56,6 +73,9 @@ class Fixture:
         self.stop=0
         self.lost,self.no_fresh,self.sticky=lost,no_fresh,sticky
         self.traces=[]
+        self.notes=[]
+        self.scroll,self.skip=scroll,skip
+        self.shift=0
 
     @contextmanager
     def catalog_server(self,tv,mp4,mkv):
@@ -67,7 +87,9 @@ class Fixture:
             self.window={"VideoActivity":self.return_to,"VodActivity":"HomeActivity"}[self.window]
             self.home_focus="title"
         elif pressed=="DPAD_DOWN":self.home_focus="vod"
-        elif pressed=="DPAD_RIGHT":self.home_focus={"vod":"search","search":"keep"}[self.home_focus]
+        elif pressed=="DPAD_RIGHT":
+            self.home_focus=("keep" if self.skip else {"vod":"search","search":"keep"}[self.home_focus])
+            if self.scroll:self.shift-=6
         elif pressed=="DPAD_CENTER":
             assert (self.window,self.home_focus)==("HomeActivity","keep")
             self.window="KeepActivity"
@@ -103,7 +125,7 @@ class Fixture:
         if self.window=="VideoActivity":return detail_view()
         if self.window=="KeepActivity":return keep_view(present=self.saved)
         assert self.window=="HomeActivity"
-        return self.home_focus
+        return home_view(self.home_focus,self.shift)
 
     def start(self):
         assert not self.active
@@ -117,16 +139,15 @@ class Fixture:
 
     @staticmethod
     def wait(probe,reason,seconds):
-        out=probe()
-        if not out:raise Stop(reason)
-        return out
+        for _ in range(4):
+            if out:=probe():return out
+        raise Stop(reason)
 
     def run(self):
         tv=dict(require=self.req,wait=self.wait,shell=self.shell,ui=self.ui,start=self.start,Stop=Stop)
         vod=dict(V,catalog_server=self.catalog_server,
-                 show_catalog=lambda *a:V["DetailOwner"](str(self.pid),"fa"),
-                 home_state=lambda focused:V["HomeState"](("stable",),("vod","search","keep"),(),focused))
-        K["run"](tv,vod,b"synthetic mp4",b"synthetic mkv",self.traces.append)
+                 show_catalog=lambda *a:V["DetailOwner"](str(self.pid),"fa"))
+        K["run"](tv,vod,b"synthetic mp4",b"synthetic mkv",self.traces.append,note=self.notes.append)
 
 
 class Keep(unittest.TestCase):
@@ -155,6 +176,30 @@ class Keep(unittest.TestCase):
         with self.assertRaisesRegex(Stop,"TV_KEEP_FRESH_DETAIL_BODY_MISSING"):f.run()
         self.assertNotIn("SAVED_CARD_OPENED_NEW_DETAIL",f.traces)
         self.assertEqual(f.toggle,1)
+    def test_actual_parsed_row_accepts_same_named_neighbor_when_leanback_scrolls(self):
+        f=Fixture(scroll=True)
+        f.run()
+        self.assertEqual(f.toggle,2)
+        self.assertEqual(f.traces[-1],"REMOVED_CARD_STAYS_REMOVED_AFTER_RESTART")
+
+    def test_wrong_neighbor_is_not_accepted_or_activated(self):
+        f=Fixture(skip=True)
+        with self.assertRaisesRegex(Stop,"TV_KEEP_FOCUS_DID_NOT_MOVE"):f.run()
+        self.assertEqual(f.notes,["HOME_MOVE_NOT_CONFIRMED"])
+        self.assertEqual(f.traces,[])
+        self.assertEqual((f.toggle,f.stop),(1,0))
+
+    def test_focus_has_to_repeat_after_transient_and_remain_on_owned_row(self):
+        a,b,c=(V["home_state"](home_view(x,k)) for x,k in (("vod",0),("search",0),("search",-20)))
+        identity=K["home_menu_identity"](a)
+        steps=iter((b,a,c,c))
+        proof=K["observe_home_move"](lambda:next(steps),identity,{"search"})
+        self.assertEqual([proof(),proof(),proof(),proof()],[None,None,None,c])
+        other=V["HomeState"](b.surface,("vod","search","keep"),b.shapes[:-1]+((("Wrong",)+b.shapes[-1][1:]),),"search")
+        bad=K["observe_home_move"](lambda:other,identity,{"search"})
+        self.assertIsNone(bad())
+        self.assertIsNone(bad())
+
     def test_never_mark_removal_if_card_is_still_present(self):
         f=Fixture(sticky=True)
         with self.assertRaisesRegex(Stop,"TV_KEEP_REMOVED_CARD_NOT_EMPTY"):f.run()

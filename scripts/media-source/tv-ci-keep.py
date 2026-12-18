@@ -41,7 +41,35 @@ def keep_state(vod, nodes):
     return Target((*selected.shape,vod["bounds"](site)),selected.owner)
 
 
-def run(tv, vod, mp4, mkv, report):
+def home_menu_identity(state):
+    if state is None or len(state.roles)!=len(state.shapes) or not state.shapes:
+        return None
+    if any(len(shape)!=4 or not isinstance(shape[0],str) or not shape[0] for shape in state.shapes):
+        return None
+    # home_state has already validated the one active app row and every
+    # named child against its live layout. Horizontal D-pad scrolling
+    # naturally changes tile and label rectangles, not the row identities.
+    return state.surface, state.roles, tuple(shape[0] for shape in state.shapes)
+
+
+def observe_home_move(read, identity, expected):
+    prior=None
+
+    def sample():
+        nonlocal prior
+        now=read()
+        if now is None or home_menu_identity(now)!=identity or now.focus not in expected:
+            prior=None
+            return None
+        focus=now.focus
+        witnessed=prior==focus
+        prior=focus
+        return now if witnessed else None
+
+    return sample
+
+
+def run(tv, vod, mp4, mkv, report, *, note=lambda _:None):
     req, wait, shell = tv["require"], tv["wait"], tv["shell"]
     pkg=vod["PKG"]
     keep_window=re.compile(r"^[ \t]*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 "
@@ -77,10 +105,13 @@ def run(tv, vod, mp4, mkv, report):
     def enter(pid,home_window):
         read=lambda:screen("HomeActivity",pid,home_window,vod["home_state"])
         state=ready(read,lambda x:x is not None and "keep" in x.roles,"TV_KEEP_HOME_MENU")
-        anchor=state
+        identity=home_menu_identity(state)
+        req(identity is not None,"TV_KEEP_HOME_MENU_IDENTITY")
         for _ in range(7):
             if state.focus=="keep":
-                req(read()==state,"TV_KEEP_HOME_FOCUS_CHANGED")
+                again=read()
+                req(again is not None and home_menu_identity(again)==identity and again.focus=="keep",
+                    "TV_KEEP_HOME_FOCUS_CHANGED")
                 own("HomeActivity",pid,home_window)
                 vod["dpad_key"](tv,"DPAD_CENTER","TV_KEEP_OPEN_UNCONFIRMED")
                 return wait(lambda: token("KeepActivity") if shell("pidof",pkg)==pid else None,
@@ -89,7 +120,7 @@ def run(tv, vod, mp4, mkv, report):
             initial=state
             if state.focus=="title":
                 key="DPAD_DOWN"
-                expected=frozenset(anchor.roles)
+                expected=frozenset(state.roles)
             else:
                 i=state.roles.index(state.focus)
                 j=state.roles.index("keep")
@@ -97,9 +128,16 @@ def run(tv, vod, mp4, mkv, report):
                 expected={state.roles[i+(1 if i<j else -1)]}
             own("HomeActivity",pid,home_window)
             vod["dpad_key"](tv,key,"TV_KEEP_FOCUS_KEY_UNCONFIRMED")
-            state=ready(read,lambda x:x is not None and x.surface==anchor.surface
-                        and x.shapes==anchor.shapes and x.roles==anchor.roles
-                        and x.focus in expected and x!=initial,"TV_KEEP_FOCUS_DID_NOT_MOVE")
+            try:
+                state=wait(observe_home_move(read,identity,expected),"TV_KEEP_FOCUS_DID_NOT_MOVE",10)
+            except tv["Stop"] as failure:
+                if str(failure)=="TV_KEEP_FOCUS_DID_NOT_MOVE":
+                    current=read()
+                    note("HOME_MENU_CHANGED" if home_menu_identity(current)!=identity else
+                         "HOME_FOCUS_UNOBSERVED" if current.focus is None else
+                         "HOME_FOCUS_UNCHANGED" if current.focus==initial.focus else
+                         "HOME_MOVE_NOT_CONFIRMED")
+                raise
         raise tv["Stop"]("TV_KEEP_FOCUS_BOUND")
 
     def tap(activity,pid,window,target):
