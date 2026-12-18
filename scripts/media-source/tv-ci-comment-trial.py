@@ -7,7 +7,7 @@ import time
 from types import SimpleNamespace
 
 
-def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report,*,deadline,now=time.monotonic):
+def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report,*,deadline,now=time.monotonic,natural_since=None,note=lambda _:None):
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
     e1,e2=vod["EPISODES"][:2]
     p1,p2=vod["MEDIA"][:2]
@@ -43,10 +43,30 @@ def exercise(tv,vod,proof,codec,owner,inspect,key,controls,script,journal,report
     initial=wait(inspect,"P09_VIDEO_DETAIL_NOT_VISIBLE",8)
     vod["prime_detail"](tv,initial,inspect,key,lambda _:None)
     vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{e1})
-    first_gate=fresh_before_key(p1,"E01")
-    key("DPAD_CENTER")
-    wait(lambda:read(e1) if script.held.is_set() and journal.newly_started(p1,first_gate) else None,
-         "P09_OLD_LOOKUP_OR_INITIAL_PLAYBACK_NOT_WITNESSED",13)
+    try:
+        first_gate=fresh_before_key(p1,"E01")
+    except tv["Stop"] as early:
+        if (str(early)!="P09_E01_MEDIA_PRECEDES_KEY" or
+                type(natural_since) is not float or not 0.<natural_since<=now()):
+            raise
+        # A normal catalogue transition can start playing before the planned
+        # episode key. Require a whole response from this one navigation,
+        # the held first lookup and advancing exact E01 PLAYING publications.
+        # Do not send a redundant key or claim a post-key first delivery.
+        def natural_first():
+            if not script.held.is_set() or not journal.full_file_after(p1,natural_since):
+                return None
+            return read(e1)
+        first=wait(natural_first,"P09_E01_EARLY_NETWORK_WITHOUT_OWNED_PLAYBACK",8)
+        marked=now()
+        wait(lambda:(hit if (hit:=natural_first()) is not None and codec["same"](first,hit)
+                     and proof["publication_pair"](first,hit,now()-marked)=="POSITION_ADVANCED" else None),
+             "P09_E01_EARLY_PLAYBACK_NOT_ADVANCING",8)
+        note("P09_NATURAL_E01_PLAYING_BASELINE")
+    else:
+        key("DPAD_CENTER")
+        wait(lambda:read(e1) if script.held.is_set() and journal.newly_started(p1,first_gate) else None,
+             "P09_OLD_LOOKUP_OR_INITIAL_PLAYBACK_NOT_WITNESSED",13)
     report("P09_OLD_LOOKUP_HELD_AND_FIRST_PLAYING")
     vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{e2})
     req(read(e1) is not None and script.arm_next(first_playing=True,exact_episode_focused=True),

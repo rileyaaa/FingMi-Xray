@@ -76,6 +76,7 @@ def serve(tv):
     class Synth(BaseHTTPRequestHandler):
         def log_message(self,*a):pass
         def do_GET(self):
+            began=time.monotonic()
             if self.path==POSTER:
                 i=None
                 body,mime=picture,"image/png"
@@ -95,7 +96,9 @@ def serve(tv):
             except (BrokenPipeError,ConnectionResetError):
                 return
             if i is not None:
-                with lock:seen.append((i,time.monotonic()))
+                # Record the start of a successfully completed body, not
+                # the late completion of a request from a prior app process.
+                with lock:seen.append((i,began))
     with ThreadingHTTPServer(("127.0.0.1",0),Synth) as server:
         port=f"tcp:{server.server_port}"
         origin=f"http://127.0.0.1:{server.server_port}"
@@ -354,9 +357,11 @@ class Driver:
         self.sh("am","force-stop",PKG,timeout=6)
         self.wait(lambda:not self.sh("pidof",PKG,timeout=3,check=False).stdout.strip(),
                   "STORAGE_COLD_OLD_PROCESS_RETAINED",7)
+        since=time.monotonic()
         self.pid=self.tv["start"]()
         self.req(PID.fullmatch(self.pid) and self.pid!=old,"STORAGE_COLD_PID_UNWITNESSED")
         self.screen("HomeActivity")
+        return since
 
     def settings(self):
         self.screen("HomeActivity")
@@ -433,10 +438,23 @@ class Driver:
         self.screen("HomeActivity")
 
     def cold_site(self,index,seen):
-        since=time.monotonic()
-        self.reopen()
-        self.wait(lambda:seen(index,since) and self.has(text(MEDIA_TITLES[index]),"HomeActivity"),
-                  "STORAGE_COLD_SITE_CONTENT_UNWITNESSED",15)
+        since=self.reopen()
+        self.req(type(since) is float and 0.<since<=time.monotonic(),"STORAGE_COLD_START_CLOCK_UNWITNESSED")
+        fresh_reply=False
+        def ready():
+            nonlocal fresh_reply
+            fresh_reply=seen(index,since) or fresh_reply
+            return fresh_reply and self.has(text(MEDIA_TITLES[index]),"HomeActivity")
+        try:
+            self.wait(ready,"STORAGE_COLD_SITE_CONTENT_UNWITNESSED",15)
+        except self.tv.get("Stop",ValueError) as problem:
+            if str(problem)!="STORAGE_COLD_SITE_CONTENT_UNWITNESSED":
+                raise
+            # A served home JSON and an actual visible current card are
+            # two different proofs. Neither alone confirms a cold site.
+            code=("STORAGE_COLD_SITE_CARD_UNWITNESSED" if fresh_reply else
+                  "STORAGE_COLD_SITE_FRESH_BODY_UNWITNESSED")
+            self.req(False,code)
 
     def restore(self,filename,*,expect_success):
         self.click(lambda n:rid(n,"restore"),cls="SettingActivity",step="RESTORE")

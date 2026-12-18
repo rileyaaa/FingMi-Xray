@@ -27,6 +27,7 @@ class Device:
         self.gate=F["EpisodeGate"]()
         self.surface="detail";self.episode=None;self.start=None;self.target=None
         self.keys=[];self.notes=[];self.published=0
+        self.full_checks=0
 
     def shell(self,*a,timeout):
         if a==("pidof",V["PKG"]):
@@ -80,6 +81,8 @@ Sessions Stack - have 1 sessions:
                 self.surface="full";return
             self.episode=self.target; self.start=self.now
             n=self.episode
+            if n==0 and self.case in ("first-fullscreen","unverified-first-fullscreen","one-fullscreen-proof"):
+                self.surface="full"
             order=("play"+str(n+1),F["MEDIA"][n],F["SRT"][n])
             for phase in order:
                 if not (self.case=="no-sidecar" and n==1 and phase==F["SRT"][1]):
@@ -88,7 +91,12 @@ Sessions Stack - have 1 sessions:
             raise AssertionError(key)
 
     def controls(self,key,*,timeout):
-        if key=="OWNED_FULLSCREEN":return self.surface=="full"
+        if key=="OWNED_FULLSCREEN":
+            self.full_checks+=1
+            if self.episode==0 and (self.case=="unverified-first-fullscreen" or
+                                    self.case=="one-fullscreen-proof" and self.full_checks!=1):
+                return False
+            return self.surface=="full"
         self.now+=.25
         if self.surface!="full" or self.episode!=1 or self.case=="missing-pixels":return False
         elapsed=self.now-self.start
@@ -133,4 +141,11 @@ for case in ("preload","engine","wrong-title","no-sidecar","stuck","new-owner","
     if case in ("preload","engine"):assert not item.keys, (case,item.keys)
     if case in ("wrong-title","no-sidecar"):assert item.keys==["DPAD_CENTER","DPAD_CENTER"],(case,item.keys)
     print("P08_NEGATIVE",case,str(result))
-print("P08_FAKE_ANDROID_EXERCISE=11/11; local timeline and normal input sequencing, NOT Android")
+full=Device("first-fullscreen")
+assert full.test() is True,full.notes
+assert full.keys==["DPAD_CENTER","BACK","DPAD_CENTER","DPAD_CENTER","BACK","BACK"],full.keys
+for why in ("unverified-first-fullscreen","one-fullscreen-proof"):
+    no=Device(why)
+    assert no.test()=="SRT_E01_RETURN_DETAIL_FOCUS_UNWITNESSED",no.notes
+    assert no.keys==["DPAD_CENTER"] and [p for p,_ in no.notes]==["SRT_E01_BASELINE"]
+print("P08_FAKE_ANDROID_EXERCISE=14/14; two same-episode fullscreen reads needed for Back; NOT Android")

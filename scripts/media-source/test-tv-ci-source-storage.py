@@ -68,6 +68,54 @@ class Tests(TestCase):
         self.assertEqual(transfers[0][2],transfers[0][3])
         self.assertEqual(transfers[1],("reverse","--remove",transfers[0][2]))
 
+    def test_cold_site_requires_both_new_body_and_current_card(self):
+        for body,card,answer in ((False,True,"STORAGE_COLD_SITE_FRESH_BODY_UNWITNESSED"),
+                                 (True,False,"STORAGE_COLD_SITE_CARD_UNWITNESSED"),
+                                 (True,True,None)):
+            with self.subTest(body=body,card=card):
+                reopened=[]
+                cutoff=7.
+                scope=N(reopen=lambda:(reopened.append(True),cutoff)[1],tv={"Stop":ValueError},
+                        wait=wait,req=req,has=lambda *_:card)
+                def receipt(i,since):
+                    self.assertEqual((i,since),(0,cutoff))
+                    return body
+                if answer is None:
+                    S["Driver"].cold_site(scope,0,receipt)
+                else:
+                    with self.assertRaisesRegex(ValueError,"^"+answer+"$"):
+                        S["Driver"].cold_site(scope,0,receipt)
+                self.assertEqual(reopened,[True])
+
+    def test_a_home_reply_started_before_the_new_guest_process_cannot_win(self):
+        # A finished transfer can appear long after its start. The normal
+        # server must reconcile the existing detail with a new PID/time, not
+        # merely the prior connection's eventual write completion.
+        fake=[2.]
+        def after_receipt(i,origin):
+            fake[0]=4.  # serialization/completion happens after new process start
+            return S["site_response"](i,origin)
+        tv={"adb":lambda *_args,**_kwargs:None}
+        http=build_opener(ProxyHandler({}))
+        with patch.dict(S["serve"].__wrapped__.__globals__,
+                        {"time":N(monotonic=lambda:fake[0]),"site_response":after_receipt}):
+            with S["serve"](tv) as (origin,seen):
+                with http.open(origin+"/site/0",timeout=2) as f:
+                    self.assertEqual(f.status,200)
+                    f.read()
+                until=time.monotonic()+1
+                while not seen(0,0) and time.monotonic()<until:
+                    time.sleep(.005)
+                self.assertTrue(seen(0,2.))
+                self.assertFalse(seen(0,3.))
+                with http.open(origin+"/site/0",timeout=2) as f:
+                    self.assertEqual(f.status,200)
+                    f.read()
+                until=time.monotonic()+1
+                while not seen(0,3.) and time.monotonic()<until:
+                    time.sleep(.005)
+                self.assertTrue(seen(0,3.))
+
     def test_settings_only_exact_app_target(self):
         act=S["SYSTEM_ACTION"]
         ok=f"  Intent {{ act={act} dat=package:{PKG} cmp=com.android.settings/.Settings$AppManageExternalStorageActivity }}"

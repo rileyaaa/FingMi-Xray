@@ -30,6 +30,27 @@ def run(tv,vod,proof,codec,cue,fixture,owner,inspect,key,controls,gate,report,
         owned()
         return result
 
+    def recover_detail(baseline):
+        def from_original():
+            current=observed(e1)
+            if current is None or not codec["same"](baseline,current):
+                return None
+            view=inspect()
+            return view if view is not None and view.focus is not None else None
+
+        detail=from_original()
+        if detail is None:
+            # The first episode may move focus to its real fullscreen
+            # surface. Only back out of a doubly attested fullscreen on the
+            # same still-playing episode; don't press toward a guessed row.
+            if control("OWNED_FULLSCREEN",4) and control("OWNED_FULLSCREEN",4):
+                current=observed(e1)
+                req(current is not None and codec["same"](baseline,current),"SRT_E01_FULLSCREEN_SESSION_CHANGED")
+                key("BACK")
+            detail=wait(from_original,"SRT_E01_RETURN_DETAIL_FOCUS_UNWITNESSED",8)
+        req(detail==from_original(),"SRT_E01_RETURN_DETAIL_REPLACED")
+        vod["prime_detail"](tv,detail,inspect,key,lambda _:None)
+
     def focus(label):
         owned()
         before,exact=vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{label})
@@ -41,8 +62,9 @@ def run(tv,vod,proof,codec,cue,fixture,owner,inspect,key,controls,gate,report,
     vod["prime_detail"](tv,first,inspect,key,lambda _:None)
     focus(e1)
     key("DPAD_CENTER")
-    wait(lambda:observed(e1) if gate.warm_first() else None,"SRT_FIRST_SIDECAR_NOT_WITNESSED",15)
+    baseline=wait(lambda:observed(e1) if gate.warm_first() else None,"SRT_FIRST_SIDECAR_NOT_WITNESSED",15)
     report("SRT_E01_BASELINE","VERIFIED")
+    recover_detail(baseline)
     focus(e2)
     req(gate.arm(observed(e1) is not None,True,preload_off=preload_off),"SRT_E02_ARM_REFUSED")
     key("DPAD_CENTER")

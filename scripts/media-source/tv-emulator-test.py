@@ -1671,6 +1671,9 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     folder=Path(__file__).resolve().parent
                     load=lambda name:runpy.run_path(str(folder/name))
                     env=dict(globals())
+                    if settings_subtitle:
+                        env["p09_natural_note"]=lambda code:(
+                            print(abi,"P09_COMMENTS",code) if code=="P09_NATURAL_E01_PLAYING_BASELINE" else None)
                     candidate=load("tv-ci-comment-catalog.py")
                     fixture=load("tv-ci-comment-fixture.py")
                     settings=load("tv-ci-comment-settings.py")

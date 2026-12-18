@@ -61,9 +61,13 @@ def stock(tv,vod,proof,codec,controls,tools,fixture,settings,trial,mkv,report,*,
             req(mappings()==[port],"P09_REVERSE_NOT_CONFIRMED")
             work=Thread(target=srv.serve_forever,kwargs={"poll_interval":.1},daemon=True)
             work.start()
+            natural_since=None
+            def from_owned_home():
+                nonlocal natural_since
+                settings["arm"](tv,driver,report)
+                natural_since=time.monotonic()
             try:
-                owner=vod["show_catalog"](tv,origin,srv.journal,lambda _:None,
-                   before_catalog=lambda:settings["arm"](tv,driver,report))
+                owner=vod["show_catalog"](tv,origin,srv.journal,lambda _:None,before_catalog=from_owned_home)
             except ValueError:
                 raise tv["Stop"]("P09_CATALOG_EVIDENCE_REFUSED") from None
             try:
@@ -74,7 +78,9 @@ def stock(tv,vod,proof,codec,controls,tools,fixture,settings,trial,mkv,report,*,
             if allotted-time.monotonic()<95:
                 raise tv["Stop"]("P09_BUDGET_AFTER_SETTINGS")
             return trial["exercise"](tv,vod,proof,codec,owner,inspect,key,controls,srv.script,
-                                    srv.journal,report,deadline=allotted)
+                                    srv.journal,report,deadline=allotted,
+                                    natural_since=natural_since if version==33 else None,
+                                    note=tv.get("p09_natural_note",lambda _:None))
         finally:
             srv.script.release.set()
             if work is not None:

@@ -23,6 +23,12 @@ class Probe:
         self.command=[]
         self.result=[]
         self.requests=set()
+        self.notes=[]
+        if why in ("natural-first","natural-frozen","natural-before-home"):
+            self.current=NAME[0]
+            self.since=self.time
+            self.requests.add(MEDIA[0])
+            self.script.begin(self.catalog.route(self.catalog.lookup[0]))
 
     def req(self,condition,message):
         if not condition:raise ValueError(message)
@@ -78,7 +84,9 @@ class Probe:
 
     def sample(self,_raw,episode,*a,**k):
         if self.current!=episode:return None
-        return N(position=int(1000*(self.time-self.since)),owner=(42,101,0),record_tag="fixture-only")
+        position=0 if self.why=="natural-frozen" and episode==NAME[0] else round(1000*(self.time-self.since))
+        return N(position=position,owner=(42,101,0),record_tag="fixture-only",updated=round(self.time*1000),
+                 title="TITLE_MATCH",status="PLAYING",speed=1.)
 
     def control(self,key,*,timeout):
         if key=="OWNED_FULLSCREEN":return self.phase=="FULL"
@@ -88,7 +96,7 @@ class Probe:
             return N(observation="COMMENT_TINT_"+code)
         raise AssertionError(key)
 
-    def run(self):
+    def run(self,*,natural_since=None):
         tv={"require":self.req,"wait":self.wait,"shell":self.sh,"Stop":ValueError}
         owner=N(pid="42",verify=lambda *_:None)
         codec={"scope":lambda item,pid:item is not None and item.owner[0]==pid,
@@ -96,16 +104,19 @@ class Probe:
         vod={"PKG":"com.fongmi.android.tv","EPISODES":NAME,"MEDIA":MEDIA,"SHOW":"Atlas Series 593",
              "choose_dpad":self.focus,"prime_detail":lambda *a:None,"observed_episode":self.sample,
              "current_window":lambda tv,name:self.phase=="HOME"}
-        proof={"parse":lambda r,t:N(status="SESSION_MISSING" if self.why!="failed-release" else "PLAYING",active=True)}
+        proof={"parse":lambda r,t:N(status="SESSION_MISSING" if self.why!="failed-release" else "PLAYING",active=True),
+               "publication_pair":runpy.run_path(str(D/"tv-ci-media-proof.py"))["publication_pair"]}
         def before_key(k):
-            if self.why=="early-first" and k==MEDIA[0] or self.why=="early-second" and k==MEDIA[1]:
+            if self.why in ("early-first","natural-first","natural-frozen","natural-before-home") and k==MEDIA[0] or self.why=="early-second" and k==MEDIA[1]:
                 raise ValueError("VOD_MEDIA_ALREADY_REQUESTED")
             if self.why=="untrusted-message":
                 raise ValueError("data the receipt is not allowed to output")
             return self.time
-        journal=N(untouched_media_gate=before_key,newly_started=lambda item,_:item in self.requests)
+        journal=N(untouched_media_gate=before_key,newly_started=lambda item,_:item in self.requests,
+                  full_file_after=lambda item,cut:item in self.requests and self.why!="natural-before-home")
         return T["exercise"](tv,vod,proof,codec,owner,self.inspect,self.choose,self.control,
-                             self.script,journal,self.result.append,deadline=132.,now=lambda:self.time)
+                             self.script,journal,self.result.append,deadline=132.,now=lambda:self.time,
+                             natural_since=natural_since,note=self.notes.append)
 
 
 class Proof(unittest.TestCase):
@@ -140,5 +151,25 @@ class PreKeyProof(unittest.TestCase):
                 self.assertEqual(p.command.count("DPAD_CENTER"),centers)
                 self.assertEqual(p.result,[] if not centers else ["P09_OLD_LOOKUP_HELD_AND_FIRST_PLAYING"])
                 self.assertFalse(p.script.release.is_set())
+
+class NaturalProof(unittest.TestCase):
+    def test_real_natural_first_has_playing_dwell_and_does_not_press_e01_again(self):
+        p=Probe("natural-first")
+        self.assertTrue(p.run(natural_since=10.))
+        self.assertEqual(p.notes,["P09_NATURAL_E01_PLAYING_BASELINE"])
+        self.assertEqual(p.command,["DPAD_CENTER","DPAD_CENTER","BACK","BACK"])
+        self.assertEqual(p.result[-1],"P09_NORMAL_BACK_RELEASE")
+
+    def test_early_delivery_is_not_a_playback_clock(self):
+        for reason,code in (("early-first","P09_E01_EARLY_NETWORK_WITHOUT_OWNED_PLAYBACK"),
+                            ("natural-before-home","P09_E01_EARLY_NETWORK_WITHOUT_OWNED_PLAYBACK"),
+                            ("natural-frozen","P09_E01_EARLY_PLAYBACK_NOT_ADVANCING")):
+            with self.subTest(reason=reason):
+                p=Probe(reason)
+                with self.assertRaisesRegex(ValueError,"^"+code+"$"):
+                    p.run(natural_since=10.)
+                self.assertFalse(p.command)
+                self.assertFalse(p.notes)
+                self.assertFalse(p.result)
 
 if __name__=="__main__":unittest.main(verbosity=2)
