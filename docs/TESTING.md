@@ -662,3 +662,8 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 
 - [#50436848249](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50436848249)／job `155623427604`／`de9174c4`／attempt 1。第 8 步下載雙鎖固定的 `logging-interceptor-5.5.1.jar` 收到 HTTP 429，未提供 `Retry-After`，沒有重試。未進組包、試簽或 Android，也未測收藏／歷史／續播；不視為產品未達標。
 - [唯一合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50436848249/artifacts/17289160001) 459 B ZIP、單一 424 B JSON（SHA-256 `876e104172fafef819bb5df1b8b2299199a8438eddd8a7cc2fd82883514c6985`）；同一 run／attempt／提交，`NOT_RUN / RUNNER_READY / PRIOR_STEP_FAILED`；未上傳 APK。正式 **28 通過／6 未達標／35 待驗**。
+
+### 2026-12-19 11:36：直播清單失敗回應不得覆寫舊來源（L04 主機驗證）
+
+- 精確現行 TV 載入、設定與儲存方法搭配 localhost、固定 Gson 和合成影片：未修時 17／22；HTTP 503 有有效外觀 TXT、JSON 或 HTML，以及 HTTP 404 仍帶 M3U，都可能被當成功並替換下次啟動來源。原地編輯也能重現。
+- TV 生成層拒絕非成功 HTTP 回應後 22／22；仍接受真正的 2xx 空目錄、保留來源回覆的明確錯誤提示，也不讓換站後遲到的舊失敗覆寫新台。可用 `python3 -I -B scripts/media-source/test-tv-live-http-status.py` 重跑 10 個獨立狀態檢查。這是主機驗證，**未跑 Android 或實體 TV**，正式總表不加分。

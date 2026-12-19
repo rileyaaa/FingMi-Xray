@@ -602,11 +602,22 @@ def local_strm(src):
 
 
 def live_config(src):
-    # A blank body is a failed download, like a zero-byte body. Do not
-    # turn it into an empty successful catalog. Leave declared formats alone.
-    anchor = "        String json = content.text();\n"
-    return one(src, anchor, anchor +
-               "        if (json.trim().isEmpty()) throw new IOException();\n")
+    # A failed HTTP response must not replace a usable TV catalog, even
+    # when the provider returned a syntactically valid cached playlist.
+    # Keep explicit JSON errors and deliberately empty 2xx declarations.
+    before = '''        String json = content.text();
+        if (Json.isObj(json)) return checkJson(config, Json.parse(json).getAsJsonObject(), request);
+        return parseText(config, content, request);'''
+    after = '''        String json = content.text();
+        if (json.trim().isEmpty()) throw new IOException();
+        if (Json.isObj(json)) {
+            JsonObject object = Json.parse(json).getAsJsonObject();
+            if (!content.successful() && !object.has("msg")) throw new IOException();
+            return checkJson(config, object, request);
+        }
+        if (!content.successful()) throw new IOException();
+        return parseText(config, content, request);'''
+    return one(src, before, after)
 
 
 def stage(dest):
