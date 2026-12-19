@@ -21,7 +21,7 @@ public final class WholeProof extends Instrumentation {
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","OFFSET_READ_ONLY",
         "V10_OP_OFF","V10_OP_ONE","V10_OP_AUTO","V10_ED_OFF","V10_ED_ONE","V10_ED_AUTO","REPEAT_ARM",RedrawRows.MODE,
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","P10_OPEN_ENGINE","P10_CLOCK","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","P10_OPEN_ENGINE","P10_CLOCK","LG_PLAYER","LG_LIST","LG_ROWS","LG_MIDNIGHT_ROWS","LG_SECOND_LIST","LG_SECOND_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -853,7 +853,7 @@ public final class WholeProof extends Instrumentation {
                                 AccessibilityNodeInfo focus,GuideRows.Box box) {}
     private record GuideList(GuideChannel row,String refusal) {}
 
-    private static GuideList liveGuideList(AccessibilityNodeInfo root,int window) {
+    private static GuideList liveGuideList(AccessibilityNodeInfo root,int window,boolean second) {
         if(!own(root)||root.getWindowId()!=window||!fullscreenShape(root)||!ids(root,"control").isEmpty())
             return new GuideList(null,"SHAPE_UNAVAILABLE");
         var drawer=ids(root,"recycler");
@@ -864,8 +864,9 @@ public final class WholeProof extends Instrumentation {
             return new GuideList(null,"SHAPE_UNAVAILABLE");
         var pane=channels.get(0);
         AccessibilityNodeInfo label=null;
+        String expected=second?"Fixture1":"Fixture0";
         for(var n:ids(pane,"name")){
-            if(n.getText()==null||!"Fixture0".contentEquals(n.getText()))continue;
+            if(n.getText()==null||!expected.contentEquals(n.getText()))continue;
             if(label!=null)return new GuideList(null,"STATION_UNWITNESSED");
             label=n;
         }
@@ -887,7 +888,8 @@ public final class WholeProof extends Instrumentation {
             return channels.isEmpty()&&guides.isEmpty()&&ids(root,"recycler").isEmpty()&&ids(root,"group").isEmpty()
                     ?guideBox(root):null;
         boolean replay="LR_PAST".equals(mode);
-        if((!replay&&!"LG_ROWS".equals(mode))||guides.size()!=1||!channels.isEmpty())return null;
+        boolean midnight="LG_MIDNIGHT_ROWS".equals(mode),second="LG_SECOND_ROWS".equals(mode);
+        if((!replay&&!midnight&&!second&&!"LG_ROWS".equals(mode))||guides.size()!=1||!channels.isEmpty())return null;
         var pane=guides.get(0);
         if(pane.getWindowId()!=window)return null;
         var titles=ids(pane,"title");
@@ -916,12 +918,14 @@ public final class WholeProof extends Instrumentation {
             return ReplayGuide.pastFocused(guideBox(pane),archive)?List.copyOf(archive):null;
         }
         rows.sort(Comparator.comparingInt(r->r.row().y()));
-        return GuideRows.exact(guideBox(pane),rows)?List.copyOf(rows):null;
+        var bounds=guideBox(pane);
+        boolean exact=midnight?GuideRows.midnight(bounds,rows):second?GuideRows.exactSecond(bounds,rows):GuideRows.exact(bounds,rows);
+        return exact?List.copyOf(rows):null;
     }
 
     private boolean readLiveGuide(UiAutomation ui) throws InterruptedException {
         Object previous=null;
-        boolean listMode="LG_LIST".equals(mode);
+        boolean second="LG_SECOND_LIST".equals(mode),listMode=second||"LG_LIST".equals(mode);
         String refusal=null,stableRefusal=null;
         int window=-1;
         for(int tick=0;tick<18;tick++){
@@ -930,7 +934,7 @@ public final class WholeProof extends Instrumentation {
             if(window>=0&&observed.id()>=0&&window!=observed.id()){
                 stableRefusal=null;break;
             }
-            var list=listMode&&observed.id()>=0?liveGuideList(observed.root(),observed.id()):null;
+            var list=listMode&&observed.id()>=0?liveGuideList(observed.root(),observed.id(),second):null;
             var current=listMode?(list==null?null:list.row()):liveGuideShape(observed.root(),observed.id(),mode);
             if(previous!=null&&current!=null&&window==observed.id()&&previous.equals(current)){
                 mark("LIVE_GUIDE_STATE_WITNESSED");return true;
@@ -1594,7 +1598,7 @@ public final class WholeProof extends Instrumentation {
         boolean engineSettingMode="ENGINE_SETTING".equals(mode);
         boolean gridPhase=FrameGrid.FIRST.equals(mode)||FrameGrid.SECOND.equals(mode);
         boolean keep=KEEP_MODES.contains(mode==null?"":mode);
-        boolean guide=Set.of("LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST").contains(mode==null?"":mode);
+        boolean guide=Set.of("LG_PLAYER","LG_LIST","LG_ROWS","LG_MIDNIGHT_ROWS","LG_SECOND_LIST","LG_SECOND_ROWS","LR_PAST").contains(mode==null?"":mode);
         try{
             must(Build.VERSION.SDK_INT==30&&mode!=null&&MODES.contains(mode));
             UiAutomation ui=getUiAutomation();

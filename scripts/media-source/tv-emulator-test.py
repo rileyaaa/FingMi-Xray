@@ -95,6 +95,8 @@ def regression_version(mode):
         return CI["A06_SETTINGS_VERSION"]
     if LANES["tv_local_lines"](project):
         return CI["LOCAL_LINES_VERSION"]
+    if LANES["tv_live_guide_lifetime"](project):
+        return CI["GUIDE_LIFETIME_VERSION"]
     if LANES["tv_live_import"](project):
         return CI["LIVE_EXISTING_EDIT_VERSION"]
     if LANES["tv_local_sources"](project):
@@ -2222,7 +2224,8 @@ def isolated(root, sdk, pair, *, mode="full"):
     prefs_only=profile==CI["A06_SETTINGS_VERSION"]
     filters_only=profile==CI["V02_FILTERS_VERSION"]
     profiles_only=profile in (CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
-    local_sources=profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+    guide_lifetime=profile==CI["GUIDE_LIFETIME_VERSION"]
+    local_sources=guide_lifetime or profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
     _,work_seconds=hosted_limits("isolated",mode,profile)
     deadline = time.monotonic() + work_seconds
     probe()
@@ -2314,6 +2317,11 @@ def isolated(root, sdk, pair, *, mode="full"):
                                                       local_apk,abi,local_pin,root,deadline))
             elif prefs_only or filters_only or profiles_only:
                 failures.extend(batch(abi,local_apk,root,local_pin,regression=(None,deadline)))
+            elif guide_lifetime:
+                media_source=Path(__file__).resolve().parent
+                guide_batch=runpy.run_path(str(media_source/"l06-guide/guide-acceptance.py"))
+                failures.extend(guide_batch["batch"](CI,MEDIA,dict(globals()),REPORT,
+                                                     local_apk,abi,local_pin,media_source,deadline))
             elif local_sources:
                 local_batch=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-local-sources.py")))
                 failures.extend(local_batch["batch"](CI,MEDIA,dict(globals()),REPORT,
@@ -2411,7 +2419,8 @@ def main():
                          live_m3u=profile==CI["LIVE_M3U_VERSION"],
                          live_source_recovery=profile==CI["LIVE_SOURCE_RECOVERY_VERSION"],
                          live_existing_edit=profile==CI["LIVE_EXISTING_EDIT_VERSION"],
-                         local_lines=profile==CI["LOCAL_LINES_VERSION"])
+                         local_lines=profile==CI["LOCAL_LINES_VERSION"],
+                         guide_lifetime=profile==CI["GUIDE_LIFETIME_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return
@@ -2432,7 +2441,7 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        local_sources=regression_version(opt.mode) in (CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+        local_sources=regression_version(opt.mode) in (CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
         pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")

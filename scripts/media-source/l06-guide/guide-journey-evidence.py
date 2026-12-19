@@ -1,0 +1,112 @@
+"""Test-only finite receipts for disposable Android L06; no I/O or guest mutations.
+
+The future runner must use the exact stock APK and public GUI for all
+samples. This module deliberately cannot establish Android identity by itself.
+"""
+from dataclasses import dataclass
+import math
+
+ATLAS=(("Atlas One Current","Atlas One Next"),("Atlas Two Current","Atlas Two Next"))
+PAGE=("/clip0.mp4","/clip1.mp4")
+XML="/atlas-guide.xml"
+# A's current guide may already be visible before its prior-day request
+# stalls; waiting on A's only guide body while requiring A's rows is circular.
+PROGRAMME=("/day/atlas-593-one/previous","/day/atlas-593-two/today")
+MAX_ACTIVE=510
+
+
+def clock(*ticks):
+    return all(type(t) in (int,float) and math.isfinite(t) and t>=0 for t in ticks)
+
+
+@dataclass(frozen=True)
+class Read:
+    at:float
+    pid:int
+    window:str
+    station:int
+    pos:int
+    active:bool
+    rows:tuple
+
+
+def visible(pair,station,cut,deadline):
+    # Two different observations of the same owned full-screen guide. Root
+    # and exact UI-row structure are verified by the Android witness upstream.
+    if type(pair) is not tuple or len(pair)!=2 or any(type(read) is not Read for read in pair):
+        return False
+    a,b=pair
+    return (clock(a.at,b.at,cut,deadline) and cut<a.at<b.at<deadline and .16<=b.at-a.at<=4
+            and a.pid==b.pid and type(a.pid) is int and a.pid>0 and a.window==b.window and a.window!=""
+            and type(a.station) is int and type(b.station) is int and a.station==b.station==station
+            and a.active is True and b.active is True and a.rows==b.rows==ATLAS[station]
+            and type(a.pos) is int and type(b.pos) is int and 0<=a.pos<b.pos
+            and 200<=b.pos-a.pos<=int(1000*(b.at-a.at))+1100)
+
+
+@dataclass(frozen=True)
+class Transfer:
+    path:str
+    start:float
+    end:float
+    outcome:str  # COMPLETE (exact HEAD/partial disallowed), DISCONNECTED, FAILED
+
+
+def ordered(tr):
+    return clock(tr.start,tr.end) and tr.start<=tr.end
+
+
+def in_range(start,end,cut,deadline):
+    return clock(start,end,cut,deadline) and cut<start<=end<deadline
+
+
+def one_fresh(events,path,cut,deadline,outcome="COMPLETE"):
+    rows=tuple(v for v in events if v.path==path and v.outcome==outcome and
+               in_range(v.start,v.end,cut,deadline))
+    return rows[0] if len(rows)==1 else None
+
+
+def cold_cache(*,warm,cold,warm_start,quit_at,relaunch_at,normal_exit_at,xml_gets,receipt,deadline):
+    """Player must genuinely relaunch and request new media, not restart a helper."""
+    if not (clock(warm_start,quit_at,relaunch_at,normal_exit_at,deadline) and
+            warm_start<quit_at<relaunch_at<normal_exit_at<deadline and deadline-warm_start<=MAX_ACTIVE):
+        return None
+    if not (visible(warm,0,warm_start,quit_at) and visible(cold,0,relaunch_at,normal_exit_at)):
+        return None
+    if (len(xml_gets)!=1 or xml_gets[0].path!=XML or xml_gets[0].outcome!="COMPLETE" or
+            not in_range(xml_gets[0].start,xml_gets[0].end,warm_start,warm[0].at)):
+        # A failed or partial XML channel *request* is still a fetch attempt.
+        return None
+    if warm[0].pid==cold[0].pid:
+        return None
+    media=one_fresh(receipt,PAGE[0],relaunch_at,cold[0].at)
+    return "COLD_GUIDE_VISIBLE_WITH_NO_XML_GET" if media is not None else None
+
+
+def late_switch(*,old_station_visible,b_before,b_after,switch_at,unblock_at,guide,media,deadline):
+    """Distinguish a complete late server body from a real closed connection."""
+    if not (clock(switch_at,unblock_at,deadline) and switch_at<unblock_at<deadline and deadline-switch_at<=MAX_ACTIVE):
+        return None
+    if not visible(old_station_visible,0,max(0,switch_at-60),switch_at):
+        return None
+    if not (visible(b_before,1,switch_at,unblock_at) and visible(b_after,1,unblock_at,deadline)):
+        return None
+    if not (old_station_visible[0].pid==b_before[0].pid==b_after[0].pid and
+            old_station_visible[0].window==b_before[0].window==b_after[0].window
+            and 0<b_after[0].pos-b_before[-1].pos<=int(1000*(b_after[0].at-b_before[-1].at))+1100):
+        return None
+    bought=one_fresh(media,PAGE[1],switch_at,b_before[0].at)
+    fresh=one_fresh(guide,PROGRAMME[1],switch_at,b_before[0].at)
+    if not bought or not fresh:
+        return None
+    before=tuple(t for t in guide if t.path==PROGRAMME[0] and ordered(t) and
+                 t.start<switch_at and unblock_at<=t.end<b_after[0].at and
+                 t.outcome in ("COMPLETE","DISCONNECTED"))
+    if len(before)!=1:
+        return None
+    if any(t.path==PROGRAMME[1] and t is not fresh for t in guide):
+        # A B refresh may make the B rows correct again. It must not be
+        # mistaken for evidence that the late A reply left them intact.
+        return None
+    return ("OLD_BODY_FINISHED_B_RETAINED" if before[0].outcome=="COMPLETE"
+            else "OLD_CONNECTION_CLOSED_B_RETAINED")
