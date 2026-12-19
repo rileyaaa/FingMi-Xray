@@ -14,7 +14,7 @@ class Fake:
     self.kind=kind;self.t=time.monotonic();self.initial=None
     self.activity="VodActivity";self.full=False;self.posFrozen=None;self.frozenStamp=None
     self.resumed=None;self.keys=[];self.commands=[];self.events=[];self.marks=[]
-    self.hide_at=0;self.pause_reads=0
+    self.hide_at=0;self.pause_reads=0;self.resumes=0;self.pauses=0;self.late_mark=None
  def tick(self,s):self.t+=s
  def seen(self):
     initial_pos=36000 if self.kind=="too_late_for_op_shortcut" else 12000
@@ -36,19 +36,27 @@ class Fake:
     if a==("dumpsys","media_session"):
        if self.activity!="VideoActivity":return "OWNED_ABSENCE"
        state=2 if self.frozenStamp else 3
-       bad=self.kind=="resume_jumps" and self.resumed is not None
+       bad=self.kind=="resume_jumps" and self.resumes>=2
        pos=(self.posFrozen if state==2 else self.seen()+(14000 if bad else 0))
        stamp=self.frozenStamp or int(self.t*1000)
        if state==3 and self.resumed is None and self.kind in ("aged_play_publication","too_old_play_publication"):
           pos-=4000
           stamp-=16000 if self.kind=="too_old_play_publication" else 4000
+       if state==3 and self.resumes==1:
+          if self.kind=="stale_play_publication_between_markers":
+             pos=self.posFrozen+150;stamp=int(self.resumed*1000)
+          if self.kind=="late_window_position_jump" and self.t>self.resumed+.5:pos+=38000
+          if self.kind=="late_window_owner_changed" and self.t>self.resumed+.5:stamp=int(self.t*1000)
        if state==2:
+          if self.kind=="late_pause_in_wrong_region" and self.pauses==2:pos=28000
           if self.kind=="pause_publication_future":stamp+=20000
           if self.kind=="pause_publication_before_key":stamp-=700
           if self.kind=="pause_position_jump":pos+=3000
           self.pause_reads+=1
           if self.kind=="fast_pause_changes" and self.pause_reads==2:pos+=700
-       tag="Switch" if state==2 and self.kind=="pause_wrong_record" else "Atlas"
+       changed=(state==2 and self.kind=="pause_wrong_record" or
+                state==3 and self.resumes==1 and self.kind=="late_window_owner_changed" and self.t>self.resumed+.5)
+       tag="Switch" if changed else "Atlas"
        session_pid=57 if state==2 and self.kind=="pause_wrong_pid" else 42
        return (f"    {tag} {PKG}/{tag} (userId=0)\n"
                f"      ownerPid={session_pid}, ownerUid=10020, userId=0\n"
@@ -59,6 +67,8 @@ class Fake:
  def pause(self):
     self.posFrozen=self.seen()
     self.frozenStamp=int(self.t*1000)
+    self.pauses+=1
+    if self.pauses==2:self.late_mark=self.posFrozen
  def wait(self,pred,code,seconds):
     end=self.t+seconds
     while self.t<end:
@@ -74,7 +84,7 @@ class Fake:
     if k=="DPAD_CENTER":
        if not self.full:self.full=True
        elif self.frozenStamp is None:self.pause()
-       else:self.frozenStamp=None;self.resumed=self.t
+       else:self.frozenStamp=None;self.resumed=self.t;self.resumes+=1
     elif k=="BACK":
        if self.full:self.full=False
        else:self.activity="VodActivity"
@@ -140,13 +150,13 @@ class Test(unittest.TestCase):
     self.assertTrue(x.run(SCOPE))
     self.assertEqual(tuple(x.marks),D["STEPS"])
     self.assertEqual(tuple(x.commands),D["MODES"])
-    self.assertEqual(x.keys,["DPAD_CENTER","DPAD_CENTER","DPAD_CENTER","BACK","BACK"])
+    self.assertEqual(x.keys,(5*["DPAD_CENTER"]+2*["BACK"]))
     self.assertEqual(x.events,["REVERSE_OPEN","CATALOG","REVERSE_REMOVED"])
  def test_fast_ordinary_pause_confirms_same_publication_before_opening_settings(self):
     x=Fake("fast_pause")
     self.assertTrue(x.run(SCOPE))
     self.assertEqual(tuple(x.marks),D["STEPS"])
-    self.assertEqual(x.keys,["DPAD_CENTER","DPAD_CENTER","DPAD_CENTER","BACK","BACK"])
+    self.assertEqual(x.keys,(5*["DPAD_CENTER"]+2*["BACK"]))
     self.assertGreaterEqual(x.pause_reads,3)
  def test_fast_pause_changed_position_never_retries_key_or_grants_controls(self):
     x=Fake("fast_pause_changes")
@@ -156,7 +166,7 @@ class Test(unittest.TestCase):
  def test_aged_raw_playing_publication_can_pause_with_current_guest_timestamp(self):
     x=Fake("aged_play_publication")
     self.assertTrue(x.run(SCOPE))
-    self.assertEqual((tuple(x.marks),x.keys),(D["STEPS"],["DPAD_CENTER","DPAD_CENTER","DPAD_CENTER","BACK","BACK"]))
+    self.assertEqual((tuple(x.marks),x.keys),(D["STEPS"],(5*["DPAD_CENTER"]+2*["BACK"])))
  def test_refuses_timestamp_outside_key_window_or_position_discontinuity(self):
     for kind,why in (("pause_publication_future","PUBLICATION_OUTSIDE_KEY_WINDOW"),
                      ("pause_publication_before_key","PUBLICATION_OUTSIDE_KEY_WINDOW"),
@@ -186,6 +196,24 @@ class Test(unittest.TestCase):
     for bad in ("1234.5 120.24","1234.05 120.24 9","1234.05 120.24\n1234.05 120.24",None):
        with self.subTest(bad=bad),self.assertRaisesRegex(ValueError,"BOOT_CLOCK_UNAVAILABLE"):
           D["guest_boot_millis"](bad)
+ def test_late_short_up_is_earned_from_same_episode_and_fresh_paused_position(self):
+    for kind in ("normal","stale_play_publication_between_markers"):
+       with self.subTest(kind=kind):
+          x=Fake(kind)
+          self.assertTrue(x.run(SCOPE))
+          self.assertEqual(tuple(x.commands),D["MODES"])
+          self.assertEqual((x.pauses,x.resumes),(2,2))
+          self.assertTrue(D["ED_SHORTCUT_MIN"]<=x.late_mark<D["ED_PAUSED_CEILING"])
+ def test_never_attempts_ending_keys_when_late_owner_or_real_position_is_missing(self):
+    for kind,reason in (("late_window_position_jump","ED_WINDOW_OVERSHOT"),
+                         ("late_window_owner_changed","ED_WINDOW_OWNER_CHANGED"),
+                         ("late_pause_in_wrong_region","PAUSE_EDGE_POSITION_INCONSISTENT")):
+       with self.subTest(kind=kind):
+          x=Fake(kind)
+          with self.assertRaisesRegex(ValueError,reason):x.run(SCOPE)
+          self.assertEqual(tuple(x.commands),D["MODES"][:3])
+          self.assertEqual(tuple(x.marks),D["STEPS"][:1])
+          self.assertEqual(x.events[-1],"REVERSE_REMOVED")
  def test_bad_focus_stops_without_retry_or_unwitnessed_back(self):
     x=Fake("escaped_focus")
     with self.assertRaisesRegex(ValueError,"MODE_OP_ONE_BAD_FOCUS"):x.run(SCOPE)

@@ -24,7 +24,7 @@ final class ManualV10Mode {
     static String evaluate(String text,SkipControlAction.Wire wire) throws InterruptedException {
         var target=exact(text);
         if(target==null||wire==null)return "V10_MANUAL_SCOPE_REFUSED";
-        var result=SkipControlAction.run(wire,target.role(),target.label(),7200,true);
+        var result=SkipControlAction.positioned(wire,target.role(),target.label(),7200);
         if(result.failure()!=null)return "V10_MANUAL_CONTROL_REFUSED_"+result.failure().name();
         if(target.role()==Role.ED&&target.label()==Label.AUTO) {
             var pair=SkipControlsRead.pair(result.witness(),wire.owned());

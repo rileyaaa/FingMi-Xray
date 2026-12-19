@@ -14,6 +14,12 @@ MODES=("V10_OP_OFF","V10_OP_ONE","V10_OP_AUTO","V10_ED_OFF","V10_ED_ONE","V10_ED
 # The pinned 76.000 s video is early enough for stock TV short-Up to
 # choose the opening chip even though both ends are eligible.
 OP_SHORTCUT_MAX=35000
+# Same pinned 76.000 s clip. Past halfway short-Up chooses ED; its
+# automatic next-episode marker is at 56 s, so leave a late-pause margin.
+ED_SHORTCUT_MIN=42000
+ED_START_CEILING=50000
+ED_PAUSED_CEILING=52000
+ED_MAX_PLAYING_PUBLICATION_AGE=47000
 MIN=365
 CLEANUP=45
 
@@ -28,14 +34,14 @@ def guest_boot_millis(raw):
     return int(m[1])*1000+int(m[2])*10
 
 
-def pause_baseline(before,key_floor):
+def pause_baseline(before,key_floor,max_age=15000):
     return (before.title=="TITLE_MATCH" and before.status=="PLAYING" and before.speed==1 and
             before.position is not None and before.position>=500 and before.updated is not None and
-            0<before.updated<=key_floor+9 and key_floor-before.updated<=15000)
+            0<before.updated<=key_floor+9 and key_floor-before.updated<=max_age)
 
 
-def pause_publication_reason(before,paused,key_floor,observed_floor,jitter_ms):
-    if not pause_baseline(before,key_floor) or not 0<observed_floor-key_floor<=8500:
+def pause_publication_reason(before,paused,key_floor,observed_floor,jitter_ms,max_age=15000):
+    if not pause_baseline(before,key_floor,max_age) or not 0<observed_floor-key_floor<=8500:
         return "CLOCK_WINDOW"
     if paused.updated is None or not key_floor+10<=paused.updated<=observed_floor+9:
         return "PUBLICATION_OUTSIDE_KEY_WINDOW"
@@ -131,20 +137,23 @@ def run(tv,vod,proof,controls,report,*,scope,deadline,reverse,app_absence,clips_
                 need(stableSame(first,q) and q[0].position is not None and q[0].position<45000,"PAUSE_OWNER_OR_TIME")
                 return q if q[0].position>=500 else None
             a=wait(eligible_pause,"V10_MANUAL_PAUSE_BASELINE_NOT_WITNESSED",5)
-            key_floor=guest_boot_millis(bound_shell("cat","/proc/uptime",timeout=3))
-            need(pause_baseline(a[0],key_floor),"PAUSE_BASELINE_CLOCK_UNANCHORED")
-            key("DPAD_CENTER")
-            frozen=wait(lambda:sample(paused=True),"V10_MANUAL_PAUSE_NOT_WITNESSED",8)
-            need(stableSame(a,frozen),"PAUSE_EDGE_OWNER_CHANGED")
-            observed_floor=guest_boot_millis(bound_shell("cat","/proc/uptime",timeout=3))
-            reason=pause_publication_reason(a[0],frozen[0],key_floor,observed_floor,proof["PROGRESS_JITTER_MS"])
-            need(reason is None,"PAUSE_EDGE_"+(reason or ""))
-            need(cut-clock()>1.35,"PAUSE_HOLD_BUDGET")
-            due=max(0,.85-(clock()-frozen[1]))
-            if due:time.sleep(due)
-            later=sample(paused=True)
-            need(stableSame(frozen,later) and proof["paused_hold"](frozen[0],later[0],later[1]-frozen[1]),
-                 "PAUSE_HOLD_POSITION_OR_OWNER_CHANGED")
+            def pause_owned(playing,max_age=15000):
+                key_floor=guest_boot_millis(bound_shell("cat","/proc/uptime",timeout=3))
+                need(pause_baseline(playing[0],key_floor,max_age),"PAUSE_BASELINE_CLOCK_UNANCHORED")
+                key("DPAD_CENTER")
+                frozen=wait(lambda:sample(paused=True),"V10_MANUAL_PAUSE_NOT_WITNESSED",8)
+                need(stableSame(playing,frozen),"PAUSE_EDGE_OWNER_CHANGED")
+                observed_floor=guest_boot_millis(bound_shell("cat","/proc/uptime",timeout=3))
+                reason=pause_publication_reason(playing[0],frozen[0],key_floor,observed_floor,proof["PROGRESS_JITTER_MS"],max_age)
+                need(reason is None,"PAUSE_EDGE_"+(reason or ""))
+                need(cut-clock()>1.35,"PAUSE_HOLD_BUDGET")
+                due=max(0,.85-(clock()-frozen[1]))
+                if due:time.sleep(due)
+                later=sample(paused=True)
+                need(stableSame(frozen,later) and proof["paused_hold"](frozen[0],later[0],later[1]-frozen[1]),
+                     "PAUSE_HOLD_POSITION_OR_OWNER_CHANGED")
+                return frozen
+            frozen=pause_owned(a)
             def paused():
                 p=sample(paused=True)
                 need(stableSame(frozen,p) and proof["paused_consistent"](frozen[0],p[0]),"PAUSE_OWNER_OR_POSITION_CHANGED")
@@ -152,7 +161,7 @@ def run(tv,vod,proof,controls,report,*,scope,deadline,reverse,app_absence,clips_
             paused()
             report(STEPS[0])
             need(500<=frozen[0].position<=OP_SHORTCUT_MAX,"OP_SHORTCUT_POSITION")
-            for mode in MODES:
+            def set_marker(mode):
                 paused()
                 # Allow the helper startup outside its internal 7.2 s read/key cut.
                 code=ctrl(mode,timeout=12)
@@ -161,6 +170,7 @@ def run(tv,vod,proof,controls,report,*,scope,deadline,reverse,app_absence,clips_
                     ok={"SCOPE","INITIAL_NOT_STABLE","INITIAL_OWNER_UNAVAILABLE","INITIAL_OWNER_CHANGED",
                         "INITIAL_PROJECTION_UNWITNESSED","INITIAL_VIEW_UNSTABLE",
                         "POST_OP_SHORTCUT_FOCUS_UNWITNESSED","POST_OP_SHORTCUT_VIEW_UNWITNESSED",
+                        "POST_ED_SHORTCUT_FOCUS_UNWITNESSED","POST_ED_SHORTCUT_VIEW_UNWITNESSED",
                         "OWNER_CHANGED","BAD_FOCUS","BAD_STATE","UNEXPECTED_TRANSITION",
                         "NO_ACK","POST_KEY_TIME","BAD_MODE","DEADLINE","SIBLING_NOT_AUTO","COMMAND_FAILED","PROTOCOL",
                         "PRE_KEY_OWNER_UNAVAILABLE","PRE_KEY_VIEW_CHANGED","POST_KEY_OWNER_UNAVAILABLE","POST_KEY_VIEW_UNWITNESSED",
@@ -168,6 +178,38 @@ def run(tv,vod,proof,controls,report,*,scope,deadline,reverse,app_absence,clips_
                         "FINAL_OWNER_UNAVAILABLE","FINAL_VIEW_CHANGED"}
                     need(False,"MODE_"+mode.removeprefix("V10_")+"_"+(suffix if suffix in ok else "UNWITNESSED"))
                 paused()
+            for mode in MODES[:3]:
+                set_marker(mode)
+            # Navigate to the same episode's late section through natural
+            # playback. The exact stock short-Up chooses the closer marker.
+            # Do not guess another focusable item or seek to fake progress.
+            wait(lambda:ctrl("OWNED_FULLSCREEN",timeout=4),"V10_MANUAL_OP_RAIL_DID_NOT_HIDE",12)
+            frozen_before_op_resume=paused()
+            key("DPAD_CENTER")
+            op_resume=wait(sample,"V10_MANUAL_OP_RESUME_NOT_WITNESSED",9)
+            need(stableSame(frozen_before_op_resume,op_resume) and
+                 frozen_before_op_resume[0].position-900<=op_resume[0].position<=frozen_before_op_resume[0].position+4500,
+                 "OP_RESUME_POSITION")
+            def ending_window():
+                q=sample()
+                if q is None:return None
+                need(stableSame(op_resume,q),"ED_WINDOW_OWNER_CHANGED")
+                tick=guest_boot_millis(bound_shell("cat","/proc/uptime",timeout=3))
+                need(pause_baseline(q[0],tick,ED_MAX_PLAYING_PUBLICATION_AGE) and
+                     q[0].updated>=op_resume[0].updated and q[0].position>=op_resume[0].position-40,
+                     "ED_WINDOW_CLOCK_UNANCHORED")
+                # A playing session can keep its last raw publication. Use
+                # the same guest clock only to time the normal pause; the
+                # new paused publication must independently prove the real
+                # position and holder before any ED input is sent.
+                aim=q[0].position+max(0,tick-q[0].updated)
+                need(aim<ED_START_CEILING,"ED_WINDOW_OVERSHOT")
+                return q if aim>=ED_SHORTCUT_MIN else None
+            late=wait(ending_window,"V10_MANUAL_ED_WINDOW_NOT_WITNESSED",56)
+            frozen=pause_owned(late,ED_MAX_PLAYING_PUBLICATION_AGE)
+            need(ED_SHORTCUT_MIN<=frozen[0].position<ED_PAUSED_CEILING,"ED_SHORTCUT_POSITION")
+            for mode in MODES[3:]:
+                set_marker(mode)
             report(STEPS[1])
             wait(lambda:ctrl("OWNED_FULLSCREEN",timeout=4),"V10_MANUAL_RAIL_DID_NOT_HIDE",12)
             b=paused()
