@@ -814,3 +814,10 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - **2／7**：試簽包與素材準備、原集實播均有證據。已在真正的 Android 選擇器送出一般 Back，未開測試外部播放器；回到原集後的續播條件沒有通過（`P10_CANCEL_CONTINUATION_UNWITNESSED`），尚不能判產品沒續播。無時間、6200 ms、0 ms 返回，以及最後正常退回釋放，這輪沒有驗到。
 - [唯一合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50542557535/artifacts/17331819962) 為 555 B ZIP／598 B JSON，SHA-256 `aebb6d627e35785a8d715aaa95736b38a7c04f189c607dad3459e8849a75adb5`，驗身份、試簽 APK 和兩階段；`INCOMPLETE`。試簽工作區已清，未上傳 APK。
 - 本機使用原樣 MediaSession 解析器和合成裝置，重現舊測具在正常開選單耗時超過 12 秒時，拿開選單前舊位置誤拒 Back／無時間返回。新版改取同集同 owner 的操作前真正位置，仍需兩次新發布、時間與位置前進；跳到零、停住、錯窗／owner 不算過。本機 38＋4 通過（含伴隨程式 15 個類型／一般 Intent 契約）；測具結果不算 Android 結果。正式 **30 通過／6 未達標／33 待驗（69 項）**，Android 9／海信未驗。
+
+### 2026-12-20 06:15–06:17：P10 回到原集，畫面是否持續前進仍未證實
+
+- [#50545049192](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50545049192)／job `155961272038`／`7a9abd02`／attempt 1。官方 Android 11 API 30 x86_64＋`libndk_translation` 實際開機；同輪試簽 ARM64 593 TV APK 實裝 SHA-256 `01068a5219b9262c41f332027c81d1202d3a7dec705c4ff9e59bab201c6a1e16`。
+- **2／7**：實裝與原集實播有證據。取消系統選擇器之後，已觀測原視窗、原程序、同集新發布的 PLAYING，且第一筆位置在正常返回區間；第二筆可證時鐘繼續前進的資料未出現（或不滿足位置／時間對照），回 `P10_CANCEL_FORWARD_PROGRESS_UNWITNESSED`。不能判定畫面真的停住，也不能把單一狀態當成續播。外部伴隨播放器無回傳時間、6200 ms、0 ms 和最後退出未跑。
+- [Android 11 原始碼](https://android.googlesource.com/platform/frameworks/base/+/android-11.0.0_r1/services/core/java/com/android/server/media/MediaSessionRecord.java) 的 dumpsys 讀儲存的 PlaybackState，控制器推估位置是另一條路徑；不以推估時間充當真實前進。產品取消／同集／不帶位置／0／6200 的 Java 方法投影本機 12／12，這也不是 Android 實測。
+- 已清同次試簽工作區，無 APK 上傳。GitHub 確認 [唯一合成回執工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50545049192/artifacts/17332783598) 為 555 B ZIP，metadata SHA-256 `60783906010694ee0e766ce7eb5a35d7fc553d4da2a54d6ee521ad597dfbf8e6`。官方 ZIP API 未交付內容，工件頁下載逾時；此次判定依可核 job 日誌，未聲稱回讀 ZIP 內 JSON。正式 **30 通過／6 未達標／33 待驗（69 項）**，投放、畫中畫、Android 9 與海信仍未驗。
