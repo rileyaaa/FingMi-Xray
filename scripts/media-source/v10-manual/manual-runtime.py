@@ -21,6 +21,34 @@ class Refused(ValueError):pass
 def need(ok,why):
     if not ok:raise Refused("V10_MANUAL_"+why)
 
+def guest_boot_millis(raw):
+    """Parse only the normal Android /proc/uptime BOOTTIME read."""
+    m=re.fullmatch(r"([0-9]{1,10})[.]([0-9]{2}) [0-9]{1,12}[.][0-9]{2}(?:\r?\n)?",raw) if type(raw) is str else None
+    need(m is not None,"PAUSE_BOOT_CLOCK_UNAVAILABLE")
+    return int(m[1])*1000+int(m[2])*10
+
+
+def pause_baseline(before,key_floor):
+    return (before.title=="TITLE_MATCH" and before.status=="PLAYING" and before.speed==1 and
+            before.position is not None and before.position>=500 and before.updated is not None and
+            0<before.updated<=key_floor+9 and key_floor-before.updated<=15000)
+
+
+def pause_publication_reason(before,paused,key_floor,observed_floor,jitter_ms):
+    if not pause_baseline(before,key_floor) or not 0<observed_floor-key_floor<=8500:
+        return "CLOCK_WINDOW"
+    if paused.updated is None or not key_floor+10<=paused.updated<=observed_floor+9:
+        return "PUBLICATION_OUTSIDE_KEY_WINDOW"
+    if paused.title!="TITLE_MATCH" or paused.status!="PAUSED" or paused.position is None or paused.position>=76000:
+        return "STATE_UNWITNESSED"
+    delta=paused.position-before.position
+    # Android dumps raw stored PlaybackState; its publication positions must
+    # be related by guest elapsedRealtime, not by host observation timestamps.
+    if delta<0 or abs(delta-(paused.updated-before.updated))>jitter_ms:
+        return "POSITION_INCONSISTENT"
+    return None
+
+
 def run(tv,vod,proof,controls,report,*,scope,deadline,reverse,app_absence,clips_at=FIX):
     clock=time.monotonic
     need(type(scope) is tuple and len(scope)==5 and scope[:4]==(CASE,"arm64-v8a",30,"1") and
@@ -103,27 +131,20 @@ def run(tv,vod,proof,controls,report,*,scope,deadline,reverse,app_absence,clips_
                 need(stableSame(first,q) and q[0].position is not None and q[0].position<45000,"PAUSE_OWNER_OR_TIME")
                 return q if q[0].position>=500 else None
             a=wait(eligible_pause,"V10_MANUAL_PAUSE_BASELINE_NOT_WITNESSED",5)
+            key_floor=guest_boot_millis(bound_shell("cat","/proc/uptime",timeout=3))
+            need(pause_baseline(a[0],key_floor),"PAUSE_BASELINE_CLOCK_UNANCHORED")
             key("DPAD_CENTER")
             frozen=wait(lambda:sample(paused=True),"V10_MANUAL_PAUSE_NOT_WITNESSED",8)
             need(stableSame(a,frozen),"PAUSE_EDGE_OWNER_CHANGED")
-            elapsed=frozen[1]-a[1]
-            if 0<=elapsed<.2:
-                # A prompt accepted pause may arrive before the existing
-                # 200ms measurement window. Make a read-only paired sample
-                # inside that unchanged window; never send a second key.
-                due=.23-elapsed
-                need(cut-clock()>due+.5,"PAUSE_EDGE_TIME")
-                time.sleep(due)
-                later=sample(paused=True)
-                need(stableSame(frozen,later) and proof["paused_consistent"](frozen[0],later[0]) and
-                     abs(later[0].position-frozen[0].position)<=60,"PAUSE_EARLY_READ_CHANGED")
-                frozen=later
-                elapsed=frozen[1]-a[1]
-            if not proof["pause_edge"](a[0],frozen[0],elapsed):
-                detail=("PUBLICATION_NOT_FRESH" if frozen[0].updated is None or a[0].updated is None or
-                        frozen[0].updated<=a[0].updated else "TIME_OR_POSITION_NOT_CONSISTENT")
-                need(False,"PAUSE_EDGE_"+detail)
-            time.sleep(.55)
+            observed_floor=guest_boot_millis(bound_shell("cat","/proc/uptime",timeout=3))
+            reason=pause_publication_reason(a[0],frozen[0],key_floor,observed_floor,proof["PROGRESS_JITTER_MS"])
+            need(reason is None,"PAUSE_EDGE_"+(reason or ""))
+            need(cut-clock()>1.35,"PAUSE_HOLD_BUDGET")
+            due=max(0,.85-(clock()-frozen[1]))
+            if due:time.sleep(due)
+            later=sample(paused=True)
+            need(stableSame(frozen,later) and proof["paused_hold"](frozen[0],later[0],later[1]-frozen[1]),
+                 "PAUSE_HOLD_POSITION_OR_OWNER_CHANGED")
             def paused():
                 p=sample(paused=True)
                 need(stableSame(frozen,p) and proof["paused_consistent"](frozen[0],p[0]),"PAUSE_OWNER_OR_POSITION_CHANGED")
