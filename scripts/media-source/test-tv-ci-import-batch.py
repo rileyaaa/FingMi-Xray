@@ -5,6 +5,7 @@ from contextlib import contextmanager,redirect_stdout
 from pathlib import Path
 import runpy
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -16,6 +17,7 @@ C=runpy.run_path(str(HERE/"tv-ci-receipt.py"))
 L=runpy.run_path(str(HERE/"tv-ci-lane.py"))
 ST=runpy.run_path(str(HERE/"tv-ci-local-sources-stage.py"))
 F=runpy.run_path(str(HERE/"test-tv-ci-live-import.py"))
+E=runpy.run_path(str(HERE/"test-tv-ci-live-existing-edit.py"))
 ABI=B["ABI"]
 PKG=B["PKG"]
 WHO={"run":"7","attempt":"1","source":"8"*40,"job":"android-test"}
@@ -96,14 +98,15 @@ class Contract(unittest.TestCase):
     def setUpClass(cls):
         cls.mp4=M["clip"]()
 
-    def drive(self, budget, fault="",who=WHO,pin=PIN,*,m3u_only=False,recovery_only=False):
+    def drive(self, budget, fault="",who=WHO,pin=PIN,*,m3u_only=False,recovery_only=False,existing_edit=False):
         P=M.copy()
         state=SimpleNamespace(value=100.,ui=[],commands=[],drivers=[],within=False)
         bridge=F["Bridge"]()
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         r=C["Receipt"](Path(temp.name)/"r",who)
-        r.start(regression=True,live_import=not (m3u_only or recovery_only),live_m3u=m3u_only,live_source_recovery=recovery_only)
+        r.start(regression=True,live_import=not (m3u_only or recovery_only or existing_edit),live_m3u=m3u_only,
+                live_source_recovery=recovery_only,live_existing_edit=existing_edit)
         for step in ("RUNNER_READY","AVD_READY","ANDROID_READY"):
             r.advance(step)
         r.install(ABI,"STARTED")
@@ -128,7 +131,7 @@ class Contract(unittest.TestCase):
             # Two driver objects use the same owned Settings window state, but
             # the driver phase and actual deadlines supplied by runner differ.
             if not state.drivers:
-                state.drivers.append(Timed(state.within,state,fault))
+                state.drivers.append(E["EditUI"](state.within,fault) if existing_edit else Timed(state.within,state,fault))
             return state.drivers[0]
         P.update(clip=lambda:self.mp4,server=server,driver=driver)
         def load(p):
@@ -136,9 +139,9 @@ class Contract(unittest.TestCase):
         def tick(secs):
             state.value+=secs
         def now():
-            return state.value
+            return time.monotonic() if existing_edit else state.value
         with patch.dict(B["drive"].__globals__,{"load":load}),patch.object(B["socket"],"if_nameindex",return_value=[(1,"lo")]):
-            fail=B["drive"](C,{"shell":sh,"adb":bridge.adb,"Stop":Stop},r,pin,state.value+budget,clock=now,sleep=tick)
+            fail=B["drive"](C,{"shell":sh,"adb":bridge.adb,"Stop":Stop},r,pin,now()+budget,clock=now,sleep=tick)
         self.assertFalse(bridge.owned)
         row=r.load()["tests"][ABI]
         envelope=(r.folder/"receipt.json").read_bytes()
@@ -209,6 +212,29 @@ class Contract(unittest.TestCase):
             with self.assertRaises(ValueError):r.case(ABI,"L04_BLANK_UPDATE","STARTED")
             r.local_phase(ABI,"L04_SOURCE_RECOVERY",M["RECORDS"][2])
             with self.assertRaises(ValueError):r.case(ABI,"L04_BLANK_UPDATE","STARTED")
+
+    def test_v54_runs_only_existing_edit_and_fresh_restart(self):
+        state,k,row,fail=self.drive(676.,existing_edit=True)
+        self.assertEqual(fail,[])
+        self.assertEqual(row["cases"],{"L04_EXISTING_EDIT":"VERIFIED"})
+        self.assertEqual(row["proof"],{"L04_EXISTING_EDIT":list(M["EDIT_RECORDS"])})
+        self.assertEqual([x[0] for x in state.drivers[0].trace],
+            ["long_ok","cancel","long_ok","confirm","cold","play","release"])
+        self.assertEqual(k.calls.count(("reverse","--remove")),1)
+        state.receipt.finish()
+        self.assertEqual(state.receipt.load()["v"],54)
+        self.assertEqual(state.receipt.load()["final"],"VERIFIED_TV_ARM64_EXISTING_LIVE_SOURCE_EDIT")
+
+    def test_v54_insufficient_budget_and_cancel_request_are_never_completed(self):
+        s,k,row,fail=self.drive(650.,existing_edit=True)
+        self.assertEqual(row["cases"],{"L04_EXISTING_EDIT":"NOT_RUN"})
+        self.assertEqual((s.commands,k.calls,row["proof"]),([],[],{}))
+        self.assertEqual(fail,["L04_EXISTING_EDIT"])
+        state,k,row,fail=self.drive(676.,fault="cancel_get",existing_edit=True)
+        self.assertEqual(row["cases"],{"L04_EXISTING_EDIT":"ASSERTION_NOT_MET"})
+        self.assertEqual(row["proof"],{})
+        self.assertEqual(k.calls.count(("reverse","--remove")),1)
+        self.assertEqual(fail,["L04_EXISTING_EDIT"])
 
     def test_m3u_blank_never_starts_during_unfinished_m3u_proof(self):
         with tempfile.TemporaryDirectory() as scratch:
@@ -411,11 +437,16 @@ class Contract(unittest.TestCase):
         env=dict(globals())
         exec(compile(fn,"<independent-isolated-dispatch>","exec"),env)
         run=env["isolate_trace"]
-        for version in (C["LIVE_IMPORT_VERSION"],C["LIVE_M3U_VERSION"],C["LIVE_SOURCE_RECOVERY_VERSION"]):
+        for version in (C["LIVE_IMPORT_VERSION"],C["LIVE_M3U_VERSION"],C["LIVE_SOURCE_RECOVERY_VERSION"],C["LIVE_EXISTING_EDIT_VERSION"]):
             with self.subTest(version=version):
                 self.assertEqual(run(None,version=version),["private-probe","signed-staging","KVM gate","new private ADB",
                                "emulator placeholder","ANDROID_READY","ARM64 only import and blank","isolated cleanup"])
                 self.assertEqual(run(None,"pair",version=version),["private-probe","signed-staging","APK_INPUT_REFUSED"])
+
+
+def load_tests(loader, suite, _):
+    suite.addTests(loader.loadTestsFromTestCase(E["ExistingImport"]))
+    return suite
 
 
 if __name__=="__main__": unittest.main(verbosity=2)

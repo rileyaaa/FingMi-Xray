@@ -21,13 +21,17 @@ RECORDS=("L04_TXT_IMPORTED_AND_PLAYING","L04_M3U_HEADER_AND_PLAYING",
          "L04_BAD_UPDATE_REJECTION_QUEUED","L04_OLD_SOURCE_RESELECTED_AND_PLAYING")
 EMPTY_RECORDS=("L04_ZERO_BYTE_UPDATE_REJECTION_QUEUED","L04_OLD_SOURCE_RESELECTED_AFTER_EMPTY")
 BLANK_RECORDS=("L04_BLANK_UPDATE_REJECTION_QUEUED","L04_OLD_SOURCE_RESELECTED_AFTER_BLANK")
+EDIT_RECORDS=("L04_EXISTING_EDIT_CANCEL_KEPT_SELECTION","L04_EXISTING_EDIT_REJECTION_QUEUED",
+              "L04_EXISTING_EDIT_COLD_DEFAULT_KEPT","L04_EXISTING_EDIT_COLD_REPLAY_RELEASED")
+EDIT_LABELS={"Edit","修改"}
 BLANK="blank"
+CANCELLED="cancelled_edit"
 LOAD_ERRORS=("Configuration get failed","配置取得失敗","配置取得失败")
 EDITOR_HINTS={"","Please enter the config…","請輸入配置…","请输入配置…"}
 TXT,M3U,BAD,EMPTY,TPLAY,MPLAY="txt","m3u","bad","empty","txt_media","m3u_media"
 LABELS={TPLAY:"Atlas593",MPLAY:"AtlasStandby"}
 FILES={TXT:"atlas.txt",M3U:"atlas.m3u",BAD:"rejected.txt",EMPTY:"empty.txt",
-       TPLAY:"a.mp4",MPLAY:"b.mp4",BLANK:"blank.txt"}
+       TPLAY:"a.mp4",MPLAY:"b.mp4",BLANK:"blank.txt",CANCELLED:"cancelled.txt"}
 SCOPE=re.compile(r"[a-f0-9]{16}")
 PID=re.compile(r"[1-9][0-9]{0,9}")
 RANGE=re.compile(r"bytes=([0-9]{1,7})-([0-9]{0,7})")
@@ -42,7 +46,7 @@ MIN_REMAINING=ACTIVE+CLEANUP+ENV_RESERVE
 def require(ok,code):
     if not ok: raise ValueError(code)
 
-IMPORT_FILES=frozenset(FILES[k] for k in (TXT,M3U,BAD,EMPTY,BLANK))
+IMPORT_FILES=frozenset(FILES[k] for k in (TXT,M3U,BAD,EMPTY,BLANK,CANCELLED))
 
 def exact_import_source(source,nonce):
     # Match the actual finite test names (including atlas.m3u), not a
@@ -78,9 +82,11 @@ class Fixture:
             BAD:b'{"msg":"Atlas synthetic update rejected"}',
             EMPTY:b"",
             BLANK:b" \t\r\n ",
+            CANCELLED:b'{"msg":"Atlas cancelled draft must not load"}',
             TPLAY:mp4,MPLAY:mp4,
         }
         self.gates={}
+        self.visits={key:0 for key in FILES}
         self.next_id=0
 
     def url(self,key):
@@ -92,6 +98,14 @@ class Fixture:
             self.gates[key]={"seq":self.next_id,"at":self.clock(),"parts":(),
                              "complete":None,"header_refused":False}
             return self.next_id
+
+    def visit(self,key):
+        with self.lock:
+            self.visits[key]+=1
+
+    def count(self,key):
+        with self.lock:
+            return self.visits[key]
 
     def begin(self,key,header):
         with self.lock:
@@ -146,6 +160,7 @@ class Http(BaseHTTPRequestHandler):
         if kind is None:
             self.send_error(404)
             return
+        proof.visit(kind)
         raw=proof.data[kind]
         ticket,allowed=proof.begin(kind,self.headers.get_all(HEADER,[])) if get else (None,True)
         if not allowed:
@@ -162,7 +177,7 @@ class Http(BaseHTTPRequestHandler):
             if lo>=hi:
                 self.send_error(416);return
         self.send_response(206 if ranges else 200)
-        mime="video/mp4" if kind in LABELS else "application/json" if kind==BAD else "text/plain"
+        mime="video/mp4" if kind in LABELS else "application/json" if kind in {BAD,CANCELLED} else "text/plain"
         self.send_header("Content-Type",mime)
         self.send_header("Cache-Control","no-store")
         self.send_header("Content-Length",str(hi-lo))
@@ -286,6 +301,7 @@ def rejected_toast(raw,pid,*,empty=False):
 def driver(storage,proof,active,clean,nonce):
     class Tv(storage["Driver"]):
         next_action=None
+        next_long=False
 
         def snapshot(self,pkg=PKG,cls=None):
             self.check()
@@ -335,7 +351,13 @@ def driver(storage,proof,active,clean,nonce):
                 clean.sh("rm","-f",p,timeout=3)
 
         def key(self,owner,key):
-            if key=="DPAD_CENTER" and self.next_action is not None:
+            if key=="DPAD_CENTER" and self.next_long:
+                require(self.next_action is None and self.owns(PKG,"SettingActivity")==owner,
+                        "L04_IMPORT_EDIT_LONG_OWNER_CHANGED")
+                self.next_long=False  # one stock long press, never retry
+                out=self.sh("input","dpad","keyevent","--longpress","KEYCODE_DPAD_CENTER",check=False,timeout=4)
+                require(out.returncode==0 and not out.stdout.strip(),"L04_IMPORT_EDIT_LONG_NOT_ACKNOWLEDGED")
+            elif key=="DPAD_CENTER" and self.next_action is not None:
                 require(self.owns(PKG)==owner,"L04_IMPORT_ACTION_WINDOW_CHANGED")
                 witness,self.next_action=self.next_action,None
                 witness()
@@ -346,14 +368,18 @@ def driver(storage,proof,active,clean,nonce):
             else:
                 super().key(owner,key)
 
-        def choose(self,rule,cls,arm=None,*,stage=None):
-            allowed=("LIVE_MENU","SOURCE_CONFIRM","LIVE_HISTORY","HISTORY_ROW")
+        def choose(self,rule,cls,arm=None,*,stage=None,anchor=None,long_press=False):
+            allowed=("LIVE_MENU","SOURCE_CONFIRM","LIVE_HISTORY","HISTORY_ROW","SOURCE_EDIT","SOURCE_CANCEL")
             require(stage is None or stage in allowed,"L04_IMPORT_FOCUS_STAGE_SCOPE")
-            require(self.next_action is None,"L04_IMPORT_ACTION_CONFLICT")
+            require(not long_press or (stage=="SOURCE_EDIT" and cls=="SettingActivity" and anchor is not None and arm is None),
+                    "L04_IMPORT_EDIT_KEY_SCOPE")
+            require(self.next_action is None and not self.next_long,"L04_IMPORT_ACTION_CONFLICT")
             self.next_action=arm
+            self.next_long=long_press
             try:
-                self.click(rule,cls=cls)
-                require(self.next_action is None,"L04_IMPORT_ACTION_MISSING")
+                if anchor is None:self.click(rule,cls=cls)
+                else:self.click(rule,cls=cls,anchor=anchor)
+                require(self.next_action is None and not self.next_long,"L04_IMPORT_ACTION_MISSING")
             except ValueError as exc:
                 known=("STORAGE_FOCUS_NO_PROGRESSION","STORAGE_FOCUS_UNWITNESSED","STORAGE_FOCUS_CHANGED",
                        "STORAGE_FOCUS_OWNER_CHANGED","STORAGE_FOCUS_CYCLE","STORAGE_UI_NOT_WITNESSED")
@@ -363,6 +389,7 @@ def driver(storage,proof,active,clean,nonce):
                 raise
             finally:
                 self.next_action=None
+                self.next_long=False
 
         def option(self,id,cls,*,stage=None):
             return self.choose(lambda n:label(n,id),cls,stage=stage)
@@ -472,8 +499,7 @@ def driver(storage,proof,active,clean,nonce):
                 self.wait(moved,"L04_IMPORT_EDITOR_FOCUS_NO_PROGRESSION",20)
             raise ValueError("L04_IMPORT_EDITOR_FOCUS_BUDGET")
 
-        def enter(self,source,old,arm):
-            self.editor()
+        def fill_pending_source(self,source,old):
             base=self.editor_focus(self.wait(self.editor_view,"L04_IMPORT_EDITOR_FOCUS",20))
             text=base[1].get("text","")
             hint = text in EDITOR_HINTS and "" in old
@@ -498,12 +524,56 @@ def driver(storage,proof,active,clean,nonce):
             require(same("http://"),"L04_IMPORT_EDITOR_SCHEME_NOT_WITNESSED")
             self.sh("input","text",source[7:],timeout=8)
             require(same(source),"L04_IMPORT_EDITOR_READBACK")
+            return base[0]
+
+        def confirm_source(self,owner,source,arm):
             def before_submit():
                 final=self.editor_view()
-                require(final is not None and final[0]==base[0] and final[1].get("text","")==source,
+                require(final is not None and final[0]==owner and final[1].get("text","")==source,
                         "L04_IMPORT_EDITOR_CHANGED_BEFORE_CONFIRM")
                 arm()
             self.choose(lambda n:label(n,"positive"),"SettingActivity",before_submit,stage="SOURCE_CONFIRM")
+
+        def enter(self,source,old,arm):
+            self.editor()
+            self.confirm_source(self.fill_pending_source(source,old),source,arm)
+
+        def existing_edit(self,expected,source):
+            outer=self.screen("SettingActivity")
+            self.selected(expected,lambda:True)
+            self.choose(lambda n:label(n,"live"),"SettingActivity",stage="SOURCE_EDIT",anchor=outer,long_press=True)
+            def seen():
+                sample=self.snapshot(PKG,"SettingActivity")
+                if sample is None or sample.owner==outer:return None
+                fields=[n for n in sample.nodes if label(n,"text",{expected}) and n.get("class")=="android.widget.EditText"]
+                edit=[n for n in sample.nodes if label(n,"positive",EDIT_LABELS)]
+                return sample.owner if len(fields)==1 and len(edit)==1 else None
+            editor=self.wait(seen,"L04_IMPORT_EXISTING_EDIT_NOT_WITNESSED",16)
+            require(seen()==editor,"L04_IMPORT_EXISTING_EDIT_WINDOW_UNSTABLE")
+            owner=self.fill_pending_source(source,{expected})
+            require(owner==editor,"L04_IMPORT_EXISTING_EDIT_WINDOW_CHANGED")
+            return owner
+
+        def cancel_existing_edit(self,owner,source):
+            before=self.editor_view()
+            require(before is not None and before[0]==owner and before[1].get("text","")==source,
+                    "L04_IMPORT_EXISTING_CANCEL_WRONG_DRAFT")
+            self.choose(lambda n:label(n,"negative"),"SettingActivity",stage="SOURCE_CANCEL",anchor=owner)
+
+        def cold_existing_default(self):
+            self.screen("HomeActivity")
+            old=self.pid
+            self.sh("am","force-stop",PKG,timeout=6)
+            self.wait(lambda:not self.sh("pidof",PKG,timeout=3,check=False).stdout.strip(),
+                      "L04_IMPORT_EXISTING_OLD_PROCESS_RETAINED",7)
+            output=self.sh("am","start","-W","-a","android.intent.action.MAIN","-c",
+                           "android.intent.category.LAUNCHER","-f","0x10200000",
+                           "-n",PKG+"/.ui.activity.HomeActivity",timeout=35)
+            require(output.splitlines().count("Status: ok")==1,"L04_IMPORT_EXISTING_HOME_START")
+            current=self.sh("pidof",PKG,timeout=3)
+            require(PID.fullmatch(current) and old!=current,"L04_IMPORT_EXISTING_NEW_PID")
+            self.pid=current
+            self.screen("HomeActivity")
 
         def selected(self,expected,loaded):
             self.wait(lambda: loaded() and self.has(lambda n:label(n,"liveUrl",{expected}),"SettingActivity")
@@ -659,6 +729,51 @@ def exercise_recovery(d, fixture, report):
     owned=d.play(LABELS[MPLAY],lambda at:done(MPLAY,at),arm(MPLAY))
     d.exit_live(owned)
     report(RECORDS[3])
+    return True
+
+
+def exercise_existing_edit(d, fixture, report):
+    old,changed,cancelled=fixture.url(M3U),fixture.url(BAD),fixture.url(CANCELLED)
+    marked={}
+    def arm(key):
+        return lambda:marked.__setitem__(key,fixture.fence(key))
+    def done(key,when=None):
+        return key in marked and fixture.done(key,marked[key],fixture.clock() if when is None else when)
+    d.home_settings()
+    d.enter(old,{""},arm(M3U))
+    d.selected(old,lambda:done(M3U))
+
+    before=fixture.count(CANCELLED)
+    owner=d.existing_edit(old,cancelled)
+    d.cancel_existing_edit(owner,cancelled)
+    cutoff=fixture.clock()+1.25
+    def no_submit():
+        require(fixture.count(CANCELLED)==before,"L04_IMPORT_CANCEL_SENT_REQUEST")
+        return fixture.clock()>=cutoff
+    d.selected(old,no_submit)
+    require(fixture.count(CANCELLED)==before,"L04_IMPORT_CANCEL_SENT_REQUEST")
+    report(EDIT_RECORDS[0])
+
+    require(not d.rejected(),"L04_IMPORT_REJECTION_PREEXISTING")
+    owner=d.existing_edit(old,changed)
+    d.confirm_source(owner,changed,arm(BAD))
+    wait_rejection(d,lambda:done(BAD),"L04_IMPORT_BAD_RESPONSE_BODY_NOT_WITNESSED",
+                   "L04_IMPORT_ERROR_TOAST_NOT_WITNESSED")
+    report(EDIT_RECORDS[1])
+
+    # A failed attempt can still be the warm in-memory selection. The
+    # long-edit fix promises the restart default, not an automatic UI rollback.
+    d.back_to_home()
+    d.cold_existing_default()
+    d.home_settings()
+    d.selected(old,lambda:True)
+    report(EDIT_RECORDS[2])
+
+    d.back_to_home()
+    playing=d.play(LABELS[MPLAY],lambda t:done(MPLAY,t),arm(MPLAY))
+    d.exit_live(playing)
+    require(fixture.count(CANCELLED)==before,"L04_IMPORT_CANCEL_SENT_REQUEST")
+    report(EDIT_RECORDS[3])
     return True
 
 

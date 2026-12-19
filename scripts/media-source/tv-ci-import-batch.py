@@ -16,6 +16,7 @@ PKG = "com.fongmi.android.tv"
 CASES = ("L04_IMPORT", "L04_BLANK_UPDATE")
 M3U_CASES = ("L04_M3U_IMPORT", "L04_BLANK_UPDATE")
 RECOVERY_CASES = ("L04_SOURCE_RECOVERY", "L04_BLANK_UPDATE")
+EDIT_CASES = ("L04_EXISTING_EDIT",)
 BASIC_ACTIVE = 600.
 BLANK_ACTIVE = 150.
 REVERSE_CLEANUP = 17.
@@ -59,7 +60,7 @@ def attested(ci, report, abi, pin, *, installed):
     body=report.load()
     if (abi!=ABI or type(pin) is not str or not re.fullmatch(r"[a-f0-9]{64}",pin) or
             {name for _,name in socket.if_nameindex()}!={"lo"} or
-            body["v"] not in (ci["LIVE_IMPORT_VERSION"],ci["LIVE_M3U_VERSION"],ci["LIVE_SOURCE_RECOVERY_VERSION"]) or body["phase"]!="ANDROID_READY" or
+            body["v"] not in (ci["LIVE_IMPORT_VERSION"],ci["LIVE_M3U_VERSION"],ci["LIVE_SOURCE_RECOVERY_VERSION"],ci["LIVE_EXISTING_EDIT_VERSION"]) or body["phase"]!="ANDROID_READY" or
             body["identity"]!=report.who or report.who["attempt"]!="1" or
             body["final"] is not None or set(body["tests"])!={ABI}):
         return False
@@ -70,6 +71,8 @@ def attested(ci, report, abi, pin, *, installed):
 
 def mode_scope(ci,report):
     version=report.load()["v"]
+    if version==ci["LIVE_EXISTING_EDIT_VERSION"]:
+        return EDIT_CASES,ci["LIVE_EXISTING_EDIT_STEPS"],"existing_edit"
     if version==ci["LIVE_SOURCE_RECOVERY_VERSION"]:
         return RECOVERY_CASES,ci["LIVE_SOURCE_RECOVERY_STEPS"],"recovery"
     if version==ci["LIVE_M3U_VERSION"]:
@@ -88,7 +91,7 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
     need(type(hard) is float and 0<hard-clock()<=1120., "L04_IMPORT_DEADLINE")
     cases,steps_by_case,scope=mode_scope(ci,report)
     start=clock()
-    whole=hard-start>=FULL_BUDGET
+    whole=len(cases)>1 and hard-start>=FULL_BUDGET
     if hard-start<BASE_BUDGET:
         for case in cases:
             report.case(ABI,case,"STARTED")
@@ -143,6 +146,7 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
             d=lock_to(main)
             d.pid=pid
             def ordinary(device, fixture, emit):
+                if scope=="existing_edit":return imp["exercise_existing_edit"](device,fixture,emit)
                 if scope=="recovery":return imp["exercise_recovery"](device,fixture,emit)
                 return imp["exercise"](device,fixture,emit,m3u_only=scope=="m3u")
             base_ok=phase_driver(cases[0],main,ordinary,d,f)
@@ -166,7 +170,7 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
     for case in cases:
         if case not in started:
             report.case(ABI,case,"STARTED")
-            reason="L04_IMPORT_OPTIONAL_BUDGET" if case==cases[1] and not whole else "L04_IMPORT_PHASE_NOT_ENTERED"
+            reason="L04_IMPORT_OPTIONAL_BUDGET" if len(cases)>1 and case==cases[1] and not whole else "L04_IMPORT_PHASE_NOT_ENTERED"
             finish(report,case,"NOT_RUN",reason)
             failures.append(case)
         else:
