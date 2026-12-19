@@ -8,6 +8,7 @@ import time
 HERE=Path(__file__).resolve().parent
 CASES=("P10_EXTERNAL","V09_SEARCH_DETAIL")
 TAIL_CASES=("P10_EXTERNAL","V09_SEARCH_TAIL")
+RECENT_CASES=("P10_EXTERNAL","V09_SEARCH_RECENT")
 V09_FLOOR=380
 V09_FRESH_HANDOFF=85 # P10 result already saved; V09 prior-state read and bounded new HOME.
 P10_POST_EVIDENCE=105 # Normal read-only crash/ANR, cleanup, and final existing checkpoint.
@@ -25,7 +26,7 @@ def load(name):
     return runpy.run_path(str(HERE/name))
 
 def admit_before_reset(case,deadline):
-    need=MIN_COMBINED if case==CASES[0] else V09_FLOOR+6 if case in (CASES[1],TAIL_CASES[1]) else float("inf")
+    need=MIN_COMBINED if case==CASES[0] else V09_FLOOR+6 if case in (CASES[1],TAIL_CASES[1],RECENT_CASES[1]) else float("inf")
     return deadline-time.monotonic()>=need+PRE_CASE_RESERVE
 
 def fresh_home(runner,deadline):
@@ -101,10 +102,11 @@ def bounded_device(runner,cut,cleanup):
     finally:
         g["adb"]=original
 
-def plan(ci,media,runner,report,apk,abi,expected,deadline,record,*,tail=False):
-    if type(tail) is not bool:raise ValueError("TV_EXTERNAL_SEARCH_SCOPE")
-    cases=TAIL_CASES if tail else CASES
-    profile=ci["EXTERNAL_SEARCH_TAIL_VERSION"] if tail else ci["EXTERNAL_SEARCH_VERSION"]
+def plan(ci,media,runner,report,apk,abi,expected,deadline,record,*,tail=False,recent=False):
+    if type(tail) is not bool or type(recent) is not bool or tail and recent:
+        raise ValueError("TV_EXTERNAL_SEARCH_SCOPE")
+    cases=RECENT_CASES if recent else TAIL_CASES if tail else CASES
+    profile=ci["EXTERNAL_RECENT_VERSION"] if recent else ci["EXTERNAL_SEARCH_TAIL_VERSION"] if tail else ci["EXTERNAL_SEARCH_VERSION"]
     steps=ci["SCOPED_STEPS"][profile]
     apk=Path(apk)
     def attest(case):
@@ -147,15 +149,23 @@ def plan(ci,media,runner,report,apk,abi,expected,deadline,record,*,tail=False):
             scope=journey["Scope"](stock,pin,abi,30,True,True,True,CASES[0])
             with bounded_device(runner,cut,cut+15) as timed:
                 journey["run"](timed,vod,media["MEDIA"],proof,scope,side,final,
-                                deadline=cut,progress=mark,**({"fast_picker":True} if tail else {}))
+                                deadline=cut,progress=mark,**({"fast_picker":True} if tail or recent else {}))
         return accepted==[True]
 
     def v09():
         if deadline-time.monotonic()<V09_FLOOR+6:
             return False
         attest(cases[1])
-        ordinary=load("v09-local/normal.py")
         vod=load("tv-ci-vod.py")
+        if recent:
+            candidate=load("v09-local/recent-tail.py")
+            def observe(label):
+                if label not in ("V09_RECENT_C_SEEDED","V09_RECENT_C_WINDOW_ENTERED"):
+                    raise ValueError("V09_RECENT_OBSERVATION_SCOPE")
+                print(abi,cases[1],"OBSERVATION",label)
+            return candidate["run"](runner,vod,("V09_RECENT_TAIL",abi,30,"1",True,True),
+                  lambda phase:record(cases[1],phase),deadline=deadline-5,note=observe) is True
+        ordinary=load("v09-local/normal.py")
         return ordinary["run_tail" if tail else "run"](runner,vod,
                     ("V09_TAIL" if tail else "V09",abi,30,"1",True,True),
                     lambda phase:record(cases[1],phase),deadline=deadline-5) is True

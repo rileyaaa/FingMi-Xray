@@ -255,6 +255,75 @@ class Tests(unittest.TestCase):
         self.assertTrue(ADAPTER["admit_before_reset"]("V09_SEARCH_TAIL",time.monotonic()+730))
         self.assertFalse(ADAPTER["admit_before_reset"]("V09_SEARCH_TAIL",time.monotonic()+200))
 
+    def test_recent_lane_is_independent_and_keeps_only_two_verified_phases(self):
+        from contextlib import redirect_stdout
+        import io
+        self.r=CI["Receipt"](self.d/"recent-receipt",WHO)
+        self.r.start(regression=True,external_recent=True)
+        for phase in CI["PHASES"][1:]:self.r.advance(phase)
+        self.r.install(ABI,"STARTED")
+        self.r.install(ABI,"VERIFIED",apk_sha256=SHA)
+        rc,rv=CI["EXTERNAL_RECENT_CASES"]
+        def p10(*xs,deadline,progress,fast_picker):
+            self.assertIs(fast_picker,True)
+            self.p10(*xs,deadline=deadline,progress=progress)
+        bad=False
+        def recent(*args,deadline,note):
+            _,_,scope,record=args
+            self.assertEqual(scope,("V09_RECENT_TAIL",ABI,30,"1",True,True))
+            note("V09_UNKNOWN_PRIVATE" if bad else "V09_RECENT_C_SEEDED")
+            note("V09_RECENT_C_WINDOW_ENTERED")
+            for phase in CI["EXTERNAL_RECENT_STEPS"][rv]:record(phase)
+            return True
+        def load(file):
+            if file=="v09-local/normal.py":
+                self.fail("unsupported repeated older search lane")
+            if file=="v09-local/recent-tail.py":return {"run":recent}
+            if file=="p10-external/tv-ci-external-player.py":return {"Scope":tuple_scope,"run":p10}
+            return self.load(file)
+        def plan(tail=False,recent=True):
+            return dict(ADAPTER["plan"](CI,{"helper":self.helper,"MEDIA":{}},
+                {"adb":adb,"shell":shell,"Stop":Stopped},self.r,self.d/"test-pair"/"arm64-v8a.apk",
+                ABI,SHA,self.end,lambda case,key:self.r.local_phase(ABI,case,key),tail=tail,recent=recent))
+        with self.assertRaisesRegex(ValueError,"TV_EXTERNAL_SEARCH_SCOPE"):plan(tail=True)
+        with patch.dict(ADAPTER["plan"].__globals__,load=load):
+            self.r.case(ABI,rc,"STARTED")
+            with self.assertRaisesRegex(ValueError,"TV_EXTERNAL_SEARCH_APK_IDENTITY"):
+                plan(tail=True,recent=False)[rc]()
+            self.assertFalse(self.inputs)
+            self.assertEqual(tuple(plan()),(rc,rv))
+            self.assertIs(plan()[rc](),True)
+            self.r.case(ABI,rc,"VERIFIED")
+            self.r.case(ABI,rv,"STARTED")
+            with self.assertRaises(ValueError):self.r.local_phase(ABI,rv,"V09_COLLIDING_CARDS")
+            bad=True
+            with self.assertRaisesRegex(ValueError,"^V09_RECENT_OBSERVATION_SCOPE$"):plan()[rv]()
+            self.assertNotIn(rv,self.r.load()["tests"][ABI]["proof"])
+            bad=False
+            seen=io.StringIO()
+            with redirect_stdout(seen):self.assertIs(plan()[rv](),True)
+            self.assertEqual(seen.getvalue().splitlines(),[
+                f"{ABI} {rv} OBSERVATION V09_RECENT_C_SEEDED",
+                f"{ABI} {rv} OBSERVATION V09_RECENT_C_WINDOW_ENTERED"])
+            self.r.case(ABI,rv,"VERIFIED")
+        self.r.finish();body=self.r.load()
+        self.assertEqual((body["v"],body["final"]),(42,"VERIFIED_TV_ARM64_EXTERNAL_RECENT"))
+        self.assertEqual(body["tests"][ABI]["proof"][rv],list(CI["EXTERNAL_RECENT_STEPS"][rv]))
+        self.assertLess(len(CI["encode"](body)),8192)
+
+    def test_recent_marker_does_not_select_old_scopes_or_relax_marker_bound(self):
+        a=self.d/".ac";a.mkdir(mode=0o700); h=a/"fingmi593-tv-test"
+        token="20261219t003500z-01"
+        for scope,expected in (("tv-external-recent",True),("tv-external-search-tail",False),
+                              ("tv-external-recent-",False),("tv-external-search",False)):
+            m=f"mode=full\nscope={scope}\nrun={token}\n"
+            h.write_text(m)
+            self.assertLess(len(m.encode()),65)
+            self.assertIs(LANE["tv_external_recent"](self.d),expected)
+            if expected:self.assertTrue(LANE["tv_external_search"](self.d))
+        h.write_text(f"mode=full\nscope=tv-external-recent\nrun={token}\n ")
+        self.assertFalse(LANE["tv_external_recent"](self.d))
+
     def test_only_exact_existing_marker_selects_new_scope(self):
         a=self.d/".ac";a.mkdir(mode=0o700)
         m=a/"fingmi593-tv-test"

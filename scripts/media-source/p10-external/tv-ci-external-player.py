@@ -29,6 +29,24 @@ READ_KINDS=frozenset(("STRIP","ENGINE","CHOOSER","HELPER"))
 RECT=re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
 WINDOW=re.compile(r"^\s*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 ([a-zA-Z0-9_.$/]+)\}\s*$")
 MEDIA="/atlas-ep01.mp4"
+WMS_FOCUS=re.compile(r"^\s*mCurrentFocus=Window\{([a-fA-F0-9]{1,16}) u0 ([^{}\r\n]{1,200})\}\s*$")
+WMS_WINDOW=re.compile(r"^\s*Window #\d{1,4} Window\{([a-fA-F0-9]{1,16}) u0 ([^{}\r\n]{1,200})\}:\s*$")
+WMS_OWNER=re.compile(r"^\s*mOwnerUid=([0-9]{1,10}) showForAllUsers=(?:true|false) package=([a-zA-Z0-9_.]+) appop=[^\r\n]{1,120}\s*$")
+WMS_ACTIVITY=re.compile(r"^    mActivityRecord=ActivityRecord\{([a-fA-F0-9]{1,16}) u0 ([A-Za-z0-9_.$/]+) t([0-9]{1,10})\}\s*$")
+WMS_DISPLAY=re.compile(r"^    mDisplayId=([0-9]{1,5}) .+$")
+WMS_TOP=re.compile(r"^  mTopFocusedDisplayId=([0-9]{1,5})$")
+WMS_WINDOWS="WINDOW MANAGER WINDOWS (dumpsys window windows)"
+WMS_DISPLAYS="WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)"
+WMS_TOKENS="WINDOW MANAGER TOKENS (dumpsys window tokens)"
+CHOOSER_APP="Atlas P10 fixture"
+CH_FOCUS_UNSEEN="P10_CHOOSER_FOCUSED_WINDOW_UNWITNESSED"
+CH_OWNER_UNSEEN="P10_CHOOSER_WINDOW_OWNER_UNWITNESSED"
+CH_NO_TRANSITION="P10_CHOOSER_STOCK_VIDEO_STILL_FOCUSED"
+CH_COMPANION_DIRECT="P10_CHOOSER_COMPANION_DIRECT"
+CH_RESOLVER="P10_CHOOSER_SYSTEM_RESOLVER_INSTEAD"
+CH_TARGET_LABELS="P10_CHOOSER_TARGET_LABELS_UNWITNESSED"
+CH_TARGET_SHAPE="P10_CHOOSER_TARGET_SHAPE_UNWITNESSED"
+CH_CHANGED="P10_CHOOSER_STABLE_TARGET_UNWITNESSED"
 
 class Rejected(ValueError):
     pass
@@ -97,7 +115,7 @@ def one(rows):
 def contain(a,b):
     return a and b and a[0]<=b[0]<b[2]<=a[2] and a[1]<=b[1]<b[3]<=a[3]
 
-def panel(xml,win,kind):
+def panel(xml,win,kind,*,stock_chooser=False):
     if len(xml)>380000 or "<!" in xml or not xml.startswith("<"):
         return None
     try:root=ET.fromstring(xml)
@@ -106,6 +124,13 @@ def panel(xml,win,kind):
     nodes=tuple(root.iter("node"))
     if not 1<=len(nodes)<=1200:return None
     pkg=TV if kind in ("STRIP","ENGINE") else "android" if kind=="CHOOSER" else HELPER
+    if stock_chooser:
+        decor=one(root)
+        if (kind!="CHOOSER" or decor is None or decor.tag!="node" or decor.get("package")!="android" or
+                box(decor) is None or any(n.get("focused")=="true" and
+                    (n.get("package")!="android" or n.get("enabled")!="true" or not contain(box(decor),box(n)))
+                    for n in nodes)):
+            return None
     nodes=tuple(n for n in nodes if n.get("package")==pkg and n.get("enabled")=="true" and box(n) is not None)
     active=one(n for n in nodes if n.get("focused")=="true")
     all_focus=sum(n.get("focused")=="true" for n in nodes)
@@ -138,8 +163,22 @@ def panel(xml,win,kind):
         if item is None:return None
         if name in ("exo","mpv") and item.get("text")!=name.upper():return None
         if name=="other" and item.get("text") not in ("Other","其它","其他"):return None
-        if kind=="CHOOSER":
-            # The reachable row is a chooser-owned ancestor of the exact label.
+        if stock_chooser:
+            # Standard API30 resolve_grid_item: app name is text1, the
+            # Activity label identifying our two options is text2.
+            label=item
+            item=parents.get(label)
+            if (item not in nodes or item.get("class")!="android.widget.LinearLayout" or
+                    label.get("resource-id")!="android:id/text2" or
+                    label.get("class")!="android.widget.TextView" or
+                    not contain(box(decor),box(item)) or not contain(box(item),box(label))):
+                return None
+            primary=one(n for n in item if n.get("resource-id")=="android:id/text1")
+            if (primary not in nodes or primary.get("class")!="android.widget.TextView" or
+                    primary.get("text")!=CHOOSER_APP or not contain(box(item),box(primary))):
+                return None
+        elif kind=="CHOOSER":
+            # Legacy control retains its original ancestor test.
             for _ in range(4):
                 if item in nodes and item.get("focusable")=="true" and item.get("clickable")=="true":break
                 item=parents.get(item)
@@ -151,6 +190,66 @@ def panel(xml,win,kind):
     focus=next((x.name for x in picked if x.focus),"")
     if active is not None and not focus:return None # don't navigate on an unrelated focused row
     return Panel(kind,win,tuple(picked),focus)
+
+def chooser_owner(raw):
+    # Android 11 WindowState.toString reports a window tag, not the
+    # ActivityRecord identity. Never authenticate a chooser by its title.
+    if not isinstance(raw,str) or not 0<len(raw)<=700000 or "\x00" in raw:
+        return None,CH_FOCUS_UNSEEN
+    lines=raw.splitlines()
+    # -a emits a last-ANR snapshot *before* the live state. In API30 that
+    # snapshot can itself contain Window # blocks and DisplayContent focus.
+    header=one(i for i,line in enumerate(lines) if line==WMS_WINDOWS)
+    if header is None:return None,CH_FOCUS_UNSEEN
+    displays=max((i for i,line in enumerate(lines[:header]) if line==WMS_DISPLAYS),default=-1)
+    tokens=max((i for i,line in enumerate(lines[:header]) if line==WMS_TOKENS),default=-1)
+    if not 0<=displays<tokens<header:return None,CH_FOCUS_UNSEEN
+    focus=one(m for line in lines[displays+1:tokens] if (m:=WMS_FOCUS.fullmatch(line)))
+    if focus is None or focus[2].endswith(" EXITING"):return None,CH_FOCUS_UNSEEN
+    live=[]
+    for line in lines[header+1:]:
+        if line.startswith("WINDOW MANAGER "):break
+        live.append(line)
+    top=one(m for line in live if (m:=WMS_TOP.fullmatch(line)))
+    if top is None or top[1]!="0":return None,CH_FOCUS_UNSEEN
+    matches=[(i,w) for i,line in enumerate(live) if (w:=WMS_WINDOW.fullmatch(line))]
+    where=one((i,w) for i,w in matches if w[1]==focus[1])
+    if where is None or where[1][2]!=focus[2]:return None,CH_OWNER_UNSEEN
+    i=where[0]
+    first_end=next((j for j in range(i+1,len(live)) if live[j] and
+                    not live[j].startswith("    ")),len(live))
+    if first_end-i>240:return None,CH_OWNER_UNSEEN
+    read=live[i+1:first_end]
+    owner=one(v for row in read if (v:=WMS_OWNER.fullmatch(row)))
+    activity=one(v for row in read if (v:=WMS_ACTIVITY.fullmatch(row)))
+    display=one(v for row in read if (v:=WMS_DISPLAY.fullmatch(row)))
+    if owner is None or activity is None or display is None or display[1]!="0":
+        return None,CH_OWNER_UNSEEN
+    component=activity[2]
+    if component.startswith(TV+"/") and owner[2]==TV and component.endswith(".VideoActivity"):
+        return None,CH_NO_TRANSITION
+    if component.startswith(HELPER+"/") and owner[2]==HELPER:
+        return None,CH_COMPANION_DIRECT
+    if owner.groups()!=("1000","android"):
+        return None,CH_OWNER_UNSEEN
+    if component=="android/com.android.internal.app.ResolverActivity":
+        return None,CH_RESOLVER
+    if component!=CHOOSER:return None,CH_OWNER_UNSEEN
+    return (focus[1],CHOOSER,activity[1],activity[3]),CH_CHANGED
+
+
+def target_labels(xml):
+    if not isinstance(xml,str) or not 0<len(xml)<=380000 or "<!" in xml:
+        return False
+    try:root=ET.fromstring(xml)
+    except ET.ParseError:return False
+    if root.tag!="hierarchy":return False
+    nodes=tuple(root.iter("node"))
+    if not 1<=len(nodes)<=1200:return False
+    slots=tuple(n.get("text","") for n in nodes if n.get("package")=="android" and
+                n.get("enabled")=="true" and box(n) is not None)
+    return slots.count(TARGET)==slots.count(DECOY)==1
+
 
 def direction(row,want):
     a=one(x for x in row.buttons if x.name==row.focus)
@@ -171,7 +270,7 @@ def direction(row,want):
 
 class Remote:
     def __init__(self,tv,deadline):
-        self.tv=tv;self.deadline=deadline
+        self.tv=tv;self.deadline=deadline;self.owned_chooser=False;self.chooser_reason=CH_FOCUS_UNSEEN
     def within(self,needed=0):
         require(time.monotonic()+needed<self.deadline,"P10_DEADLINE")
     def shell(self,*a,timeout=3,check=True):
@@ -188,9 +287,16 @@ class Remote:
             if str(error)=="ADB_SHELL_TIMEOUT":
                 raise Rejected("P10_"+kind+"_"+step+"_ADB_TIMEOUT") from None
             raise
+    def read_owner(self,kind):
+        if kind!="CHOOSER" or not self.owned_chooser:
+            return self.read_win()
+        result,reason=chooser_owner(self.shell("dumpsys","window","-a",timeout=4))
+        self.chooser_reason=reason
+        return result
+
     def read(self,kind):
         require(kind in READ_KINDS,"P10_READ_SCOPE")
-        win=self.read_step(kind,"BEFORE",self.read_win)
+        win=self.read_step(kind,"BEFORE",lambda:self.read_owner(kind))
         if win is None:return None
         package=win[1].split("/")[0]
         expected=TV if kind in ("STRIP","ENGINE") else "android" if kind=="CHOOSER" else HELPER
@@ -213,8 +319,11 @@ class Remote:
         finally:
             # Exact synthetic filename only, even when the action cut has passed.
             self.tv["shell"]("rm","-f",p,timeout=2,check=False)
-        if self.read_step(kind,"AFTER",self.read_win)!=win:return None
-        return panel(raw,win,kind)
+        if self.read_step(kind,"AFTER",lambda:self.read_owner(kind))!=win:return None
+        parsed=panel(raw,win,kind,stock_chooser=kind=="CHOOSER" and self.owned_chooser)
+        if kind=="CHOOSER" and self.owned_chooser and parsed is None:
+            self.chooser_reason=CH_TARGET_SHAPE if target_labels(raw) else CH_TARGET_LABELS
+        return parsed
     def stable(self,kind,condition=lambda _:True,*,attempts=3):
         last=None
         for _ in range(attempts):
@@ -223,7 +332,8 @@ class Remote:
                 if now==last:return now
                 last=now
             else:last=None
-        raise Rejected("P10_"+kind+"_UI_UNWITNESSED")
+        raise Rejected(self.chooser_reason if kind=="CHOOSER" and self.owned_chooser
+                       else "P10_"+kind+"_UI_UNWITNESSED")
     def tick(self):
         s=self.shell("cat","/proc/uptime")
         v=re.fullmatch(r"([0-9]{1,10})[.]([0-9]{2}) [0-9]{1,12}[.][0-9]{2}\s*",s)
@@ -250,6 +360,7 @@ class Remote:
         require(row.focus==want,"P10_"+kind+"_FOCUS_UNWITNESSED")
         return row
     def choose(self,full,mode,pause_guard,playback_guard=None,*,open_engine=None):
+        self.owned_chooser=open_engine is not None
         require(self.read_win()==full,"P10_ORIGINAL_FULLSCREEN_CHANGED")
         if open_engine is None:
             # Retained for explicit legacy controls, never a fallback from a

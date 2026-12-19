@@ -393,7 +393,7 @@ def trial(d,j,report):
     late_search(d,j,report,initial="A",previous=allwin)
 
 
-def late_search(d,j,report,*,initial="",previous=None):
+def late_search(d,j,report,*,initial="",previous=None,select_new=None):
     # A clean result-tail can start from the normal Search UI with an empty
     # editor. The broad trial enters the same sequence after leaving query A.
     def current():
@@ -403,7 +403,7 @@ def late_search(d,j,report,*,initial="",previous=None):
     d.until(lambda:j.started("query_old") and j.sent("north_old_card"),"V09_SEARCH_NOT_HELD",6)
     j.require_held("query_old")
     d.key("CollectActivity",oldsearch,"BACK")
-    newsearch=d.query("B","C")
+    newsearch=d.query("B","C") if select_new is None else select_new(d,j)
     need(newsearch not in (oldsearch,previous),"V09_QUERY_OWNER_REUSED")
     j.require_held("query_old")
     fields=dict(pid=d.pid,window=newsearch,stage="COLLECT",
@@ -431,8 +431,10 @@ def run_tail(tv,vod,scope,report,*,deadline):
     return _run(tv,vod,scope,report,deadline=deadline,tail=True)
 
 
-def _run(tv,vod,scope,report,*,deadline,tail):
-    need(type(scope) is tuple and len(scope)==6 and scope[:4]==("V09_TAIL" if tail else "V09","arm64-v8a",30,"1")
+def _run(tv,vod,scope,report,*,deadline,tail,recent=None):
+    name="V09_RECENT_TAIL" if tail and recent is not None else ("V09_TAIL" if tail else "V09")
+    need((recent is None or tail and callable(recent)) and
+         type(scope) is tuple and len(scope)==6 and scope[:4]==(name,"arm64-v8a",30,"1")
          and type(scope[2]) is int and scope[4] is True and scope[5] is True
          and type(deadline) is float and {n for _,n in socket.if_nameindex()}=={"lo"}
          and 380<=deadline-time.monotonic()<=1120,"V09_SCOPE_NOT_RUN")
@@ -441,7 +443,7 @@ def _run(tv,vod,scope,report,*,deadline,tail):
          sh("getprop","ro.build.version.sdk",timeout=3)=="30","V09_ENVIRONMENT_NOT_RUN")
     before=adb("reverse","--list",timeout=4)
     try:
-        with F["catalog"](vod["synthetic_poster"]()) as (origin,journal):
+        with F["catalog"](vod["synthetic_poster"](),seed_search=recent is not None) as (origin,journal):
             need(re.fullmatch(r"http://127[.]0[.]0[.]1:[1-9][0-9]{3,4}",origin) is not None,"V09_CATALOG_NOT_LOOPBACK")
             port="tcp:"+origin.rsplit(":",1)[1]
             adb("reverse","--no-rebind",port,port,timeout=5)
@@ -452,7 +454,7 @@ def _run(tv,vod,scope,report,*,deadline,tail):
                 driver=Normal(tv,vod,int(pid),deadline)
                 if tail:
                     driver.home_search(journal)
-                    late_search(driver,journal,report)
+                    (recent if recent is not None else late_search)(driver,journal,report)
                 else:
                     trial(driver,journal,report)
             finally:

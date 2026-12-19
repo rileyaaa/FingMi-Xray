@@ -15,6 +15,7 @@ SAME_ID="v09-control-shared"
 SAME_TITLE="V09 Shared Film"
 OLD_CARD="V09 Retired Search"
 NEW_CARD="V09 Current Search"
+SEED_CARD="V09 Recent Seed"
 DETAILS={
   "first":("V09 North Old Detail","V09 North Old Synopsis",("North old 1","North old 2")),
   "south":("V09 South Detail","V09 South Synopsis",("South 1","South 2","South 3")),
@@ -45,6 +46,7 @@ class Journal:
     expiry:dict=field(default_factory=dict)
     retired:dict=field(default_factory=dict)
     releases:dict=field(default_factory=lambda:{name:threading.Event() for name in LATCHES})
+    seed_search:bool=False
 
     def claim(self,kind,hold=25.):
         with self.lock:
@@ -52,6 +54,9 @@ class Journal:
             self.count[kind]=ordinal
             if kind=="detail_north":
                 selected="north_old" if ordinal==1 else "north_reopen" if ordinal==2 else None
+            elif self.seed_search and kind in ("north_new","south_new"):
+                selected=kind.replace("_new","_seed") if ordinal==1 else (
+                    kind if ordinal==2 and self.count.get("query_old",0)==1 else None)
             else:
                 selected=kind if ordinal==1 or kind in ("config","home","poster") else None
             if selected in LATCHES:
@@ -188,6 +193,8 @@ class Wire(BaseHTTPRequestHandler):
             j.releases[kind].wait(self.server.hold)
             if not j.serving(kind):
                 self.reply(503,b"");return
+        if kind in ("north_seed","south_seed"):
+            obj=rows(card(origin,SEED_CARD,site))
         if obj is None:
             obj=rows(card(origin,SAME_TITLE,site,kind={"north_old":"first","south_detail":"south",
                                                       "north_reopen":"reopen"}[kind]))
@@ -207,10 +214,11 @@ class Wire(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def catalog(poster,*,hold=25.):
-    need(isinstance(poster,bytes) and 0<len(poster)<=4096 and 0<hold<=25.,"V09_FIXTURE_SCOPE")
+def catalog(poster,*,hold=25.,seed_search=False):
+    need(isinstance(poster,bytes) and 0<len(poster)<=4096 and 0<hold<=25. and type(seed_search) is bool,
+         "V09_FIXTURE_SCOPE")
     with ThreadingHTTPServer(("127.0.0.1",0),Wire) as server:
-        server.journal=Journal();server.poster=poster;server.hold=hold
+        server.journal=Journal(seed_search=seed_search);server.poster=poster;server.hold=hold
         worker=threading.Thread(target=server.serve_forever,daemon=True,kwargs={"poll_interval":.05})
         worker.start()
         try:yield f"http://127.0.0.1:{server.server_port}",server.journal

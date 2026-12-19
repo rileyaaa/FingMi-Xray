@@ -60,6 +60,24 @@ def test_projection():
 def sample(position,stamp):
     return proof["Read"]("TITLE_MATCH","PLAYING",position,1.0,stamp,(42,10071,0),True,False,"Atlas")
 
+def window_state(component,*,token="a3",tag="Open with",uid=None,record="aa",task=42,
+                 window_display=0,top_display=0,focus=None,activity_suffix="",anr=""):
+    pkg=component.split("/")[0]
+    if uid is None:uid=1000 if pkg=="android" else 10112
+    window=f"Window{{{token} u0 {tag}}}"
+    block=(f"  Window #0 {window}:\n"
+           f"    mDisplayId={window_display} rootTaskId=12 mSession=Session{{fixture}} mClient=fixture\n"
+           f"    mOwnerUid={uid} showForAllUsers=false package={pkg} appop=NONE\n"
+           f"    mActivityRecord=ActivityRecord{{{record} u0 {component} t{task}{activity_suffix}}}\n")
+    return (f"WINDOW MANAGER LAST ANR (dumpsys window lastanr)\n{anr}\n"
+            "WINDOW MANAGER POLICY STATE (dumpsys window policy)\n"
+            "WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)\n"
+            f"  mCurrentFocus={window if focus is None else focus}\n"
+            "WINDOW MANAGER TOKENS (dumpsys window tokens)\n"
+            "WINDOW MANAGER WINDOWS (dumpsys window windows)\n"+block+
+            f"\n  mTopFocusedDisplayId={top_display}\n"
+            "WINDOW MANAGER TRACE (dumpsys window trace)\n")
+
 class Fake:
     pid="42"
     def __init__(self,issue=""):
@@ -123,16 +141,49 @@ class Fake:
             for i,k in enumerate(("exo","mpv","other")):
                 add(h,pkg,k,(k.upper() if i<2 else "Other"),rect(20+100*i,180),self.focus==k)
         elif state=="CHOOSER":
+            root=add(h,"android","decor","","[0,0][640,480]",action=False)
             for i,k in enumerate((s["TARGET"],s["DECOY"])):
                 if self.issue=="DUPLICATE" and i==1:k=s["TARGET"]
-                row=add(h,"android","target","",rect(20+100*i,180),self.focus==k)
-                add(row,"android","label",k,rect(20+100*i,180),action=False)
+                if self.issue=="CHOOSER_LABELS_OTHER" and i==1:k="Other visible target"
+                if self.issue=="CHOOSER_COLLAPSED":
+                    if i==0:add(root,"android","text1",s["CHOOSER_APP"],rect(20,180),action=False)
+                    continue
+                row=add(root,"android","target","",rect(20+100*i,180),self.focus==k)
+                row.set("class","android.widget.LinearLayout")
+                if self.issue=="CHOOSER_SHAPE_OTHER":
+                    add(row,"android","title",k,rect(20+100*i,180),action=False)
+                    continue
+                primary=add(row,"android","text1","Another app" if self.issue=="CHOOSER_WRONG_APP_LABEL" else
+                            s["CHOOSER_APP"],rect(20+100*i,180),action=False)
+                label=add(row,"android","text2",k,rect(20+100*i,180),action=False)
+                for child in (primary,label):child.set("class","android.widget.TextView")
+            if self.issue=="CHOOSER_FOREIGN_FOCUS":
+                add(root,"fixture.other","foreign","Other",rect(20,280),True)
+            elif self.issue=="CHOOSER_NEW_ROOT":
+                add(h,"android","unexpected-root","",rect(20,280),False)
+            elif self.issue=="CHOOSER_WRONG_FOCUS":
+                add(root,"android","another-control","Other",rect(20,280),True)
         elif state=="HELPER":
             add(h,s["HELPER"],"state","P10 Waiting for fixture" if self.issue=="NO_PLAYBACK" else "P10 Fixture playing",rect(20,100),action=False)
             for i,k in enumerate(("P10 Keep position","P10 Return zero","P10 Return marker")):
                 add(h,s["HELPER"],"button",k,rect(20,180+50*i),k==self.focus)
         return ET.tostring(h,encoding="unicode")
     def shell(self,*a,**opts):
+        if a==("dumpsys","window","-a"):
+            token,cl=self.component().split(" ")
+            tag="Open with" if self.state=="CHOOSER" else cl
+            if self.state=="CHOOSER":
+                self.chooser_reads=getattr(self,"chooser_reads",0)+1
+                if self.issue=="CHOOSER_STALE_ANR":
+                    prior=(f"  Window #0 Window{{a3 u0 Open with}}:\n"
+                           "    mOwnerUid=1000 showForAllUsers=false package=android appop=NONE\n"
+                           f"    mActivityRecord=ActivityRecord{{aa u0 {s['CHOOSER']} t42}}\n"
+                           "Last ANR continued\nWINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)\n"
+                           "  mCurrentFocus=Window{a3 u0 Open with}\n")
+                    return window_state(s["TV"]+"/.ui.activity.VideoActivity",token="a1",focus="null",anr=prior)
+                if self.issue=="CHOOSER_RECORD_CHANGED":
+                    return window_state(cl,token=token,tag=tag,record="ab" if self.chooser_reads%2==0 else "aa")
+            return window_state(cl,token=token,tag=tag,uid=10112 if self.issue=="CHOOSER_WINDOW_WRONG_UID" else None)
         if a==("dumpsys","window"):
             tok,component=self.component().split(" ")
             return f"  mCurrentFocus=Window{{{tok} u0 {component}}}\n"
@@ -250,6 +301,64 @@ class P10(unittest.TestCase):
             self.assertEqual(f.trace,[])
         d=Fake("PLAYING_DUMP_IDLE");read=[];d.execute(read.append)
         self.assertEqual(read[0]["phases"],list(s["PHASES"]))
+
+    def test_readonly_system_owner_ignores_title_alias_and_refuses_other_block_or_uid(self):
+        frame=window_state
+        good=frame(s["CHOOSER"])
+        self.assertEqual(s["chooser_owner"](good)[0],("a3",s["CHOOSER"],"aa","42"))
+        self.assertEqual(s["chooser_owner"](frame(s["CHOOSER"],tag="使用下列應用程式開啟"))[0],
+                         ("a3",s["CHOOSER"],"aa","42"))
+        self.assertEqual(s["chooser_owner"](good.replace("WINDOW MANAGER TOKENS",
+            "  mCurrentFocus=Window{a4 u0 Other}\nWINDOW MANAGER TOKENS")),(None,s["CH_FOCUS_UNSEEN"]))
+        for bad in (frame(s["CHOOSER"],uid=10111),good.replace("package=android","package=fixture.fake"),
+                    good.replace("Window #0 Window{a3","Window #0 Window{a4"),
+                    frame(s["CHOOSER"],tag="Open with EXITING"),
+                    good.replace("  mTopFocusedDisplayId=", "  Window #1 Window{a3 u0 Open with}:\n  mTopFocusedDisplayId="),
+                    good.replace("mActivityRecord=","otherRecord="),frame(s["CHOOSER"],activity_suffix=" f} isExiting"),
+                    frame(s["CHOOSER"],top_display=1),frame(s["CHOOSER"],window_display=1)):
+            with self.subTest(negative=bad[-170:]):
+                self.assertIsNone(s["chooser_owner"](bad)[0])
+        for phase,wanted in ((s["TV"]+"/.ui.activity.VideoActivity",s["CH_NO_TRANSITION"]),
+                   (s["HELPER"]+"/.PlayerActivity",s["CH_COMPANION_DIRECT"]),
+                   ("android/com.android.internal.app.ResolverActivity",s["CH_RESOLVER"])):
+            self.assertEqual(s["chooser_owner"](frame(phase)),(None,wanted))
+
+    def test_known_targets_but_wrong_system_owner_or_labels_never_send_chooser_key(self):
+        for issue,reason in (("CHOOSER_WINDOW_WRONG_UID",s["CH_OWNER_UNSEEN"]),
+                             ("CHOOSER_LABELS_OTHER",s["CH_TARGET_LABELS"]),
+                             ("CHOOSER_SHAPE_OTHER",s["CH_TARGET_SHAPE"])):
+            f=Fake(issue);f.state="FULL"
+            remote=s["Remote"]({"shell":f.shell},10**12)
+            with self.subTest(issue=issue),self.assertRaisesRegex(s["Rejected"],"^"+reason+"$"):
+                remote.choose(remote.read_win(),"CANCEL",lambda:False,playback_guard=lambda:True,
+                              open_engine=lambda:f.controls("P10_OPEN_ENGINE"))
+            self.assertFalse(any(a[0]=="CHOOSER" for a in f.trace))
+
+    def test_aosp11_chooser_rows_and_live_owner_whole_flow(self):
+        manifest=ET.parse(HERE/"AndroidManifest.xml").getroot()
+        ns="{http://schemas.android.com/apk/res/android}"
+        app=manifest.find("application")
+        self.assertEqual(app.get(ns+"label"),s["CHOOSER_APP"])
+        self.assertEqual({x.get(ns+"label") for x in app.findall("activity")},{s["TARGET"],s["DECOY"]})
+        d=Fake();final=[];d.execute(final.append)
+        self.assertEqual(final[0]["phases"],list(s["PHASES"]))
+        self.assertEqual([k for state,_focus,k in d.trace if state=="CHOOSER" and
+                          k in ("BACK","DPAD_CENTER")],["BACK","DPAD_CENTER","DPAD_CENTER","DPAD_CENTER"])
+        self.assertFalse(d.pk or d.xml or d.route)
+        for issue,reason in (("CHOOSER_STALE_ANR",s["CH_FOCUS_UNSEEN"]),
+                             ("CHOOSER_RECORD_CHANGED",s["CH_CHANGED"]),
+                             ("CHOOSER_WRONG_APP_LABEL",s["CH_TARGET_SHAPE"]),
+                             ("CHOOSER_FOREIGN_FOCUS",s["CH_TARGET_SHAPE"]),
+                             ("CHOOSER_NEW_ROOT",s["CH_TARGET_SHAPE"]),
+                             ("CHOOSER_WRONG_FOCUS",s["CH_TARGET_SHAPE"]),
+                             ("CHOOSER_COLLAPSED",s["CH_TARGET_LABELS"])):
+            d=Fake(issue);marks=[];final=[]
+            with self.subTest(issue=issue),self.assertRaisesRegex(s["Rejected"],"^"+reason+"$"):
+                d.execute(final.append,marks.append)
+            self.assertEqual(marks,list(s["PHASES"][:2]))
+            self.assertFalse(final or d.pk or d.xml or d.route)
+            self.assertEqual([e for e in d.trace if e[0] in ("CHOOSER","HELPER")],[])
+            self.assertEqual(sum(e==("ENGINE","other","DPAD_CENTER") for e in d.trace),1)
 
     def test_visible_owned_strip_never_toggles_it_closed(self):
         d=Fake();d.state="STRIP";d.focus="next"
