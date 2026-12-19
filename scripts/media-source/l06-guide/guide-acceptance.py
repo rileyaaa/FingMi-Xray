@@ -1,10 +1,13 @@
 """Scoped L06 stock Android acceptance adapter."""
+from contextlib import ExitStack
 from pathlib import Path
 import hashlib
 import math
+import os
 import re
 import runpy
 import socket
+import stat
 import time
 
 HERE=Path(__file__).resolve().parent
@@ -39,6 +42,28 @@ def late_phase(observation):
 
 def script(media_source,name):
     return runpy.run_path(str(Path(media_source)/name))
+
+
+def authored_clip(media_source):
+    """A fixed public Git fixture is not a chmod 0600 private receipt."""
+    root=Path(media_source)
+    need(root.is_absolute() and root.resolve()==root,"GUIDE_AUTHORED_ROOT")
+    directory=os.O_DIRECTORY|os.O_RDONLY|os.O_CLOEXEC|os.O_NOFOLLOW
+    with ExitStack() as opened:
+        parent=os.open(root,directory);opened.callback(os.close,parent)
+        for name in ("p10-external","res","raw"):
+            parent=os.open(name,directory,dir_fd=parent);opened.callback(os.close,parent)
+        flags=os.O_RDONLY|os.O_CLOEXEC|os.O_NOFOLLOW|os.O_NONBLOCK
+        fd=os.open("p10_control.mp4",flags,dir_fd=parent)
+        with os.fdopen(fd,"rb") as fp:
+            info=os.fstat(fp.fileno())
+            need(stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode)==0o644
+                 and info.st_nlink==1 and info.st_uid==os.getuid()
+                 and info.st_size==131732,"GUIDE_AUTHORED_FILE")
+            data=fp.read(131733)
+    need(len(data)==131732 and hashlib.sha256(data).hexdigest()==
+         "e4783962a38e48275973b3826806e97cb4ecfab0b20802cbbe41bc28053e0f3f","GUIDE_AUTHORED_H264")
+    return data
 
 
 def case_floor(case):
@@ -164,9 +189,10 @@ def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,clock=
     late=runpy.run_path(str(HERE/"guide-late-live.py"))
     # Identical locally generated H.264 fixture plays on both regular channels;
     # different attested request paths and station titles establish switch.
-    clip=ci["read_fixed"](Path(media_source)/"p10-external/res/raw/p10_control.mp4",131732)
-    need(len(clip)==131732 and hashlib.sha256(clip).hexdigest()==
-         "e4783962a38e48275973b3826806e97cb4ecfab0b20802cbbe41bc28053e0f3f","GUIDE_AUTHORED_H264")
+    try:
+        clip=authored_clip(media_source)
+    except (OSError,ValueError):
+        raise runner["Stop"]("GUIDE_AUTHORED_H264_UNAVAILABLE") from None
     ensure_end=deadline-STOCK_CLEAN
     misses=[]
     for i,case in enumerate(CASES):
