@@ -203,7 +203,7 @@ class Test(unittest.TestCase):
                 def add(p,id,label,b,**others):
                     return ET.SubElement(p,"node",{"resource-id":WHO+":id/"+id,"package":WHO,"enabled":"true",
                         "bounds":b,"text":label,**others})
-                grid=add(root,"recycler","","[0,20][1000,600]")
+                grid=add(root,"recycler","","[0,20][1000,600]",**{"class":"androidx.leanback.widget.VerticalGridView"})
                 row=add(grid,"card","","[100,100][500,400]",clickable="true",focusable="true",focused="true")
                 add(row,"name",W["MOVIE"],"[100,100][300,150]")
                 add(row,"site",W["NAMES"]["north"] if bad!="weak" else W["NAMES"]["south"],"[100,155][300,200]")
@@ -214,7 +214,7 @@ class Test(unittest.TestCase):
                 if bad=="foreign":
                     with self.assertRaisesRegex(BAD,"WRONG_PROFILE"):k(model,"north",("w",))
                 elif bad:self.assertIsNone(k(model,"north",("w",)))
-                else:self.assertTrue(k(model,"north",("w",))[1])
+                else:self.assertTrue(k(model,"north",("w",)).focused)
 class StockBoundaries(unittest.TestCase):
     @staticmethod
     def dump(ep=None,*,state=3,active=True,owner=613,tag="Atlas",index=0):
@@ -305,4 +305,10 @@ class StockBoundaries(unittest.TestCase):
                 self.assertEqual(len(sent),1)
                 self.assertGreaterEqual(proof.position-proof.first,250)
                 self.assertTrue(j.observed(p,"media",t))
+def load_tests(loader,suite,pattern):
+    focus=runpy.run_path(str(HERE/"test-profile-history-focus.py"))
+    suite.addTests(loader.loadTestsFromTestCase(focus["Test"]))
+    suite.addTests(loader.loadTestsFromTestCase(focus["ClockTest"]))
+    return suite
+
 if __name__=="__main__":unittest.main(verbosity=2)

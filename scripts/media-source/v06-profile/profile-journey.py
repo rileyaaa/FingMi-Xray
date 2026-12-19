@@ -338,6 +338,29 @@ def exit_leg(profile,catalog):
     return "FIRST_A" if profile=="north" else "FIRST_B"
 
 
+@dataclass(frozen=True)
+class HistoryFocus:
+    card: tuple
+    focused: bool
+    grid_role: tuple
+    toolbar: tuple | None
+    toolbar_reported: bool
+
+def same_history_view(before,after):
+    if before is None or after is None or before.card[0]!=after.card[0] or before.grid_role!=after.grid_role:
+        return False
+    old,new=before.card[1],after.card[1]
+    if old==new:return True
+    # HomeActivity.initEvent() hides the top toolbar when VerticalGridView
+    # selects any row other than the first function row. The same recycler
+    # expands by precisely that measured toolbar height, not by an arbitrary
+    # layout/body change. Card and label remain scoped inside it on both reads.
+    bar=before.toolbar
+    return (bar is not None and not after.toolbar_reported and after.focused and
+            (old[0],old[2],old[3])==(new[0],new[2],new[3]) and
+            (bar[0],bar[2],bar[3])==(old[0],old[2],old[1]) and
+            bar[1]==new[1]<old[1])
+
 class Normal:
     """Adapter over already attached package-scoped Android 11 QA utilities."""
     def __init__(self,tv,vod,proof,storage,collection,j,pid,cut,controls):
@@ -445,7 +468,17 @@ class Normal:
         title=self.v["exact_text"](pick.owner.iter("node"),"name",{MOVIE})
         site=self.v["exact_text"](pick.owner.iter("node"),"site",{NAMES[profile]})
         if title is None or site is None or pick.owner.get("focusable")!="true":return None
-        return pick.shape,pick.owner.get("focused")=="true"
+        focused=pick.owner.get("focused")=="true"
+        if focused and [n for n in frame.nodes if n.get("focused")=="true"]!=[pick.owner]:return None
+        toolbar=self.v["resource"](frame.nodes,"toolbar")
+        titlebar=self.v["resource"](frame.nodes,"title")
+        if titlebar is not None and titlebar.get("text")!=NAMES[profile]:return None
+        bars=self.v["bounds"](toolbar) if toolbar is not None else None
+        if not (bars and titlebar is not None and self.v["in_rect"](bars,self.v["bounds"](titlebar))):
+            bars=None
+        role=(grid.get("resource-id"),grid.get("class"))
+        if not all(role):return None
+        return HistoryFocus(pick.shape,focused,role,bars,toolbar is not None or titlebar is not None)
     def home_history(self,profile):
         home=self.home(profile)
         return self.stable(lambda:self.history_row(profile,home),"HOME_HISTORY_UNWITNESSED",14)
@@ -643,27 +676,30 @@ class Normal:
             if history is None:
                 miss="PROFILE_CARD_NOT_WITNESSED"
                 return None
-            # Coordinates of the card itself can zoom/scroll on DPAD focus.
-            # Match source, title, episode and the exact enclosing recycler.
-            if history[0][:2]!=before[0][:2]:
+            # Scope follows the same uniquely identified card on the same
+            # exact recycler and window, allowing only the stock toolbar reflow.
+            if not same_history_view(before,history):
                 miss="PROFILE_CARD_GEOMETRY_CHANGED"
                 return None
-            if not history[1]:
+            if not history.focused:
                 miss="OWNED_CARD_NOT_FOCUSED"
                 return None
             return history
 
-        if not before[1]:
+        if not before.focused:
             self.v["acquire_home_vod"](self.tv,menu,home_owner,lambda _:None)
             ready=self.stable(menu,"HISTORY_DPAD_ANCHOR")
             prior=self.history_row(profile,home)
-            need(ready.focus=="vod" and prior is not None and prior[0][:2]==before[0][:2],"HISTORY_DPAD_ANCHOR")
-            if not prior[1]:
+            need(ready.focus=="vod" and same_history_view(before,prior),"HISTORY_DPAD_ANCHOR")
+            if not prior.focused:
                 home_owner()
                 need(menu()==ready and self.history_row(profile,home)==prior,"HISTORY_TARGET_CHANGED")
                 self.d.key(home,"DPAD_DOWN")
                 try:
-                    return self.stable(eligible,"HISTORY_FOCUS_NOT_MOVED",8)
+                    found=self.stable(eligible,"HISTORY_FOCUS_NOT_MOVED",8)
+                    if found.card[1]!=before.card[1]:
+                        print("arm64-v8a",CASE,"HISTORY_RETURN","OWNED_TOOLBAR_COLLAPSED",flush=True)
+                    return found
                 except Exception as error:
                     if str(error)=="V06_PROFILE_HISTORY_FOCUS_NOT_MOVED":
                         # The last owned sample was already acquired by
@@ -672,23 +708,81 @@ class Normal:
                     raise
         return self.stable(eligible,"HISTORY_FOCUS",8)
 
+    def resume_play(self,profile,owner,gate,key_started):
+        label=EPISODE[profile]
+        def snap():
+            owner.verify(self.tv,"V06_PROFILE_VIDEO_OWNER")
+            raw=self.tv["shell"]("dumpsys","media_session",timeout=4)
+            value=self.v["observed_episode"](raw,label,self.p)
+            owner.verify(self.tv,"V06_PROFILE_VIDEO_OWNER")
+            if value is not None:
+                need(value.owner[0]==int(self.pid),"MEDIA_PID")
+            return value
+        def first_from_history():
+            a=snap()
+            elapsed=time.monotonic()-key_started
+            need(0<=elapsed<=12,"HISTORY_RESUME_CLOCK_BUDGET")
+            if a is None or not self.j.observed(profile,"media",gate):return None
+            need(a.speed is not None and .95<=a.speed<=1.05,"HISTORY_RESUME_SPEED")
+            # Allow remote/sampling slack; never confuse delayed zero-start
+            # with opening at a position the app had already saved.
+            need(a.position>elapsed*1100+2200,"HISTORY_RESUME_POSITION_NOT_PROVEN")
+            return a
+        left=12-(time.monotonic()-key_started)
+        need(left>0,"HISTORY_RESUME_CLOCK_BUDGET")
+        a=self.tv["wait"](first_from_history,"V06_PROFILE_HISTORY_RESUME_NOT_PLAYING",left)
+        start=time.monotonic()
+        def moved():
+            b=snap()
+            if b is None:return None
+            need((a.owner,a.record_tag)==(b.owner,b.record_tag),"SESSION_CHANGED")
+            return b if self.p["publication_pair"](a,b,time.monotonic()-start)=="POSITION_ADVANCED" else None
+        b=self.tv["wait"](moved,"V06_PROFILE_HISTORY_RESUME_NOT_ADVANCING",8)
+        return Playback(self.pid,owner.window,a.record_tag,profile,label,a.position,b.position,a.owner[2])
+
     def resume(self,profile,gate):
         home=self.home(profile)
         before=self.home_history(profile)
         focus=self.history_focus(profile,home,before)
         need(self.history_row(profile,home)==focus,"HISTORY_TARGET_CHANGED")
+        key_started=time.monotonic()
         self.d.key(home,"DPAD_CENTER")
         current=self.d.screen("VideoActivity")
         owner=self.v["DetailOwner"](self.pid,current[0])
-        self.tv["wait"](lambda:self.j.observed(profile,"detail",gate),"V06_PROFILE_HISTORY_DETAIL_WRONG",15)
-        reading=self.play(profile,owner,gate,0,0)
-        self.latest=(home,owner,reading)
+        left=12-(time.monotonic()-key_started)
+        need(left>0,"HISTORY_RESUME_CLOCK_BUDGET")
+        self.tv["wait"](lambda:self.j.observed(profile,"detail",gate),"V06_PROFILE_HISTORY_DETAIL_WRONG",left)
+        reading=self.resume_play(profile,owner,gate,key_started)
+        self.latest=(home,owner,reading,focus)
         return reading
+    def restore_home_menu(self,profile,home,history):
+        def own():
+            need(self.d.owns(PKG,"HomeActivity")==home,"HISTORY_RETURN_HOME_CHANGED")
+        def menu():
+            own()
+            frame=self.snap("HomeActivity",home)
+            current=self.v["home_state"](frame.nodes,source=NAMES[profile]) if frame else None
+            return current if current is not None and current.focus in current.roles else None
+        def target():
+            own()
+            row=self.history_row(profile,home)
+            return row if same_history_view(history,row) and row.focused and not row.toolbar_reported else None
+        if (ready:=menu()) is not None:
+            need(menu()==ready,"HISTORY_RETURN_MENU_CHANGED")
+            return
+        row=self.stable(target,"HISTORY_RETURN_CARD_UNWITNESSED",8)
+        need(target()==row,"HISTORY_RETURN_CARD_CHANGED")
+        # Focus can remain on History after ordinary VideoActivity Back.
+        # Back must first prove release; only then go up once to the function
+        # row, which makes the source toolbar available for the favorites check.
+        self.d.key(home,"DPAD_UP")
+        self.stable(menu,"HISTORY_RETURN_MENU_NOT_RESTORED",8)
+        print("arm64-v8a",CASE,"HISTORY_RETURN","OWNED_MENU_RESTORED",flush=True)
     def finish(self,profile):
         need(self.latest is not None,"EXIT_NO_OWNER")
-        home,owner,reading=self.latest
+        home,owner,reading,focus=self.latest
         self.exit_owned(home,owner,playback=reading)
-        self.home(profile)
+        self.restore_home_menu(profile,home,focus)
         return True
 
 def run(tv,storage,vod,proof,keep,collection,clips,controls,report,*,scope,deadline):
