@@ -50,7 +50,14 @@ CH_DECOR="P10_CHOOSER_DECOR_UNWITNESSED"
 CH_ROLE="P10_CHOOSER_LABEL_ROLE_UNWITNESSED"
 CH_CELL="P10_CHOOSER_CELL_PARENT_UNWITNESSED"
 CH_ACTION="P10_CHOOSER_CELL_ACTION_UNWITNESSED"
-CH_GEOM="P10_CHOOSER_GEOMETRY_UNWITNESSED"
+CH_CELL_BOX="P10_CHOOSER_CELL_BOX_UNWITNESSED"
+CH_PRIMARY_BOX="P10_CHOOSER_PRIMARY_TEXT_BOX_UNWITNESSED"
+CH_SECONDARY_BOX="P10_CHOOSER_SECONDARY_TEXT_BOX_UNWITNESSED"
+CH_CELL_OVERLAP="P10_CHOOSER_CELL_SEPARATION_UNWITNESSED"
+CH_HEADER_BOX="P10_CHOOSER_HEADER_BOX_UNWITNESSED"
+CH_HEADER_ORDER="P10_CHOOSER_HEADER_ORDER_UNWITNESSED"
+CH_HEADER_RAIL="P10_CHOOSER_HEADER_RAIL_UNWITNESSED"
+CH_HEADER_COMPETITION="P10_CHOOSER_HEADER_EXCLUSIVITY_UNWITNESSED"
 CH_INPUT_FOCUS="P10_CHOOSER_INPUT_FOCUS_UNWITNESSED"
 CH_WINDOW_CHANGED="P10_CHOOSER_WINDOW_CHANGED_DURING_READ"
 CH_TITLE_MOVE="P10_CHOOSER_TITLE_TO_TARGET_UNWITNESSED"
@@ -110,6 +117,7 @@ class Panel:
     buttons: tuple
     focus: str
     header: tuple=()
+    rail: tuple=()
 
 def box(node):
     m=RECT.fullmatch(node.get("bounds",""))
@@ -229,6 +237,52 @@ def chooser_owner(raw):
     return (focus[1],CHOOSER,activity[1],activity[3]),CH_CHANGED
 
 
+def together(a,b,axis):
+    return min(a[axis+2],b[axis+2])>max(a[axis],b[axis])
+
+
+def chooser_rail(nodes,decor,owned,parents,cells):
+    """Strict read-only witness for an off-beam move in API30's two-target drawer."""
+    def by_id(name):
+        return one(n for n in nodes if n.get("package")=="android" and
+                   n.get("resource-id")=="android:id/"+name)
+    drawer,grid,header=(by_id(k) for k in ("contentPanel","resolver_list","chooser_header"))
+    if (any(n not in owned for n in (drawer,grid,header)) or parents.get(header) is not drawer or
+            drawer not in decor.iter("node") or grid not in drawer.iter("node") or
+            not contain(box(decor),box(drawer)) or not contain(box(drawer),box(grid)) or
+            not contain(box(drawer),box(header)) or box(header)[3]>box(grid)[1]):
+        return ()
+    heading=one(n for n in header if n.get("package")=="android" and
+                n.get("resource-id")=="android:id/title")
+    if (heading not in owned or heading.get("class")!="android.widget.TextView" or
+            heading.get("focusable")!="true" or heading.get("clickable")!="false" or
+            not contain(box(header),box(heading))):
+        return ()
+    row=parents.get(cells[0])
+    if (row is None or row not in owned or parents.get(cells[1]) is not row or
+            row not in grid.iter("node") or not contain(box(grid),box(row)) or
+            any(not contain(box(row),box(n)) for n in cells) or
+            not together(box(cells[0]),box(cells[1]),1)):
+        return ()
+    if not isolated_chooser_actions(nodes,parents,heading,cells):return ()
+    return (box(drawer),box(grid),box(row),box(header),box(heading))
+
+
+def isolated_chooser_actions(nodes,parents,heading,cells):
+    # Structural wrappers may be focusable but not clickable. Do not arm
+    # a DOWN key from the header with an unaccounted actionable branch.
+    structure={heading,*cells}
+    for node in (heading,*cells):
+        ancestor=parents.get(node)
+        while ancestor is not None and ancestor.tag=="node":
+            if ancestor.get("package")!="android" or ancestor.get("clickable")=="true":
+                return False
+            structure.add(ancestor)
+            ancestor=parents.get(ancestor)
+    return not any(n not in structure and n.get("enabled")=="true" and
+                   (n.get("focusable")=="true" or n.get("clickable")=="true") for n in nodes)
+
+
 def chooser_panel(xml,win):
     """Read one API30 stock chooser tree; only return a bounded reason on refusal."""
     if not isinstance(xml,str) or not 0<len(xml)<=380000 or "<!" in xml or not xml.startswith("<"):
@@ -252,6 +306,7 @@ def chooser_panel(xml,win):
         return None,CH_INPUT_FOCUS
     active=focus[0] if focus else None
     actions=[]
+    cells=[]
     for name,label in zip(names,labels):
         # API30 resolve_grid_item: text1 app name and text2 Activity label
         # are distinct immediate children of a focusable/clickable cell.
@@ -267,13 +322,18 @@ def chooser_panel(xml,win):
         if cell.get("enabled")!="true" or cell.get("focusable")!="true" or cell.get("clickable")!="true":
             return None,CH_ACTION
         bounds=box(cell)
-        if not all((contain(box(decor),bounds),contain(bounds,box(label)),contain(bounds,box(primary)))):
-            return None,CH_GEOM
+        if not contain(box(decor),bounds):return None,CH_CELL_BOX
+        if not contain(bounds,box(primary)):return None,CH_PRIMARY_BOX
+        if not contain(bounds,box(label)):return None,CH_SECONDARY_BOX
+        cells.append(cell)
         actions.append(Button(name,bounds,active is cell))
-    if len(set(x.box for x in actions))!=len(actions):return None,CH_GEOM
+    if cells[0] is cells[1] or all(together(actions[0].box,actions[1].box,i) for i in (0,1)):
+        return None,CH_CELL_OVERLAP
+    rail=chooser_rail(nodes,decor,owned,parents,cells)
     picked=next((x.name for x in actions if x.focus),"")
-    if active is None or picked:
-        return Panel("CHOOSER",win,tuple(actions),picked),CH_CHANGED
+    if picked:
+        return Panel("CHOOSER",win,tuple(actions),picked,rail=rail),CH_CHANGED
+    if active is None:return None,CH_INPUT_FOCUS
 
     # API30 ChooserActivity deliberately gives input focus to R.id.title in
     # the no-tabs layout. Only that exact, non-clickable header may enter the
@@ -286,11 +346,15 @@ def chooser_panel(xml,win):
             parent.get("class")!="android.widget.RelativeLayout"):
         return None,CH_INPUT_FOCUS
     bounds,container=box(active),box(parent)
-    if (not contain(box(decor),container) or not contain(container,bounds) or
-            container[3]>min(x.box[1] for x in actions) or
-            not any(min(x.box[2],bounds[2])>max(x.box[0],bounds[0]) for x in actions)):
-        return None,CH_GEOM
-    return Panel("CHOOSER",win,tuple(actions),HEADER_FOCUS,(container,bounds)),CH_CHANGED
+    if not contain(box(decor),container) or not contain(container,bounds):return None,CH_HEADER_BOX
+    if container[3]>min(x.box[1] for x in actions):return None,CH_HEADER_ORDER
+    if not isolated_chooser_actions(nodes,parents,active,cells):return None,CH_HEADER_COMPETITION
+    # FocusFinder's FOCUS_DOWN allows candidates below the header even
+    # without a beam intersection. Only the authenticated canonical
+    # drawer with both fixture targets on its sole actionable row can
+    # supply this alternative witness; never guess which cell it lands on.
+    if not any(together(x.box,bounds,0) for x in actions) and not rail:return None,CH_HEADER_RAIL
+    return Panel("CHOOSER",win,tuple(actions),HEADER_FOCUS,(container,bounds),rail),CH_CHANGED
 
 
 def direction(row,want):
@@ -412,7 +476,7 @@ class Remote:
             require(guide is not None,"P10_"+kind+"_DIRECTION_UNWITNESSED")
             self.key(kind,row,guide[0]); old=row
             row=self.stable(kind,lambda x:x.win==old.win and x.focus==guide[1] and
-                            tuple((i.name,i.box) for i in x.buttons)==base)
+                            x.rail==old.rail and tuple((i.name,i.box) for i in x.buttons)==base)
         require(row.focus==want,"P10_"+kind+"_FOCUS_UNWITNESSED")
         return row
     def choose(self,full,mode,pause_guard,playback_guard=None,*,open_engine=None):
@@ -453,12 +517,14 @@ class Remote:
             self.key("CHOOSER",before,"DPAD_DOWN")
             try:
                 chooser=self.stable("CHOOSER",lambda x:x.focus in (TARGET,DECOY) and
-                                    tuple((b.name,b.box) for b in x.buttons)==cells,locked_chooser=before.win)
+                                    x.rail==before.rail and tuple((b.name,b.box) for b in x.buttons)==cells,
+                                    locked_chooser=before.win)
             except Rejected as fail:
                 if str(fail)==CH_CHANGED:raise Rejected(CH_TITLE_MOVE) from None
                 raise
         elif not chooser.focus:
-            # Existing no-focus path remains independent of title recovery.
+            # Explicit legacy adapter only; verified system chooser
+            # readings never accept an absent/ambiguous input focus.
             self.key("CHOOSER",chooser,"DPAD_DOWN")
             chooser=self.stable("CHOOSER",lambda x:x.win==chooser.win and x.focus in (TARGET,DECOY))
         self.key("CHOOSER",self.target("CHOOSER",chooser,TARGET),"DPAD_CENTER")

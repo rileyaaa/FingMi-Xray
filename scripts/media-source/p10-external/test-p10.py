@@ -301,6 +301,57 @@ class Fake:
             with patch.object(s["socket"],"if_nameindex",lambda:[(1,"lo")]),patch.object(s["time"],"monotonic",self.monotonic):
                 s["run"](tv,vod,proof,self.controls,scope,apk,emit,deadline=self.tick+230.,progress=progress,fast_picker=True)
 
+class LandscapeFake(Fake):
+    """API30 chooser_grid + chooser_list_per_profile + start-aligned chooser_row.
+    Eight measured landscape columns; only two non-SEND targets are visible.
+    The normal fixed centered title has no horizontal beam to either cell."""
+    def __init__(self,shape="normal"):
+        self.shape=shape
+        super().__init__({"stuck":"CHOOSER_TITLE_STUCK","post_move":"CHOOSER_TITLE_GRID_CHANGED",
+                          "post_owner":"CHOOSER_TITLE_MOVES_WINDOW"}.get(shape,"CHOOSER_TITLE_INITIAL"))
+
+    def action(self,key):
+        start=self.state=="CHOOSER" and self.focus=="title" and key=="DPAD_DOWN"
+        super().action(key)
+        if start and self.focus==s["TARGET"]:
+            # In the source-derived fixture the right cell is nearer to
+            # the centered title. Neither cell is in its horizontal beam.
+            self.focus=s["DECOY"]
+
+    def tree(self):
+        if self.state!="CHOOSER":return super().tree()
+        h=ET.Element("hierarchy",rotation="0")
+        def n(parent,ident,typ,rect,*,label="",focus=False,can=False,click=False,pkg="android"):
+            return ET.SubElement(parent,"node",{
+                "package":pkg,"resource-id":("android:id/"+ident if ident else ""),
+                "class":"android.widget."+typ,"bounds":rect,"text":label,"enabled":"true",
+                "focused":str(focus).lower(),"focusable":str(can).lower(),"clickable":str(click).lower()})
+        variant=self.shape
+        root=n(h,"decor","FrameLayout","[0,0][1280,720]")
+        drawer=n(root,"contentPanel","FrameLayout","[320,0][960,720]")
+        header=n(drawer,"chooser_header","RelativeLayout",
+                 "[320,500][960,590]" if variant=="header_order" else "[320,500][960,570]")
+        n(header,"title","TextView","[575,487][705,553]" if variant=="header_box" else
+                "[575,524][705,553]",label="Open with",focus=self.focus=="title" and variant!="no_focus",can=True)
+        host=n(drawer,"profile_tabhost","TabHost","[320,570][960,720]")
+        grid=n(host,"wrong_list" if variant=="no_grid" else "resolver_list","RecyclerView",
+               "[320,570][960,720]",pkg="other" if variant=="wrong_grid" else "android")
+        row_bounds="[320,570][960,666]" if variant=="post_move" and getattr(self,"moved_grid",False) else "[320,570][960,674]"
+        row=n(grid,"","LinearLayout",row_bounds)
+        for i,label in enumerate((s["TARGET"],s["DECOY"])):
+            x=(320+80*i) if variant!="cells_overlap" else (320+60*i)
+            dst=n(row if i==0 or variant!="split_row" else grid,"","LinearLayout",
+                  f"[{x},570][{x+80},{721 if i==0 and variant=='cell_box' else 665}]",
+                  focus=self.focus==label,can=True,click=True)
+            n(dst,"text1","TextView",f"[{x+3},610][{x+77},629]" if i!=0 or variant!="primary_box"
+              else "[310,610][397,629]",label=s["CHOOSER_APP"])
+            n(dst,"text2","TextView",f"[{x+5},632][{x+75},654]" if i!=0 or variant!="secondary_box"
+              else "[325,632][395,667]",label=label)
+        if variant=="extra" or variant=="post_extra" and self.focus!="title":
+            n(row,"more","Button","[490,570][555,665]",can=True,click=True)
+        return ET.tostring(h,encoding="unicode")
+
+
 class P10(unittest.TestCase):
     def test_contract(self):test_projection()
     def test_naturally_playing_real_owner_not_sent_extra_episode_key(self):
@@ -411,10 +462,10 @@ class P10(unittest.TestCase):
         cases=(
             ("BAD_HIERARCHY","CH_XML",None,0),("NEW_ROOT","CH_DECOR",None,0),
             ("WRONG_APP_LABEL","CH_ROLE",None,0),("WRONG_CELL","CH_CELL",None,0),
-            ("DISABLED_CELL","CH_ACTION",None,0),("CLIPPED_ROLE","CH_GEOM",None,0),
+            ("DISABLED_CELL","CH_ACTION",None,0),("CLIPPED_ROLE","CH_SECONDARY_BOX",None,0),
             ("FOREIGN_FOCUS","CH_INPUT_FOCUS",None,0),("WRONG_FOCUS","CH_INPUT_FOCUS",None,0),
             ("TITLE_WRONG_PARENT","CH_INPUT_FOCUS",None,0),("TITLE_CLICKABLE","CH_INPUT_FOCUS",None,0),
-            ("TITLE_DUPLICATE","CH_INPUT_FOCUS",None,0),("TITLE_TOO_LOW","CH_GEOM",None,0),
+            ("TITLE_DUPLICATE","CH_INPUT_FOCUS",None,0),("TITLE_TOO_LOW","CH_HEADER_ORDER",None,0),
             ("RECORD_CHANGED","CH_WINDOW_CHANGED",None,0),
             ("TITLE_STUCK","CH_TITLE_MOVE","title",1),
             ("TITLE_GRID_CHANGED","CH_TITLE_MOVE","title",1),
@@ -428,6 +479,43 @@ class P10(unittest.TestCase):
             self.assertFalse(final or f.pk or f.route or f.xml)
             self.assertEqual(phases,list(s["PHASES"][:2 if keys==0 else 3]))
             self.assertFalse(any(part=="HELPER" for part,_,_ in f.trace))
+
+    def test_api30_landscape_off_beam_whole_journey(self):
+        d=LandscapeFake();final=[];phases=[]
+        d.execute(final.append,phases.append)
+        self.assertEqual(phases,list(s["PHASES"]))
+        self.assertEqual(final[0]["diagnostic"],"P10_OWNED_CHOOSER_RETURN_VERIFIED")
+        self.assertEqual([k for part,focus,k in d.trace if part=="CHOOSER" and focus=="title"],
+                         ["BACK","DPAD_DOWN","DPAD_DOWN","DPAD_DOWN"])
+        self.assertEqual([focus for part,focus,key in d.trace if part=="CHOOSER" and key=="DPAD_CENTER"],
+                         [s["TARGET"]]*3)
+        self.assertEqual([key for part,focus,key in d.trace if part=="CHOOSER" and focus==s["DECOY"]],
+                         ["DPAD_LEFT"]*3)
+        self.assertFalse(d.pk or d.xml or d.route)
+
+    def test_off_beam_requires_real_two_cell_rail_and_zero_keys_on_ambiguous_shape(self):
+        cases=(("cell_box","CH_CELL_BOX"),("primary_box","CH_PRIMARY_BOX"),("secondary_box","CH_SECONDARY_BOX"),
+               ("cells_overlap","CH_CELL_OVERLAP"),("header_box","CH_HEADER_BOX"),("header_order","CH_HEADER_ORDER"),
+               ("no_grid","CH_HEADER_RAIL"),("wrong_grid","CH_HEADER_COMPETITION"),("split_row","CH_HEADER_RAIL"),
+               ("extra","CH_HEADER_COMPETITION"),("no_focus","CH_INPUT_FOCUS"))
+        for issue,code in cases:
+            d=LandscapeFake(issue);final=[];phases=[]
+            with self.subTest(issue=issue),self.assertRaisesRegex(s["Rejected"],"^"+s[code]+"$"):
+                d.execute(final.append,phases.append)
+            self.assertEqual(phases,list(s["PHASES"][:2]))
+            self.assertFalse(d.pk or d.xml or d.route or final)
+            self.assertEqual([a for a in d.trace if a[0] in ("CHOOSER","HELPER")],[])
+
+    def test_off_beam_requires_same_rail_and_focus_after_only_one_down(self):
+        for issue,code in (("stuck","CH_TITLE_MOVE"),("post_move","CH_TITLE_MOVE"),
+                           ("post_extra","CH_TITLE_MOVE"),("post_owner","CH_NO_TRANSITION")):
+            d=LandscapeFake(issue);final=[];phases=[]
+            with self.subTest(issue=issue),self.assertRaisesRegex(s["Rejected"],"^"+s[code]+"$"):
+                d.execute(final.append,phases.append)
+            self.assertEqual(phases,list(s["PHASES"][:3]))
+            self.assertFalse(d.pk or d.xml or d.route or final)
+            self.assertEqual([(p,k) for p,_,k in d.trace if p in ("CHOOSER","HELPER")],
+                             [("CHOOSER","BACK"),("CHOOSER","DPAD_DOWN")])
 
     def test_visible_owned_strip_never_toggles_it_closed(self):
         d=Fake();d.state="STRIP";d.focus="next"
