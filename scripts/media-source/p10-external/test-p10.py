@@ -108,13 +108,22 @@ class Fake:
         if key in ("DPAD_LEFT","DPAD_RIGHT","DPAD_UP","DPAD_DOWN"):
             row=rows[self.state]
             if not self.focus:self.focus=row[0];return
+            if self.state=="CHOOSER" and self.focus=="title":
+                assert key=="DPAD_DOWN"
+                if self.issue not in ("CHOOSER_TITLE_STUCK","CHOOSER_TITLE_MOVES_WINDOW"):
+                    self.focus=s["TARGET"]
+                if self.issue=="CHOOSER_TITLE_GRID_CHANGED":self.moved_grid=True
+                if self.issue=="CHOOSER_TITLE_MOVES_WINDOW":self.moved_window=True
+                return
             delta=1 if key in ("DPAD_RIGHT","DPAD_DOWN") else -1
             self.focus=row[row.index(self.focus)+delta]
         elif key=="DPAD_CENTER":
             if self.state=="STRIP" and self.focus=="player":self.state="ENGINE";self.focus="exo"
             elif self.state=="ENGINE" and self.focus=="other":
                 self.state="WRONG" if self.issue=="FOREIGN_CHOOSER" else "CHOOSER"
-                self.focus="" if self.issue=="NO_CHOOSER_FOCUS" else s["DECOY"]
+                self.focus="" if self.issue=="NO_CHOOSER_FOCUS" else (
+                    "title" if self.issue.startswith("CHOOSER_TITLE_") else s["DECOY"])
+                if self.issue=="CHOOSER_TITLE_TRANSIENT":self.titles_read=0
             elif self.state=="CHOOSER" and self.focus==s["TARGET"]:
                 self.state="HELPER";self.focus="P10 Keep position";self.ran=True
             elif self.state=="HELPER":
@@ -142,20 +151,40 @@ class Fake:
                 add(h,pkg,k,(k.upper() if i<2 else "Other"),rect(20+100*i,180),self.focus==k)
         elif state=="CHOOSER":
             root=add(h,"android","decor","","[0,0][640,480]",action=False)
+            if self.issue=="CHOOSER_BAD_HIERARCHY":return "<hierarchy>"
+            if self.issue=="CHOOSER_TITLE_TRANSIENT":
+                count=getattr(self,"titles_read",0)
+                if count==1 and self.focus=="title":self.focus=s["DECOY"]
+                self.titles_read=count+1
+            if self.issue.startswith("CHOOSER_TITLE_"):
+                header=add(root,"android","chooser_header","","[0,105][640,170]",action=False)
+                header.set("class","android.widget.RelativeLayout")
+                title=add(header,"android","title","Open with","[82,115][210,160]",self.focus=="title",action=False)
+                title.set("class","android.widget.TextView")
+                title.set("focusable","true")
+                if self.issue=="CHOOSER_TITLE_WRONG_PARENT":header.set("resource-id","android:id/unrelated")
+                if self.issue=="CHOOSER_TITLE_CLICKABLE":title.set("clickable","true")
+                if self.issue=="CHOOSER_TITLE_TOO_LOW":header.set("bounds","[0,105][640,205]")
+                if self.issue=="CHOOSER_TITLE_DUPLICATE":
+                    add(root,"android","title","Other","[350,115][500,170]",action=False)
             for i,k in enumerate((s["TARGET"],s["DECOY"])):
                 if self.issue=="DUPLICATE" and i==1:k=s["TARGET"]
                 if self.issue=="CHOOSER_LABELS_OTHER" and i==1:k="Other visible target"
                 if self.issue=="CHOOSER_COLLAPSED":
                     if i==0:add(root,"android","text1",s["CHOOSER_APP"],rect(20,180),action=False)
                     continue
-                row=add(root,"android","target","",rect(20+100*i,180),self.focus==k)
+                x=20+100*i+(5 if getattr(self,"moved_grid",False) and i==0 else 0)
+                row=add(root,"android","target","",rect(x,180),self.focus==k)
                 row.set("class","android.widget.LinearLayout")
+                if i==0 and self.issue=="CHOOSER_WRONG_CELL":row.set("class","android.widget.FrameLayout")
+                if i==0 and self.issue=="CHOOSER_DISABLED_CELL":row.set("clickable","false")
                 if self.issue=="CHOOSER_SHAPE_OTHER":
                     add(row,"android","title",k,rect(20+100*i,180),action=False)
                     continue
                 primary=add(row,"android","text1","Another app" if self.issue=="CHOOSER_WRONG_APP_LABEL" else
-                            s["CHOOSER_APP"],rect(20+100*i,180),action=False)
-                label=add(row,"android","text2",k,rect(20+100*i,180),action=False)
+                            s["CHOOSER_APP"],rect(x,180),action=False)
+                label=add(row,"android","text2",k,rect(x,180),action=False)
+                if i==0 and self.issue=="CHOOSER_CLIPPED_ROLE":label.set("bounds",rect(x,190))
                 for child in (primary,label):child.set("class","android.widget.TextView")
             if self.issue=="CHOOSER_FOREIGN_FOCUS":
                 add(root,"fixture.other","foreign","Other",rect(20,280),True)
@@ -174,6 +203,12 @@ class Fake:
             tag="Open with" if self.state=="CHOOSER" else cl
             if self.state=="CHOOSER":
                 self.chooser_reads=getattr(self,"chooser_reads",0)+1
+                if self.issue=="CHOOSER_TITLE_MOVES_WINDOW" and getattr(self,"moved_window",False):
+                    # An unexpected live owner is observed once; fail now,
+                    # not after allowing the old chooser to reappear.
+                    self.moved_window=False
+                    self.move_observed=True
+                    return window_state(s["TV"]+"/.ui.activity.VideoActivity",token="b2",tag="Another focused activity")
                 if self.issue=="CHOOSER_STALE_ANR":
                     prior=(f"  Window #0 Window{{a3 u0 Open with}}:\n"
                            "    mOwnerUid=1000 showForAllUsers=false package=android appop=NONE\n"
@@ -326,7 +361,7 @@ class P10(unittest.TestCase):
     def test_known_targets_but_wrong_system_owner_or_labels_never_send_chooser_key(self):
         for issue,reason in (("CHOOSER_WINDOW_WRONG_UID",s["CH_OWNER_UNSEEN"]),
                              ("CHOOSER_LABELS_OTHER",s["CH_TARGET_LABELS"]),
-                             ("CHOOSER_SHAPE_OTHER",s["CH_TARGET_SHAPE"])):
+                             ("CHOOSER_SHAPE_OTHER",s["CH_ROLE"])):
             f=Fake(issue);f.state="FULL"
             remote=s["Remote"]({"shell":f.shell},10**12)
             with self.subTest(issue=issue),self.assertRaisesRegex(s["Rejected"],"^"+reason+"$"):
@@ -346,11 +381,11 @@ class P10(unittest.TestCase):
                           k in ("BACK","DPAD_CENTER")],["BACK","DPAD_CENTER","DPAD_CENTER","DPAD_CENTER"])
         self.assertFalse(d.pk or d.xml or d.route)
         for issue,reason in (("CHOOSER_STALE_ANR",s["CH_FOCUS_UNSEEN"]),
-                             ("CHOOSER_RECORD_CHANGED",s["CH_CHANGED"]),
-                             ("CHOOSER_WRONG_APP_LABEL",s["CH_TARGET_SHAPE"]),
-                             ("CHOOSER_FOREIGN_FOCUS",s["CH_TARGET_SHAPE"]),
-                             ("CHOOSER_NEW_ROOT",s["CH_TARGET_SHAPE"]),
-                             ("CHOOSER_WRONG_FOCUS",s["CH_TARGET_SHAPE"]),
+                             ("CHOOSER_RECORD_CHANGED",s["CH_WINDOW_CHANGED"]),
+                             ("CHOOSER_WRONG_APP_LABEL",s["CH_ROLE"]),
+                             ("CHOOSER_FOREIGN_FOCUS",s["CH_INPUT_FOCUS"]),
+                             ("CHOOSER_NEW_ROOT",s["CH_DECOR"]),
+                             ("CHOOSER_WRONG_FOCUS",s["CH_INPUT_FOCUS"]),
                              ("CHOOSER_COLLAPSED",s["CH_TARGET_LABELS"])):
             d=Fake(issue);marks=[];final=[]
             with self.subTest(issue=issue),self.assertRaisesRegex(s["Rejected"],"^"+reason+"$"):
@@ -359,6 +394,40 @@ class P10(unittest.TestCase):
             self.assertFalse(final or d.pk or d.xml or d.route)
             self.assertEqual([e for e in d.trace if e[0] in ("CHOOSER","HELPER")],[])
             self.assertEqual(sum(e==("ENGINE","other","DPAD_CENTER") for e in d.trace),1)
+
+    def test_api30_exact_title_focus_then_only_verified_dpad_handoff(self):
+        f=Fake("CHOOSER_TITLE_INITIAL");final=[];f.execute(final.append)
+        self.assertEqual(final[0]["phases"],list(s["PHASES"]))
+        from_title=[key for part,focus,key in f.trace if part=="CHOOSER" and focus=="title"]
+        self.assertEqual(from_title,["BACK","DPAD_DOWN","DPAD_DOWN","DPAD_DOWN"])
+        self.assertEqual([focus for part,focus,key in f.trace if part=="CHOOSER" and key=="DPAD_CENTER"],
+                         [s["TARGET"]]*3)
+        self.assertFalse(f.pk or f.route or f.xml)
+        t=Fake("CHOOSER_TITLE_TRANSIENT");done=[];t.execute(done.append)
+        self.assertEqual(done[0]["phases"],list(s["PHASES"]))
+        self.assertFalse(any(part=="CHOOSER" and focus=="title" for part,focus,_key in t.trace))
+
+    def test_each_chooser_boundary_is_finite_and_never_activates_an_ambiguous_target(self):
+        cases=(
+            ("BAD_HIERARCHY","CH_XML",None,0),("NEW_ROOT","CH_DECOR",None,0),
+            ("WRONG_APP_LABEL","CH_ROLE",None,0),("WRONG_CELL","CH_CELL",None,0),
+            ("DISABLED_CELL","CH_ACTION",None,0),("CLIPPED_ROLE","CH_GEOM",None,0),
+            ("FOREIGN_FOCUS","CH_INPUT_FOCUS",None,0),("WRONG_FOCUS","CH_INPUT_FOCUS",None,0),
+            ("TITLE_WRONG_PARENT","CH_INPUT_FOCUS",None,0),("TITLE_CLICKABLE","CH_INPUT_FOCUS",None,0),
+            ("TITLE_DUPLICATE","CH_INPUT_FOCUS",None,0),("TITLE_TOO_LOW","CH_GEOM",None,0),
+            ("RECORD_CHANGED","CH_WINDOW_CHANGED",None,0),
+            ("TITLE_STUCK","CH_TITLE_MOVE","title",1),
+            ("TITLE_GRID_CHANGED","CH_TITLE_MOVE","title",1),
+            ("TITLE_MOVES_WINDOW","CH_NO_TRANSITION","title",1))
+        for issue,reason,pre,keys in cases:
+            f=Fake("CHOOSER_"+issue);final=[];phases=[]
+            with self.subTest(issue=issue),self.assertRaisesRegex(s["Rejected"],"^"+s[reason]+"$"):
+                f.execute(final.append,phases.append)
+            got=[key for part,focus,key in f.trace if part=="CHOOSER" and (pre is None or focus==pre)]
+            self.assertEqual(got,[] if keys==0 else ["BACK","DPAD_DOWN"])
+            self.assertFalse(final or f.pk or f.route or f.xml)
+            self.assertEqual(phases,list(s["PHASES"][:2 if keys==0 else 3]))
+            self.assertFalse(any(part=="HELPER" for part,_,_ in f.trace))
 
     def test_visible_owned_strip_never_toggles_it_closed(self):
         d=Fake();d.state="STRIP";d.focus="next"
