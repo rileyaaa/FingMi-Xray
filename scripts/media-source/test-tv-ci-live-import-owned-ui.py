@@ -1,0 +1,181 @@
+"""Real L04 UI driver and controlled shell clock, without Android or outward network."""
+import html,pathlib,runpy,time,unittest
+from xml.etree import ElementTree as ET
+from types import SimpleNamespace as N
+ROOT=pathlib.Path(__file__).resolve().parent
+M=runpy.run_path(str(ROOT/"tv-ci-live-import.py"))
+ST=runpy.run_path(str(ROOT/"tv-ci-source-storage.py"))
+P=M["PKG"]; TAG="1234"; NET="http://127.0.0.1:11123/atlas-import-0000000000000000/atlas.txt"
+
+class DriverStop(Exception):pass
+
+class Guest:
+ def __init__(self,*,start="field",latency=0.,issue="",scope=300.):
+    self.t=time.monotonic()
+    self.until=self.t+scope
+    self.latency,self.issue=latency,issue
+    self.focus=start
+    self.tag=TAG
+    self.field=""
+    self.keys=[]
+    self.dumps=[]
+    self.text=[]
+    self.cache={}
+    self.submit=0
+    self.created=set()
+    self.deleted=[]
+    self.holds=[]
+ def clock(self):return self.t
+ def wait(self,t):self.t+=t
+ def board(self):
+    def node(name,text,bounds,kind):
+       return '<node package="%s" resource-id="%s:id/%s" text="%s" bounds="%s" class="%s" enabled="true" focusable="true" clickable="true" focused="%s" />'%(P,P,"text" if name=="field" else "positive",html.escape(text,quote=True),bounds,kind, str(self.focus==name).lower())
+    t=self.field
+    if self.issue=="changed-before-confirm" and self.focus=="positive" and t==NET:t="http://127.0.0.1:11123/unexpected"
+    return ('<hierarchy rotation="0">'+node("field",t,"[90,120][730,220]","android.widget.EditText")+
+        node("positive","OK","[90,315][730,410]","android.widget.Button")+'</hierarchy>')
+ def sh(self,*args,timeout=4,check=True):
+    cmd=args[:2]
+    done=lambda ret=0,out="":N(returncode=ret,stdout=out)
+    if cmd==("pidof",P):return "1001"
+    if cmd==("dumpsys","window"):
+        return "mCurrentFocus=Window{"+self.tag+" u0 "+P+"/.SettingActivity}\n"
+    if cmd in (("test","-e"),("test","-L")):
+        if self.issue=="preexisting" and not self.dumps:return done(0)
+        return done(0 if args[2] in self.cache else 1)
+    if cmd==("uiautomator","dump"):
+        self.dumps.append(timeout);p=args[2]
+        if timeout<self.latency:
+            self.wait(timeout);raise DriverStop("ADB_SHELL_TIMEOUT")
+        self.wait(self.latency)
+        if self.issue=="idle":return done(0,"ERROR: could not get idle state.\n")
+        if self.issue=="null":return done(0,"ERROR: null root node returned by UiTestAutomationBridge.\n")
+        self.cache[p]=self.board();self.created.add(p)
+        if self.issue=="owner-changed":self.tag="abcd"
+        return done(0,"UI hierchary dumped to: "+p)
+    if args[0]=="cat":return done(0,self.cache[args[-1]]) if args[-1] in self.cache else done(1)
+    if cmd==("rm","-f"):
+        if args[2] in self.created:
+           self.deleted.append(args[2]);self.cache.pop(args[2],None)
+        return ""
+    if args[:3]==("input","dpad","keyevent"):
+        self.keys.append(args[-1])
+        if args[-1]=="KEYCODE_DPAD_UP" and self.focus=="positive":self.focus="field"
+        if args[-1]=="KEYCODE_DPAD_DOWN" and self.focus=="field":self.focus="positive"
+        if args[-1]=="KEYCODE_DPAD_CENTER" and self.focus!="positive":
+            raise AssertionError("extra EditText Center opened the IME")
+        if args[-1]=="KEYCODE_DPAD_CENTER":self.submit+=1
+        return done()
+    if cmd==("input","text"):
+        if self.focus!="field":raise AssertionError("typing into the wrong control")
+        self.text.append(args[2])
+        self.field="http://" if args[2]=="h" else self.field+args[2]
+        return ""
+    raise AssertionError(args)
+ def view(self):
+    q={"shell":self.sh,"Stop":DriverStop,"require":M["require"]}
+    active=M["Bound"](q,self.until,self.clock,self.wait)
+    clean=M["Bound"](q,self.until+24.,self.clock,self.wait)
+    d=M["driver"](ST,{},active,clean,"0"*16); d.pid="1001"
+    return d,active
+ def enter(self):
+    d,b=self.view();d.editor=lambda:None # real normal dialog already opened
+    d.enter(NET,{""},lambda:self.holds.append(self.submit))
+
+class OwnedUI(unittest.TestCase):
+ def test_used_full_bounded_idle_window_not_old_four_seconds(self):
+    g=Guest(latency=5.2);d,_=g.view()
+    self.assertIsNotNone(d.snapshot(P,"SettingActivity"))
+    self.assertEqual(g.dumps,[12]);self.assertEqual(g.created,set(g.deleted))
+ def test_existing_focus_does_not_click_edit_text(self):
+    g=Guest();g.enter()
+    self.assertEqual(g.keys,["KEYCODE_DPAD_DOWN","KEYCODE_DPAD_CENTER"])
+    self.assertEqual((g.holds,g.text,g.submit),([0],["h",NET[7:]],1))
+    self.assertEqual(g.created,set(g.deleted))
+ def test_focus_only_nav_before_typing_without_center_then_confirm(self):
+    g=Guest(start="positive");g.enter()
+    self.assertEqual(g.keys,["KEYCODE_DPAD_UP","KEYCODE_DPAD_DOWN","KEYCODE_DPAD_CENTER"])
+    self.assertEqual((g.holds,g.submit),([0],1))
+ def test_window_change_or_non_exact_text_never_arms_confirm(self):
+    for issue,code in (("owner-changed","UI_OWNER_CHANGED"),("changed-before-confirm","EDITOR_CHANGED_BEFORE_CONFIRM")):
+        with self.subTest(issue=issue):
+            g=Guest(issue=issue)
+            with self.assertRaisesRegex(ValueError,code):g.enter()
+            self.assertNotIn("KEYCODE_DPAD_CENTER",g.keys)
+            self.assertEqual((g.holds,g.submit,g.cache),([],0,{}))
+ def test_fixed_idle_null_and_host_timeout_reasons(self):
+    for issue,code,latency in (("idle","ANDROID_NOT_IDLE",0.),("null","ANDROID_NULL_ROOT",0.),("","UI_DUMP_HOST_TIMEOUT",13.)):
+        with self.subTest(code=code):
+            g=Guest(issue=issue,latency=latency);d,_=g.view()
+            with self.assertRaisesRegex(ValueError,code):d.snapshot(P,"SettingActivity")
+            self.assertEqual((g.submit,g.keys), (0,[]))
+ def test_late_nested_wait_cannot_count_as_snapshot(self):
+    g=Guest(latency=9.5);d,b=g.view()
+    with self.assertRaisesRegex(ValueError,"UI_DUMP_HOST_TIMEOUT"):
+        b.wait(lambda:d.snapshot(P,"SettingActivity"),"WAIT",8)
+    self.assertLess(g.dumps[0],8.)
+    self.assertEqual(g.cache,{})
+ def test_owned_name_guard_no_delete_or_dump_when_occupied(self):
+    g=Guest(issue="preexisting");d,_=g.view()
+    with self.assertRaisesRegex(ValueError,"XML_NAME_OWNED"):d.snapshot(P,"SettingActivity")
+    self.assertEqual((g.dumps,g.deleted,g.keys),([],[],[]))
+
+class HomeGuest(Guest):
+ def __init__(self,*,issue="",focus="vod"):
+    super().__init__(start=focus)
+    self.page="HomeActivity";self.home_issue=issue
+    self.roles=("vod","live","search","keep","connect","setting") if issue=="live" else ("vod","search","keep","connect","setting")
+ def board(self):
+    if self.page!="HomeActivity":return super().board()
+    root=ET.Element("hierarchy")
+    def node(parent,rid,bounds,label="",selected=False,action=False):
+       return ET.SubElement(parent,"node",{"package":P,"resource-id":P+":id/"+rid,"bounds":bounds,"text":label,
+          "enabled":"true","focused":str(selected).lower(),"focusable":str(action).lower(),"clickable":str(action).lower()})
+    top=node(root,"decor","[0,0][640,480]")
+    title="AltTitle" if self.home_issue=="wrong_title" else "FongMi-Xray"
+    node(top,"title","[18,5][630,38]",title,self.focus=="title",True)
+    grid=node(top,"recycler","[0,40][640,475]")
+    row=node(grid,"row_content","[5,52][634,145]")
+    row.set("class","androidx.leanback.widget.HorizontalGridView")
+    roles={"vod":"Vod","live":"Live","search":"Search","keep":"Keep","connect":"Connect","setting":"Setting"}
+    if self.home_issue=="duplicate":roles["connect"]="Setting"
+    for i,k in enumerate(self.roles):
+       x=15+100*i+(2 if self.focus==k else 0)
+       card=node(row,"",f"[{x},64][{x+84},138]",selected=self.focus==k,action=True)
+       node(card,"text",f"[{x+4},103][{x+77},126]",roles[k])
+    return ET.tostring(root,encoding="unicode")
+ def sh(self,*args,timeout=4,check=True):
+    if args==("dumpsys","window"):
+       return "mCurrentFocus=Window{"+self.tag+" u0 "+P+"/.ui.activity."+self.page+"}\n"
+    if args[:3]==("input","dpad","keyevent"):
+       k=args[-1];self.keys.append(k)
+       if k=="KEYCODE_DPAD_DOWN" and self.focus=="title":self.focus=self.roles[0]
+       elif k=="KEYCODE_DPAD_RIGHT" and self.focus in self.roles[:-1]:
+          n=self.roles.index(self.focus)+1
+          if self.home_issue=="no_move":pass
+          elif self.home_issue=="skip_role":self.focus=self.roles[n+1]
+          elif self.home_issue=="owner_changes":self.tag="abcde";self.focus=self.roles[n]
+          else:self.focus=self.roles[n]
+       elif k=="KEYCODE_DPAD_CENTER" and self.focus=="setting":
+          self.page="SettingActivity"; self.submit+=1
+       else:raise AssertionError("unexpected Home key or target")
+       return N(returncode=0,stdout="")
+    return super().sh(*args,timeout=timeout,check=check)
+
+class HomeUI(unittest.TestCase):
+ def test_only_ordinary_real_neighbors_on_same_stock_home(self):
+    for issue,focus,right in (("","vod",4),("live","title",5)):
+       with self.subTest(issue=issue):
+          g=HomeGuest(issue=issue,focus=focus);d,_=g.view();d.home_settings()
+          expected=(["KEYCODE_DPAD_DOWN"] if focus=="title" else [])+["KEYCODE_DPAD_RIGHT"]*right+["KEYCODE_DPAD_CENTER"]
+          self.assertEqual((g.keys,g.page,g.submit),(expected,"SettingActivity",1))
+          self.assertEqual(g.cache,{})
+ def test_repeated_bounds_or_foreign_home_never_click(self):
+    for issue,code,keys in (("wrong_title","HOME_FUNCTION_ROW_NOT_WITNESSED",0),("duplicate","HOME_FUNCTION_ROW_NOT_WITNESSED",0),
+                           ("no_move","HOME_FOCUS_NOT_WITNESSED",1),("skip_role","HOME_FOCUS_NOT_WITNESSED",1),
+                           ("owner_changes","HOME_OWNER_CHANGED",1)):
+       with self.subTest(issue=issue):
+          g=HomeGuest(issue=issue);d,_=g.view()
+          with self.assertRaisesRegex(ValueError,code):d.home_settings()
+          self.assertEqual((len(g.keys),g.submit,g.cache),(keys,0,{}))
+if __name__=="__main__":unittest.main(verbosity=2)

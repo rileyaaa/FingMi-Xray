@@ -320,4 +320,7 @@ class Import(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"L04_IMPORT_NOT_RUN_SCOPE"):
                     M["run"](tv,lambda p:None,version=44,apk_sha256=bad,deadline=now+time_budget)
 
-if __name__=="__main__":unittest.main(verbosity=2)
+if __name__=="__main__":
+    simulated=runpy.run_path(str(HERE/"test-tv-ci-live-import-owned-ui.py"))
+    OwnedUI,HomeUI=simulated["OwnedUI"],simulated["HomeUI"]
+    unittest.main(verbosity=2)

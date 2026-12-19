@@ -111,7 +111,12 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
             yes=work(d,fixture,record)
             tested[case]=(yes is True and tuple(written)==ci["LIVE_IMPORT_STEPS"][case] and clock()<active.until,"L04_IMPORT_INCOMPLETE")
         except (runner["Stop"],ValueError,OSError,subprocess.SubprocessError) as exc:
-            code=str(exc) if isinstance(exc, ValueError) else ""
+            is_stop=isinstance(exc,runner["Stop"])
+            code=str(exc) if isinstance(exc,ValueError) or is_stop else ""
+            fixed=("ADB_SHELL_TIMEOUT","ADB_SHELL_EXEC","ADB_REVERSE_TIMEOUT","STORAGE_SURFACE_UNWITNESSED",
+                               "STORAGE_UI_NOT_WITNESSED","STORAGE_FOCUS_UNWITNESSED","STORAGE_FOCUS_NO_PROGRESSION",
+                               "STORAGE_FOCUS_CHANGED","STORAGE_FOCUS_CYCLE","STORAGE_FOCUS_OWNER_CHANGED")
+            if code in fixed:code="L04_IMPORT_"+code
             tested[case]=(False,code if re.fullmatch(r"L04_IMPORT_[A-Z0-9_]{3,68}",code) else "L04_IMPORT_PROOF_REFUSED")
         return tested[case][0]
 

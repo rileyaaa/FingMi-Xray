@@ -1,6 +1,7 @@
 """Run the actual scoped runner, real HTTP/receipt, and controlled Android doubles."""
 import ast
-from contextlib import contextmanager
+import io
+from contextlib import contextmanager,redirect_stdout
 from pathlib import Path
 import runpy
 import tempfile
@@ -37,6 +38,8 @@ class Timed(F["FakeUI"]):
     def enter(self,value,old,arm):
         assert self.surface=="Settings" and self.field in old and self.pid=="21"
         key=next(k for k in (M["TXT"],M["M3U"],M["BAD"],M["BLANK"]) if self.f.url(k)==value)
+        if self.fault in ("host_timeout","unknown_text"):
+            raise Stop("ADB_SHELL_TIMEOUT" if self.fault=="host_timeout" else "synthetic untrusted output marker")
         self.field=value
         arm()
         self.tick()
@@ -160,6 +163,19 @@ class Contract(unittest.TestCase):
         s.receipt.finish()
         self.assertEqual(s.receipt.load()["final"],"VERIFIED_TV_ARM64_LIVE_IMPORT")
         print("FAKE_ANDROID_VERIFIED_RECEIPT_BYTES",len((s.receipt.folder/"receipt.json").read_bytes()))
+
+    def test_runner_stop_retains_only_whitelisted_reason_no_optional_or_pass(self):
+        for fault,reason in (("host_timeout","L04_IMPORT_ADB_SHELL_TIMEOUT"),
+                             ("unknown_text","L04_IMPORT_PROOF_REFUSED")):
+            with self.subTest(fault=fault):
+                out=io.StringIO()
+                with redirect_stdout(out):
+                    s,bridge,row,fail=self.drive(825.,fault)
+                self.assertIn("L04_IMPORT ASSERTION_NOT_MET "+reason,out.getvalue())
+                self.assertNotIn("synthetic untrusted output marker",out.getvalue())
+                self.assertEqual((s.ui,row["proof"],fail),([],{},list(B["CASES"])))
+                self.assertEqual(row["cases"]["L04_BLANK_UPDATE"],"NOT_RUN")
+                self.assertEqual(bridge.calls.count(("reverse","--remove")),1)
 
     def test_short_budget_only_basic_not_final_pass(self):
         for budget in (675.,824.999):
@@ -333,13 +349,14 @@ class Contract(unittest.TestCase):
         fn=fn.replace('def stage(ci,pair,who):','def stage(ci,pair,who,*,stock_only):\n        assert stock_only is True')
         fn=fn.replace('def run_local(ci,media,runner,report,apk,abi,pin,root,cut):','def run_local(ci,runner,report,apk,abi,pin,root,cut):')
         fn=fn.replace('"tv-ci-local-sources.py":{"batch":run_local}', '"tv-ci-import-batch.py":{"batch":run_local}')
-        fn=fn.replace('{"v":38}', '{"v":39}').replace('"ARM64 two L04 cases"','"ARM64 only import and blank"')
+        fn=fn.replace('"ARM64 two L04 cases"','"ARM64 only import and blank"')
         env=dict(globals())
         exec(compile(fn,"<independent-isolated-dispatch>","exec"),env)
         run=env["isolate_trace"]
-        self.assertEqual(run(None),["private-probe","signed-staging","KVM gate","new private ADB",
+        version=C["LIVE_IMPORT_VERSION"]
+        self.assertEqual(run(None,version=version),["private-probe","signed-staging","KVM gate","new private ADB",
                        "emulator placeholder","ANDROID_READY","ARM64 only import and blank","isolated cleanup"])
-        self.assertEqual(run(None,"pair"),["private-probe","signed-staging","APK_INPUT_REFUSED"])
+        self.assertEqual(run(None,"pair",version=version),["private-probe","signed-staging","APK_INPUT_REFUSED"])
 
 
 if __name__=="__main__": unittest.main(verbosity=2)

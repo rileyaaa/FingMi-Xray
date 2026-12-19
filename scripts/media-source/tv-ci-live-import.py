@@ -168,8 +168,12 @@ class Http(BaseHTTPRequestHandler):
 
 
 class Bound:
+    def window(self, seconds):
+        return Bound(self.tv,min(self.until,self.read_stop,self.clock()+seconds),self.clock,self.sleep)
+
     def __init__(self,tv,until,clock,sleep):
         self.tv,self.until,self.clock,self.sleep=tv,until,clock,sleep
+        self.read_stop=until
     def op(self,entry,*args,timeout=4,ack=None,**kwargs):
         left=self.until-self.clock()
         require(left>=.25,"L04_IMPORT_DEADLINE")
@@ -179,9 +183,18 @@ class Bound:
         require(self.clock()<self.until,"L04_IMPORT_DEADLINE")
         return out
     def wait(self,predicate,code,seconds):
-        stop=min(self.until,self.clock()+seconds)
-        while self.clock()<stop:
-            out=predicate()
+        stop=min(self.until,self.read_stop,self.clock()+seconds)
+        while self.clock()+.25<=stop:
+            old=self.read_stop
+            self.read_stop=stop
+            try:
+                out=predicate()
+            except ValueError as exc:
+                if str(exc)=="L04_IMPORT_DEADLINE" and self.clock()+.25>=stop:
+                    break
+                raise
+            finally:
+                self.read_stop=old
             if out and self.clock()<stop:
                 return out
             self.sleep(min(.45,max(0,stop-self.clock())))
@@ -262,21 +275,50 @@ def driver(storage,proof,active,clean,nonce):
 
         def snapshot(self,pkg=PKG,cls=None):
             self.check()
+            # Android 11 DumpCommand waits up to 10 seconds for the
+            # accessibility service to become idle. Bound the entire read,
+            # leave the Java timeout intact, and never use a late tree.
+            read=active.window(17.0)
+            original_sh=self.sh
+            self.sh=read.sh
+            try:
+                surface=self.read_surface(read,pkg,cls)
+                require(read.clock()<read.until,"L04_IMPORT_UI_SAMPLE_EXPIRED")
+                return surface
+            finally:
+                self.sh=original_sh
+
+        def read_surface(self,read,pkg,cls):
             owner=self.owns(pkg,cls)
             if owner is None:return None
             self.serial+=1
             p=f"/data/local/tmp/atlas-import-{nonce}-{self.serial}.xml"
             for mode in ("-e","-L"):
-                test=active.sh("test",mode,p,check=False,timeout=3)
+                test=read.sh("test",mode,p,check=False,timeout=3)
                 require(test.returncode==1 and not test.stdout.strip(),"L04_IMPORT_XML_NAME_OWNED")
             try:
-                dump=active.sh("uiautomator","dump",p,check=False,timeout=4)
-                if dump.returncode:return None
-                raw=active.sh("cat",p,check=False,timeout=3)
-                nodes=storage["clean_nodes"](raw.stdout,pkg) if not raw.returncode else []
+                stop_type=active.tv.get("Stop",ValueError)
+                try:
+                    dump=read.sh("uiautomator","dump",p,check=False,timeout=12)
+                except stop_type as exc:
+                    if str(exc)=="ADB_SHELL_TIMEOUT":
+                        raise ValueError("L04_IMPORT_UI_DUMP_HOST_TIMEOUT") from None
+                    raise
+                out=dump.stdout.strip()
+                if dump.returncode or out.startswith("ERROR:"):
+                    if out=="ERROR: could not get idle state.":
+                        raise ValueError("L04_IMPORT_UI_ANDROID_NOT_IDLE")
+                    if out=="ERROR: null root node returned by UiTestAutomationBridge.":
+                        raise ValueError("L04_IMPORT_UI_ANDROID_NULL_ROOT")
+                    raise ValueError("L04_IMPORT_UI_DUMP_UNWITNESSED")
+                raw=read.sh("cat",p,check=False,timeout=3)
+                if raw.returncode:return None
+                nodes=storage["clean_nodes"](raw.stdout,pkg)
+                if not nodes:return None
+                require(self.owns(pkg,cls)==owner,"L04_IMPORT_UI_OWNER_CHANGED")
+                return storage["Surface"](owner,nodes)
             finally:
                 clean.sh("rm","-f",p,timeout=3)
-            return storage["Surface"](owner,nodes) if nodes and self.owns(pkg,cls)==owner else None
 
         def key(self,owner,key):
             if key=="DPAD_CENTER" and self.next_action is not None:
@@ -303,14 +345,57 @@ def driver(storage,proof,active,clean,nonce):
             return self.choose(lambda n:label(n,id),cls)
 
         def home_settings(self):
-            self.screen("HomeActivity")
-            self.choose(lambda n:label(n,"text",{"Setting","Settings","設定","设置"}),"HomeActivity")
-            self.screen("SettingActivity")
+            # Exact stock function-row parser already exercised by normal TV
+            # VOD navigation. Function cards have anonymous focusable roots;
+            # comparing the roots' resource IDs/text alone loses real moves.
+            parser=runpy.run_path(str(HERE/"tv-ci-vod.py"))["home_state"]
+            home=self.screen("HomeActivity")
+            short=".ui.activity.HomeActivity"
+            require(home[2] in (short,PKG+short),"L04_IMPORT_HOME_WRONG_ACTIVITY")
+            roles_ok=(("vod","search","keep","connect","setting"),
+                      ("vod","live","search","keep","connect","setting"))
+            def inspect():
+                s=self.snapshot(PKG,"HomeActivity")
+                if s is None:return None
+                require(s.owner==home,"L04_IMPORT_HOME_OWNER_CHANGED")
+                q=parser(s.nodes,source="FongMi-Xray")
+                return q if q is not None and q.roles in roles_ok else None
+            anchor=self.wait(inspect,"L04_IMPORT_HOME_FUNCTION_ROW_NOT_WITNESSED",19)
+            def settle(focus):
+                previous=None
+                def read():
+                    nonlocal previous
+                    q=inspect()
+                    if q is None or q.surface!=anchor.surface or q.roles!=anchor.roles or q.focus not in focus:
+                        previous=None
+                        return None
+                    if previous==q:return q
+                    previous=q
+                    return None
+                return self.wait(read,"L04_IMPORT_HOME_FOCUS_NOT_WITNESSED",28)
+            current=settle((*anchor.roles,"title"))
+            for _ in range(len(anchor.roles)+1):
+                if current.focus=="setting":
+                    self.key(home,"DPAD_CENTER")
+                    setting=self.screen("SettingActivity")
+                    short=".ui.activity.SettingActivity"
+                    require(setting[2] in (short,PKG+short),"L04_IMPORT_SETTINGS_WRONG_ACTIVITY")
+                    return
+                if current.focus=="title":
+                    key="DPAD_DOWN"
+                    expected=anchor.roles
+                else:
+                    i=anchor.roles.index(current.focus)+1
+                    key="DPAD_RIGHT"
+                    expected=(anchor.roles[i],)
+                self.key(home,key)
+                current=settle(expected)
+            raise ValueError("L04_IMPORT_HOME_NAVIGATION_LIMIT")
 
         def editor(self):
             self.screen("SettingActivity")
             self.option("live","SettingActivity")
-            self.wait(lambda:self.editor_view(),"L04_IMPORT_LIVE_EDITOR",12)
+            self.wait(lambda:self.editor_view(),"L04_IMPORT_LIVE_EDITOR",19)
 
         def editor_view(self):
             s=self.snapshot(PKG,"SettingActivity")
@@ -318,11 +403,42 @@ def driver(storage,proof,active,clean,nonce):
             fields=[n for n in s.nodes if label(n,"text") and n.get("class")=="android.widget.EditText"]
             return (s.owner,fields[0]) if len(fields)==1 else None
 
+        def editor_focus(self,base):
+            # The stock dialog often already owns real input focus. Center
+            # on the EditText would open the IME and leave the observed
+            # window. Use only a witnessed D-pad focus transition if needed.
+            if base[1].get("focused")=="true":return base
+            seen=set()
+            def field(n):return label(n,"text") and n.get("class")=="android.widget.EditText"
+            for _ in range(5):
+                s=self.snapshot(PKG,"SettingActivity")
+                require(s is not None and s.owner==base[0],"L04_IMPORT_EDITOR_WINDOW_CHANGED")
+                pick=storage["focused_action"](s,field)
+                require(pick is not None,"L04_IMPORT_EDITOR_FOCUS")
+                target,current=pick
+                if current is target:return (s.owner,target)
+                tag=(storage["sig"](target),storage["sig"](current))
+                require(tag not in seen,"L04_IMPORT_EDITOR_FOCUS_CYCLE")
+                seen.add(tag)
+                fresh=self.snapshot(PKG,"SettingActivity")
+                next_pick=storage["focused_action"](fresh,field) if fresh is not None else None
+                require(fresh is not None and fresh.owner==base[0] and next_pick is not None and
+                        tuple(map(storage["sig"],next_pick))==tag,"L04_IMPORT_EDITOR_FOCUS_CHANGED")
+                next_key=storage["axis"](storage["box"](current),storage["box"](target))
+                require(next_key is not None,"L04_IMPORT_EDITOR_FOCUS")
+                self.key(s.owner,next_key)
+                def moved():
+                    point=self.snapshot(PKG,"SettingActivity")
+                    if point is None:return False
+                    require(point.owner==base[0],"L04_IMPORT_EDITOR_WINDOW_CHANGED")
+                    items=storage["focused_action"](point,field)
+                    return items is not None and (items[0] is items[1] or storage["sig"](items[1])[:2]!=tag[1][:2])
+                self.wait(moved,"L04_IMPORT_EDITOR_FOCUS_NO_PROGRESSION",20)
+            raise ValueError("L04_IMPORT_EDITOR_FOCUS_BUDGET")
+
         def enter(self,source,old,arm):
             self.editor()
-            self.choose(lambda n:label(n,"text") and n.get("class")=="android.widget.EditText",
-                        "SettingActivity")
-            base=self.wait(self.editor_view,"L04_IMPORT_EDITOR_FOCUS",10)
+            base=self.editor_focus(self.wait(self.editor_view,"L04_IMPORT_EDITOR_FOCUS",20))
             text=base[1].get("text","")
             hint = text in EDITOR_HINTS and "" in old
             require(base[1].get("focused")=="true" and (text in old or hint),
@@ -346,7 +462,12 @@ def driver(storage,proof,active,clean,nonce):
             require(same("http://"),"L04_IMPORT_EDITOR_SCHEME_NOT_WITNESSED")
             self.sh("input","text",source[7:],timeout=8)
             require(same(source),"L04_IMPORT_EDITOR_READBACK")
-            self.choose(lambda n:label(n,"positive"),"SettingActivity",arm)
+            def before_submit():
+                final=self.editor_view()
+                require(final is not None and final[0]==base[0] and final[1].get("text","")==source,
+                        "L04_IMPORT_EDITOR_CHANGED_BEFORE_CONFIRM")
+                arm()
+            self.choose(lambda n:label(n,"positive"),"SettingActivity",before_submit)
 
         def selected(self,expected,loaded):
             self.wait(lambda: loaded() and self.has(lambda n:label(n,"liveUrl",{expected}),"SettingActivity")
