@@ -624,19 +624,58 @@ class Normal:
         print("arm64-v8a",CASE,"PRE_BACK_PLAYBACK",exit_leg(profile,catalog[0]),"WITNESSED",flush=True)
         self.exit_owned(home,owner,catalog[0],playback=reading)
         return reading
+    def history_focus(self,profile,home,before):
+        # Use the same normal TV sequence proven by the standalone History
+        # run: first the leftmost VOD function, then one downward move.
+        # Returning through Settings can leave focus on the far-right card.
+        # That card's Down is not evidence of selecting the sole history item.
+        def home_owner():
+            need(self.d.owns(PKG,"HomeActivity")==home,"HISTORY_HOME_OWNER_CHANGED")
+        def menu():
+            home_owner()
+            s=self.snap("HomeActivity",home)
+            return self.v["home_state"](s.nodes,source=NAMES[profile]) if s else None
+        miss="PROFILE_CARD_NOT_WITNESSED"
+        def eligible():
+            nonlocal miss
+            home_owner()
+            history=self.history_row(profile,home)
+            if history is None:
+                miss="PROFILE_CARD_NOT_WITNESSED"
+                return None
+            # Coordinates of the card itself can zoom/scroll on DPAD focus.
+            # Match source, title, episode and the exact enclosing recycler.
+            if history[0][:2]!=before[0][:2]:
+                miss="PROFILE_CARD_GEOMETRY_CHANGED"
+                return None
+            if not history[1]:
+                miss="OWNED_CARD_NOT_FOCUSED"
+                return None
+            return history
+
+        if not before[1]:
+            self.v["acquire_home_vod"](self.tv,menu,home_owner,lambda _:None)
+            ready=self.stable(menu,"HISTORY_DPAD_ANCHOR")
+            prior=self.history_row(profile,home)
+            need(ready.focus=="vod" and prior is not None and prior[0][:2]==before[0][:2],"HISTORY_DPAD_ANCHOR")
+            if not prior[1]:
+                home_owner()
+                need(menu()==ready and self.history_row(profile,home)==prior,"HISTORY_TARGET_CHANGED")
+                self.d.key(home,"DPAD_DOWN")
+                try:
+                    return self.stable(eligible,"HISTORY_FOCUS_NOT_MOVED",8)
+                except Exception as error:
+                    if str(error)=="V06_PROFILE_HISTORY_FOCUS_NOT_MOVED":
+                        # The last owned sample was already acquired by
+                        # eligible(); no separately timed UI dump on failure.
+                        print("arm64-v8a",CASE,"HISTORY_RETURN",miss,flush=True)
+                    raise
+        return self.stable(eligible,"HISTORY_FOCUS",8)
+
     def resume(self,profile,gate):
         home=self.home(profile)
         before=self.home_history(profile)
-        if not before[1]:
-            def active():
-                s=self.snap("HomeActivity",home)
-                return self.v["home_state"](s.nodes,source=NAMES[profile]) if s else None
-            current=self.stable(active,"HISTORY_DPAD_ANCHOR")
-            need(current.focus in current.roles and self.history_row(profile,home)==before,"HISTORY_DPAD_ANCHOR")
-            self.d.key(home,"DPAD_DOWN")
-            self.stable(lambda:x if (x:=self.history_row(profile,home)) and x[1] and
-                        x[0][:2]==before[0][:2] else None,"HISTORY_FOCUS_NOT_MOVED")
-        focus=self.stable(lambda:x if (x:=self.history_row(profile,home)) and x[1] else None,"HISTORY_FOCUS")
+        focus=self.history_focus(profile,home,before)
         need(self.history_row(profile,home)==focus,"HISTORY_TARGET_CHANGED")
         self.d.key(home,"DPAD_CENTER")
         current=self.d.screen("VideoActivity")
