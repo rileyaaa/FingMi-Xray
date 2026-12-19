@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import hashlib
 from pathlib import Path
 import re
+import runpy
 import socket
 import time
 import xml.etree.ElementTree as ET
@@ -16,7 +17,7 @@ TARGET="Atlas P10 fixture player"
 DECOY="Atlas P10 unused choice"
 BACK_MARKS=("P10 Keep position","P10 Return marker","P10 Return zero")
 MODE=("CANCEL","NO_TIME","NONZERO","ZERO")
-FILM=(25950,"0a584bb6ed680c64cf711b0fc32e08fe19669a6729c3cba9980c1847d95f419c")
+FILM=(131732,"e4783962a38e48275973b3826806e97cb4ecfab0b20802cbbe41bc28053e0f3f")
 CATALOG_CONTROL=(1356, 'fd1edccdfba346b0dba5cb5e4c1266367ec95867f14e5fd198b84c293a74e84e')
 PHASES=("STOCK_AND_FIXTURE_READY","OWNED_EPISODE_PLAYING","CHOOSER_CANCEL_CONTINUED",
         "ABSENT_TIME_CONTINUED","EXPLICIT_NONZERO_CONTINUED","EXPLICIT_ZERO_CONTINUED","NORMAL_BACK_RELEASED")
@@ -146,6 +147,7 @@ class Panel:
     header: tuple=()
     rail: tuple=()
     back_only: bool=False
+    focus_only: bool=False
 
 def box(node):
     m=RECT.fullmatch(node.get("bounds",""))
@@ -311,7 +313,7 @@ def isolated_chooser_actions(nodes,parents,heading,cells):
                    (n.get("focusable")=="true" or n.get("clickable")=="true") for n in nodes)
 
 
-def chooser_panel(xml,win,*,back_only=False):
+def chooser_panel(xml,win,*,back_only=False,focus_probe=False):
     """Read one API30 stock chooser tree; only return a bounded reason on refusal."""
     if not isinstance(xml,str) or not 0<len(xml)<=380000 or "<!" in xml or not xml.startswith("<"):
         return None,CH_XML
@@ -357,7 +359,9 @@ def chooser_panel(xml,win,*,back_only=False):
         actions.append(Button(name,bounds,active is cell))
     if cells[0] is cells[1] or all(together(actions[0].box,actions[1].box,i) for i in (0,1)):
         return None,CH_CELL_OVERLAP
-    rail=chooser_rail(nodes,decor,owned,parents,cells)
+    if focus_probe and any(n.get("package")!="android" for n in nodes):
+        return None,CH_HEADER_COMPETITION
+    rail=chooser_rail(nodes,decor,owned,parents,cells,require_solo=not focus_probe)
     picked=next((x.name for x in actions if x.focus),"")
     if picked:
         return Panel("CHOOSER",win,tuple(actions),picked,rail=rail),CH_CHANGED
@@ -380,10 +384,12 @@ def chooser_panel(xml,win,*,back_only=False):
         # BACK dismisses the verified system window without moving focus or
         # activating a cell. Require the canonical two-cell rail even here,
         # and do not authorize directional or activation actions on this sample.
-        shape=chooser_rail(nodes,decor,owned,parents,cells,require_solo=False) if back_only else ()
+        shape=chooser_rail(nodes,decor,owned,parents,cells,require_solo=False) if back_only or focus_probe else ()
         if not shape or any(n.get("package")!="android" for n in nodes):
             return None,CH_HEADER_COMPETITION
-        return Panel("CHOOSER",win,tuple(actions),HEADER_FOCUS,(container,bounds),shape,True),CH_CHANGED
+        # A verified non-clickable system header can make one strictly
+        # navigation-only probe. We do not guess the resulting focus.
+        return Panel("CHOOSER",win,tuple(actions),HEADER_FOCUS,(container,bounds),shape,back_only,focus_probe),CH_CHANGED
     # FocusFinder's FOCUS_DOWN allows candidates below the header even
     # without a beam intersection. Only the authenticated canonical
     # drawer with both fixture targets on its sole actionable row can
@@ -413,6 +419,7 @@ class Remote:
     def __init__(self,tv,deadline):
         self.tv=tv;self.deadline=deadline;self.owned_chooser=False;self.chooser_reason=CH_FOCUS_UNSEEN
         self.chooser_window=None
+        self.focus_probe=False
     def within(self,needed=0):
         require(time.monotonic()+needed<self.deadline,"P10_DEADLINE")
     def shell(self,*a,timeout=3,check=True):
@@ -469,7 +476,7 @@ class Remote:
             return None
         if kind=="CHOOSER" and self.owned_chooser:
             self.chooser_window=win
-            parsed,self.chooser_reason=chooser_panel(raw,win,back_only=back_only)
+            parsed,self.chooser_reason=chooser_panel(raw,win,back_only=back_only,focus_probe=self.focus_probe and not back_only)
             return parsed
         return panel(raw,win,kind)
     def stable(self,kind,condition=lambda _:True,*,attempts=3,locked_chooser=None,back_only=False):
@@ -498,12 +505,15 @@ class Remote:
         allow_back=kind=="CHOOSER" and key=="BACK" and self.owned_chooser
         allow_keep=kind=="HELPER" and key=="DPAD_CENTER" and self.owned_chooser and before.focus==BACK_MARKS[0]
         require(not before.back_only or allow_back,"P10_CHOOSER_BACK_ONLY")
+        require(not before.focus_only or
+                (self.focus_probe and kind=="CHOOSER" and key=="DPAD_DOWN" and not timed),
+                "P10_CHOOSER_FOCUS_ONLY")
         require(before_return is None or ((allow_back or allow_keep) and timed and callable(before_return)),
                 "P10_RETURN_CAPTURE_SCOPE")
         require(self.read(kind,back_only=allow_back)==before,"P10_UI_CHANGED_BEFORE_KEY")
         if before_return is not None:before_return()
         tick=self.tick() if timed else None
-        if allow_back:require(self.read_owner(kind)==before.win,CH_WINDOW_CHANGED)
+        if allow_back or before.focus_only:require(self.read_owner(kind)==before.win,CH_WINDOW_CHANGED)
         if allow_keep and before_return is not None:
             require(self.read_owner(kind)==before.win,"P10_KEEP_WINDOW_CHANGED_BEFORE_KEY")
         self.press(key)
@@ -523,8 +533,11 @@ class Remote:
                             x.rail==old.rail and tuple((i.name,i.box) for i in x.buttons)==base)
         require(row.focus==want,"P10_"+kind+"_FOCUS_UNWITNESSED")
         return row
-    def choose(self,full,mode,pause_guard,playback_guard=None,*,open_engine=None,before_return=None):
+    def choose(self,full,mode,pause_guard,playback_guard=None,*,open_engine=None,before_return=None,probe_focus=False):
         self.owned_chooser=open_engine is not None
+        require(type(probe_focus) is bool and
+                (not probe_focus or (self.owned_chooser and mode!="CANCEL")),"P10_CHOOSER_FOCUS_SCOPE")
+        self.focus_probe=probe_focus
         require(self.read_win()==full,"P10_ORIGINAL_FULLSCREEN_CHANGED")
         if open_engine is None:
             # Retained for explicit legacy controls, never a fallback from a
@@ -675,10 +688,12 @@ def first_full_delivery(wait,proof,owner_pid,journal,play_sample,key,*,navigatio
                 "P10_MEDIA_UNWITNESSED",22)
 
 
-def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_picker=False):
-    require(type(fast_picker) is bool and valid_scope(scope) and callable(emit) and (progress is None or callable(progress)) and type(deadline) is float and
+def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_picker=False,optical_progress=False):
+    require(type(optical_progress) is bool and (not optical_progress or fast_picker is True) and
+            type(fast_picker) is bool and valid_scope(scope) and callable(emit) and (progress is None or callable(progress)) and type(deadline) is float and
             deadline-time.monotonic()>=205 and {n for _,n in socket.if_nameindex()}=={"lo"},"P10_LANE_SCOPE")
     io=Remote(tv,min(deadline,time.monotonic()+LIMIT)-CLEANUP_RESERVE)
+    optical=runpy.run_path(str(ROOT/"p10-frame-clock.py"))["edge"] if optical_progress else None
     require(io.shell("getprop","ro.build.version.sdk").strip()=="30" and
             io.shell("getprop","ro.kernel.qemu").strip()=="1" and
             io.shell("getprop","ro.product.cpu.abi").strip()=="x86_64","P10_ENVIRONMENT")
@@ -721,10 +736,14 @@ def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_pi
                 add(PHASES[1])
                 resume=baseline
                 for n,mode in enumerate(MODE):
+                    # A verified nonzero return at 6200 precedes ZERO. It is
+                    # already safely outside ZERO's disjoint target band.
+                    # Do not demand another raw update just to reach 12300.
+                    floor=5500 if optical is not None and mode=="ZERO" else 12300
                     def anchor():
                         if io.read_win()!=full:return None
                         s=get()
-                        return s if same(resume,s,pid) and 12300<=pos(s)<=74500 else None
+                        return s if same(resume,s,pid) and floor<=pos(s)<=74500 else None
                     before=wait(anchor,"P10_PROGRESS_BEFORE_CHOOSER",17)
                     cancel=mode=="CANCEL"
                     armed=mode in ("CANCEL","NO_TIME") and fast_picker
@@ -740,7 +759,8 @@ def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_pi
                     key_tick,end=io.choose(full,mode,lambda:bool(controls("OWNED_FULLSCREEN",timeout=5)),
                         playback_guard=lambda:io.shell("pidof",TV).strip()==owner.pid and same(before,get(),pid),
                         open_engine=(lambda:controls("P10_OPEN_ENGINE",timeout=12)) if fast_picker else None,
-                        before_return=capture_handoff if armed else None)
+                        before_return=capture_handoff if armed else None,
+                        probe_focus=optical is not None and not cancel)
                     if cancel:
                         require(not io.shell("pidof",HELPER,check=False).strip(),"P10_CANCEL_INCORRECTLY_OPENED_HELPER")
                     if armed:
@@ -766,6 +786,7 @@ def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_pi
                             if return_band(mode,before,cur,key_tick,key_anchor=armed) and dt<=3800:
                                 observed=(cur,dt,sampled)
                                 witnessed=max(witnessed,4)
+                                if optical is not None:return cur
                             return None
                         return cur if resumed(mode,before,observed[0],cur,pid,observed[1],key_tick,observed[2],sampled,
                                               key_anchor=armed) else None
@@ -777,6 +798,24 @@ def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_pi
                         raise Rejected("P10_"+mode+("_RETURN_WINDOW_UNWITNESSED","_PLAYING_OWNER_UNWITNESSED",
                                        "_NEW_PUBLICATION_UNWITNESSED","_RETURN_POSITION_UNWITNESSED",
                                        "_FORWARD_PROGRESS_UNWITNESSED")[witnessed]) from None
+                    if optical is not None:
+                        # The published PLAYING/position is still a required
+                        # entrance condition, not a time extrapolation. Only
+                        # the independent decoded frames can establish motion.
+                        io.within(11)
+                        require(io.read_win()==full and io.shell("pidof",TV).strip()==owner.pid and
+                                same(resume,get(),pid),"P10_"+mode+"_CLOCK_BEFORE_OWNER")
+                        before_clock=io.tick()
+                        ticks=controls("P10_CLOCK",timeout=7)
+                        after_clock=io.tick()
+                        latest=get()
+                        require(io.read_win()==full and io.shell("pidof",TV).strip()==owner.pid and
+                                same(resume,latest,pid),"P10_"+mode+"_CLOCK_AFTER_OWNER")
+                        require(ticks is not None,"P10_"+mode+"_CLOCK_PICTURE_UNWITNESSED")
+                        require(optical(ticks,first_updated=resume.updated,first_pos=resume.position,back_tick=key_tick,
+                                        calibrated_before=before_clock,calibrated_after=after_clock),
+                                "P10_"+mode+"_CLOCK_FORWARD_UNWITNESSED")
+                        resume=latest
                     add(PHASES[n+2])
                 require(io.read_win()==full and bool(controls("OWNED_FULLSCREEN",timeout=5)),"P10_FINAL_BACK_SCOPE")
                 key("BACK");wait(inspect,"P10_BACK_NOT_AT_DETAIL",7);key("BACK")

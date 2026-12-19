@@ -30,8 +30,8 @@ class Scope(unittest.TestCase):
             self.assertEqual(cut,limit-A["P10_POST_EVIDENCE"])
             self.assertEqual(clean,cut+15)
             yield e
-        def p10(*a,deadline,progress,fast_picker):
-            self.assertTrue(fast_picker);events.append(CASE)
+        def p10(*a,deadline,progress,fast_picker,optical_progress):
+            self.assertTrue(fast_picker);self.assertIs(optical_progress,True);events.append(CASE)
             marks=CI["P10_ONLY_STEPS"][CASE]
             for x in marks:progress(x)
             a[-1]({"case":CASE,"diagnostic":"P10_OWNED_CHOOSER_RETURN_VERIFIED","phases":list(marks)})

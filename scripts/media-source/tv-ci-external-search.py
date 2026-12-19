@@ -153,7 +153,9 @@ def plan(ci,media,runner,report,apk,abi,expected,deadline,record,*,tail=False,re
             scope=journey["Scope"](stock,pin,abi,30,True,True,True,CASES[0])
             with bounded_device(runner,cut,cut+15) as timed:
                 journey["run"](timed,vod,media["MEDIA"],proof,scope,side,final,
-                                deadline=cut,progress=mark,**({"fast_picker":True} if tail or recent or p10_only else {}))
+                                deadline=cut,progress=mark,**({"fast_picker":True,
+                                                            **({"optical_progress":True} if p10_only else {})}
+                                                           if tail or recent or p10_only else {}))
         return accepted==[True]
 
     def v09():

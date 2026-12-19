@@ -21,7 +21,7 @@ public final class WholeProof extends Instrumentation {
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","OFFSET_READ_ONLY",
         "V10_OP_OFF","V10_OP_ONE","V10_OP_AUTO","V10_ED_OFF","V10_ED_ONE","V10_ED_AUTO","REPEAT_ARM",RedrawRows.MODE,
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","P10_OPEN_ENGINE","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","P10_OPEN_ENGINE","P10_CLOCK","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -1329,6 +1329,43 @@ public final class WholeProof extends Instrumentation {
         mark(samples.toString());return true; // Numeric private pipe only; no image or UI data leave device.
     }
 
+    private boolean p10Clock(UiAutomation ui) throws InterruptedException {
+        OwnedFullscreen bound=null;
+        StringJoiner frames=new StringJoiner("/","P10_CLOCK_PRIVATE;","");
+        long stop=SystemClock.elapsedRealtime()+3300;
+        int count=0;
+        for(int i=0;i<15&&count<7&&SystemClock.elapsedRealtime()<stop;i++){
+            var target=ownedVod(ui);
+            if(target==null){if(bound!=null)return false;Thread.sleep(125);continue;}
+            if(bound!=null&&!bound.equals(target))return false;
+            bound=target;
+            long before=SystemClock.elapsedRealtime();
+            Bitmap raw=ui.takeScreenshot();
+            long after=SystemClock.elapsedRealtime();
+            if(raw==null)return false;
+            try{
+                if(!bound.equals(ownedVod(ui)))return false;
+                var b=bound.player();
+                if(raw.getWidth()>4096||raw.getHeight()>4096||b.left<0||b.top<0||
+                    b.right>raw.getWidth()||b.bottom>raw.getHeight())return false;
+                int w=Math.min(b.width(),b.height()*16/9),h=w*9/16;
+                if(w<160||h<90)return false;
+                int x=b.centerX()-w/2,y=b.centerY()-h/2;
+                Bitmap pic=raw.getConfig()==Bitmap.Config.HARDWARE?raw.copy(Bitmap.Config.ARGB_8888,false):raw;
+                if(pic==null)return false;
+                try{
+                    int tick=BgClock.p10((cx,cy)->pic.getPixel(x+(2*cx+1)*w/320,y+(2*cy+1)*h/180));
+                    if(tick>=0&&after-before<=120){frames.add(before+","+after+","+tick);count++;}
+                }finally{if(pic!=raw)pic.recycle();}
+            }finally{raw.recycle();}
+            if(count<7)Thread.sleep(230);
+        }
+        if(count<5)return false;
+        // Only a bounded numeric fixture clock crosses the process pipe.
+        // No screenshot or tree is retained, written or transferred.
+        mark(frames.toString());return true;
+    }
+
     private static final Set<String> KEEP_MODES=Set.of("KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     private static final String KEEP_SERIES="Atlas Series 593", KEEP_SOURCE="Atlas TV Source";
     private static final Set<String> KEEP_SAVED=Set.of("Keep, saved","收藏，已收藏");
@@ -1594,6 +1631,7 @@ public final class WholeProof extends Instrumentation {
             }
             else if("BG_CLOCK".equals(mode))done=bgClock(ui);
             else if("SPEED_CLOCK".equals(mode))done=speedClock(ui);
+            else if("P10_CLOCK".equals(mode))done=p10Clock(ui);
             else if("NUMERIC_12".equals(mode)){
                 var trial=NumericRemote.android(ui);
                 done="TV_NUMERIC_INPUT_WITNESSED".equals(trial.status());

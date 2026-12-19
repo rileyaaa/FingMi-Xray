@@ -10,7 +10,7 @@ import zipfile
 
 HERE=Path(__file__).resolve().parent
 SDK_SHA="bf1b4387cc7ca94fc6ef684f040d9d16fbf16248e181819f020736ea2053f177"
-MOVIE=(25950,"0a584bb6ed680c64cf711b0fc32e08fe19669a6729c3cba9980c1847d95f419c")
+MOVIE=(131732,"e4783962a38e48275973b3826806e97cb4ecfab0b20802cbbe41bc28053e0f3f")
 PACKAGE="org.fingmi593.p10atlas"
 NS="{http://schemas.android.com/apk/res/android}"
 SRC=tuple(HERE/n for n in ("Contract.java","PlayerActivity.java","UnusedActivity.java"))

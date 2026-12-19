@@ -4,7 +4,9 @@ import java.util.function.IntBinaryOperator;
 
 /** Fixed, authored fixture only; never copies out a frame or any UI text. */
 final class BgClock {
-    static int decode(IntBinaryOperator rgb) {
+    static int decode(IntBinaryOperator rgb) {return decode(rgb,11,264);}
+    static int p10(IntBinaryOperator rgb) {return decode(rgb,13,340);}
+    private static int decode(IntBinaryOperator rgb,int sync,int maxTick) {
         int mask=0;
         for(int i=0;i<13;i++){
             int a=band(rgb,17+11*i,21),b=band(rgb,17+11*i,58);
@@ -12,7 +14,7 @@ final class BgClock {
             mask=(mask<<1)|a;
         }
         int tick=mask&511;
-        return (mask>>>9)==11&&tick<264?tick:-1;
+        return (mask>>>9)==sync&&tick<maxTick?tick:-1;
     }
     private static int band(IntBinaryOperator rgb,int x,int y){
         int bit=-1;

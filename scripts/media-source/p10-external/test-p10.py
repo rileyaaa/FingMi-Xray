@@ -288,7 +288,7 @@ class Fake:
             yield "http://127.0.0.1:37113",SimpleNamespace(untouched_media_gate=untouched,
                     full_file_after=lambda *_:self.film_started and self.issue!="NATURAL_NO_NEW")
         finally:self.route=False
-    def execute(self,emit,progress=None):
+    def execute(self,emit,progress=None,*,optical=False):
         with TemporaryDirectory(prefix="p10-fake-adb-") as tmp:
             apk=Path(tmp)/"companion.apk";apk.write_bytes(b"this synthetic mock is not an apk")
             self.sha=hashlib.sha256(apk.read_bytes()).hexdigest()
@@ -299,7 +299,7 @@ class Fake:
                  "choose_dpad":lambda *_:None,
                  "observed_episode":authentic_vod["observed_episode"]}
             with patch.object(s["socket"],"if_nameindex",lambda:[(1,"lo")]),patch.object(s["time"],"monotonic",self.monotonic):
-                s["run"](tv,vod,proof,self.controls,scope,apk,emit,deadline=self.tick+230.,progress=progress,fast_picker=True)
+                s["run"](tv,vod,proof,self.controls,scope,apk,emit,deadline=self.tick+230.,progress=progress,fast_picker=True,optical_progress=optical)
 
 class CancelClockFake(Fake):
     """Exact same Fake transport with a delayed normal chooser and a paused player."""
@@ -340,6 +340,49 @@ class CancelClockFake(Fake):
                 return self.return_wire
             if self.variant=="replaced":return super().shell(*a,**opts).replace("/Atlas (","/Different record (")
         return super().shell(*a,**opts)
+
+
+class OpticalFake(Fake):
+    """One actual media-state publication after returning, then a packed video-clock witness."""
+    def __init__(self,issue=""):
+        super().__init__(issue)
+        self.single=None
+        self.watch=False
+        self.frozen_start=None
+        self.clock_reads=0
+
+    def action(self,key):
+        replace_state=(self.state,key) in (("CHOOSER","BACK"),("HELPER","DPAD_CENTER"))
+        super().action(key)
+        if replace_state and self.state=="FULL":
+            self.watch=True;self.single=None
+
+    def shell(self,*args,**opts):
+        if args==("dumpsys","media_session") and self.watch and self.state=="FULL":
+            if self.single is None:
+                self.frozen_start=self.pos
+                self.single=super().shell(*args,**opts)
+                self.frozen_tick=self.u
+            return self.single
+        return super().shell(*args,**opts)
+
+    def controls(self,mode,**opts):
+        if mode=="P10_OPEN_ENGINE":
+            self.watch=False
+        if mode!="P10_CLOCK":return super().controls(mode,**opts)
+        assert self.watch and self.single and self.state=="FULL" and opts["timeout"]==7
+        self.clock_reads+=1
+        if self.issue=="CLOCK_UNAVAILABLE":return None
+        if self.issue=="CLOCK_CHANGED_WINDOW":self.state="WRONG"
+        frames=[]
+        for elapsed in range(250,1770,250):
+            row=self.frozen_tick+elapsed
+            pos_ms=self.frozen_start if self.issue=="CLOCK_FROZEN" else self.frozen_start+elapsed
+            frames.append((row,row+14,pos_ms//250))
+        self.pos=self.frozen_start+1900
+        self.u+=1900
+        self.tick+=1.9
+        return tuple(frames)
 
 
 class KeepClockFake(Fake):
@@ -414,6 +457,27 @@ class LandscapeFake(Fake):
             n(row,"more","Button","[490,570][555,665]",can=True,click=True,
               pkg="fixture.foreign" if variant=="extra_foreign" else "android")
         return ET.tostring(h,encoding="unicode")
+
+
+class OpticalSystemExtras(OpticalFake,LandscapeFake):
+    def __init__(self,shape="extra",miss=False):
+        LandscapeFake.__init__(self,shape)
+        self.single=None;self.watch=False;self.frozen_start=None;self.clock_reads=0
+        self.miss=miss
+
+    def action(self,key):
+        header=(self.state,key,self.focus)==("CHOOSER","DPAD_DOWN","title")
+        super().action(key)
+        if header and self.miss:self.focus="more"
+
+    def tree(self):
+        raw=super().tree()
+        if self.state=="CHOOSER" and self.focus=="more":
+            r=ET.fromstring(raw)
+            for node in r.iter("node"):
+                if node.get("resource-id")=="android:id/more":node.set("focused","true")
+            return ET.tostring(r,encoding="unicode")
+        return raw
 
 
 class P10(unittest.TestCase):
@@ -580,6 +644,39 @@ class P10(unittest.TestCase):
                          [("CHOOSER","BACK")])
         self.assertFalse(final or d.pk or d.route or d.xml)
 
+    def test_canonical_system_extra_only_arms_one_navigation_probe_then_verifies_own_focus(self):
+        d=OpticalSystemExtras();final=[];d.execute(final.append,optical=True)
+        self.assertEqual(final[0]["phases"],list(s["PHASES"]))
+        self.assertEqual([k for part,focus,k in d.trace if part=="CHOOSER" and focus=="title"],
+                         ["BACK","DPAD_DOWN","DPAD_DOWN","DPAD_DOWN"])
+        self.assertEqual([focus for part,focus,k in d.trace if part=="CHOOSER" and k=="DPAD_CENTER"],
+                         [s["TARGET"]]*3)
+        self.assertEqual(d.clock_reads,4)
+        self.assertFalse(d.pk or d.route or d.xml)
+
+    def test_focus_only_does_not_activate_unknown_landing_or_foreign_hierarchy(self):
+        d=OpticalSystemExtras(miss=True);marks=[];final=[]
+        with self.assertRaisesRegex(s["Rejected"],"P10_CHOOSER_INPUT_FOCUS_UNWITNESSED"):
+            d.execute(final.append,marks.append,optical=True)
+        self.assertEqual(marks,list(s["PHASES"][:3]))
+        self.assertEqual([(p,k) for p,_,k in d.trace if p in ("CHOOSER","HELPER")],
+                         [("CHOOSER","BACK"),("CHOOSER","DPAD_DOWN")])
+        self.assertFalse(final or d.pk or d.route or d.xml)
+        d=OpticalSystemExtras("extra_foreign")
+        d.state="CHOOSER";d.focus="title"
+        r=s["Remote"]({"shell":d.shell},10**12);r.owned_chooser=True;r.focus_probe=True
+        self.assertIsNone(r.read("CHOOSER"))
+        self.assertEqual(d.trace,[])
+        d=OpticalSystemExtras()
+        d.state="CHOOSER";d.focus="title"
+        r=s["Remote"]({"shell":d.shell},10**12);r.owned_chooser=True;r.focus_probe=True
+        verified=r.read("CHOOSER")
+        self.assertTrue(verified.focus_only)
+        for key in ("DPAD_CENTER","DPAD_UP","DPAD_LEFT"):
+            with self.assertRaisesRegex(s["Rejected"],"^P10_CHOOSER_FOCUS_ONLY$"):
+                r.key("CHOOSER",verified,key)
+        self.assertEqual(d.trace,[])
+
     def test_back_only_sample_may_not_open_or_steer(self):
         d=LandscapeFake("extra");d.state="CHOOSER";d.focus="title"
         r=s["Remote"]({"shell":d.shell},10**12);r.owned_chooser=True
@@ -678,6 +775,42 @@ class P10(unittest.TestCase):
         self.assertEqual([focus for part,focus,key in d.trace if part=="HELPER" and key=="DPAD_CENTER"],
                          [s["BACK_MARKS"][0]])
         self.assertFalse(final or d.pk or d.route or d.xml)
+
+    def test_public_helper_private_numeric_packet_only(self):
+        m=runpy.run_path(str(exact/"tv-ci-media.py"))
+        prefix="INSTRUMENTATION_STATUS: probe=P10_CLOCK_PRIVATE;"
+        state="/".join(str(i)+","+str(i+9)+","+str(i//250) for i in range(10000,11500,250))
+        positive=prefix+state+"\nINSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_RESULT: signal=WITNESSED\nINSTRUMENTATION_CODE: -1\n"
+        packet=SimpleNamespace(returncode=0,stdout=positive)
+        self.assertEqual(len(m["parse_control_output"]("P10_CLOCK",packet)),6)
+        for bad in (positive.replace("P10_CLOCK_PRIVATE","SPEED_CLOCK_PRIVATE"),positive+"unrelated payload",
+                    positive.replace("CODE: 1","CODE: 0")):
+            self.assertIsNone(m["parse_control_output"]("P10_CLOCK",SimpleNamespace(returncode=0,stdout=bad)))
+        self.assertIsNone(m["parse_control_output"]("P10_CLOCK",SimpleNamespace(returncode=1,stdout=positive)))
+
+    def test_actual_return_mode_does_not_infer_progress_from_single_publication(self):
+        unchanged=OpticalFake();phases=[];done=[]
+        with self.assertRaisesRegex(s["Rejected"],"^P10_CANCEL_FORWARD_PROGRESS_UNWITNESSED$"):
+            unchanged.execute(done.append,phases.append)
+        self.assertEqual(phases,list(s["PHASES"][:2]))
+        self.assertFalse(done);self.assertEqual(unchanged.clock_reads,0)
+        candidate=OpticalFake();candidate.execute(done.append,optical=True)
+        self.assertEqual(done[0]["phases"],list(s["PHASES"]))
+        self.assertEqual(candidate.clock_reads,4)
+        self.assertFalse(candidate.pk or candidate.route or candidate.xml)
+
+    def test_optical_packet_cannot_mask_frozen_video_or_unowned_screen(self):
+        for variant,reason in (("CLOCK_UNAVAILABLE","PICTURE_UNWITNESSED"),
+                               ("CLOCK_FROZEN","FORWARD_UNWITNESSED"),
+                               ("CLOCK_CHANGED_WINDOW","AFTER_OWNER")):
+            with self.subTest(variant=variant):
+                d=OpticalFake(variant);phases=[];done=[]
+                with self.assertRaisesRegex(s["Rejected"],"^P10_CANCEL_CLOCK_"+reason+"$"):
+                    d.execute(done.append,phases.append,optical=True)
+                self.assertEqual(phases,list(s["PHASES"][:2]))
+                self.assertEqual(d.clock_reads,1)
+                self.assertEqual([(a,k) for a,_,k in d.trace if a in ("CHOOSER","HELPER")],[("CHOOSER","BACK")])
+                self.assertFalse(d.pk or d.route or d.xml or done)
 
     def test_four_genuine_return_comparisons(self):
         for mode,a in zip(s["MODE"],(16000,15500,6400,400),strict=True):
