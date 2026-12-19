@@ -1,0 +1,122 @@
+package org.fingmi593.wholeproof;
+
+import java.util.Objects;
+import org.fingmi593.wholeproof.SkipControlsRead.Chip;
+import org.fingmi593.wholeproof.SkipControlsRead.Label;
+import org.fingmi593.wholeproof.SkipControlsRead.Owned;
+import org.fingmi593.wholeproof.SkipControlsRead.Role;
+
+/** One ordinary remote action inside one checked UiAutomation connection.
+ * This class does not own the input API. The same in-session owner/surface
+ * verifier supplies snapshots proved against the outer WMS activity and PID.
+ */
+final class SkipControlAction {
+    enum Key { MENU, LEFT, RIGHT, DOWN, UP, LONG_CENTER }
+    enum Failure { SCOPE, INITIAL_NOT_STABLE, OWNER_CHANGED, BAD_FOCUS, BAD_STATE,
+                   UNEXPECTED_TRANSITION, NO_ACK, POST_KEY_TIME, BAD_MODE, DEADLINE }
+    record Outcome(Role target, Label mode, Failure failure, Owned witness) { }
+    interface Wire {
+        long now();
+        Owned owned();
+        boolean input(Key key);
+        void waitRead(long delay) throws InterruptedException;
+    }
+    static final class Refuse extends Exception {
+        final Failure cause;
+        Refuse(Failure f){cause=f;}
+    }
+    private final Wire wire;
+    private final long until;
+    private int keys;
+    private SkipControlAction(Wire wire,long until){
+        this.wire=wire;this.until=until;
+    }
+    private static void need(boolean value,Failure error) throws Refuse{
+        if(!value)throw new Refuse(error);
+    }
+    private static boolean root(Owned a,Owned b){
+        return a!=null&&b!=null&&a.window()==b.window()&&a.root().equals(b.root());
+    }
+    private static boolean same(Owned a,Owned b){return root(a,b)&&Objects.equals(a.view(),b.view());}
+    private static Role focus(Owned a) throws Refuse {
+        Role selected=null;
+        for(Chip chip:a.view().controls())if(chip.focused()){
+            need(selected==null,Failure.BAD_FOCUS);
+            selected=chip.role();
+        }
+        need(selected!=null,Failure.BAD_FOCUS);
+        return selected;
+    }
+    private static Chip find(Owned a,Role role){
+        for(Chip chip:a.view().controls())if(chip.role()==role)return chip;
+        return null;
+    }
+    private void budget() throws Refuse {need(wire.now()<until,Failure.DEADLINE);}
+    private Owned initial() throws Refuse,InterruptedException{
+        budget();Owned a=wire.owned();wire.waitRead(125L);budget();
+        need(same(a,wire.owned()),Failure.INITIAL_NOT_STABLE);
+        return a;
+    }
+    private Owned after(Owned old,Key key,Role expected,Label from,Label mode)
+            throws Refuse,InterruptedException {
+        budget();
+        need(keys<4,Failure.SCOPE);
+        need(same(old,wire.owned()),Failure.OWNER_CHANGED);
+        keys++;
+        need(wire.input(key),Failure.NO_ACK);
+        long time=Math.min(until,wire.now()+2000L);
+        Owned first=null;
+        while(wire.now()<time){
+            wire.waitRead(100L);
+            budget();
+            if(wire.now()>=time)break;
+            Owned n=wire.owned();
+            need(root(old,n),Failure.OWNER_CHANGED);
+            if(n.view().fullscreen()){
+                need(key==Key.MENU,Failure.UNEXPECTED_TRANSITION);
+                first=null;continue;
+            }
+            Role f=focus(n);
+            if(mode!=null){
+                need(f==expected,Failure.BAD_FOCUS);
+                Label label=find(n,expected).label();
+                need(label==mode||label==from,Failure.BAD_MODE);
+                if(label!=mode){first=null;continue;}
+            } else if(f!=expected){
+                if(!old.view().fullscreen())need(f==focus(old),Failure.UNEXPECTED_TRANSITION);
+                first=null;continue;
+            }
+            if(same(first,n))return n;
+            first=n;
+        }
+        throw new Refuse(Failure.POST_KEY_TIME);
+    }
+    private Outcome action(Role target,Label expected) throws Refuse,InterruptedException{
+        need(target!=null&&target!=Role.NEXT&&expected!=null&&expected!=Label.NONE,Failure.SCOPE);
+        Owned a=initial();
+        if(a.view().fullscreen())a=after(a,Key.MENU,Role.NEXT,null,null);
+        if(focus(a)==Role.NEXT)a=after(a,Key.LEFT,Role.ED,null,null); // checked exact XML link
+        if(focus(a)!=target){
+            need(find(a,Role.OP)!=null&&find(a,Role.ED)!=null,Failure.BAD_FOCUS);
+            a=after(a,target==Role.OP?Key.LEFT:Key.RIGHT,target,null,null);
+        }
+        Label current=find(a,target).label();
+        Key state=null;
+        if(current==Label.AUTO&&expected==Label.OFF)state=Key.DOWN;
+        if(current==Label.OFF&&expected==Label.ONE)state=Key.UP;
+        if((current==Label.ONE||current==Label.OFF)&&expected==Label.AUTO)state=Key.LONG_CENTER;
+        need(state!=null,Failure.BAD_STATE);
+        Owned settled=after(a,state,target,current,expected);
+        budget();
+        need(same(settled,wire.owned()),Failure.OWNER_CHANGED);
+        return new Outcome(target,expected,null,settled);
+    }
+    static Outcome run(Wire wire,Role target,Label wanted,long timeout) throws InterruptedException {
+        if(wire==null||timeout<1000||timeout>7600)return new Outcome(target,null,Failure.SCOPE,null);
+        try {
+            return new SkipControlAction(wire,wire.now()+timeout).action(target,wanted);
+        } catch (Refuse f) {
+            return new Outcome(target,null,f.cause,null);
+        }
+    }
+}

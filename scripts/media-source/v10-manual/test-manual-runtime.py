@@ -1,0 +1,146 @@
+import http.client, pathlib, runpy, sys, time, unittest
+from contextlib import closing,contextmanager
+from types import SimpleNamespace as N
+from unittest.mock import patch
+from urllib.parse import urlencode,urlsplit
+ROOT=pathlib.Path(__file__).resolve().parent
+D=runpy.run_path(str(ROOT/"manual-runtime.py"))
+V=runpy.run_path(str(ROOT.parent/"tv-ci-vod.py"))
+P=runpy.run_path(str(ROOT.parent/"tv-ci-media-proof.py"))
+PKG=V["PKG"];APK="/data/app/~~manual/com.fixture/base.apk";SHA="a"*64
+SCOPE=(D["CASE"],"arm64-v8a",30,"1",SHA)
+class Fake:
+ def __init__(self,kind="normal"):
+    self.kind=kind;self.t=time.monotonic();self.initial=None
+    self.activity="VodActivity";self.full=False;self.posFrozen=None;self.frozenStamp=None
+    self.resumed=None;self.keys=[];self.commands=[];self.events=[];self.marks=[]
+    self.hide_at=0
+ def tick(self,s):self.t+=s
+ def seen(self):
+    return (12000+(self.t-self.initial)*1000) if self.resumed is None else (
+         self.posFrozen+(self.t-self.resumed+.15)*1000)
+ def shell(self,*a,**kw):
+    if a==("getprop","ro.kernel.qemu"):return "1"
+    if a==("getprop","ro.build.version.sdk"):return "30"
+    if a[:2]==("pm","path"):return "package:"+APK
+    if a==("sha256sum",APK):return f"{'b'*64 if self.kind=='wrong_apk' else SHA}  {APK}"
+    if a[:2]==("dumpsys","package"):return " versionCode=593\n versionName=5.9.3\n primaryCpuAbi=arm64-v8a"
+    if a[0]=="pidof":return "42"
+    if a[:3]==("dumpsys","activity","services"):
+       return "ACTIVITY MANAGER SERVICES (dumpsys activity services)\n  "+("another active service" if self.kind=="release" else "(nothing)")
+    if a==("dumpsys","media_session"):
+       if self.activity!="VideoActivity":return "OWNED_ABSENCE"
+       state=2 if self.frozenStamp else 3
+       bad=self.kind=="resume_jumps" and self.resumed is not None
+       pos=(self.posFrozen if state==2 else self.seen()+(14000 if bad else 0))
+       stamp=self.frozenStamp or int(self.t*1000)
+       return (f"    Atlas {PKG}/Atlas (userId=0)\n"
+               "      ownerPid=42, ownerUid=10020, userId=0\n"
+               f"      package={PKG}\n      active=true\n"
+               "      metadata: size=2, description=Atlas Series 593, Atlas Episode One\n"
+               f"      state=PlaybackState {{state={state}, position={int(pos)}, speed={0 if state==2 else 1}, updated={stamp}}}\n")
+    raise AssertionError(a)
+ def pause(self):
+    self.posFrozen=self.seen()
+    self.frozenStamp=int(self.t*1000)
+ def wait(self,pred,code,seconds):
+    end=self.t+seconds
+    while self.t<end:
+       out=pred()
+       if out is not None and out is not False:return out
+       self.tick(.55)
+    raise ValueError(code)
+ def key(self,k):
+    assert self.activity=="VideoActivity"
+    self.keys.append(k)
+    self.tick(.35)
+    if k=="DPAD_CENTER":
+       if not self.full:self.full=True
+       elif self.frozenStamp is None:self.pause()
+       else:self.frozenStamp=None;self.resumed=self.t
+    elif k=="BACK":
+       if self.full:self.full=False
+       else:self.activity="VodActivity"
+    else:raise AssertionError(k)
+ def controls(self,name,timeout=4):
+    if name=="OWNED_FULLSCREEN":
+       return self.full and self.t>=self.hide_at
+    assert name in D["MODES"] and self.full and self.frozenStamp
+    self.commands.append(name)
+    self.tick(.33)
+    self.hide_at=self.t+3.
+    if self.kind=="escaped_focus" and name=="V10_OP_ONE":
+       return Evidence(False,"BAD_FOCUS")
+    return Evidence(True,"VERIFIED")
+ def window(self,t,which):
+    return {"VodActivity":"abc","VideoActivity":"ef1"}.get(which) if self.activity==which else None
+ def verify(self,t,why):
+    if self.activity!="VideoActivity":raise AssertionError(why)
+ def fetch(self,origin,path):
+    u=urlsplit(origin)
+    with closing(http.client.HTTPConnection(u.hostname,u.port,timeout=3)) as c:
+       c.request("GET",path)
+       a=c.getresponse()
+       assert a.status==200 and a.read()
+ def catalog(self,t,origin,j,note):
+    self.events.append("CATALOG")
+    note("CATALOG_OPEN")
+    self.initial=j.gate("detail")
+    self.fetch(origin,V["API"]+"?ac=detail&ids=atlas-series")
+    self.fetch(origin,V["API"]+"?"+urlencode({"flag":"AtlasFixture","play":"atlas-v10-one"}))
+    self.fetch(origin,D["SITE"]["CLIP"][0])
+    stop=time.monotonic()+.8
+    while time.monotonic()<stop and not j.after("full",D["SITE"]["CLIP"][0],self.initial):time.sleep(.005)
+    self.activity="VideoActivity";self.t=self.initial+2.
+    return N(pid="42",window="ef1",verify=self.verify)
+ def direct(self,t,owner,controls):
+    def inspect():
+       self.verify(t,"not video")
+       return None if self.full else N(order=V["EPISODES"],direction="→",focus=("episode",V["EPISODES"][0]))
+    return inspect,self.key
+ @contextmanager
+ def reverse(self,t,p):
+    self.events.append("REVERSE_OPEN")
+    try:yield
+    finally:self.events.append("REVERSE_REMOVED")
+ def absence(self,body,user):
+    assert user==0 and body=="OWNED_ABSENCE"
+    return "COMPLETE_APP_ABSENT"
+ def run(self,scope):
+    deadline=self.t+465
+    v={**V,"show_catalog":self.catalog,"direct_detail":self.direct,"current_window":self.window,
+       "prime_detail":lambda *a:None,"choose_dpad":lambda t,inspect,*a:(None,inspect())}
+    with patch.dict(D["run"].__globals__,socket=N(if_nameindex=lambda:[(1,"lo")]),
+                   time=N(monotonic=lambda:self.t,sleep=self.tick)):
+       return D["run"]({"shell":self.shell,"wait":self.wait},v,P,self.controls,self.marks.append,
+           scope=scope,deadline=deadline,reverse=self.reverse,app_absence=self.absence)
+class Evidence:
+ def __init__(self,value,reason):self.value,self.reason=value,reason
+ def __bool__(self):return self.value
+class Test(unittest.TestCase):
+ def test_all_manual_controls_stay_paused_then_resume_and_release(self):
+    x=Fake()
+    self.assertTrue(x.run(SCOPE))
+    self.assertEqual(tuple(x.marks),D["STEPS"])
+    self.assertEqual(tuple(x.commands),D["MODES"])
+    self.assertEqual(x.keys,["DPAD_CENTER","DPAD_CENTER","DPAD_CENTER","BACK","BACK"])
+    self.assertEqual(x.events,["REVERSE_OPEN","CATALOG","REVERSE_REMOVED"])
+ def test_bad_focus_stops_without_retry_or_unwitnessed_back(self):
+    x=Fake("escaped_focus")
+    with self.assertRaisesRegex(ValueError,"MODE_OP_ONE_BAD_FOCUS"):x.run(SCOPE)
+    self.assertEqual(x.commands,list(D["MODES"][:3]))
+    self.assertEqual(x.keys,["DPAD_CENTER","DPAD_CENTER"])
+    self.assertEqual(x.marks,list(D["STEPS"][:1]))
+    self.assertEqual(x.events[-1],"REVERSE_REMOVED")
+ def test_bad_resume_and_service_retention_are_not_final_pass(self):
+    for kind,n in (("resume_jumps",2),("release",3)):
+       with self.subTest(kind=kind):
+          x=Fake(kind)
+          with self.assertRaisesRegex(ValueError,"V10_MANUAL"):x.run(SCOPE)
+          self.assertEqual(x.marks,list(D["STEPS"][:n]))
+          self.assertEqual(x.events[-1],"REVERSE_REMOVED")
+ def test_wrong_apk_before_any_guest_fixture(self):
+    x=Fake("wrong_apk")
+    with self.assertRaisesRegex(ValueError,"APK_BYTES"):x.run(SCOPE)
+    self.assertEqual((x.keys,x.commands,x.events,x.marks),([],[],[],[]))
+if __name__=="__main__":unittest.main(verbosity=2)
