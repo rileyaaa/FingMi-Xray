@@ -100,14 +100,19 @@ class Fake:
     focus={"video":"V","flag":"F"}.get(observed.focus[0])
     if focus is None:focus="E"+str(EP.index(observed.focus[1])+1)
     number=EP.index(observed.selected)+1
-    wid=43 if self.kind=="ui_window_changed" and self.row_reads>=2 else 31
-    coords="/".join(",".join(map(str,v)) for v in (observed.frame,observed.rail,*observed.boxes))
+    wid=43 if self.kind in ("ui_window_changed","ui_id_and_shape_changed","real_wms_owner_changes") and self.row_reads>=2 else 31
+    boxes=list(observed.boxes)
+    if self.kind=="ui_id_and_shape_changed" and self.row_reads>=2:
+       l,u,r,b=boxes[1]
+       boxes[1]=(l+1,u,r,b)
+    coords="/".join(",".join(map(str,v)) for v in (observed.frame,observed.rail,*boxes))
     wire=f"V10_REDRAW_ROW_READY;{wid};{number};{focus};{coords}"
     return W["parse"](N(returncode=0,stdout="INSTRUMENTATION_STATUS: probe="+wire+
                  "\nINSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_RESULT: signal=WITNESSED\nINSTRUMENTATION_CODE: -1\n"))
  def window(self,t,which):return {"VodActivity":"abc","VideoActivity":"ef1"}.get(which) if self.activity==which else None
  def verify(self,t,why):
-    if self.activity!="VideoActivity":raise AssertionError(why)
+    if self.activity!="VideoActivity" or self.kind=="real_wms_owner_changes" and self.row_reads>=2:
+       raise ValueError(why)
  def producer(self):
     a,b=K["get"](self.orig,K["route"](0))
     if a!=200:return
@@ -165,9 +170,15 @@ class Test(unittest.TestCase):
     late=Fake("one_wait")
     self.assertTrue(late.run())
     self.assertEqual((late.keys,late.after_xml),(x.keys,0))
+ def test_new_accessibility_registration_without_new_activity_is_not_a_window_switch(self):
+    x=Fake("ui_window_changed")
+    self.assertTrue(x.run())
+    self.assertEqual(tuple(x.marks),D["STEPS"])
+    self.assertEqual(x.after_xml,0)
+    self.assertEqual(x.keys,["DPAD_DOWN","DPAD_DOWN","DPAD_RIGHT","DPAD_RIGHT","DPAD_CENTER","BACK"])
  def test_wrong_owner_or_no_actual_redraw_sends_no_keys(self):
     for name,marks in (("foreign_before",1),("foreign_after",2),("not_redrawn",2),
-                       ("row_selection_only_changes",2),("ui_window_changed",2)):
+                       ("row_selection_only_changes",2),("ui_id_and_shape_changed",2),("real_wms_owner_changes",2)):
        with self.subTest(name=name):
           x=Fake(name)
           with self.assertRaises(ValueError):x.run()
@@ -196,7 +207,7 @@ class Test(unittest.TestCase):
     with self.assertRaisesRegex(ValueError,"ROW_NOT_READY"):invalid.run()
     self.assertEqual((invalid.keys,invalid.marks),([],list(D["STEPS"][:2])))
     lost=Fake("full_back_loses_owner")
-    with self.assertRaisesRegex(AssertionError,"VIDEO_OWNER"):lost.run()
+    with self.assertRaisesRegex(ValueError,"VIDEO_OWNER"):lost.run()
     self.assertEqual((lost.keys,lost.marks),(["BACK"],list(D["STEPS"][:2])))
  def test_missing_release_cannot_claim_full_journey(self):
     x=Fake("release")

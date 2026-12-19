@@ -13,7 +13,8 @@ import org.fingmi593.wholeproof.SkipControlsRead.Role;
 final class SkipControlAction {
     enum Key { MENU, LEFT, RIGHT, DOWN, UP, LONG_CENTER }
     enum Failure { SCOPE, INITIAL_NOT_STABLE, OWNER_CHANGED, PRE_KEY_OWNER_UNAVAILABLE, PRE_KEY_VIEW_CHANGED,
-                   POST_KEY_OWNER_UNAVAILABLE, POST_KEY_VIEW_UNWITNESSED, FINAL_OWNER_UNAVAILABLE, FINAL_VIEW_CHANGED, BAD_FOCUS, BAD_STATE,
+                   POST_KEY_OWNER_UNAVAILABLE, POST_MENU_VIEW_UNWITNESSED, POST_FOCUS_MOVE_VIEW_UNWITNESSED, POST_VALUE_VIEW_UNWITNESSED,
+                   FINAL_OWNER_UNAVAILABLE, FINAL_VIEW_CHANGED, BAD_FOCUS, BAD_STATE,
                    UNEXPECTED_TRANSITION, NO_ACK, POST_KEY_TIME, BAD_MODE, DEADLINE }
     record Outcome(Role target, Label mode, Failure failure, Owned witness) { }
     interface Wire {
@@ -100,7 +101,10 @@ final class SkipControlAction {
             if(same(first,n))return n;
             first=n;
         }
-        throw new Refuse(fullView?Failure.POST_KEY_TIME:Failure.POST_KEY_VIEW_UNWITNESSED);
+        if(fullView)throw new Refuse(Failure.POST_KEY_TIME);
+        if(key==Key.MENU)throw new Refuse(Failure.POST_MENU_VIEW_UNWITNESSED);
+        if(mode!=null)throw new Refuse(Failure.POST_VALUE_VIEW_UNWITNESSED);
+        throw new Refuse(Failure.POST_FOCUS_MOVE_VIEW_UNWITNESSED);
     }
     private Outcome action(Role target,Label expected) throws Refuse,InterruptedException{
         need(target!=null&&target!=Role.NEXT&&expected!=null&&expected!=Label.NONE,Failure.SCOPE);

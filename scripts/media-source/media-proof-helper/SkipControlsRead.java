@@ -46,6 +46,11 @@ final class SkipControlsRead {
             child.r()<=scope.r()&&child.b()<=scope.b();
     }
 
+    private static boolean horizontallyClipped(Box rail, Box child) {
+        return rail!=null && child!=null && rail.t()<=child.t() && child.b()<=rail.b()
+                && child.l()<rail.r() && rail.l()<child.r() && !inside(rail,child);
+    }
+
     private static final class Scan {
         final int window;
         int count,controls,actions,allFocus;
@@ -75,11 +80,20 @@ final class SkipControlsRead {
                       (PREFIX+"ending").equals(id)?Role.ED:null;
             if (inRail&&role!=null){
                 var region=box(n);
-                var label=typed(role,n.getText());
-                if (!n.isEnabled()||!n.isFocusable()||!n.isClickable()||!inside(rail,region)||label==null||!roles.add(role)){
+                if (!n.isEnabled()||!n.isFocusable()||!n.isClickable()||!roles.add(role)){
                     bad=true;return;
                 }
-                items.add(new Chip(role,label,region,n.isFocused()));
+                // The action strip scrolls horizontally. An unfocused
+                // recognised chip clipped at its edge is not a candidate
+                // for input, but does not erase a fully visible focus.
+                // Even clipped copies count for duplicate-role rejection.
+                if (!inside(rail,region)){
+                    if(n.isFocused()||!horizontallyClipped(rail,region)){bad=true;return;}
+                }else{
+                    var label=typed(role,n.getText());
+                    if(label==null){bad=true;return;}
+                    items.add(new Chip(role,label,region,n.isFocused()));
+                }
             }
             for (int i=0;i<n.getChildCount()&&!bad;i++){
                 var child=n.getChild(i);

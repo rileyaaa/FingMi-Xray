@@ -131,9 +131,7 @@ def run(tv,vod,proof,storage,controls,report,*,scope,deadline,reverse,app_absenc
                 return (match,now) if match is not None else None
             initial_play=wait(lambda:j.after("full",SITE["FIRST"],issued) and sample(vod["EPISODES"][0]),"V10_REDRAW_FIRST_PLAYBACK_NOT_WITNESSED",13)
 
-            live_window=None
             def read_live_rows():
-                nonlocal live_window
                 owned()
                 left=cut-clock()
                 need(left>1.25,"LIVE_ROW_TIME")
@@ -148,8 +146,13 @@ def run(tv,vod,proof,storage,controls,report,*,scope,deadline,reverse,app_absenc
                 row=getattr(evidence,"row",None)
                 need(getattr(evidence,"reason",None)=="VERIFIED" and row is not None and
                      type(row.accessibility_window) is int and row.accessibility_window>0,"LIVE_ROW_PACKET")
-                if live_window is None:live_window=row.accessibility_window
-                need(live_window==row.accessibility_window,"LIVE_ROW_ACCESSIBILITY_WINDOW_CHANGED")
+                # Each am instrument invocation creates a separate
+                # accessibility connection. API 30 can allocate a new A11y ID
+                # to the same IWindow after re-registration. The helper
+                # already paired one real root within its own connection.
+                # Across connections require the original, independently
+                # bracketed WMS activity/window and PID, plus the exact
+                # logical shape, selection and focus checked by Row.
                 return OBS["Row"](public_owner,row.frame,row.rail,row.boxes,vod["EPISODES"],row.selected,row.focus)
 
             def live_rows():
