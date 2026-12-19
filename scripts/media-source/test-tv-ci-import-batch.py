@@ -127,12 +127,14 @@ class Contract(unittest.TestCase):
                 state.within=False
             if fault=="cleanup":
                 raise ValueError("L04_IMPORT_REVERSE_CLEANUP")
-        def driver(*args):
+        def driver(*args,existing_edit=False):
+            self.assertEqual(existing_edit,expected_existing_edit)
             # Two driver objects use the same owned Settings window state, but
             # the driver phase and actual deadlines supplied by runner differ.
             if not state.drivers:
                 state.drivers.append(E["EditUI"](state.within,fault) if existing_edit else Timed(state.within,state,fault))
             return state.drivers[0]
+        expected_existing_edit=existing_edit
         P.update(clip=lambda:self.mp4,server=server,driver=driver)
         def load(p):
             return {"tv-ci-live-import.py":P,"tv-ci-media-proof.py":{},"tv-ci-source-storage.py":{}}[p]

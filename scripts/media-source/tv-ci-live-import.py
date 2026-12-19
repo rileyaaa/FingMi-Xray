@@ -298,7 +298,17 @@ def rejected_toast(raw,pid,*,empty=False):
     return len(re.findall(pattern,queue))==1
 
 
-def driver(storage,proof,active,clean,nonce):
+def driver(storage,proof,active,clean,nonce,*,existing_edit=False):
+    require(type(existing_edit) is bool,"L04_IMPORT_EDIT_READ_SCOPE")
+    # Storage navigation's generic 6/8 s polling limits can otherwise cut
+    # off stock API30 DumpCommand before its own 10 s idle window. Give one
+    # bounded full read the existing 17 s inner window, not an extra key.
+    def scoped_wait(predicate,code,seconds):
+        if existing_edit and code in {"STORAGE_UI_NOT_WITNESSED","STORAGE_FOCUS_NO_PROGRESSION",
+                                      "L04_IMPORT_EXISTING_EDIT_NOT_WITNESSED"}:
+            seconds=max(seconds,18.)
+        return active.wait(predicate,code,seconds)
+
     class Tv(storage["Driver"]):
         next_action=None
         next_long=False
@@ -386,6 +396,8 @@ def driver(storage,proof,active,clean,nonce):
                 code=str(exc)
                 if stage is not None and code in known:
                     raise ValueError("L04_IMPORT_"+stage+"_"+code.removeprefix("STORAGE_")) from None
+                if existing_edit and stage is not None and code=="L04_IMPORT_UI_DUMP_HOST_TIMEOUT":
+                    raise ValueError("L04_IMPORT_"+stage+"_UI_DUMP_HOST_TIMEOUT") from None
                 raise
             finally:
                 self.next_action=None
@@ -640,7 +652,7 @@ def driver(storage,proof,active,clean,nonce):
                            sample.status in {"NONE","STOPPED"})
             self.wait(stopped,"L04_IMPORT_NORMAL_RELEASE_UNWITNESSED",14)
 
-    return Tv(active.view(),active.until)
+    return Tv({**active.view(),"wait":scoped_wait},active.until)
 
 
 def wait_rejection(d, received, body_missing, toast_missing, *, empty=False):

@@ -261,4 +261,57 @@ class LiveFromHome(unittest.TestCase):
        d.option("live","SettingActivity",stage="LIVE_MENU")
     self.assertEqual((g.keys,g.actions,g.submit),([],[],0))
 
+class ExistingEditReadBudget(unittest.TestCase):
+ def rig(self,*,existing_edit,slow_move=False,scope=170.,foreign=False):
+    class SlowGuest(Guest):
+        def sh(self,*args,**opts):
+            if args[:2]==("uiautomator","dump"):
+                self.latency=9.2 if not slow_move or "KEYCODE_DPAD_DOWN" in self.keys else .1
+            return super().sh(*args,**opts)
+    guest=SlowGuest(start="field" if slow_move else "positive",scope=scope,
+                    issue="owner-changed" if foreign else "")
+    q={"shell":guest.sh,"Stop":DriverStop,"require":M["require"]}
+    active=M["Bound"](q,guest.until,guest.clock,guest.wait)
+    clean=M["Bound"](q,guest.until+24.,guest.clock,guest.wait)
+    driver=M["driver"](ST,{},active,clean,"0"*16,existing_edit=existing_edit)
+    driver.pid="1001"
+    return driver,guest
+
+ def choose(self,d):
+    d.choose(lambda node:M["label"](node,"positive"),"SettingActivity",stage="SOURCE_EDIT")
+
+ def test_exact_old_8_and_6_second_outer_windows_truncate_one_ordinary_dump(self):
+    for moved,prefix in ((False,[]),(True,["KEYCODE_DPAD_DOWN"])):
+        with self.subTest(moved=moved):
+            driver,g=self.rig(existing_edit=False,slow_move=moved)
+            with self.assertRaisesRegex(ValueError,"^L04_IMPORT_UI_DUMP_HOST_TIMEOUT$"):
+                self.choose(driver)
+            self.assertEqual(g.keys,prefix)
+            self.assertEqual(g.submit,0)
+            self.assertFalse(g.cache)
+            self.assertLess(g.dumps[-1],8.0 if not moved else 6.0)
+
+ def test_edit_scope_reads_same_owned_state_and_sends_each_normal_key_once(self):
+    for moved,prefix in ((False,[]),(True,["KEYCODE_DPAD_DOWN"])):
+        with self.subTest(moved=moved):
+            driver,g=self.rig(existing_edit=True,slow_move=moved)
+            self.choose(driver)
+            self.assertEqual(g.keys,prefix+["KEYCODE_DPAD_CENTER"])
+            self.assertEqual(g.submit,1)
+            self.assertFalse(g.cache)
+            self.assertTrue(all(x>=9.2 for x in g.dumps))
+            self.assertEqual(len(g.created),len(g.deleted))
+
+ def test_active_deadline_caps_the_revised_read_and_wrong_owner_never_gets_a_key(self):
+    for opts,why in (({"scope":8.4},"L04_IMPORT_SOURCE_EDIT_UI_DUMP_HOST_TIMEOUT"),
+                     ({"foreign":True},"L04_IMPORT_UI_OWNER_CHANGED")):
+        with self.subTest(opts=opts):
+            driver,g=self.rig(existing_edit=True,**opts)
+            with self.assertRaisesRegex(ValueError,"^"+why+"$"):self.choose(driver)
+            self.assertEqual(g.keys,[])
+            self.assertEqual(g.submit,0)
+            self.assertFalse(g.cache)
+            self.assertEqual(len(g.created),len(g.deleted))
+
+
 if __name__=="__main__":unittest.main(verbosity=2)

@@ -140,7 +140,7 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
     # Compute fixture bytes before opening an ADB reverse. The helper already
     # limits ffmpeg to 15 s; its output can never mint an Android observation.
     mp4=imp["clip"]()
-    lock_to=lambda active: imp["driver"](storage,proof,active,clean,nonce)
+    lock_to=lambda active: imp["driver"](storage,proof,active,clean,nonce,existing_edit=scope=="existing_edit")
     try:
         with imp["server"](main,clean,nonce,mp4) as f:
             d=lock_to(main)
