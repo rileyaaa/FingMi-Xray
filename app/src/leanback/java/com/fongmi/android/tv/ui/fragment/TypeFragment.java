@@ -3,6 +3,7 @@ package com.fongmi.android.tv.ui.fragment;
 import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -173,7 +174,7 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
         boolean first = mScroller.first();
         boolean flag = mExtends.isEmpty();
         int size = result.getList().size();
-        mBinding.progressLayout.showContent(first & flag, size);
+        mBinding.progressLayout.showContent(first && flag && !filterVisible, size);
         mBinding.swipeLayout.setRefreshing(false);
         mScroller.endCategoryPage(result);
         if (size > 0) addVideo(result);
@@ -241,6 +242,8 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
             if (isCurrentFilterView(binding, revision)) binding.recycler.scrollToPosition(0);
         }, 48);
         mAdapter.addAll(0, rows);
+        // An empty category can still provide selectable filters.
+        if (binding.progressLayout.isEmpty()) binding.progressLayout.showContent();
     }
 
     private boolean isCurrentFilterView(FragmentTypeBinding binding, int revision) {
@@ -249,7 +252,17 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     }
 
     private void hideFilter() {
+        boolean hadFocus = mBinding.recycler.hasFocus();
         mAdapter.removeItems(0, mFilters.size());
+        if (mAdapter.size() != 0) return;
+        if (hadFocus && getView() == mBinding.getRoot() && !isHidden() && getUserVisibleHint()) {
+            // Closing the last rows must not leave focus in a now-empty grid.
+            mBinding.recycler.showHeader();
+            var activity = getActivity();
+            View header = activity == null ? null : activity.findViewById(R.id.recycler);
+            if (header != null) header.requestFocus();
+        }
+        if (mExtends.isEmpty() && !mScroller.isLoading()) mBinding.progressLayout.showEmpty();
     }
 
     private boolean hasCategoryView() {
