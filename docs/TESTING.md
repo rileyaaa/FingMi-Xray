@@ -807,3 +807,10 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - [#50540599773](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50540599773)／job `155947357808`／attempt 1。官方 Android 11 API 30 的 x86_64 AVD＋ARM64 轉譯，裝入當次試簽 593 TV 封包，SHA-256 `5a9c11bbcef84ea1febc53eff759f6ea46cb532c4cbed31dbe22524ed969b4f7`。
 - ✅ 手動 **4／4**：原集暫停持位；片頭／片尾各三種設定都讀回；同一集編輯後續播並取得前進位置；普通 Back 返回並驗到工作階段與服務釋放。保留上一輪片尾焦點失證，不將它寫成已確認的產品故障。
 - [唯一合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50540599773/artifacts/17331930259) 為 586 B ZIP／670 B JSON，SHA-256 `3509c438c6881b0de6e84939ac356b661e14532eef6c3603e2f159a719698f97`，已校驗身份、APK、四項與 `VERIFIED_TV_ARM64_VOD_MANUAL_MARKERS`。清除當次包和簽章工作區，沒有 APK 上傳／發版。正式 **30 通過／6 未達標／33 待驗**，Android 9 與海信仍未驗。
+
+### 2026-12-20 05:48–05:51：P10 取消選擇器後原集續播尚未證實
+
+- [#50542557535](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50542557535)／job `155953449491`／`c94f708b`／attempt 1。官方 Android 11 API 30 x86_64＋`libndk_translation`，實裝一次性 ARM64 TV APK，SHA-256 `5a0098d437ca9c7bf52f419010d506631fbdde4804948070fb2b05a093a34f23`。
+- **2／7**：試簽包與素材準備、原集實播均有證據。已在真正的 Android 選擇器送出一般 Back，未開測試外部播放器；回到原集後的續播條件沒有通過（`P10_CANCEL_CONTINUATION_UNWITNESSED`），尚不能判產品沒續播。無時間、6200 ms、0 ms 返回，以及最後正常退回釋放，這輪沒有驗到。
+- [唯一合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50542557535/artifacts/17331819962) 為 555 B ZIP／598 B JSON，SHA-256 `aebb6d627e35785a8d715aaa95736b38a7c04f189c607dad3459e8849a75adb5`，驗身份、試簽 APK 和兩階段；`INCOMPLETE`。試簽工作區已清，未上傳 APK。
+- 本機使用原樣 MediaSession 解析器和合成裝置，重現舊測具在正常開選單耗時超過 12 秒時，拿開選單前舊位置誤拒 Back／無時間返回。新版改取同集同 owner 的操作前真正位置，仍需兩次新發布、時間與位置前進；跳到零、停住、錯窗／owner 不算過。本機 38＋4 通過（含伴隨程式 15 個類型／一般 Intent 契約）；測具結果不算 Android 結果。正式 **30 通過／6 未達標／33 待驗（69 項）**，Android 9／海信未驗。

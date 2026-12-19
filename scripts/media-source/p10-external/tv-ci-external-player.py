@@ -76,33 +76,60 @@ def text(x):
 def pos(sample):
     return getattr(sample,"position",None)
 
-def owned(sample,pid):
-    return (sample is not None and getattr(sample,"status",None)=="PLAYING" and
+def owned(sample,pid,*,include_pause=False):
+    status=getattr(sample,"status",None)
+    rate=getattr(sample,"speed",None)
+    # The shared MediaSession parser intentionally omits zero speed. The
+    # actual PAUSED state and ownership are required; do not extrapolate it.
+    return (sample is not None and ((status=="PLAYING" and rate==1) or
+                                    (include_pause and status=="PAUSED")) and
             getattr(sample,"title",None)=="TITLE_MATCH" and
             isinstance(getattr(sample,"owner",None),tuple) and len(sample.owner)==3 and
             sample.owner[0]==pid and sample.owner[2]==0 and
-            getattr(sample,"active",None) is True and getattr(sample,"speed",None)==1
+            getattr(sample,"active",None) is True
             and type(pos(sample)) is int and 0<=pos(sample)<86000 and
             type(getattr(sample,"updated",None)) is int and 0<=sample.updated and
             isinstance(getattr(sample,"record_tag",None),str) and bool(sample.record_tag))
 
-def same(x,y,pid):
-    return owned(x,pid) and owned(y,pid) and x.owner==y.owner and x.record_tag==y.record_tag and x.updated<=y.updated
+def same(x,y,pid,*,pause_before=False,pause_after=False):
+    return (owned(x,pid,include_pause=pause_before) and owned(y,pid,include_pause=pause_after) and
+            x.owner==y.owner and x.record_tag==y.record_tag and x.updated<=y.updated)
 
-def resumed(mode, baseline, first, second, pid, elapsed_ms, key_tick, first_tick, second_tick):
-    """Prove a returned clock, not an old MediaSession or missing-position default."""
-    if (mode not in MODE or not same(baseline,first,pid) or not same(first,second,pid) or
-            not 12300<=pos(baseline)<=74500 or first.updated<=baseline.updated or
-            not 0<=elapsed_ms<=3800 or not 250<=pos(second)-pos(first)<=2600 or
-            not key_tick-20<=first.updated<=first_tick+20 or not first.updated<second.updated<=second_tick+20 or
-            abs((pos(second)-pos(first))-(second.updated-first.updated))>650):
+def continuity_anchor(before, sample, pid, key_tick):
+    # A fresh pause is expected after launching the chooser. A still-playing
+    # publication may also be witnessed; its device clock must be recent.
+    if not same(before,sample,pid,pause_after=True) or not 12300<=sample.position<=74500:
         return False
+    time_advanced=sample.updated-before.updated
+    position_advanced=sample.position-before.position
+    age=key_tick-sample.updated
+    return (-20<=age and -800 <= position_advanced <= time_advanced+1000 and
+            (sample.updated>before.updated if sample.status=="PAUSED" else age<=3800))
+
+def return_band(mode,baseline,first,key_tick,*,key_anchor=False):
+    if mode in ("CANCEL","NO_TIME") and key_anchor:
+        # Time in the chooser must not be mistaken for time advancing while
+        # paused. Compare against the last publication before Back or the
+        # companion's keep-position action, not the older engine-panel sample.
+        if baseline.status=="PAUSED":
+            return -800<=first.position-baseline.position<=max(0,first.updated-key_tick)+950
+        return abs((first.position-baseline.position)-(first.updated-baseline.updated))<=950
     if mode in ("CANCEL","NO_TIME"):
         return baseline.position-1500<=first.position<=baseline.position+12000
     desired=0 if mode=="ZERO" else 6200
     # The first publication must be near the requested number, before the second clock progresses.
     # Hard ceiling keeps the zero and 6200ms bands disjoint.
     return max(0,desired-350)<=first.position<=desired+min(3200,first.updated-key_tick+500)
+
+def resumed(mode, baseline, first, second, pid, elapsed_ms, key_tick, first_tick, second_tick, *,key_anchor=False):
+    """Prove a returned clock, not an old MediaSession or missing-position default."""
+    if (mode not in MODE or not same(baseline,first,pid,pause_before=mode in ("CANCEL","NO_TIME") and key_anchor) or not same(first,second,pid) or
+            not 12300<=pos(baseline)<=74500 or first.updated<=baseline.updated or
+            not 0<=elapsed_ms<=3800 or not 250<=pos(second)-pos(first)<=2600 or
+            not key_tick-20<=first.updated<=first_tick+20 or not first.updated<second.updated<=second_tick+20 or
+            abs((pos(second)-pos(first))-(second.updated-first.updated))>650):
+        return False
+    return return_band(mode,baseline,first,key_tick,key_anchor=key_anchor)
 
 @dataclass(frozen=True)
 class Button:
@@ -467,12 +494,18 @@ class Remote:
         v=re.fullmatch(r"([0-9]{1,10})[.]([0-9]{2}) [0-9]{1,12}[.][0-9]{2}\s*",s)
         require(v is not None,"P10_GUEST_CLOCK")
         return int(v[1])*1000+int(v[2])*10
-    def key(self,kind,before,key,*,timed=False):
+    def key(self,kind,before,key,*,timed=False,before_return=None):
         allow_back=kind=="CHOOSER" and key=="BACK" and self.owned_chooser
+        allow_keep=kind=="HELPER" and key=="DPAD_CENTER" and self.owned_chooser and before.focus==BACK_MARKS[0]
         require(not before.back_only or allow_back,"P10_CHOOSER_BACK_ONLY")
+        require(before_return is None or ((allow_back or allow_keep) and timed and callable(before_return)),
+                "P10_RETURN_CAPTURE_SCOPE")
         require(self.read(kind,back_only=allow_back)==before,"P10_UI_CHANGED_BEFORE_KEY")
+        if before_return is not None:before_return()
         tick=self.tick() if timed else None
         if allow_back:require(self.read_owner(kind)==before.win,CH_WINDOW_CHANGED)
+        if allow_keep and before_return is not None:
+            require(self.read_owner(kind)==before.win,"P10_KEEP_WINDOW_CHANGED_BEFORE_KEY")
         self.press(key)
         return (tick,time.monotonic()) if timed else None
     def press(self,key):
@@ -490,7 +523,7 @@ class Remote:
                             x.rail==old.rail and tuple((i.name,i.box) for i in x.buttons)==base)
         require(row.focus==want,"P10_"+kind+"_FOCUS_UNWITNESSED")
         return row
-    def choose(self,full,mode,pause_guard,playback_guard=None,*,open_engine=None):
+    def choose(self,full,mode,pause_guard,playback_guard=None,*,open_engine=None,before_return=None):
         self.owned_chooser=open_engine is not None
         require(self.read_win()==full,"P10_ORIGINAL_FULLSCREEN_CHANGED")
         if open_engine is None:
@@ -518,7 +551,7 @@ class Remote:
         self.key("ENGINE",self.target("ENGINE",eng,"other"),"DPAD_CENTER")
         chooser=self.stable("CHOOSER",lambda x:x.win!=full and x.win!=eng.win,back_only=mode=="CANCEL")
         if mode=="CANCEL":
-            return self.key("CHOOSER",chooser,"BACK",timed=True)
+            return self.key("CHOOSER",chooser,"BACK",timed=True,before_return=before_return)
         if chooser.focus==HEADER_FOCUS:
             # At most one ordinary DOWN, never a retry or activation of the
             # header. The same chooser and both original cell positions must
@@ -541,7 +574,7 @@ class Remote:
         self.key("CHOOSER",self.target("CHOOSER",chooser,TARGET),"DPAD_CENTER")
         helper=self.stable("HELPER",lambda x:x.win!=chooser.win)
         btn=BACK_MARKS[MODE.index(mode)-1]
-        return self.key("HELPER",self.target("HELPER",helper,btn),"DPAD_CENTER",timed=True)
+        return self.key("HELPER",self.target("HELPER",helper,btn),"DPAD_CENTER",timed=True,before_return=before_return)
 
     def legacy_engine_open(self,full,pause_guard,playback_guard):
         visible=self.read("STRIP")
@@ -693,30 +726,57 @@ def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_pi
                         s=get()
                         return s if same(resume,s,pid) and 12300<=pos(s)<=74500 else None
                     before=wait(anchor,"P10_PROGRESS_BEFORE_CHOOSER",17)
-                    if mode=="CANCEL":
+                    cancel=mode=="CANCEL"
+                    armed=mode in ("CANCEL","NO_TIME") and fast_picker
+                    if cancel:
                         require(not io.shell("pidof",HELPER,check=False).strip(),"P10_CANCEL_HELPER_ALREADY_ACTIVE")
+                    handoff=None
+                    def capture_handoff():
+                        nonlocal handoff
+                        wire=raw()
+                        s=vod["observed_episode"](wire,episode,proof,paused=True)
+                        if s is None:s=vod["observed_episode"](wire,episode,proof)
+                        if io.shell("pidof",TV).strip()==owner.pid:handoff=s
                     key_tick,end=io.choose(full,mode,lambda:bool(controls("OWNED_FULLSCREEN",timeout=5)),
                         playback_guard=lambda:io.shell("pidof",TV).strip()==owner.pid and same(before,get(),pid),
-                        open_engine=(lambda:controls("P10_OPEN_ENGINE",timeout=12)) if fast_picker else None)
-                    if mode=="CANCEL":
+                        open_engine=(lambda:controls("P10_OPEN_ENGINE",timeout=12)) if fast_picker else None,
+                        before_return=capture_handoff if armed else None)
+                    if cancel:
                         require(not io.shell("pidof",HELPER,check=False).strip(),"P10_CANCEL_INCORRECTLY_OPENED_HELPER")
+                    if armed:
+                        # Complete the ordinary action in its verified window even
+                        # if the sample is missing; never certify its continuation.
+                        require(continuity_anchor(before,handoff,pid,key_tick),"P10_"+mode+"_ANCHOR_UNWITNESSED")
+                        before=handoff
                     observed=None
+                    witnessed=0
                     def diverge():
-                        nonlocal observed
+                        nonlocal observed,witnessed
                         if io.read_win()!=full or io.shell("pidof",TV).strip()!=owner.pid:return None
+                        witnessed=max(witnessed,1)
                         cur=get()
                         dt=int(1000*(time.monotonic()-end))
                         sampled=io.tick()
-                        if not same(before,cur,pid) or cur.updated<=before.updated or not key_tick-20<=cur.updated<=sampled+20:return None
+                        if armed and (io.read_win()!=full or io.shell("pidof",TV).strip()!=owner.pid):return None
+                        if not same(before,cur,pid,pause_before=armed):return None
+                        witnessed=max(witnessed,2)
+                        if cur.updated<=before.updated or not key_tick-20<=cur.updated<=sampled+20:return None
                         if observed is None:
-                            # Ignore transient publication at the pre-chooser position on an explicit seek.
-                            tgt=0 if mode=="ZERO" else 6200
-                            in_band=before.position-1500<=pos(cur)<=before.position+12000 if mode in ("CANCEL","NO_TIME") \
-                                      else max(0,tgt-350)<=pos(cur)<=tgt+min(3200,cur.updated-key_tick+500)
-                            if in_band and dt<=3800:observed=(cur,dt,sampled)
+                            witnessed=max(witnessed,3)
+                            if return_band(mode,before,cur,key_tick,key_anchor=armed) and dt<=3800:
+                                observed=(cur,dt,sampled)
+                                witnessed=max(witnessed,4)
                             return None
-                        return cur if resumed(mode,before,observed[0],cur,pid,observed[1],key_tick,observed[2],sampled) else None
-                    resume=wait(diverge,"P10_"+mode+"_CONTINUATION_UNWITNESSED",6)
+                        return cur if resumed(mode,before,observed[0],cur,pid,observed[1],key_tick,observed[2],sampled,
+                                              key_anchor=armed) else None
+                    end_code="P10_"+mode+"_CONTINUATION_UNWITNESSED"
+                    try:
+                        resume=wait(diverge,end_code,6)
+                    except tv.get("Stop",Rejected) as failure:
+                        if not armed or str(failure)!=end_code:raise
+                        raise Rejected("P10_"+mode+("_RETURN_WINDOW_UNWITNESSED","_PLAYING_OWNER_UNWITNESSED",
+                                       "_NEW_PUBLICATION_UNWITNESSED","_RETURN_POSITION_UNWITNESSED",
+                                       "_FORWARD_PROGRESS_UNWITNESSED")[witnessed]) from None
                     add(PHASES[n+2])
                 require(io.read_win()==full and bool(controls("OWNED_FULLSCREEN",timeout=5)),"P10_FINAL_BACK_SCOPE")
                 key("BACK");wait(inspect,"P10_BACK_NOT_AT_DETAIL",7);key("BACK")

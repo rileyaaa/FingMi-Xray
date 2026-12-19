@@ -301,6 +301,69 @@ class Fake:
             with patch.object(s["socket"],"if_nameindex",lambda:[(1,"lo")]),patch.object(s["time"],"monotonic",self.monotonic):
                 s["run"](tv,vod,proof,self.controls,scope,apk,emit,deadline=self.tick+230.,progress=progress,fast_picker=True)
 
+class CancelClockFake(Fake):
+    """Exact same Fake transport with a delayed normal chooser and a paused player."""
+    def __init__(self,variant):
+        super().__init__()
+        self.variant=variant
+        self.paused_wire=None
+        self.return_wire=None
+
+    def action(self,key):
+        enter=(self.state,self.focus,key)==("ENGINE","other","DPAD_CENTER") and self.result is None
+        leave=(self.state,key)==("CHOOSER","BACK")
+        super().action(key)
+        if enter:
+            # It took >12 seconds to enter a native chooser via the normal
+            # TV UI. Advance actual position on the same guest elapsed clock.
+            self.tick+=14.5
+            self.pos+=14500
+            self.u+=14500
+        if leave and self.variant=="seeked":
+            self.pos+=6200
+
+    def shell(self,*a,**opts):
+        if a!=("dumpsys","media_session"):return super().shell(*a,**opts)
+        if self.state=="CHOOSER" and self.result is None and self.variant!="running":
+            if self.paused_wire is None:
+                self.paused_wire=super().shell(*a,**opts).replace("state=3,","state=2,").replace("speed=1.0","speed=0.0")
+                self.pos-=560
+                if self.variant=="wrong_anchor":self.paused_wire=self.paused_wire.replace("ownerPid=42","ownerPid=53")
+            return self.paused_wire
+        if self.state=="FULL" and self.result=="CANCEL":
+            if self.variant=="paused":return self.paused_wire
+            if self.variant=="stale":
+                return self.paused_wire.replace("state=2,","state=3,").replace("speed=0.0","speed=1.0")
+            if self.variant=="one_publication":
+                if self.return_wire is None:self.return_wire=super().shell(*a,**opts)
+                self.u+=600
+                return self.return_wire
+            if self.variant=="replaced":return super().shell(*a,**opts).replace("/Atlas (","/Different record (")
+        return super().shell(*a,**opts)
+
+
+class KeepClockFake(Fake):
+    def __init__(self,reset=False):
+        super().__init__("NO_TIME_FAKES_ZERO" if reset else "")
+        self.paused_wire=None
+
+    def action(self,key):
+        confirm_keep_path=(self.state,self.focus,key)==("ENGINE","other","DPAD_CENTER") and self.result=="CANCEL"
+        super().action(key)
+        if confirm_keep_path:
+            self.tick+=14.5
+            self.pos+=14500
+            self.u+=14500
+
+    def shell(self,*a,**opts):
+        if a==("dumpsys","media_session") and self.state=="HELPER" and self.result=="CANCEL":
+            if self.paused_wire is None:
+                self.paused_wire=super().shell(*a,**opts).replace("state=3,","state=2,").replace("speed=1.0","speed=0.0")
+                self.pos-=560
+            return self.paused_wire
+        return super().shell(*a,**opts)
+
+
 class LandscapeFake(Fake):
     """API30 chooser_grid + chooser_list_per_profile + start-aligned chooser_row.
     Eight measured landscape columns; only two non-SEND targets are visible.
@@ -547,7 +610,7 @@ class P10(unittest.TestCase):
             real(key)
             if closing:d.state="WRONG"
         d.action=wrong_return
-        with self.assertRaisesRegex(s["Rejected"],"^P10_CANCEL_CONTINUATION_UNWITNESSED$"):
+        with self.assertRaisesRegex(s["Rejected"],"^P10_CANCEL_RETURN_WINDOW_UNWITNESSED$"):
             d.execute(final.append,phases.append)
         self.assertEqual(phases,list(s["PHASES"][:2]))
         self.assertFalse(final or d.pk or d.route or d.xml)
@@ -578,6 +641,44 @@ class P10(unittest.TestCase):
 
     def test_asset(self):
         self.assertEqual(s["film"](),build["verify_inputs"]())
+    def test_cancel_captures_real_clock_before_back_not_before_menu(self):
+        for variant in ("normal","running"):
+            with self.subTest(variant=variant):
+                d=CancelClockFake(variant);phases=[];final=[]
+                d.execute(final.append,phases.append)
+                self.assertEqual(phases,list(s["PHASES"]))
+                self.assertEqual(final[0]["phases"],phases)
+                self.assertEqual([k for part,_,k in d.trace if part=="CHOOSER"][:1],["BACK"])
+                self.assertFalse(d.pk or d.route or d.xml)
+
+    def test_cancel_cannot_count_wrong_owner_stale_or_unmoving_after_back(self):
+        cases=(("wrong_anchor","ANCHOR"),("paused","PLAYING_OWNER"),("replaced","PLAYING_OWNER"),
+               ("stale","NEW_PUBLICATION"),("seeked","RETURN_POSITION"),("one_publication","FORWARD_PROGRESS"))
+        for variant,stage in cases:
+            with self.subTest(variant=variant):
+                d=CancelClockFake(variant);phases=[];final=[]
+                with self.assertRaisesRegex(s["Rejected"],"^P10_CANCEL_"+stage+"_UNWITNESSED$"):
+                    d.execute(final.append,phases.append)
+                self.assertEqual(phases,list(s["PHASES"][:2]))
+                self.assertEqual([(part,k) for part,_,k in d.trace if part in ("CHOOSER","HELPER")],[("CHOOSER","BACK")])
+                self.assertFalse(final or d.pk or d.route or d.xml)
+
+    def test_keep_returns_original_clock_even_after_slow_chooser(self):
+        d=KeepClockFake();phases=[];final=[]
+        d.execute(final.append,phases.append)
+        self.assertEqual(phases,list(s["PHASES"]))
+        self.assertEqual(final[0]["phases"],phases)
+        self.assertFalse(d.pk or d.route or d.xml)
+
+    def test_keep_after_slow_chooser_cannot_masquerade_as_zero_seek(self):
+        d=KeepClockFake(reset=True);phases=[];final=[]
+        with self.assertRaisesRegex(s["Rejected"],"^P10_NO_TIME_RETURN_POSITION_UNWITNESSED$"):
+            d.execute(final.append,phases.append)
+        self.assertEqual(phases,list(s["PHASES"][:3]))
+        self.assertEqual([focus for part,focus,key in d.trace if part=="HELPER" and key=="DPAD_CENTER"],
+                         [s["BACK_MARKS"][0]])
+        self.assertFalse(final or d.pk or d.route or d.xml)
+
     def test_four_genuine_return_comparisons(self):
         for mode,a in zip(s["MODE"],(16000,15500,6400,400),strict=True):
             self.assertTrue(s["resumed"](mode,sample(14800,100),sample(a,200),sample(a+500,801),42,700,120,220,831))
@@ -623,7 +724,7 @@ class P10(unittest.TestCase):
         self.assertFalse(d.pk or d.route or d.xml)
     def test_fixed_prefix_for_failure_and_strictly_separate_final_result(self):
         f=Fake("NO_TIME_FAKES_ZERO");phases=[];final=[]
-        with self.assertRaisesRegex(s["Rejected"],"NO_TIME_CONTINUATION_UNWITNESSED"):
+        with self.assertRaisesRegex(s["Rejected"],"NO_TIME_RETURN_POSITION_UNWITNESSED"):
             f.execute(final.append,phases.append)
         self.assertEqual(phases,list(s["PHASES"][:3]))
         self.assertFalse(final or f.pk or f.route or f.xml)
@@ -645,7 +746,7 @@ class P10(unittest.TestCase):
         self.assertFalse(any(p in ("CHOOSER","HELPER") for p,_,_ in f.trace))
     def test_wrong_position_cleans_and_does_not_report_partial_success(self):
         d=Fake("NO_TIME_FAKES_ZERO");wire=[]
-        with self.assertRaisesRegex(s["Rejected"],"NO_TIME_CONTINUATION_UNWITNESSED"):
+        with self.assertRaisesRegex(s["Rejected"],"NO_TIME_RETURN_POSITION_UNWITNESSED"):
             d.execute(wire.append)
         self.assertFalse(wire or d.pk or d.route or d.xml)
     def test_actual_adb_command_timeout_applies_before_side_effect(self):
