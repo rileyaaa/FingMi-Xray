@@ -7,6 +7,7 @@ import time
 
 HERE=Path(__file__).resolve().parent
 CASES=("P10_EXTERNAL","V09_SEARCH_DETAIL")
+TAIL_CASES=("P10_EXTERNAL","V09_SEARCH_TAIL")
 V09_FLOOR=380
 V09_FRESH_HANDOFF=85 # P10 result already saved; V09 prior-state read and bounded new HOME.
 P10_POST_EVIDENCE=105 # Normal read-only crash/ANR, cleanup, and final existing checkpoint.
@@ -24,7 +25,7 @@ def load(name):
     return runpy.run_path(str(HERE/name))
 
 def admit_before_reset(case,deadline):
-    need=MIN_COMBINED if case==CASES[0] else V09_FLOOR+6 if case==CASES[1] else float("inf")
+    need=MIN_COMBINED if case==CASES[0] else V09_FLOOR+6 if case in (CASES[1],TAIL_CASES[1]) else float("inf")
     return deadline-time.monotonic()>=need+PRE_CASE_RESERVE
 
 def fresh_home(runner,deadline):
@@ -100,13 +101,17 @@ def bounded_device(runner,cut,cleanup):
     finally:
         g["adb"]=original
 
-def plan(ci,media,runner,report,apk,abi,expected,deadline,record):
+def plan(ci,media,runner,report,apk,abi,expected,deadline,record,*,tail=False):
+    if type(tail) is not bool:raise ValueError("TV_EXTERNAL_SEARCH_SCOPE")
+    cases=TAIL_CASES if tail else CASES
+    profile=ci["EXTERNAL_SEARCH_TAIL_VERSION"] if tail else ci["EXTERNAL_SEARCH_VERSION"]
+    steps=ci["SCOPED_STEPS"][profile]
     apk=Path(apk)
     def attest(case):
         body=report.load()
         row=body["tests"].get(abi,{})
         if not (abi=="arm64-v8a" and report.who["attempt"]=="1"
-                and body["identity"]==report.who and body["v"]==ci["EXTERNAL_SEARCH_VERSION"]
+                and body["identity"]==report.who and body["v"]==profile
                 and body["phase"]=="ANDROID_READY" and row.get("install")=="VERIFIED"
                 and row.get("apk_sha256")==expected and row.get("cases",{}).get(case)=="STARTED"
                 and case not in row.get("proof",{})):
@@ -123,15 +128,15 @@ def plan(ci,media,runner,report,apk,abi,expected,deadline,record):
         journey=load("p10-external/tv-ci-external-player.py")
         stamps=[]
         def mark(x):
-            order=ci["EXTERNAL_SEARCH_STEPS"][CASES[0]]
+            order=steps[cases[0]]
             if len(stamps)>=len(order) or x!=order[len(stamps)]:
                 raise ValueError("P10_PROGRESS_CONTRACT")
             record(CASES[0],x);stamps.append(x)
         accepted=[]
         def final(result):
             if accepted or result!={"case":CASES[0],"diagnostic":"P10_OWNED_CHOOSER_RETURN_VERIFIED",
-                                    "phases":list(ci["EXTERNAL_SEARCH_STEPS"][CASES[0]])} or \
-                    tuple(stamps)!=ci["EXTERNAL_SEARCH_STEPS"][CASES[0]]:
+                                    "phases":list(steps[cases[0]])} or \
+                    tuple(stamps)!=steps[cases[0]]:
                 raise ValueError("P10_FINAL_CONTRACT")
             accepted.append(True)
         cut=deadline-P10_V09_RESERVE
@@ -142,16 +147,17 @@ def plan(ci,media,runner,report,apk,abi,expected,deadline,record):
             scope=journey["Scope"](stock,pin,abi,30,True,True,True,CASES[0])
             with bounded_device(runner,cut,cut+15) as timed:
                 journey["run"](timed,vod,media["MEDIA"],proof,scope,side,final,
-                                deadline=cut,progress=mark)
+                                deadline=cut,progress=mark,**({"fast_picker":True} if tail else {}))
         return accepted==[True]
 
     def v09():
         if deadline-time.monotonic()<V09_FLOOR+6:
             return False
-        attest(CASES[1])
+        attest(cases[1])
         ordinary=load("v09-local/normal.py")
         vod=load("tv-ci-vod.py")
-        return ordinary["run"](runner,vod,("V09",abi,30,"1",True,True),
-                                lambda phase:record(CASES[1],phase),deadline=deadline-5) is True
+        return ordinary["run_tail" if tail else "run"](runner,vod,
+                    ("V09_TAIL" if tail else "V09",abi,30,"1",True,True),
+                    lambda phase:record(cases[1],phase),deadline=deadline-5) is True
 
-    return ((CASES[0],p10),(CASES[1],v09))
+    return ((cases[0],p10),(cases[1],v09))

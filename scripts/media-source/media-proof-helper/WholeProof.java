@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","OFFSET_READ_ONLY",
-        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
+        "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","P10_OPEN_ENGINE","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
@@ -1548,6 +1548,7 @@ public final class WholeProof extends Instrumentation {
         boolean ownedFullscreen="OWNED_FULLSCREEN".equals(mode);
         boolean vodDetail="VOD_DETAIL".equals(mode);
         boolean engine=mode!=null&&EngineRemote.MODES.contains(mode);
+        boolean p10Engine="P10_OPEN_ENGINE".equals(mode);
         boolean queue="QUEUE_NEXT".equals(mode)||"QUEUE_PREV".equals(mode);
         boolean palette="PALETTE_EARLY".equals(mode)||"PALETTE_LATE".equals(mode);
         boolean pager="VOD_PAGER".equals(mode);
@@ -1610,6 +1611,11 @@ public final class WholeProof extends Instrumentation {
                 mark(receipt);
                 done="QUEUE_KEY_SENT".equals(receipt);
             }
+            else if(p10Engine){
+                String receipt=EngineRemote.openP10(ui);
+                mark(receipt);
+                done=EngineRemote.P10_READY.equals(receipt);
+            }
             else if(engine){
                 String receipt=EngineRemote.android(ui,mode);
                 mark(receipt);
@@ -1644,6 +1650,7 @@ public final class WholeProof extends Instrumentation {
             if(guide)mark("LIVE_GUIDE_STATE_UNAVAILABLE");
             if(keep)mark("KEEP_STATE_UNAVAILABLE");
             if(engine)mark("ENGINE_REMOTE_UNAVAILABLE");
+            if(p10Engine)mark("P10_ENGINE_HELPER_UNAVAILABLE");
         }
         Bundle out=new Bundle();
         out.putString("signal",done?"WITNESSED":"NO_MATCH");

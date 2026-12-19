@@ -249,20 +249,30 @@ class Remote:
                             tuple((i.name,i.box) for i in x.buttons)==base)
         require(row.focus==want,"P10_"+kind+"_FOCUS_UNWITNESSED")
         return row
-    def choose(self,full,mode,pause_guard,playback_guard=None):
+    def choose(self,full,mode,pause_guard,playback_guard=None,*,open_engine=None):
         require(self.read_win()==full,"P10_ORIGINAL_FULLSCREEN_CHANGED")
-        visible=self.read("STRIP")
-        if visible is not None:
-            require(visible.win==full and callable(playback_guard) and playback_guard() and
-                    self.read("STRIP")==visible and self.read_win()==full,"P10_VISIBLE_STRIP_OWNER")
-            strip=visible
+        if open_engine is None:
+            # Retained for explicit legacy controls, never a fallback from a
+            # refused active-tree observation.
+            self.legacy_engine_open(full,pause_guard,playback_guard)
         else:
-            require(pause_guard() and self.read_win()==full and self.read("STRIP") is None and
-                    pause_guard() and self.read_win()==full,"P10_ORIGINAL_FULLSCREEN_CHANGED")
-            self.press("MENU")
-            strip=self.stable("STRIP",lambda x:x.win==full)
-        self.key("STRIP",self.target("STRIP",strip,"player"),"DPAD_CENTER")
-        eng=self.stable("ENGINE",lambda x:x.win!=full)
+            self.within(16)
+            require(callable(open_engine) and callable(playback_guard) and playback_guard()
+                    and self.read_win()==full,"P10_ACTIVE_ENGINE_OWNER")
+            self.within(13)
+            ready=open_engine()
+            self.within()
+            if not ready:
+                reason=getattr(ready,"reason","")
+                require(False,reason if reason in {
+                    "P10_ENGINE_OWNER_UNWITNESSED","P10_ENGINE_MENU_UNWITNESSED","P10_ENGINE_STRIP_UNWITNESSED",
+                    "P10_ENGINE_FOCUS_UNWITNESSED","P10_ENGINE_OPEN_UNWITNESSED","P10_ENGINE_PICKER_UNWITNESSED",
+                    "P10_ENGINE_HELPER_UNAVAILABLE"} else "P10_ACTIVE_ENGINE_UNWITNESSED")
+            picker=self.read_win()
+            require(picker is not None and picker!=full and picker[1]==full[1] and
+                    playback_guard() and self.read_win()==picker,"P10_ACTIVE_PICKER_OWNER")
+        eng=self.stable("ENGINE",lambda x:x.win!=full and x.win[1]==full[1] and
+                        (open_engine is None or x.win==picker))
         self.key("ENGINE",self.target("ENGINE",eng,"other"),"DPAD_CENTER")
         chooser=self.stable("CHOOSER",lambda x:x.win!=full and x.win!=eng.win)
         if mode=="CANCEL":
@@ -275,6 +285,19 @@ class Remote:
         helper=self.stable("HELPER",lambda x:x.win!=chooser.win)
         btn=BACK_MARKS[MODE.index(mode)-1]
         return self.key("HELPER",self.target("HELPER",helper,btn),"DPAD_CENTER",timed=True)
+
+    def legacy_engine_open(self,full,pause_guard,playback_guard):
+        visible=self.read("STRIP")
+        if visible is not None:
+            require(visible.win==full and callable(playback_guard) and playback_guard() and
+                    self.read("STRIP")==visible and self.read_win()==full,"P10_VISIBLE_STRIP_OWNER")
+            strip=visible
+        else:
+            require(pause_guard() and self.read_win()==full and self.read("STRIP") is None and
+                    pause_guard() and self.read_win()==full,"P10_ORIGINAL_FULLSCREEN_CHANGED")
+            self.press("MENU")
+            strip=self.stable("STRIP",lambda x:x.win==full)
+        self.key("STRIP",self.target("STRIP",strip,"player"),"DPAD_CENTER")
 
 def film():
     b=(ROOT/"res/raw/p10_control.mp4").read_bytes()
@@ -362,8 +385,8 @@ def first_full_delivery(wait,proof,owner_pid,journal,play_sample,key,*,navigatio
                 "P10_MEDIA_UNWITNESSED",22)
 
 
-def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None):
-    require(valid_scope(scope) and callable(emit) and (progress is None or callable(progress)) and type(deadline) is float and
+def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_picker=False):
+    require(type(fast_picker) is bool and valid_scope(scope) and callable(emit) and (progress is None or callable(progress)) and type(deadline) is float and
             deadline-time.monotonic()>=205 and {n for _,n in socket.if_nameindex()}=={"lo"},"P10_LANE_SCOPE")
     io=Remote(tv,min(deadline,time.monotonic()+LIMIT)-CLEANUP_RESERVE)
     require(io.shell("getprop","ro.build.version.sdk").strip()=="30" and
@@ -416,7 +439,8 @@ def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None):
                     if mode=="CANCEL":
                         require(not io.shell("pidof",HELPER,check=False).strip(),"P10_CANCEL_HELPER_ALREADY_ACTIVE")
                     key_tick,end=io.choose(full,mode,lambda:bool(controls("OWNED_FULLSCREEN",timeout=5)),
-                        playback_guard=lambda:io.shell("pidof",TV).strip()==owner.pid and same(before,get(),pid))
+                        playback_guard=lambda:io.shell("pidof",TV).strip()==owner.pid and same(before,get(),pid),
+                        open_engine=(lambda:controls("P10_OPEN_ENGINE",timeout=12)) if fast_picker else None)
                     if mode=="CANCEL":
                         require(not io.shell("pidof",HELPER,check=False).strip(),"P10_CANCEL_INCORRECTLY_OPENED_HELPER")
                     observed=None

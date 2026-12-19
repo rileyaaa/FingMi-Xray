@@ -1,0 +1,65 @@
+package org.fingmi593.wholeproof;
+
+import android.view.KeyEvent;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class TestP10EngineOpen {
+    static final Object BASE=new Object(), STRIP=new Object(), PICKER=new Object();
+    static final List<String> CHIPS=List.of("next","prev","parse","player");
+    static final int MENU=KeyEvent.KEYCODE_MENU, RIGHT=KeyEvent.KEYCODE_DPAD_RIGHT, CENTER=KeyEvent.KEYCODE_DPAD_CENTER;
+    static void is(boolean value,String what){if(!value)throw new AssertionError(what);}
+    static final class Device implements EngineRemote.Device{
+        final List<Integer> keys=new ArrayList<>();
+        String shape="FULL", issue="";
+        int reads,index=0;
+        long tick=1;
+        public EngineRemote.Read read(){
+            reads++;
+            if(issue.equals("SLOW")&&reads==3)tick+=6100;
+            if(issue.equals("BUSY_NO_OWNER")||issue.equals("OWNER_CHANGE")&&reads<=2)return null;
+            if(issue.equals("VISIBLE_DURING_MENU_GATE")&&reads==3)shape="STRIP";
+            if(shape.equals("FULL"))return new EngineRemote.Read(EngineRemote.Surface.FULL,7,BASE,List.of(),"","");
+            if(shape.equals("STRIP")){
+                int win=issue.equals("MOVED_AFTER_ARROW")&&index>0?9:7;
+                var chips=issue.equals("DUPLICATE")?List.of("next","prev","prev","player"):CHIPS;
+                return new EngineRemote.Read(EngineRemote.Surface.STRIP,win,STRIP,chips,CHIPS.get(index),"EXO");
+            }
+            return new EngineRemote.Read(issue.equals("NO_MPV")?EngineRemote.Surface.PICKER_NO_MPV:EngineRemote.Surface.PICKER,
+                    issue.equals("SAME_PICKER_WINDOW")?7:8,PICKER,List.of(),"EXO",
+                    issue.equals("WRONG_ENGINE")?"MPV":"EXO");
+        }
+        public void delay(){tick+=90;}
+        public boolean key(int code){
+            keys.add(code);
+            switch(code){
+                case MENU -> {is(shape.equals("FULL"),"false hidden or duplicate MENU");shape="STRIP";}
+                case RIGHT -> {is(shape.equals("STRIP")&&index<3,"outside the left strip");index++;}
+                case CENTER -> {is(shape.equals("STRIP")&&index==3,"not on the engine");shape="PICKER";}
+                default -> throw new AssertionError("Unexpected remote key");
+            }
+            return !issue.equals("INJECTION_REFUSED");
+        }
+        String run() throws InterruptedException{return EngineRemote.openP10(this,()->tick);}
+    }
+    static void expect(String label,String issue,String initial,String answer,List<Integer> keys)throws InterruptedException{
+        Device d=new Device();d.issue=issue;d.shape=initial;
+        is(answer.equals(d.run()),label+" status");
+        is(d.keys.equals(keys),label+" keys "+d.keys);
+        System.out.println(label+" OK "+answer+" "+d.keys.size());
+    }
+    public static void main(String[] args)throws Exception{
+        String success=EngineRemote.P10_READY;
+        expect("hidden_no_dump","","FULL",success,List.of(MENU,RIGHT,RIGHT,RIGHT,CENTER));
+        expect("visible_no_toggle","","STRIP",success,List.of(RIGHT,RIGHT,RIGHT,CENTER));
+        expect("no_mpv_still_stock_picker","NO_MPV","FULL",success,List.of(MENU,RIGHT,RIGHT,RIGHT,CENTER));
+        expect("unknown_owner","BUSY_NO_OWNER","FULL","P10_ENGINE_OWNER_UNWITNESSED",List.of());
+        expect("duplicate_or_ambiguous","DUPLICATE","STRIP","P10_ENGINE_OWNER_UNWITNESSED",List.of());
+        expect("last_instant_panel","VISIBLE_DURING_MENU_GATE","FULL","P10_ENGINE_MENU_UNWITNESSED",List.of());
+        expect("clock_expired_before_key","SLOW","FULL","P10_ENGINE_MENU_UNWITNESSED",List.of());
+        expect("failed_menu_no_repeat","INJECTION_REFUSED","FULL","P10_ENGINE_MENU_UNWITNESSED",List.of(MENU));
+        expect("changed_window_no_more_keys","MOVED_AFTER_ARROW","STRIP","P10_ENGINE_FOCUS_UNWITNESSED",List.of(RIGHT));
+        expect("wrong_engine","WRONG_ENGINE","STRIP","P10_ENGINE_PICKER_UNWITNESSED",List.of(RIGHT,RIGHT,RIGHT,CENTER));
+        expect("same_picker_window","SAME_PICKER_WINDOW","STRIP","P10_ENGINE_PICKER_UNWITNESSED",List.of(RIGHT,RIGHT,RIGHT,CENTER));
+    }
+}

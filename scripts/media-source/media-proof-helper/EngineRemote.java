@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 
 /** Fixed, finite stock-TV D-pad fixture. No taps, system media keys or arbitrary arguments. */
 final class EngineRemote {
@@ -111,6 +113,67 @@ final class EngineRemote {
         }
         if(!target.equals(row.focus()))return "QUEUE_FOCUS_UNWITNESSED";
         return key(d,row,KeyEvent.KEYCODE_DPAD_CENTER)?"QUEUE_KEY_SENT":"QUEUE_CENTER_REFUSED";
+    }
+
+    static final String P10_READY="P10_ENGINE_PICKER_WITNESSED";
+
+    private static Read p10Read(Device d,Predicate<Read> accept,BooleanSupplier live) throws InterruptedException {
+        Read prior=null;
+        for(int i=0;i<12&&live.getAsBoolean();i++){
+            var current=d.read();
+            if(!live.getAsBoolean())return null;
+            if(current!=null&&accept.test(current)){
+                if(current.equals(prior))return current;
+                prior=current;
+            }else prior=null;
+            if(live.getAsBoolean())d.delay();
+        }
+        return null;
+    }
+
+    private static boolean p10Key(Device d,Read before,int code,BooleanSupplier live) {
+        return live.getAsBoolean()&&before.equals(d.read())&&live.getAsBoolean()&&d.key(code);
+    }
+
+    // Open only the stock chooser's engine picker. This returns no raw tree and
+    // does not select Other or an engine. Those actions keep their existing host guards.
+    static String openP10(Device d,LongSupplier clock) throws InterruptedException {
+        long started=clock.getAsLong();
+        BooleanSupplier live=()->{
+            long t=clock.getAsLong();
+            return t>=started&&t-started<6000;
+        };
+        var initial=p10Read(d,r->r.window()>=0&&r.owner()!=null&&
+                (r.surface()==Surface.FULL||queueRow(r)),live);
+        if(initial==null)return "P10_ENGINE_OWNER_UNWITNESSED";
+        Read strip=initial;
+        if(initial.surface()==Surface.FULL){
+            // If the panel won the race to become visible this refuses the MENU.
+            if(!p10Key(d,initial,KeyEvent.KEYCODE_MENU,live))return "P10_ENGINE_MENU_UNWITNESSED";
+            strip=p10Read(d,r->r.window()==initial.window()&&queueRow(r),live);
+            if(strip==null)return "P10_ENGINE_STRIP_UNWITNESSED";
+        }
+        for(int n=0;!strip.focus().equals("player")&&n<LEFT_CHIPS.size()-1;n++){
+            var prior=strip;
+            int i=prior.chips().indexOf(prior.focus()), end=prior.chips().indexOf("player");
+            if(i<0||i>=end||i+1>=prior.chips().size())return "P10_ENGINE_FOCUS_UNWITNESSED";
+            String next=prior.chips().get(i+1);
+            if(!p10Key(d,prior,KeyEvent.KEYCODE_DPAD_RIGHT,live))return "P10_ENGINE_FOCUS_UNWITNESSED";
+            strip=p10Read(d,r->same(prior,r)&&queueRow(r)&&prior.chips().equals(r.chips())
+                    &&prior.engine().equals(r.engine())&&next.equals(r.focus()),live);
+            if(strip==null)return "P10_ENGINE_FOCUS_UNWITNESSED";
+        }
+        if(!strip.focus().equals("player")||!p10Key(d,strip,KeyEvent.KEYCODE_DPAD_CENTER,live))
+            return "P10_ENGINE_OPEN_UNWITNESSED";
+        String engine=strip.engine();
+        var picker=p10Read(d,r->r.window()!=initial.window()&&r.owner()!=null&&
+                (r.surface()==Surface.PICKER||r.surface()==Surface.PICKER_NO_MPV)
+                &&engine.equals(r.engine())&&engine.equals(r.focus()),live);
+        return picker==null?"P10_ENGINE_PICKER_UNWITNESSED":P10_READY;
+    }
+
+    static String openP10(UiAutomation ui) throws InterruptedException {
+        return openP10(androidDevice(ui),SystemClock::uptimeMillis);
     }
 
     static boolean queueRow(Read row) {

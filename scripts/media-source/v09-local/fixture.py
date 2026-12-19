@@ -42,16 +42,23 @@ class Journal:
     count:dict=field(default_factory=dict)
     complete:dict=field(default_factory=dict)
     gate:dict=field(default_factory=dict)
+    expiry:dict=field(default_factory=dict)
     retired:dict=field(default_factory=dict)
     releases:dict=field(default_factory=lambda:{name:threading.Event() for name in LATCHES})
 
-    def claim(self,kind):
+    def claim(self,kind,hold=25.):
         with self.lock:
             ordinal=self.count.setdefault(kind,0)+1
             self.count[kind]=ordinal
             if kind=="detail_north":
-                return "north_old" if ordinal==1 else "north_reopen" if ordinal==2 else None
-            return kind if ordinal==1 or kind in ("config","home","poster") else None
+                selected="north_old" if ordinal==1 else "north_reopen" if ordinal==2 else None
+            else:
+                selected=kind if ordinal==1 or kind in ("config","home","poster") else None
+            if selected in LATCHES:
+                # Register under the same lock as release. An elapsed hold may not be
+                # reopened simply because its HTTP worker has not yet retired it.
+                self.expiry[selected]=self.clock()+hold
+            return selected
 
     def started(self,kind):
         with self.lock:
@@ -71,15 +78,38 @@ class Journal:
             if kind in LATCHES:self.retired[kind]=("BODY_AFTER_GATE" if ok and kind in self.gate
                 else "TRANSPORT_UNWITNESSED",now)
 
-    def expired(self,kind):
-        with self.lock:self.retired[kind]=("FIXTURE_TIMEOUT",self.clock())
+    def serving(self,kind):
+        with self.lock:
+            # The event also wakes waiters during teardown. It is not authority to
+            # send a delayed success body, whether set normally or after a timeout.
+            if kind in self.gate:
+                return True
+            now=self.clock()
+            if kind not in self.retired:
+                reason="FIXTURE_TIMEOUT" if now>=self.expiry[kind] else "FIXTURE_SHUTDOWN"
+                self.retired[kind]=(reason,now)
+            return False
+
+    def require_held(self,old):
+        with self.lock:
+            self._require_held(old,self.clock())
+
+    def _require_held(self,old,now):
+        need(old in FRESH,"V09_LATE_FIXTURE_SCOPE")
+        retired=self.retired.get(old)
+        need(retired is None or retired[0]!="FIXTURE_TIMEOUT","V09_OLD_BODY_FIXTURE_EXPIRED")
+        need(old not in self.gate,"V09_OLD_BODY_ALREADY_RELEASED")
+        need(retired is None,"V09_OLD_BODY_TRANSPORT_UNWITNESSED")
+        need(old in self.expiry,"V09_OLD_BODY_NOT_REQUESTED")
+        need(now<self.expiry[old],"V09_OLD_BODY_FIXTURE_EXPIRED")
+        need(self.count.get("detail_north" if old=="north_old" else old,0)==1,"V09_OLD_REQUEST_AMBIGUOUS")
 
     def release_after(self,old,first:Shot,last:Shot,*,pid,window,stage,data,fresh):
         with self.lock:
-            need(old in FRESH and fresh==FRESH[old] and old not in self.gate and old not in self.retired
-                 and all(f in self.complete for f in fresh),"V09_LATE_BODY_NOT_ARMED")
-            need(self.count.get("detail_north" if old=="north_old" else old,0)==1,"V09_LATE_BODY_NOT_ARMED")
+            need(old in FRESH and fresh==FRESH[old],"V09_LATE_FIXTURE_SCOPE")
             now=self.clock()
+            self._require_held(old,now)
+            need(all(f in self.complete for f in fresh),"V09_NEW_BODY_NOT_COMPLETED")
             need(pair(first,last,pid,window,stage,data) and 0<=now-last.at<=3,"V09_NEW_SCREEN_NOT_STABLE")
             need(all(self.complete[f]<=first.at for f in fresh),"V09_NEW_BODY_NOT_BEFORE_UI")
             self.gate[old]=now
@@ -151,12 +181,13 @@ class Wire(BaseHTTPRequestHandler):
         else:
             self.reply(404,b"");return
         j=self.server.journal
-        kind=j.claim(kind)
+        kind=j.claim(kind,self.server.hold)
         if kind is None:
             self.reply(409,b"");return
-        if kind in LATCHES and not j.releases[kind].wait(self.server.hold):
-            j.expired(kind)
-            self.reply(503,b"");return
+        if kind in LATCHES:
+            j.releases[kind].wait(self.server.hold)
+            if not j.serving(kind):
+                self.reply(503,b"");return
         if obj is None:
             obj=rows(card(origin,SAME_TITLE,site,kind={"north_old":"first","south_detail":"south",
                                                       "north_reopen":"reopen"}[kind]))

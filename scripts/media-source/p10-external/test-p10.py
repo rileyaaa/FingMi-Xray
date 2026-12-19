@@ -137,6 +137,8 @@ class Fake:
             tok,component=self.component().split(" ")
             return f"  mCurrentFocus=Window{{{tok} u0 {component}}}\n"
         if a[0]=="uiautomator":
+            if self.issue=="PLAYING_DUMP_IDLE" and self.state in ("STRIP","FULL"):
+                return SimpleNamespace(returncode=0,stdout="ERROR: could not get idle state.\n")
             self.xml[a[-1]]=self.tree()
             return SimpleNamespace(returncode=0,stdout="UI hierchary dumped to: "+a[-1]+"\n")
         if a==("cat","/proc/uptime"):return f"{(self.u+20)/1000:.2f} 123.00\n"
@@ -162,7 +164,14 @@ class Fake:
         if a[0]=="install":self.pk=True;return "Success"
         if a[0]=="uninstall":self.pk=False;return "Success"
         raise AssertionError(a)
-    def controls(self,_mode,**_opts):return self.state=="FULL"
+    def controls(self,mode,**_opts):
+        if mode!="P10_OPEN_ENGINE":return self.state=="FULL"
+        if self.issue=="ACTIVE_PICKER_REFUSED":return False
+        if self.state=="FULL":self.action("MENU")
+        if self.state!="STRIP":return False
+        while self.focus!="player":self.action("DPAD_RIGHT")
+        self.action("DPAD_CENTER")
+        return True
     def wait(self,predicate,label,seconds):
         for _ in range(55):
             got=predicate();self.tick+=.20
@@ -204,7 +213,7 @@ class Fake:
                  "choose_dpad":lambda *_:None,
                  "observed_episode":authentic_vod["observed_episode"]}
             with patch.object(s["socket"],"if_nameindex",lambda:[(1,"lo")]),patch.object(s["time"],"monotonic",self.monotonic):
-                s["run"](tv,vod,proof,self.controls,scope,apk,emit,deadline=self.tick+230.,progress=progress)
+                s["run"](tv,vod,proof,self.controls,scope,apk,emit,deadline=self.tick+230.,progress=progress,fast_picker=True)
 
 class P10(unittest.TestCase):
     def test_contract(self):test_projection()
@@ -218,6 +227,30 @@ class P10(unittest.TestCase):
             with self.assertRaisesRegex(s["Rejected"],code):f.execute(marks.append)
             self.assertFalse(marks);self.assertFalse(f.pk);self.assertFalse(f.route)
             self.assertFalse(any(t[1]=="exact-episode" for t in f.trace))
+    def test_explicit_active_only_path_never_falls_back_to_busy_dump(self):
+        old=Fake("PLAYING_DUMP_IDLE");old.state="FULL"
+        remote=s["Remote"]({"shell":old.shell},10**12)
+        with self.assertRaisesRegex(s["Rejected"],"^P10_STRIP_DUMP_IDLE_UNWITNESSED$"):
+            remote.choose(remote.read_win(),"CANCEL",lambda:True,playback_guard=lambda:True)
+        self.assertEqual(old.trace,[])
+        new=Fake("PLAYING_DUMP_IDLE");new.state="FULL"
+        remote=s["Remote"]({"shell":new.shell},10**12)
+        remote.choose(remote.read_win(),"CANCEL",lambda:False,playback_guard=lambda:True,
+                      open_engine=lambda:new.controls("P10_OPEN_ENGINE"))
+        self.assertEqual(new.result,"CANCEL")
+        self.assertEqual(sum(a[2]=="MENU" for a in new.trace),1)
+        for mode in ("FALSE","MOVED"):
+            f=Fake("PLAYING_DUMP_IDLE");f.state="FULL"
+            remote=s["Remote"]({"shell":f.shell},10**12)
+            def fail():
+                if mode=="MOVED":f.state="WRONG";return True
+                return False
+            with self.assertRaisesRegex(s["Rejected"],"^P10_ACTIVE_(?:ENGINE_UNWITNESSED|PICKER_OWNER)$"):
+                remote.choose(remote.read_win(),"CANCEL",lambda:True,playback_guard=lambda:True,open_engine=fail)
+            self.assertEqual(f.trace,[])
+        d=Fake("PLAYING_DUMP_IDLE");read=[];d.execute(read.append)
+        self.assertEqual(read[0]["phases"],list(s["PHASES"]))
+
     def test_visible_owned_strip_never_toggles_it_closed(self):
         d=Fake();d.state="STRIP";d.focus="next"
         remote=s["Remote"]({"shell":d.shell},10**12)

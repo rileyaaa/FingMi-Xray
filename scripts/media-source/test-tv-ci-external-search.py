@@ -192,6 +192,69 @@ class Tests(unittest.TestCase):
         self.assertEqual(calls[:3],[("pm","path","org.fingmi593.p10atlas"),("pm","path","org.fingmi593.wholeproof"),("reverse","--list")])
         self.assertIn(("pm","clear","com.fongmi.android.tv"),calls)
 
+    def test_new_receipt_only_accepts_the_two_unfinished_search_steps(self):
+        self.r=CI["Receipt"](self.d/"tail-receipt",WHO)
+        self.r.start(regression=True,external_search_tail=True)
+        for phase in CI["PHASES"][1:]:self.r.advance(phase)
+        self.r.install(ABI,"STARTED")
+        self.r.install(ABI,"VERIFIED",apk_sha256=SHA)
+        tail_cases=("P10_EXTERNAL","V09_SEARCH_TAIL")
+        values=CI["EXTERNAL_SEARCH_TAIL_STEPS"]
+        reached=[]
+        def p10(*args,deadline,progress,fast_picker):
+            assert fast_picker is True
+            self.p10(*args,deadline=deadline,progress=progress)
+        def tail(*args,deadline):
+            _,_,scope,record=args
+            self.assertEqual(scope,("V09_TAIL",ABI,30,"1",True,True))
+            reached.append("B_TO_C_ONLY")
+            record(values[tail_cases[1]][0])
+            with self.assertRaises(ValueError):
+                self.r.case(ABI,tail_cases[1],"VERIFIED")
+            record(values[tail_cases[1]][1])
+            return True
+        def load(file):
+            if file=="v09-local/normal.py":return {"run_tail":tail}
+            if file=="p10-external/tv-ci-external-player.py":return {"Scope":tuple_scope,"run":p10}
+            return self.load(file)
+        def plan(tail=True):
+            return dict(ADAPTER["plan"](CI,{"helper":self.helper,"MEDIA":{}},
+                {"adb":adb,"shell":shell,"Stop":Stopped},self.r,self.d/"test-pair"/"arm64-v8a.apk",ABI,SHA,self.end,
+                lambda case,key:self.r.local_phase(ABI,case,key),tail=tail))
+        with self.assertRaises(ValueError):self.r.case(ABI,"V09_SEARCH_DETAIL","STARTED")
+        with patch.dict(ADAPTER["plan"].__globals__,load=load):
+            self.r.case(ABI,tail_cases[0],"STARTED")
+            with self.assertRaisesRegex(ValueError,"TV_EXTERNAL_SEARCH_APK_IDENTITY"):
+                plan(tail=False)[tail_cases[0]]()
+            self.assertFalse(self.inputs)
+            self.assertEqual(tuple(plan()),tail_cases)
+            self.assertTrue(plan()[tail_cases[0]]())
+            self.r.case(ABI,tail_cases[0],"VERIFIED")
+            self.r.case(ABI,tail_cases[1],"STARTED")
+            with self.assertRaises(ValueError):
+                self.r.local_phase(ABI,tail_cases[1],"V09_REOPEN_SAME_SITE")
+            self.assertTrue(plan()[tail_cases[1]]())
+            self.r.case(ABI,tail_cases[1],"VERIFIED")
+        self.r.finish()
+        result=self.r.load()
+        self.assertEqual(result["v"],41)
+        self.assertEqual(result["final"],"VERIFIED_TV_ARM64_EXTERNAL_SEARCH_TAIL")
+        self.assertEqual(reached,["B_TO_C_ONLY"])
+        self.assertEqual(result["tests"][ABI]["proof"][tail_cases[1]],list(values[tail_cases[1]]))
+        self.assertLess(len(CI["encode"](result)),8192)
+
+    def test_old_or_mixed_identity_never_reaches_new_profile_tasks(self):
+        with self.assertRaises(ValueError):
+            CI["Receipt"](self.d/"mixed",WHO).start(regression=True,external_search=True,external_search_tail=True)
+        self.r.case(ABI,CASES[0],"STARTED")
+        tasks=dict(ADAPTER["plan"](CI,{"helper":self.helper,"MEDIA":{}},{"adb":adb,"shell":shell,"Stop":Stopped},self.r,
+            self.d/"test-pair"/"arm64-v8a.apk",ABI,SHA,self.end,lambda *_:None,tail=True))
+        with patch.dict(ADAPTER["plan"].__globals__,load=self.load),self.assertRaisesRegex(ValueError,"APK_IDENTITY"):
+            tasks["P10_EXTERNAL"]()
+        self.assertFalse(self.inputs)
+        self.assertTrue(ADAPTER["admit_before_reset"]("V09_SEARCH_TAIL",time.monotonic()+730))
+        self.assertFalse(ADAPTER["admit_before_reset"]("V09_SEARCH_TAIL",time.monotonic()+200))
+
     def test_only_exact_existing_marker_selects_new_scope(self):
         a=self.d/".ac";a.mkdir(mode=0o700)
         m=a/"fingmi593-tv-test"
@@ -199,8 +262,15 @@ class Tests(unittest.TestCase):
                             ("tv-regression",False),("tv-external-search-v2",False)):
             m.write_text("mode=full\nscope="+scope+"\nrun=20261218t191105z-01\n")
             self.assertIs(LANE["tv_external_search"](self.d),match)
+        for scope,want in (("tv-external-search-tail",True),("tv-external-search",False),
+                           ("tv-external-search-tail-junk",False),("tv-subtitle-offset",False)):
+            m.write_text("mode=full\nscope="+scope+"\nrun=20261218t191105z-01\n")
+            self.assertIs(LANE["tv_external_search_tail"](self.d),want)
+            if want:self.assertTrue(LANE["tv_external_search"](self.d))
         m.write_text("mode=full\nscope=tv-external-search\nrun=20261218t191105z-00\n")
         self.assertFalse(LANE["tv_external_search"](self.d))
+        m.write_text("mode=full\nscope=tv-external-search-tail\nrun=20261218t191105z-00\n")
+        self.assertFalse(LANE["tv_external_search_tail"](self.d))
 
 def tuple_scope(*xs):
     assert xs[:2]==(SHA,OTHER) and xs[2:]==(ABI,30,True,True,True,CASES[0])

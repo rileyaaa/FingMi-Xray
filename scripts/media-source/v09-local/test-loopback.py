@@ -164,9 +164,13 @@ class Cases(unittest.TestCase):
                     self.assertFalse(old.done())
                     self.assertNotIn("north_old",j.gate)
                 finally:
-                    # End the test connection; this is not an acceptance release.
+                    # Mere event wakeup is teardown, not an accepted release.
                     j.releases["north_old"].set()
-                    old.result(timeout=2)
+                    with self.assertRaises(HTTPError) as error:
+                        old.result(timeout=2)
+                    self.assertEqual(error.exception.code,503)
+                    error.exception.close()
+                    self.assertFalse(j.sent("north_old"))
 
     def test_server_timeout_and_unapproved_query_are_not_late_evidence(self):
         with F["catalog"](POSTER,hold=.15) as (origin,j):
@@ -179,6 +183,108 @@ class Cases(unittest.TestCase):
                 err.exception.close()
             self.assertEqual(j.ended("query_old")[0],"FIXTURE_TIMEOUT")
             self.assertFalse(j.sent("query_old"))
+    def test_search_tail_can_run_without_replaying_detail_or_query_a(self):
+        with F["catalog"](POSTER,hold=5) as (origin,j),ThreadPoolExecutor(6) as pool:
+            d=DriverDouble(origin,pool);d.home_search(j);checks=[]
+            N["late_search"](d,j,checks.append)
+            self.assertEqual(checks,[N["FROZEN"][3]])
+            self.assertEqual(d.token(),("HomeActivity","ee"))
+            self.assertEqual(d.traces,["HOME_SEARCH",("KEYBOARD_SEARCH","","B"),
+                             ("BACK","CollectActivity","bb"),("KEYBOARD_SEARCH","B","C"),
+                             ("BACK","CollectActivity","cc"),("BACK","SearchActivity","11")])
+            self.assertEqual(j.ended("query_old")[0],"BODY_AFTER_GATE")
+            self.assertFalse(any(j.started(k) for k in ("north_card","south_card","detail_north","south_detail")))
+
+    def test_expired_real_request_with_new_body_does_not_reach_late_proof(self):
+        class SlowNormal(DriverDouble):
+            def query(self,old,new):
+                out=super().query(old,new)
+                if new=="C":
+                    wait(lambda:j.ended("query_old"))
+                    self.offered["C",0].result(timeout=1);self.offered["C",1].result(timeout=1)
+                return out
+        with F["catalog"](POSTER,hold=.3) as (origin,j),ThreadPoolExecutor(6) as pool:
+            d=SlowNormal(origin,pool);d.home_search(j);checks=[]
+            with self.assertRaisesRegex(ValueError,"^V09_OLD_BODY_FIXTURE_EXPIRED$"):
+                N["late_search"](d,j,checks.append)
+            self.assertEqual(checks,[])
+            self.assertEqual(j.ended("query_old")[0],"FIXTURE_TIMEOUT")
+            self.assertEqual(d.token(),("CollectActivity","cc"))
+            self.assertNotIn("query_old",j.gate)
+            self.assertTrue(j.sent("north_new") and j.sent("south_new"))
+            with self.assertRaises(HTTPError) as error:
+                d.offered["B",1].result(timeout=1)
+            error.exception.close()
+
+    def test_gate_snapshot_reasons_keep_missing_duplicate_or_expired_work_unverified(self):
+        def run(which):
+            clock=[100.]
+            j=F["Journal"](clock=lambda:clock[0]);a,b=None,None
+            scope=dict(pid=44,window="cc",stage="COLLECT",data=("owned evidence",),
+                       fresh=("north_new","south_new"))
+            if which!="NOT_REQUESTED":j.claim("query_old", .6 if which=="EXPIRED" else 25.)
+            if which=="DUPLICATE":j.claim("query_old")
+            if which=="RETIRED":j.finish("query_old",False)
+            if which!="MISSING_FRESH":
+                j.finish("north_new",True);j.finish("south_new",True)
+            a=F["Shot"](44,"cc","COLLECT",scope["data"],100.3)
+            b=F["Shot"](44,"cc","COLLECT",scope["data"],100.5)
+            clock[0]=100.6
+            if which=="ALREADY_RELEASED":j.release_after("query_old",a,b,**scope)
+            cases={"NOT_REQUESTED":"V09_OLD_BODY_NOT_REQUESTED",
+                   "EXPIRED":"V09_OLD_BODY_FIXTURE_EXPIRED",
+                   "DUPLICATE":"V09_OLD_REQUEST_AMBIGUOUS",
+                   "MISSING_FRESH":"V09_NEW_BODY_NOT_COMPLETED",
+                   "RETIRED":"V09_OLD_BODY_TRANSPORT_UNWITNESSED",
+                   "ALREADY_RELEASED":"V09_OLD_BODY_ALREADY_RELEASED"}
+            with self.assertRaisesRegex(ValueError,"^"+cases[which]+"$"):
+                j.release_after("query_old",a,b,**scope)
+            self.assertEqual("query_old" in j.gate,which=="ALREADY_RELEASED")
+            self.assertEqual(j.releases["query_old"].is_set(),which=="ALREADY_RELEASED")
+        for which in ("NOT_REQUESTED","EXPIRED","DUPLICATE","MISSING_FRESH","RETIRED","ALREADY_RELEASED"):
+            with self.subTest(which=which):run(which)
+
+    def test_tail_scope_cannot_use_old_whole_case_identity_or_pass_without_cleanup(self):
+        mocked_socket=SimpleNamespace(if_nameindex=lambda:[(1,"lo")])
+        end=time.monotonic()+400
+        target=("V09_TAIL","arm64-v8a",30,"1",True,True)
+        prior=("V09",*target[1:])
+        trace=[]
+        leaked=False
+        def adb(*args,**_):
+            trace.append(args[:2])
+            if args[:2]==("reverse","--list") and leaked and trace.count(args[:2])==2:return "remaining adapter"
+            return ""
+        def shell(*a,**_):
+            return {("pidof",PKG):"22",("getprop","ro.kernel.qemu"):"1",
+                    ("getprop","ro.build.version.sdk"):"30"}[a]
+        class OpenNormally:
+            def __init__(self,*_):pass
+            def home_search(self,_):trace.append("HOME_SEARCH")
+        reports=[]
+        def tail(driver,journal,report):
+            self.assertIsInstance(driver,OpenNormally)
+            report(N["FROZEN"][3])
+        def whole(*_):raise AssertionError("replayed previously accepted detail phases")
+        tv=dict(adb=adb,shell=shell)
+        p={"synthetic_poster":lambda:POSTER}
+        g=N["_run"].__globals__
+        with patch.dict(g,socket=mocked_socket,Normal=OpenNormally,start_config=lambda *_:None,
+                        late_search=tail,trial=whole):
+            with self.assertRaisesRegex(ValueError,"^V09_SCOPE_NOT_RUN$"):
+                N["run_tail"](tv,p,prior,reports.append,deadline=end)
+            with self.assertRaisesRegex(ValueError,"^V09_SCOPE_NOT_RUN$"):
+                N["run"](tv,p,target,reports.append,deadline=end)
+            self.assertEqual(trace,[])
+            self.assertTrue(N["run_tail"](tv,p,target,reports.append,deadline=end))
+            self.assertEqual(reports,list(N["FROZEN"][3:]))
+            self.assertEqual(trace,[("reverse","--list"),("reverse","--no-rebind"),"HOME_SEARCH",
+                                    ("reverse","--remove"),("reverse","--list")])
+            trace.clear();reports.clear();leaked=True
+            with self.assertRaisesRegex(ValueError,"^V09_REVERSE_RESTORE$"):
+                N["run_tail"](tv,p,target,reports.append,deadline=end)
+            self.assertEqual(reports,[N["FROZEN"][3]])
+
     def test_scope_and_reverse_restoration_keep_final_receipt_honest(self):
         state=[]
         def adb(*a,**kw):

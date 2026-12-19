@@ -390,19 +390,30 @@ def trial(d,j,report):
     d.key("VideoActivity",reopened,"BACK")
     d.until(lambda:d.token()==("CollectActivity",allwin),"V09_RESULTS_NOT_RESTORED",5)
     d.key("CollectActivity",allwin,"BACK")
-    oldsearch=d.query("A","B")
-    d.until(lambda:j.started("query_old") and j.sent("north_old_card") and not j.sent("query_old"),"V09_SEARCH_NOT_HELD",6)
+    late_search(d,j,report,initial="A",previous=allwin)
+
+
+def late_search(d,j,report,*,initial="",previous=None):
+    # A clean result-tail can start from the normal Search UI with an empty
+    # editor. The broad trial enters the same sequence after leaving query A.
+    def current():
+        return d.pair(lambda:d.collect("C",F["NEW_CARD"]),win=newsearch,stage="COLLECT",
+                      data=fields["data"])
+    oldsearch=d.query(initial,"B")
+    d.until(lambda:j.started("query_old") and j.sent("north_old_card"),"V09_SEARCH_NOT_HELD",6)
+    j.require_held("query_old")
     d.key("CollectActivity",oldsearch,"BACK")
     newsearch=d.query("B","C")
-    need(newsearch not in (oldsearch,allwin),"V09_QUERY_OWNER_REUSED")
+    need(newsearch not in (oldsearch,previous),"V09_QUERY_OWNER_REUSED")
+    j.require_held("query_old")
     fields=dict(pid=d.pid,window=newsearch,stage="COLLECT",
                 data=tuple((s,F["NEW_CARD"]) for s in F["SITES"]))
     d.until(lambda:j.sent("north_new") and j.sent("south_new"),"V09_SEARCH_NEW_BODY_MISSING",7)
-    j.release_after("query_old",*seen("C",newsearch,F["NEW_CARD"]),**fields,fresh=("north_new","south_new"))
+    j.release_after("query_old",*current(),**fields,fresh=("north_new","south_new"))
     late=d.until(lambda:(end if (end:=j.ended("query_old")) and time.monotonic()-end[1]>=.70 else None),
                  "V09_SEARCH_LATE_DELIVERY_NOT_WITNESSED",4)
     need(late[0]=="BODY_AFTER_GATE","V09_SEARCH_LATE_DELIVERY_NOT_WITNESSED")
-    need(j.still("query_old",*seen("C",newsearch,F["NEW_CARD"]),**fields),"V09_SEARCH_STILL_NOT_WITNESSED")
+    need(j.still("query_old",*current(),**fields),"V09_SEARCH_STILL_NOT_WITNESSED")
     report(FROZEN[3])
     d.key("CollectActivity",newsearch,"BACK")
     _,search=d.until(lambda:(t if (t:=d.token()) and t[0]=="SearchActivity" else None),"V09_SEARCH_BACK")
@@ -411,7 +422,17 @@ def trial(d,j,report):
 
 
 def run(tv,vod,scope,report,*,deadline):
-    need(type(scope) is tuple and len(scope)==6 and scope[:4]==("V09","arm64-v8a",30,"1")
+    return _run(tv,vod,scope,report,deadline=deadline,tail=False)
+
+
+def run_tail(tv,vod,scope,report,*,deadline):
+    # Separate milestone: only new, isolated B→C and normal return evidence.
+    # An external caller must give it a distinct receipt scope from the full case.
+    return _run(tv,vod,scope,report,deadline=deadline,tail=True)
+
+
+def _run(tv,vod,scope,report,*,deadline,tail):
+    need(type(scope) is tuple and len(scope)==6 and scope[:4]==("V09_TAIL" if tail else "V09","arm64-v8a",30,"1")
          and type(scope[2]) is int and scope[4] is True and scope[5] is True
          and type(deadline) is float and {n for _,n in socket.if_nameindex()}=={"lo"}
          and 380<=deadline-time.monotonic()<=1120,"V09_SCOPE_NOT_RUN")
@@ -428,7 +449,12 @@ def run(tv,vod,scope,report,*,deadline):
                 pid=sh("pidof",PKG,timeout=3)
                 need(re.fullmatch(r"[1-9][0-9]{0,7}",pid) is not None,"V09_APP_PID")
                 start_config(tv,origin,journal)
-                trial(Normal(tv,vod,int(pid),deadline),journal,report)
+                driver=Normal(tv,vod,int(pid),deadline)
+                if tail:
+                    driver.home_search(journal)
+                    late_search(driver,journal,report)
+                else:
+                    trial(driver,journal,report)
             finally:
                 adb("reverse","--remove",port,timeout=5,check=False)
     finally:
