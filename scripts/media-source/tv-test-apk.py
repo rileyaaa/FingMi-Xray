@@ -327,7 +327,7 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
         require(media and not hls_only and not xray_probe and not p10_test_companion
                 and os.environ.get("GITHUB_ACTIONS")=="true"
                 and os.environ.get("GITHUB_JOB")=="android-test"
-                and (module("ci-lane")["tv_live_import"](A["ROOT"]) if live_import else
+                and (module("ci-lane")["tv_stock_only_pack"](A["ROOT"]) if live_import else
                      any(module("ci-lane")[name](A["ROOT"]) for name in ("tv_local_sources","tv_local_lines"))), "L04_SIGN_SCOPE")
         ci=module("ci-receipt")
         who=ci["identity"](os.environ)
@@ -407,9 +407,11 @@ if __name__ == "__main__":
         probe=(args.stage=="assemble" and lanes["xray_probe"](A["ROOT"]))
         companion=(args.stage=="assemble" and lanes["tv_external_search"](A["ROOT"]))
         l04 = args.stage == "assemble-l04"
+        # The existing import pack entrypoint produces an owned single-stock
+        # ARM64 APK for both import and ordinary settings, not a test run.
         imports = args.stage == "assemble-import"
         require(l04 == (lanes["tv_local_sources"](A["ROOT"]) or lanes["tv_local_lines"](A["ROOT"])) and
-                imports == lanes["tv_live_import"](A["ROOT"]), "L04_SIGN_SCOPE")
+                imports == lanes["tv_stock_only_pack"](A["ROOT"]), "L04_SIGN_SCOPE")
         assemble(temp / "test-inputs", sdk, media=args.stage != "assemble", hls_only=args.stage == "assemble-hls",
                  **({"local_sources": True} if l04 else {}),
                  **({"live_import": True} if imports else {}),
