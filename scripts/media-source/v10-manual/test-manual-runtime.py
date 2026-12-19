@@ -14,7 +14,7 @@ class Fake:
     self.kind=kind;self.t=time.monotonic();self.initial=None
     self.activity="VodActivity";self.full=False;self.posFrozen=None;self.frozenStamp=None
     self.resumed=None;self.keys=[];self.commands=[];self.events=[];self.marks=[]
-    self.hide_at=0
+    self.hide_at=0;self.pause_reads=0
  def tick(self,s):self.t+=s
  def seen(self):
     return (12000+(self.t-self.initial)*1000) if self.resumed is None else (
@@ -34,6 +34,9 @@ class Fake:
        bad=self.kind=="resume_jumps" and self.resumed is not None
        pos=(self.posFrozen if state==2 else self.seen()+(14000 if bad else 0))
        stamp=self.frozenStamp or int(self.t*1000)
+       if state==2:
+          self.pause_reads+=1
+          if self.kind=="fast_pause_changes" and self.pause_reads==2:pos+=700
        return (f"    Atlas {PKG}/Atlas (userId=0)\n"
                "      ownerPid=42, ownerUid=10020, userId=0\n"
                f"      package={PKG}\n      active=true\n"
@@ -53,7 +56,8 @@ class Fake:
  def key(self,k):
     assert self.activity=="VideoActivity"
     self.keys.append(k)
-    self.tick(.35)
+    early=self.kind in ("fast_pause","fast_pause_changes") and self.full and k=="DPAD_CENTER" and self.frozenStamp is None
+    self.tick(.08 if early else .35)
     if k=="DPAD_CENTER":
        if not self.full:self.full=True
        elif self.frozenStamp is None:self.pause()
@@ -125,6 +129,17 @@ class Test(unittest.TestCase):
     self.assertEqual(tuple(x.commands),D["MODES"])
     self.assertEqual(x.keys,["DPAD_CENTER","DPAD_CENTER","DPAD_CENTER","BACK","BACK"])
     self.assertEqual(x.events,["REVERSE_OPEN","CATALOG","REVERSE_REMOVED"])
+ def test_fast_ordinary_pause_confirms_same_publication_before_opening_settings(self):
+    x=Fake("fast_pause")
+    self.assertTrue(x.run(SCOPE))
+    self.assertEqual(tuple(x.marks),D["STEPS"])
+    self.assertEqual(x.keys,["DPAD_CENTER","DPAD_CENTER","DPAD_CENTER","BACK","BACK"])
+    self.assertGreaterEqual(x.pause_reads,3)
+ def test_fast_pause_changed_position_never_retries_key_or_grants_controls(self):
+    x=Fake("fast_pause_changes")
+    with self.assertRaisesRegex(ValueError,"PAUSE_EARLY_READ_CHANGED"):x.run(SCOPE)
+    self.assertEqual((x.keys,x.commands,x.marks),(["DPAD_CENTER","DPAD_CENTER"],[],[]))
+    self.assertEqual(x.events[-1],"REVERSE_REMOVED")
  def test_bad_focus_stops_without_retry_or_unwitnessed_back(self):
     x=Fake("escaped_focus")
     with self.assertRaisesRegex(ValueError,"MODE_OP_ONE_BAD_FOCUS"):x.run(SCOPE)

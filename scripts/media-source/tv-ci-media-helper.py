@@ -47,7 +47,7 @@ def build(gate, sdk, work):
     classes.mkdir();dex.mkdir()
     run(gate.java.with_name("javac"),"--release","17","-encoding","UTF-8","-proc:none","-cp",sdkjar,
         "-d",classes,*(SOURCE/p for p in ("WholeProof.java","ForegroundWindow.java","ChipStrip.java","CuePixels.java", "EngineRemote.java", "GuideRows.java", "BgClock.java", "NumericRemote.java", "VisiblePalette.java", "PagerSurface.java", "FrameGrid.java", "Av1Advertised.java", "GridDiagnostic.java","ReplayGuide.java","LiveLineFacts.java","LiveLineNav.java","CommentTint.java","StorageHint.java", "MpvDecoderPanel.java", "OffsetUi.java", "SkipControlsRead.java",
-        "SkipControlAction.java", "SkipRemoteAndroid.java", "ManualV10Mode.java","RepeatAction.java","RepeatAndroid.java")))
+        "SkipControlAction.java", "SkipRemoteAndroid.java", "ManualV10Mode.java","RepeatAction.java","RepeatAndroid.java","RedrawRows.java")))
     run(gate.java.with_name("jar"),"--create","--file",scratch/"helper.jar","-C",classes,".")
     run(t/"d8","--release","--min-api","30","--lib",sdkjar,"--output",dex,scratch/"helper.jar")
     raw=scratch/"unsigned.apk"

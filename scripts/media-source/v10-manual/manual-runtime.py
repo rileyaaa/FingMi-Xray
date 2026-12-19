@@ -94,11 +94,32 @@ def run(tv,vod,proof,controls,report,*,scope,deadline,reverse,app_absence,clips_
                 need(inspect()==current and stableSame(first,sample()),"EPISODE_BEFORE_FULLSCREEN")
                 key("DPAD_CENTER")
             wait(lambda:ctrl("OWNED_FULLSCREEN",timeout=4),"V10_MANUAL_FULLSCREEN_NOT_WITNESSED",8)
-            a=sample()
-            need(stableSame(first,a) and a[0].position<45000,"PAUSE_OWNER_OR_TIME")
+            def eligible_pause():
+                q=sample()
+                if q is None:return None
+                need(stableSame(first,q) and q[0].position is not None and q[0].position<45000,"PAUSE_OWNER_OR_TIME")
+                return q if q[0].position>=500 else None
+            a=wait(eligible_pause,"V10_MANUAL_PAUSE_BASELINE_NOT_WITNESSED",5)
             key("DPAD_CENTER")
             frozen=wait(lambda:sample(paused=True),"V10_MANUAL_PAUSE_NOT_WITNESSED",8)
-            need(stableSame(a,frozen) and proof["pause_edge"](a[0],frozen[0],frozen[1]-a[1]),"PAUSE_EDGE")
+            need(stableSame(a,frozen),"PAUSE_EDGE_OWNER_CHANGED")
+            elapsed=frozen[1]-a[1]
+            if 0<=elapsed<.2:
+                # A prompt accepted pause may arrive before the existing
+                # 200ms measurement window. Make a read-only paired sample
+                # inside that unchanged window; never send a second key.
+                due=.23-elapsed
+                need(cut-clock()>due+.5,"PAUSE_EDGE_TIME")
+                time.sleep(due)
+                later=sample(paused=True)
+                need(stableSame(frozen,later) and proof["paused_consistent"](frozen[0],later[0]) and
+                     abs(later[0].position-frozen[0].position)<=60,"PAUSE_EARLY_READ_CHANGED")
+                frozen=later
+                elapsed=frozen[1]-a[1]
+            if not proof["pause_edge"](a[0],frozen[0],elapsed):
+                detail=("PUBLICATION_NOT_FRESH" if frozen[0].updated is None or a[0].updated is None or
+                        frozen[0].updated<=a[0].updated else "TIME_OR_POSITION_NOT_CONSISTENT")
+                need(False,"PAUSE_EDGE_"+detail)
             time.sleep(.55)
             def paused():
                 p=sample(paused=True)

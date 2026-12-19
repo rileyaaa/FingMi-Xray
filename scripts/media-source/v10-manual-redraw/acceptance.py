@@ -25,12 +25,18 @@ def run(ci,media,guest,receipt,apk,abi,expected,folder,label,*,deadline):
     initial=receipt.load()
     row=initial.get("tests",{}).get(abi,{})
     cases=row.get("cases",{})
-    before_cases=ORDER[:ORDER.index(label)] if label in ORDER else ()
-    shape=(set(cases)==set((*before_cases,label)) and cases.get(label)=="STARTED"
+    version=initial.get("v")
+    # Preserve the v50 receipt format for historical readback/tests. The
+    # existing marker's current v51 runner admits only the two changed cases.
+    sequences={ci["V10_REDRAW_MANUAL_VERSION"]:(ORDER,ci["V10_REDRAW_MANUAL_STEPS"]),
+               ci["V10_OWNED_CONTROLS_VERSION"]:(ORDER[:2],ci["V10_OWNED_CONTROLS_STEPS"])}
+    want, table=sequences.get(version,((),{}))
+    before_cases=want[:want.index(label)] if label in want else ()
+    shape=(label in want and set(cases)==set((*before_cases,label)) and cases.get(label)=="STARTED"
            and all(cases.get(k) in TERMINAL for k in before_cases))
     who=receipt.who
     need(label in RUNTIME and abi=="arm64-v8a" and type(expected) is str and re.fullmatch("[a-f0-9]{64}",expected)
-         and shape and initial.get("v")==ci["V10_REDRAW_MANUAL_VERSION"] and initial.get("identity")==who
+         and shape and initial.get("identity")==who
          and set(initial.get("tests",{}))=={abi} and initial.get("phase")=="ANDROID_READY"
          and who.get("attempt")=="1" and who.get("job")=="android-test"
          and row.get("install")=="VERIFIED" and row.get("apk_sha256")==expected and label not in row.get("proof",{}),"ADMISSION")
@@ -47,7 +53,7 @@ def run(ci,media,guest,receipt,apk,abi,expected,folder,label,*,deadline):
     storage=load("tv-ci-source-storage.py")
     reverse=load("v06-profile/profile-journey.py")["reverse"]
     absence=load("v06-profile/session-release.py")["app_absence_status"]
-    steps=ci["V10_REDRAW_MANUAL_STEPS"][label]
+    steps=table[label]
     need(runtime["CASE"]==label and tuple(runtime["STEPS"])==steps and runtime["MIN"]==MIN[label],"RUNTIME_SCOPE")
     before=time.monotonic();cut=deadline-HANDOFF
     seen=[]

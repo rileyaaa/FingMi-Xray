@@ -107,11 +107,8 @@ jobs:
           if grep -Fxq 'scope=tv-vod-manual-redraw' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/v10-manual/test-manual-runtime.py
             python3 -I -B -u scripts/media-source/v10-manual/test-manual-packet.py
-            for test in redraw redraw-device receipt-v50; do
+            for test in redraw redraw-device receipt-v50 receipt-v51; do
               python3 -I -B -u "scripts/media-source/v10-manual-redraw/test-${test}.py"
-            done
-            for test in repeat-observer repeat-device repeat-packet; do
-              python3 -I -B -u "scripts/media-source/v10-playback-tail/test-${test}.py"
             done
             exit 0
           fi

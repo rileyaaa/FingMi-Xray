@@ -129,13 +129,63 @@ def run(tv,vod,proof,storage,controls,report,*,scope,deadline,reverse,app_absenc
                 owned()
                 if match is not None:need(match.owner[0]==int(pid),"CLOCK_PID")
                 return (match,now) if match is not None else None
-            wait(lambda:j.after("full",SITE["FIRST"],issued) and sample(vod["EPISODES"][0]),"V10_REDRAW_FIRST_PLAYBACK_NOT_WITNESSED",13)
-            a=snap(vod["EPISODES"]);c=snap(vod["EPISODES"])
+            initial_play=wait(lambda:j.after("full",SITE["FIRST"],issued) and sample(vod["EPISODES"][0]),"V10_REDRAW_FIRST_PLAYBACK_NOT_WITNESSED",13)
+
+            live_window=None
+            def read_live_rows():
+                nonlocal live_window
+                owned()
+                left=cut-clock()
+                need(left>1.25,"LIVE_ROW_TIME")
+                evidence=controls("V10_REDRAW_ROWS",timeout=min(left-.10,9))
+                owned()
+                need(clock()<cut,"LIVE_ROW_TIME")
+                if not evidence:
+                    reason=getattr(evidence,"reason",None)
+                    if reason=="V10_REDRAW_ROW_NOT_READY":return None
+                    reasons={"V10_REDRAW_ROW_CHANGED","V10_REDRAW_ROW_UNAVAILABLE","PROTOCOL","COMMAND_FAILED"}
+                    raise Refused("V10_REDRAW_RUNTIME_LIVE_ROW_"+(reason if reason in reasons else "REFUSED"))
+                row=getattr(evidence,"row",None)
+                need(getattr(evidence,"reason",None)=="VERIFIED" and row is not None and
+                     type(row.accessibility_window) is int and row.accessibility_window>0,"LIVE_ROW_PACKET")
+                if live_window is None:live_window=row.accessibility_window
+                need(live_window==row.accessibility_window,"LIVE_ROW_ACCESSIBILITY_WINDOW_CHANGED")
+                return OBS["Row"](public_owner,row.frame,row.rail,row.boxes,vod["EPISODES"],row.selected,row.focus)
+
+            def live_rows():
+                return wait(read_live_rows,"V10_REDRAW_LIVE_ROW_NOT_READY",10)
+
+            # The preview can be rendering continuously. Retain the observed
+            # earlier one-row XML and selection, but use the in-process Android
+            # accessibility witness for the three-row, non-idle journey.
+            a=read_live_rows()
+            if a is None:
+                owned()
+                ready=controls("OWNED_FULLSCREEN",timeout=4)
+                owned()
+                if ready:
+                    # A normal preview may transition to fullscreen on
+                    # playback start. Back only when the verified unobscured
+                    # video truly owns input; never back out on a missing row.
+                    vod["dpad_key"](guest,"BACK","V10_REDRAW_RETURN_TO_DETAIL_NOT_ACK")
+                    owned()
+                    prev=initial_play[0]
+                    def same_preview():
+                        continued=sample(vod["EPISODES"][0])
+                        if continued is None:return False
+                        now=continued[0]
+                        need(prev.owner==now.owner and prev.record_tag==now.record_tag and
+                             prev.position is not None and now.position is not None and
+                             now.position>=prev.position,"LIVE_ROW_PREVIEW_OWNER_OR_CLOCK_CHANGED")
+                        return j.healthy()
+                    wait(same_preview,"V10_REDRAW_RETURNED_DETAIL_PLAYBACK_NOT_WITNESSED",8)
+                a=live_rows()
+            c=live_rows()
             need(j.healthy() and OBS["redraw"](first,a,c)==STEPS[2],"NEW_ROWS_NOT_PROVEN")
             report(STEPS[2])
             current=c
             for _ in range(5):
-                need(j.healthy() and current==snap(vod["EPISODES"]),"ROW_CHANGED_BEFORE_KEY")
+                need(j.healthy() and current==live_rows(),"ROW_CHANGED_BEFORE_KEY")
                 k,expected=OBS["next_key"](current,vod["EPISODES"][2])
                 owned()
                 if k=="DPAD_CENTER":
@@ -143,7 +193,7 @@ def run(tv,vod,proof,storage,controls,report,*,scope,deadline,reverse,app_absenc
                     vod["dpad_key"](guest,k,"V10_REDRAW_CENTER_NO_ACK")
                     break
                 vod["dpad_key"](guest,k,"V10_REDRAW_MOVE_NO_ACK")
-                current=OBS["progress"](current,snap(vod["EPISODES"]),expected)
+                current=OBS["progress"](current,live_rows(),expected)
             else:
                 raise Refused("V10_REDRAW_RUNTIME_E03_NOT_FOCUSED")
             anchor=wait(lambda:j.healthy() and j.after("full",SITE["THIRD"],timestamp) and sample(vod["EPISODES"][2]),
@@ -163,7 +213,7 @@ def run(tv,vod,proof,storage,controls,report,*,scope,deadline,reverse,app_absenc
             if controls("OWNED_FULLSCREEN",timeout=4):
                 vod["dpad_key"](guest,"BACK","V10_REDRAW_LEAVE_FULLSCREEN_NOT_ACK")
                 owned()
-            newrows=snap(vod["EPISODES"])
+            newrows=live_rows()
             need(newrows.selected==vod["EPISODES"][2],"EXIT_DETAIL_NOT_WITNESSED")
             owned()
             vod["dpad_key"](guest,"BACK","V10_REDRAW_LEAVE_DETAIL_NOT_ACK")

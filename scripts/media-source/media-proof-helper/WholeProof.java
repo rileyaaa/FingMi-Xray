@@ -20,7 +20,7 @@ public final class WholeProof extends Instrumentation {
     String mode;
     boolean fullClicked, subtitleTerminal;
     static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","OFFSET_READ_ONLY",
-        "V10_OP_OFF","V10_OP_ONE","V10_OP_AUTO","V10_ED_OFF","V10_ED_ONE","V10_ED_AUTO","REPEAT_ARM",
+        "V10_OP_OFF","V10_OP_ONE","V10_OP_AUTO","V10_ED_OFF","V10_ED_ONE","V10_ED_AUTO","REPEAT_ARM",RedrawRows.MODE,
         "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","P10_OPEN_ENGINE","LG_PLAYER","LG_LIST","LG_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
@@ -1548,6 +1548,7 @@ public final class WholeProof extends Instrumentation {
         boolean lineRemote="LIVE_LINE_SELECT_REMOTE".equals(mode)||"LIVE_LINE_READ_REMOTE".equals(mode);
         boolean ownedFullscreen="OWNED_FULLSCREEN".equals(mode);
         boolean vodDetail="VOD_DETAIL".equals(mode);
+        boolean redrawRows=RedrawRows.MODE.equals(mode);
         boolean engine=mode!=null&&EngineRemote.MODES.contains(mode);
         boolean p10Engine="P10_OPEN_ENGINE".equals(mode);
         boolean queue="QUEUE_NEXT".equals(mode)||"QUEUE_PREV".equals(mode);
@@ -1586,6 +1587,11 @@ public final class WholeProof extends Instrumentation {
                 done=signal.equals(ManualV10Mode.expected(mode));
             }
             else if(vodDetail)done=readVodDetail(ui);
+            else if(redrawRows){
+                var signal=RedrawRows.read(ui);
+                mark(signal);
+                done=signal.startsWith(RedrawRows.PREFIX);
+            }
             else if("BG_CLOCK".equals(mode))done=bgClock(ui);
             else if("SPEED_CLOCK".equals(mode))done=speedClock(ui);
             else if("NUMERIC_12".equals(mode)){
@@ -1653,6 +1659,7 @@ public final class WholeProof extends Instrumentation {
             if(ownedFullscreen)mark("OWNED_FULLSCREEN_UNAVAILABLE");
             if("OFFSET_READ_ONLY".equals(mode))mark("OFFSET_READ_ONLY_UNWITNESSED");
             if(vodDetail)mark("VOD_DETAIL_UNAVAILABLE");
+            if(redrawRows)mark("V10_REDRAW_ROW_UNAVAILABLE");
             if(queue)mark("QUEUE_HELPER_UNAVAILABLE");
             if("REPEAT_ARM".equals(mode))mark("REPEAT_HELPER_UNAVAILABLE");
             if(palette)mark("PALETTE_CAPTURE_UNAVAILABLE");
