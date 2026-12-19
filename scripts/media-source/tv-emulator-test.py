@@ -101,6 +101,8 @@ def regression_version(mode):
         return CI["LIVE_EXISTING_EDIT_VERSION"]
     if LANES["tv_local_sources"](project):
         return CI["LOCAL_SOURCES_VERSION"]
+    if LANES["tv_external_returns"](project):
+        return CI["P10_RETURNS_VERSION"]
     if LANES["tv_external_player"](project):
         return CI["P10_ONLY_VERSION"]
     if LANES["tv_external_recent"](project):
@@ -1271,7 +1273,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             comments_storage = profile == CI["COMMENTS_STORAGE_VERSION"]
             playback_proof = profile == CI["PLAYBACK_PROOF_VERSION"]
             subtitle_offset = profile == CI["SUBTITLE_OFFSET_VERSION"]
-            external_search = profile in (CI["EXTERNAL_SEARCH_VERSION"],CI["EXTERNAL_SEARCH_TAIL_VERSION"],CI["EXTERNAL_RECENT_VERSION"],CI["P10_ONLY_VERSION"])
+            external_search = profile in (CI["EXTERNAL_SEARCH_VERSION"],CI["EXTERNAL_SEARCH_TAIL_VERSION"],CI["EXTERNAL_RECENT_VERSION"],CI["P10_ONLY_VERSION"],CI["P10_RETURNS_VERSION"])
             def stage(case,p):
                 REPORT.local_phase(abi,case,p)
                 print(abi,case,p,"VERIFIED")
@@ -1835,7 +1837,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     return one_case
                 plan=tuple((label,guarded(action)) for label,action in external_cases["plan"](
                     CI,MEDIA,dict(globals()),REPORT,apk,abi,expected,deadline,stage,
-                    tail=profile==CI["EXTERNAL_SEARCH_TAIL_VERSION"],recent=profile==CI["EXTERNAL_RECENT_VERSION"],p10_only=profile==CI["P10_ONLY_VERSION"]))
+                    tail=profile==CI["EXTERNAL_SEARCH_TAIL_VERSION"],recent=profile==CI["EXTERNAL_RECENT_VERSION"],p10_only=profile==CI["P10_ONLY_VERSION"],
+                    p10_returns=profile==CI["P10_RETURNS_VERSION"]))
             if subtitle_offset:
                 def offset_only():
                     if deadline-time.monotonic()<655:
@@ -1989,7 +1992,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             result = "VERIFIED"
             if REPORT is not None:
                 REPORT.case(abi, label, "STARTED")
-            if profile in (*CI["FULL_ARM64_TV_VERSIONS"], CI["POST_SWEEP_VERSION"], CI["RETURN_WITNESS_VERSION"], CI["STOCK_REMOTE_VERSION"], CI["NAVIGATION_VERSION"], CI["COVERAGE_VERSION"],CI["PAGING_VERSION"],CI["NATURAL_VERSION"],CI["AV1_AB_VERSION"],CI["STOCK_DETAIL_VERSION"],CI["AV1_CONTROL_VERSION"],CI["CONTINUITY_VERSION"],CI["FORMAT_EVIDENCE_VERSION"],CI["LOCAL_REPLAY_VERSION"],CI["VISUAL_FOLLOWUP_VERSION"],CI["SETTINGS_SUBTITLE_VERSION"],CI["COMMENTS_STORAGE_VERSION"],CI["PLAYBACK_PROOF_VERSION"],CI["SUBTITLE_OFFSET_VERSION"],CI["EXTERNAL_SEARCH_VERSION"],CI["EXTERNAL_SEARCH_TAIL_VERSION"],CI["EXTERNAL_RECENT_VERSION"],CI["P10_ONLY_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"]):
+            if profile in (*CI["FULL_ARM64_TV_VERSIONS"], CI["POST_SWEEP_VERSION"], CI["RETURN_WITNESS_VERSION"], CI["STOCK_REMOTE_VERSION"], CI["NAVIGATION_VERSION"], CI["COVERAGE_VERSION"],CI["PAGING_VERSION"],CI["NATURAL_VERSION"],CI["AV1_AB_VERSION"],CI["STOCK_DETAIL_VERSION"],CI["AV1_CONTROL_VERSION"],CI["CONTINUITY_VERSION"],CI["FORMAT_EVIDENCE_VERSION"],CI["LOCAL_REPLAY_VERSION"],CI["VISUAL_FOLLOWUP_VERSION"],CI["SETTINGS_SUBTITLE_VERSION"],CI["COMMENTS_STORAGE_VERSION"],CI["PLAYBACK_PROOF_VERSION"],CI["SUBTITLE_OFFSET_VERSION"],CI["EXTERNAL_SEARCH_VERSION"],CI["EXTERNAL_SEARCH_TAIL_VERSION"],CI["EXTERNAL_RECENT_VERSION"],CI["P10_ONLY_VERSION"],CI["P10_RETURNS_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"]):
                 print(abi,"TV_ACCEPTANCE_CASE_START",label)
             if isolated_tv and label not in ("A02", "A03-A07") and (
                     deadline-time.monotonic()<36 or profile==CI["A06_SETTINGS_VERSION"] and deadline-time.monotonic()<480
@@ -1999,8 +2002,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     or profile==CI["V10_SKIP_MANUAL_VERSION"] and deadline-time.monotonic()<475
                     or profile==CI["V10_PLAYBACK_TAIL_VERSION"] and deadline-time.monotonic()<625
                     or profile==CI["V10_OWNED_CONTROLS_VERSION"] and deadline-time.monotonic()<{"V10_SKIP_MANUAL":475,"V10_EPISODE_REDRAW":650}[label]
-                    or profile in (CI["EXTERNAL_SEARCH_VERSION"],CI["EXTERNAL_SEARCH_TAIL_VERSION"],CI["EXTERNAL_RECENT_VERSION"],CI["P10_ONLY_VERSION"])
-                    and not external_cases["admit_before_reset"](label,deadline,p10_only=profile==CI["P10_ONLY_VERSION"])):
+                    or profile in (CI["EXTERNAL_SEARCH_VERSION"],CI["EXTERNAL_SEARCH_TAIL_VERSION"],CI["EXTERNAL_RECENT_VERSION"],CI["P10_ONLY_VERSION"],CI["P10_RETURNS_VERSION"])
+                    and not external_cases["admit_before_reset"](label,deadline,p10_only=profile in (CI["P10_ONLY_VERSION"],CI["P10_RETURNS_VERSION"]))):
                 REPORT.case(abi, label, "NOT_RUN")
                 print(abi, "TV_REGRESSION_CASE", label, "NOT_RUN")
                 failed.append(label)
@@ -2020,7 +2023,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     print(abi, "D09 verified fresh test installation")
                     start()
                 elif isolated_tv and label not in ("A02", "A03-A07"):
-                    if profile in (CI["EXTERNAL_SEARCH_VERSION"],CI["EXTERNAL_SEARCH_TAIL_VERSION"],CI["EXTERNAL_RECENT_VERSION"],CI["P10_ONLY_VERSION"]):
+                    if profile in (CI["EXTERNAL_SEARCH_VERSION"],CI["EXTERNAL_SEARCH_TAIL_VERSION"],CI["EXTERNAL_RECENT_VERSION"],CI["P10_ONLY_VERSION"],CI["P10_RETURNS_VERSION"]):
                         external_cases["fresh_home"](dict(globals()),deadline-5)
                     else:
                         require(shell("pm","clear",PKG,timeout=15)=="Success","TV_ACCEPTANCE_PROFILE_RESET_FAILED")
@@ -2409,7 +2412,7 @@ def main():
                          guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"],post_sweep=profile==CI["POST_SWEEP_VERSION"],
                          return_witness=profile==CI["RETURN_WITNESS_VERSION"],stock_remote=profile==CI["STOCK_REMOTE_VERSION"],navigation=profile==CI["NAVIGATION_VERSION"],
                          coverage=profile==CI["COVERAGE_VERSION"],paging=profile==CI["PAGING_VERSION"],natural=profile==CI["NATURAL_VERSION"],av1_ab=profile==CI["AV1_AB_VERSION"],stock_detail=profile==CI["STOCK_DETAIL_VERSION"],av1_control=profile==CI["AV1_CONTROL_VERSION"],continuity=profile==CI["CONTINUITY_VERSION"],format_evidence=profile==CI["FORMAT_EVIDENCE_VERSION"],local_replay=profile==CI["LOCAL_REPLAY_VERSION"],visual_followup=profile==CI["VISUAL_FOLLOWUP_VERSION"],settings_subtitle=profile==CI["SETTINGS_SUBTITLE_VERSION"],comments_storage=profile==CI["COMMENTS_STORAGE_VERSION"],playback_proof=profile==CI["PLAYBACK_PROOF_VERSION"],subtitle_offset=profile==CI["SUBTITLE_OFFSET_VERSION"],external_search=profile==CI["EXTERNAL_SEARCH_VERSION"],
-                         external_search_tail=profile==CI["EXTERNAL_SEARCH_TAIL_VERSION"],external_recent=profile==CI["EXTERNAL_RECENT_VERSION"],p10_only=profile==CI["P10_ONLY_VERSION"],a06_settings=profile==CI["A06_SETTINGS_VERSION"],v02_filters=profile==CI["V02_FILTERS_VERSION"],v06_profiles=profile==CI["V06_PROFILES_VERSION"],
+                         external_search_tail=profile==CI["EXTERNAL_SEARCH_TAIL_VERSION"],external_recent=profile==CI["EXTERNAL_RECENT_VERSION"],p10_only=profile==CI["P10_ONLY_VERSION"],p10_returns=profile==CI["P10_RETURNS_VERSION"],a06_settings=profile==CI["A06_SETTINGS_VERSION"],v02_filters=profile==CI["V02_FILTERS_VERSION"],v06_profiles=profile==CI["V06_PROFILES_VERSION"],
                          v10_skip_auto=profile==CI["V10_SKIP_AUTO_VERSION"],
                          v10_skip_manual=profile==CI["V10_SKIP_MANUAL_VERSION"],
                          v10_playback_tail=profile==CI["V10_PLAYBACK_TAIL_VERSION"],

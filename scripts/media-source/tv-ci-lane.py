@@ -39,7 +39,7 @@ def xray_probe_marker(raw):
 
 
 def tv_regression_marker(raw):
-    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search(?:-tail)?|tv-external-recent|tv-external-player|tv-settings-prefs|tv-category-filters|tv-vod-profiles|tv-vod-skip-auto|tv-vod-skip-manual|tv-vod-playback-tail|tv-vod-manual-redraw|tv-local-sources|tv-local-lines|tv-live-import|tv-live-guide-lifetime)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search(?:-tail)?|tv-external-recent|tv-external-player|tv-external-returns|tv-settings-prefs|tv-category-filters|tv-vod-profiles|tv-vod-skip-auto|tv-vod-skip-manual|tv-vod-playback-tail|tv-vod-manual-redraw|tv-local-sources|tv-local-lines|tv-live-import|tv-live-guide-lifetime)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
     if match is None:
         return False
     try:
@@ -222,7 +222,8 @@ def tv_external_search(folder):
         return tv_regression_marker(raw) and raw.startswith((b"mode=full\nscope=tv-external-search\n",
                                                             b"mode=full\nscope=tv-external-search-tail\n",
                                                             b"mode=full\nscope=tv-external-recent\n",
-                                                            b"mode=full\nscope=tv-external-player\n"))
+                                                            b"mode=full\nscope=tv-external-player\n",
+                                                            b"mode=full\nscope=tv-external-returns\n"))
     except ValueError:
         return False
 
@@ -289,6 +290,14 @@ def tv_stock_with_helper_pack(folder):
 
 def tv_stock_only_pack(folder):
     return tv_live_import(folder) or tv_settings_prefs(folder) or tv_category_filters(folder)
+
+
+def tv_external_returns(folder):
+    try:
+        raw=marker_bytes(folder)
+        return tv_regression_marker(raw) and raw.startswith(b"mode=full\nscope=tv-external-returns\n")
+    except ValueError:
+        return False
 
 
 def tv_external_player(folder):
@@ -409,6 +418,8 @@ def select_mode(folder, *, record=False):
                 name="TV_TEST_ARM64_CATEGORY_FILTERS_ONLY"
             elif raw.startswith(b"mode=full\nscope=tv-settings-prefs\n"):
                 name="TV_TEST_ARM64_SETTINGS_PREFERENCES_ONLY"
+            elif raw.startswith(b"mode=full\nscope=tv-external-returns\n"):
+                name="TV_TEST_ARM64_EXTERNAL_RESULTS_ONLY"
             elif raw.startswith(b"mode=full\nscope=tv-external-player\n"):
                 name="TV_TEST_ARM64_EXTERNAL_PLAYER_ONLY"
             elif raw.startswith(b"mode=full\nscope=tv-external-recent\n"):

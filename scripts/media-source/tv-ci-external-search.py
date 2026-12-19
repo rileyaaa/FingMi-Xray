@@ -106,11 +106,12 @@ def bounded_device(runner,cut,cleanup):
     finally:
         g["adb"]=original
 
-def plan(ci,media,runner,report,apk,abi,expected,deadline,record,*,tail=False,recent=False,p10_only=False):
-    if not all(type(v) is bool for v in (tail,recent,p10_only)) or sum((tail,recent,p10_only))>1:
+def plan(ci,media,runner,report,apk,abi,expected,deadline,record,*,tail=False,recent=False,p10_only=False,p10_returns=False):
+    if not all(type(v) is bool for v in (tail,recent,p10_only,p10_returns)) or sum((tail,recent,p10_only,p10_returns))>1:
         raise ValueError("TV_EXTERNAL_SEARCH_SCOPE")
-    cases=P10_ONLY_CASES if p10_only else RECENT_CASES if recent else TAIL_CASES if tail else CASES
-    profile=ci["P10_ONLY_VERSION"] if p10_only else ci["EXTERNAL_RECENT_VERSION"] if recent else ci["EXTERNAL_SEARCH_TAIL_VERSION"] if tail else ci["EXTERNAL_SEARCH_VERSION"]
+    solo=p10_only or p10_returns
+    cases=P10_ONLY_CASES if solo else RECENT_CASES if recent else TAIL_CASES if tail else CASES
+    profile=ci["P10_RETURNS_VERSION"] if p10_returns else ci["P10_ONLY_VERSION"] if p10_only else ci["EXTERNAL_RECENT_VERSION"] if recent else ci["EXTERNAL_SEARCH_TAIL_VERSION"] if tail else ci["EXTERNAL_SEARCH_VERSION"]
     steps=ci["SCOPED_STEPS"][profile]
     apk=Path(apk)
     def attest(case):
@@ -124,7 +125,7 @@ def plan(ci,media,runner,report,apk,abi,expected,deadline,record,*,tail=False,re
             raise ValueError("TV_EXTERNAL_SEARCH_APK_IDENTITY")
 
     def p10():
-        if deadline-time.monotonic()<(MIN_P10_ONLY if p10_only else MIN_COMBINED):
+        if deadline-time.monotonic()<(MIN_P10_ONLY if solo else MIN_COMBINED):
             return False
         attest(CASES[0])
         stage=load("p10-external/staging.py")
@@ -140,12 +141,13 @@ def plan(ci,media,runner,report,apk,abi,expected,deadline,record,*,tail=False,re
             record(CASES[0],x);stamps.append(x)
         accepted=[]
         def final(result):
-            if accepted or result!={"case":CASES[0],"diagnostic":"P10_OWNED_CHOOSER_RETURN_VERIFIED",
+            marker="P10_OWNED_EXTERNAL_RESULTS_VERIFIED" if p10_returns else "P10_OWNED_CHOOSER_RETURN_VERIFIED"
+            if accepted or result!={"case":CASES[0],"diagnostic":marker,
                                     "phases":list(steps[cases[0]])} or \
                     tuple(stamps)!=steps[cases[0]]:
                 raise ValueError("P10_FINAL_CONTRACT")
             accepted.append(True)
-        cut=deadline-(P10_POST_EVIDENCE if p10_only else P10_V09_RESERVE)
+        cut=deadline-(P10_POST_EVIDENCE if solo else P10_V09_RESERVE)
         # Never start playback if installing the existing UI reader ate the
         # reserved portion. The wrapper spans the actual sidecar calls.
         with media["helper"](runner,apk.parent,report.who) as proof:
@@ -154,8 +156,9 @@ def plan(ci,media,runner,report,apk,abi,expected,deadline,record,*,tail=False,re
             with bounded_device(runner,cut,cut+15) as timed:
                 journey["run"](timed,vod,media["MEDIA"],proof,scope,side,final,
                                 deadline=cut,progress=mark,**({"fast_picker":True,
-                                                            **({"optical_progress":True} if p10_only else {})}
-                                                           if tail or recent or p10_only else {}))
+                                                            **({"optical_progress":True} if solo else {}),
+                                                            **({"recover_missing_focus":True,"returns_only":True} if p10_returns else {})}
+                                                           if tail or recent or solo else {}))
         return accepted==[True]
 
     def v09():
@@ -176,4 +179,4 @@ def plan(ci,media,runner,report,apk,abi,expected,deadline,record,*,tail=False,re
                     ("V09_TAIL" if tail else "V09",abi,30,"1",True,True),
                     lambda phase:record(cases[1],phase),deadline=deadline-5) is True
 
-    return ((cases[0],p10),) if p10_only else ((cases[0],p10),(cases[1],v09))
+    return ((cases[0],p10),) if solo else ((cases[0],p10),(cases[1],v09))

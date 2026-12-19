@@ -288,7 +288,7 @@ class Fake:
             yield "http://127.0.0.1:37113",SimpleNamespace(untouched_media_gate=untouched,
                     full_file_after=lambda *_:self.film_started and self.issue!="NATURAL_NO_NEW")
         finally:self.route=False
-    def execute(self,emit,progress=None,*,optical=False):
+    def execute(self,emit,progress=None,*,optical=False,recover=False,returns_only=False):
         with TemporaryDirectory(prefix="p10-fake-adb-") as tmp:
             apk=Path(tmp)/"companion.apk";apk.write_bytes(b"this synthetic mock is not an apk")
             self.sha=hashlib.sha256(apk.read_bytes()).hexdigest()
@@ -299,7 +299,7 @@ class Fake:
                  "choose_dpad":lambda *_:None,
                  "observed_episode":authentic_vod["observed_episode"]}
             with patch.object(s["socket"],"if_nameindex",lambda:[(1,"lo")]),patch.object(s["time"],"monotonic",self.monotonic):
-                s["run"](tv,vod,proof,self.controls,scope,apk,emit,deadline=self.tick+230.,progress=progress,fast_picker=True,optical_progress=optical)
+                s["run"](tv,vod,proof,self.controls,scope,apk,emit,deadline=self.tick+230.,progress=progress,fast_picker=True,optical_progress=optical,recover_missing_focus=recover,returns_only=returns_only)
 
 class CancelClockFake(Fake):
     """Exact same Fake transport with a delayed normal chooser and a paused player."""
@@ -480,6 +480,40 @@ class OpticalSystemExtras(OpticalFake,LandscapeFake):
         return raw
 
 
+class MissingChooserFocus(OpticalFake,LandscapeFake):
+    """Keep first normal cancellation unchanged; only the next chooser has no focused cell."""
+    def __init__(self,case="normal",*,all_choices=False):
+        LandscapeFake.__init__(self,"extra" if case=="competes" else "normal")
+        self.all_choices=all_choices
+        self.missing=case;self.single=None;self.watch=False;self.frozen_start=None;self.clock_reads=0
+        self.tab_count=0
+
+    def action(self,key):
+        entering=(self.state,self.focus,key)==("ENGINE","other","DPAD_CENTER") and (self.all_choices or self.result is not None)
+        if key=="TAB":
+            assert self.state=="CHOOSER" and self.focus=="not-visible"
+            self.trace.append((self.state,self.focus,key));self.tab_count+=1
+            if self.missing=="stuck":return
+            if self.missing=="header":self.focus="title";return
+            if self.missing=="changed":self.state="FULL";return
+            self.focus=s["DECOY"]
+            return
+        super().action(key)
+        if entering:self.focus="not-visible"
+
+    def tree(self):
+        original=super().tree()
+        if self.state!="CHOOSER" or self.focus!="not-visible" or self.missing not in ("foreign","many","unknown"):return original
+        root=ET.fromstring(original);host=next(root.iter("node"))
+        node=ET.SubElement(host,"node",{"package":"fixture.foreign" if self.missing=="foreign" else "android",
+                          "resource-id":"android:id/unknown_test_row","class":"android.widget.TextView","text":"",
+                          "bounds":"[520,0][700,50]","enabled":"true","focused":"true","focusable":"true","clickable":"false"})
+        if self.missing=="many":
+            for v in root.iter("node"):
+                if v.get("resource-id")=="android:id/title":v.set("focused","true")
+        return ET.tostring(root,encoding="unicode")
+
+
 class P10(unittest.TestCase):
     def test_contract(self):test_projection()
     def test_naturally_playing_real_owner_not_sent_extra_episode_key(self):
@@ -634,6 +668,67 @@ class P10(unittest.TestCase):
             self.assertEqual(phases,list(s["PHASES"][:2]))
             self.assertFalse(d.pk or d.xml or d.route or final)
             self.assertEqual([a for a in d.trace if a[0] in ("CHOOSER","HELPER")],[])
+
+    def test_same_positive_fixture_reproduces_old_stop_or_completes_when_opted_in(self):
+        bound=MissingChooserFocus();receipts=[];phases=[]
+        with self.assertRaisesRegex(s["Rejected"],"^P10_CHOOSER_INPUT_FOCUS_UNWITNESSED$"):
+            bound.execute(receipts.append,phases.append,optical=True)
+        self.assertEqual(phases,list(s["PHASES"][:3]))
+        self.assertFalse(receipts or bound.tab_count or bound.pk or bound.xml)
+        ep=MissingChooserFocus();receipts=[];phases=[]
+        ep.execute(receipts.append,phases.append,optical=True,recover=True)
+        self.assertEqual(phases,list(s["PHASES"]))
+        self.assertEqual(receipts[0]["phases"],list(s["PHASES"]))
+        self.assertEqual(ep.tab_count,3)
+        self.assertEqual([n for p,n,k in ep.trace if p=="CHOOSER" and k=="DPAD_CENTER"],[s["TARGET"]]*3)
+        self.assertEqual([k for p,n,k in ep.trace if p=="CHOOSER" and n=="not-visible"],["TAB"]*3)
+        self.assertFalse(ep.pk or ep.route or ep.xml)
+
+    def test_only_remaining_three_returns_never_repeat_verified_cancellation(self):
+        d=MissingChooserFocus(all_choices=True); proofs=[];partial=[]
+        d.execute(proofs.append,partial.append,optical=True,recover=True,returns_only=True)
+        expected=list(s["PHASES"][:2]+s["PHASES"][3:])
+        self.assertEqual(partial,expected);self.assertEqual(proofs[0]["phases"],expected)
+        self.assertEqual(proofs[0]["diagnostic"],"P10_OWNED_EXTERNAL_RESULTS_VERIFIED")
+        self.assertNotIn("CHOOSER_CANCEL_CONTINUED",partial)
+        self.assertEqual(d.tab_count,3)
+        self.assertNotIn("BACK",[key for part,_,key in d.trace if part=="CHOOSER"])
+        self.assertFalse(d.pk or d.route or d.xml)
+
+    def test_unknown_focus_or_another_actionable_branch_is_not_no_focus(self):
+        cases={"foreign":"CH_INPUT_OUTSIDE","many":"CH_INPUT_MULTI","unknown":"CH_INPUT_NONCANONICAL",
+               "competes":"CH_INPUT_NO_ANCHOR"}
+        for flaw, reason in cases.items():
+            d=MissingChooserFocus(flaw);receipts=[];phases=[]
+            with self.subTest(flaw=flaw),self.assertRaisesRegex(s["Rejected"],"^"+s[reason]+"$"):
+                d.execute(receipts.append,phases.append,optical=True,recover=True)
+            self.assertEqual(phases,list(s["PHASES"][:3]))
+            self.assertEqual([k for p,n,k in d.trace if p=="CHOOSER"],["BACK"])
+            self.assertFalse(receipts or d.pk or d.route or d.xml or d.tab_count)
+
+    def test_tab_stuck_wrong_landing_and_replaced_window_do_not_retry_or_activate(self):
+        for flaw,reason in (("stuck","CH_INPUT_RECOVERY"),("header","CH_INPUT_RECOVERY"),("changed","CH_NO_TRANSITION")):
+            d=MissingChooserFocus(flaw);receipts=[];phases=[]
+            with self.subTest(flaw=flaw),self.assertRaisesRegex(s["Rejected"],"^"+s[reason]+"$"):
+                d.execute(receipts.append,phases.append,optical=True,recover=True)
+            self.assertEqual(phases,list(s["PHASES"][:3]))
+            self.assertEqual([k for p,n,k in d.trace if p=="CHOOSER"],["BACK","TAB"])
+            self.assertFalse(receipts or d.pk or d.route or d.xml)
+
+    def test_missing_focus_witness_never_authorizes_a_click_or_nonstandard_key(self):
+        d=MissingChooserFocus();d.state="CHOOSER";d.focus="not-visible"
+        r=s["Remote"]({"shell":d.shell},10**12);r.owned_chooser=True
+        r.focus_probe=True;r.recover_missing_focus=True
+        row=r.read("CHOOSER")
+        self.assertEqual(row.focus,s["FOCUS_GAP"])
+        self.assertTrue(row.focus_only)
+        for k in ("DPAD_CENTER","DPAD_DOWN","DPAD_LEFT","BACK"):
+            with self.assertRaisesRegex(s["Rejected"],"^P10_CHOOSER_FOCUS_ONLY$"):
+                r.key("CHOOSER",row,k)
+        self.assertEqual(d.trace,[])
+        self.assertIsNone(r.read("CHOOSER",back_only=True))
+        with self.assertRaisesRegex(s["Rejected"],"^P10_REMOTE_SCOPE$"):
+            r.press("TAB")
 
     def test_actual_cancel_is_independent_of_choice_navigation(self):
         d=LandscapeFake("extra");final=[];phases=[]

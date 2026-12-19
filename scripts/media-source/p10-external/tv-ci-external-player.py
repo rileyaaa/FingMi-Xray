@@ -60,6 +60,12 @@ CH_HEADER_ORDER="P10_CHOOSER_HEADER_ORDER_UNWITNESSED"
 CH_HEADER_RAIL="P10_CHOOSER_HEADER_RAIL_UNWITNESSED"
 CH_HEADER_COMPETITION="P10_CHOOSER_HEADER_EXCLUSIVITY_UNWITNESSED"
 CH_INPUT_FOCUS="P10_CHOOSER_INPUT_FOCUS_UNWITNESSED"
+CH_INPUT_MULTI="P10_CHOOSER_MULTIPLE_INPUT_FOCUS"
+CH_INPUT_OUTSIDE="P10_CHOOSER_OUTSIDE_INPUT_FOCUS"
+CH_INPUT_NO_ANCHOR="P10_CHOOSER_NO_INPUT_ANCHOR"
+CH_INPUT_NONCANONICAL="P10_CHOOSER_NONCANONICAL_INPUT_FOCUS"
+CH_INPUT_RECOVERY="P10_CHOOSER_TAB_TO_OWNED_CELL_UNWITNESSED"
+FOCUS_GAP="@system-chooser-unfocused"
 CH_WINDOW_CHANGED="P10_CHOOSER_WINDOW_CHANGED_DURING_READ"
 CH_TITLE_MOVE="P10_CHOOSER_TITLE_TO_TARGET_UNWITNESSED"
 HEADER_FOCUS="@system-chooser-header"
@@ -313,7 +319,7 @@ def isolated_chooser_actions(nodes,parents,heading,cells):
                    (n.get("focusable")=="true" or n.get("clickable")=="true") for n in nodes)
 
 
-def chooser_panel(xml,win,*,back_only=False,focus_probe=False):
+def chooser_panel(xml,win,*,back_only=False,focus_probe=False,recover_missing_focus=False):
     """Read one API30 stock chooser tree; only return a bounded reason on refusal."""
     if not isinstance(xml,str) or not 0<len(xml)<=380000 or "<!" in xml or not xml.startswith("<"):
         return None,CH_XML
@@ -332,8 +338,10 @@ def chooser_panel(xml,win,*,back_only=False,focus_probe=False):
     if any(n is None for n in labels):return None,CH_TARGET_LABELS
     parents={child:p for p in root.iter() for child in p}
     focus=tuple(n for n in nodes if n.get("focused")=="true")
-    if len(focus)>1 or focus and (focus[0] not in owned or not contain(box(decor),box(focus[0]))):
-        return None,CH_INPUT_FOCUS
+    if len(focus)>1:
+        return None,CH_INPUT_MULTI if recover_missing_focus else CH_INPUT_FOCUS
+    if focus and (focus[0] not in owned or not contain(box(decor),box(focus[0]))):
+        return None,CH_INPUT_OUTSIDE if recover_missing_focus else CH_INPUT_FOCUS
     active=focus[0] if focus else None
     actions=[]
     cells=[]
@@ -365,7 +373,17 @@ def chooser_panel(xml,win,*,back_only=False,focus_probe=False):
     picked=next((x.name for x in actions if x.focus),"")
     if picked:
         return Panel("CHOOSER",win,tuple(actions),picked,rail=rail),CH_CHANGED
-    if active is None:return None,CH_INPUT_FOCUS
+    if active is None:
+        if not (recover_missing_focus and focus_probe and not back_only):
+            return None,CH_INPUT_FOCUS
+        # Android 11 ViewRootImpl treats an unmodified Tab as normal
+        # forward focus navigation and may first restore default focus.
+        # Permit only navigation on the exact same two-cell stock drawer,
+        # with *no* other actionable item observed. This is not a focus
+        # witness and never authorizes sending Center or guessing a cell.
+        stable=chooser_rail(nodes,decor,owned,parents,cells,require_solo=True)
+        if not stable:return None,CH_INPUT_NO_ANCHOR
+        return Panel("CHOOSER",win,tuple(actions),FOCUS_GAP,rail=stable,focus_only=True),CH_CHANGED
 
     # API30 ChooserActivity deliberately gives input focus to R.id.title in
     # the no-tabs layout. Only that exact, non-clickable header may enter the
@@ -376,7 +394,7 @@ def chooser_panel(xml,win,*,back_only=False,focus_probe=False):
             active.get("focusable")!="true" or active.get("clickable")!="false" or parent not in owned or
             parent.get("resource-id")!="android:id/chooser_header" or
             parent.get("class")!="android.widget.RelativeLayout"):
-        return None,CH_INPUT_FOCUS
+        return None,CH_INPUT_NONCANONICAL if recover_missing_focus else CH_INPUT_FOCUS
     bounds,container=box(active),box(parent)
     if not contain(box(decor),container) or not contain(container,bounds):return None,CH_HEADER_BOX
     if container[3]>min(x.box[1] for x in actions):return None,CH_HEADER_ORDER
@@ -420,6 +438,7 @@ class Remote:
         self.tv=tv;self.deadline=deadline;self.owned_chooser=False;self.chooser_reason=CH_FOCUS_UNSEEN
         self.chooser_window=None
         self.focus_probe=False
+        self.recover_missing_focus=False
     def within(self,needed=0):
         require(time.monotonic()+needed<self.deadline,"P10_DEADLINE")
     def shell(self,*a,timeout=3,check=True):
@@ -476,7 +495,8 @@ class Remote:
             return None
         if kind=="CHOOSER" and self.owned_chooser:
             self.chooser_window=win
-            parsed,self.chooser_reason=chooser_panel(raw,win,back_only=back_only,focus_probe=self.focus_probe and not back_only)
+            parsed,self.chooser_reason=chooser_panel(raw,win,back_only=back_only,focus_probe=self.focus_probe and not back_only,
+                                                    recover_missing_focus=self.recover_missing_focus and not back_only)
             return parsed
         return panel(raw,win,kind)
     def stable(self,kind,condition=lambda _:True,*,attempts=3,locked_chooser=None,back_only=False):
@@ -505,8 +525,11 @@ class Remote:
         allow_back=kind=="CHOOSER" and key=="BACK" and self.owned_chooser
         allow_keep=kind=="HELPER" and key=="DPAD_CENTER" and self.owned_chooser and before.focus==BACK_MARKS[0]
         require(not before.back_only or allow_back,"P10_CHOOSER_BACK_ONLY")
-        require(not before.focus_only or
-                (self.focus_probe and kind=="CHOOSER" and key=="DPAD_DOWN" and not timed),
+        allow_tab=(self.recover_missing_focus and self.focus_probe and self.owned_chooser and kind=="CHOOSER"
+                   and before.focus_only and before.focus==FOCUS_GAP and key=="TAB" and not timed and before_return is None)
+        require(key!="TAB" or allow_tab,"P10_CHOOSER_TAB_SCOPE")
+        require(not before.focus_only or allow_tab or
+                (self.focus_probe and kind=="CHOOSER" and before.focus==HEADER_FOCUS and key=="DPAD_DOWN" and not timed),
                 "P10_CHOOSER_FOCUS_ONLY")
         require(before_return is None or ((allow_back or allow_keep) and timed and callable(before_return)),
                 "P10_RETURN_CAPTURE_SCOPE")
@@ -516,7 +539,10 @@ class Remote:
         if allow_back or before.focus_only:require(self.read_owner(kind)==before.win,CH_WINDOW_CHANGED)
         if allow_keep and before_return is not None:
             require(self.read_owner(kind)==before.win,"P10_KEEP_WINDOW_CHANGED_BEFORE_KEY")
-        self.press(key)
+        if allow_tab:
+            self.shell("input","keyboard","keyevent","KEYCODE_TAB")
+        else:
+            self.press(key)
         return (tick,time.monotonic()) if timed else None
     def press(self,key):
         require(key in ("MENU","BACK","DPAD_LEFT","DPAD_RIGHT","DPAD_UP","DPAD_DOWN","DPAD_CENTER"),
@@ -533,11 +559,14 @@ class Remote:
                             x.rail==old.rail and tuple((i.name,i.box) for i in x.buttons)==base)
         require(row.focus==want,"P10_"+kind+"_FOCUS_UNWITNESSED")
         return row
-    def choose(self,full,mode,pause_guard,playback_guard=None,*,open_engine=None,before_return=None,probe_focus=False):
+    def choose(self,full,mode,pause_guard,playback_guard=None,*,open_engine=None,before_return=None,probe_focus=False,recover_missing_focus=False):
         self.owned_chooser=open_engine is not None
         require(type(probe_focus) is bool and
                 (not probe_focus or (self.owned_chooser and mode!="CANCEL")),"P10_CHOOSER_FOCUS_SCOPE")
+        require(type(recover_missing_focus) is bool and (not recover_missing_focus or probe_focus),
+                "P10_CHOOSER_TAB_SCOPE")
         self.focus_probe=probe_focus
+        self.recover_missing_focus=recover_missing_focus
         require(self.read_win()==full,"P10_ORIGINAL_FULLSCREEN_CHANGED")
         if open_engine is None:
             # Retained for explicit legacy controls, never a fallback from a
@@ -565,19 +594,20 @@ class Remote:
         chooser=self.stable("CHOOSER",lambda x:x.win!=full and x.win!=eng.win,back_only=mode=="CANCEL")
         if mode=="CANCEL":
             return self.key("CHOOSER",chooser,"BACK",timed=True,before_return=before_return)
-        if chooser.focus==HEADER_FOCUS:
-            # At most one ordinary DOWN, never a retry or activation of the
-            # header. The same chooser and both original cell positions must
-            # remain witnessed before a target can be activated.
+        if chooser.focus in (HEADER_FOCUS,FOCUS_GAP):
+            # Exactly one normal navigation event, never activation of a
+            # header or of a drawer with no input focus. No second recovery
+            # if the focus lands on a header, leaves the window, or stays null.
             before=chooser
             cells=tuple((x.name,x.box) for x in before.buttons)
-            self.key("CHOOSER",before,"DPAD_DOWN")
+            gap=before.focus==FOCUS_GAP
+            self.key("CHOOSER",before,"TAB" if gap else "DPAD_DOWN")
             try:
                 chooser=self.stable("CHOOSER",lambda x:x.focus in (TARGET,DECOY) and
                                     x.rail==before.rail and tuple((b.name,b.box) for b in x.buttons)==cells,
                                     locked_chooser=before.win)
             except Rejected as fail:
-                if str(fail)==CH_CHANGED:raise Rejected(CH_TITLE_MOVE) from None
+                if str(fail)==CH_CHANGED:raise Rejected(CH_INPUT_RECOVERY if gap else CH_TITLE_MOVE) from None
                 raise
         elif not chooser.focus:
             # Explicit legacy adapter only; verified system chooser
@@ -688,8 +718,10 @@ def first_full_delivery(wait,proof,owner_pid,journal,play_sample,key,*,navigatio
                 "P10_MEDIA_UNWITNESSED",22)
 
 
-def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_picker=False,optical_progress=False):
-    require(type(optical_progress) is bool and (not optical_progress or fast_picker is True) and
+def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_picker=False,optical_progress=False,recover_missing_focus=False,returns_only=False):
+    require(type(returns_only) is bool and (not returns_only or recover_missing_focus is True)
+            and type(recover_missing_focus) is bool and (not recover_missing_focus or optical_progress is True)
+            and type(optical_progress) is bool and (not optical_progress or fast_picker is True) and
             type(fast_picker) is bool and valid_scope(scope) and callable(emit) and (progress is None or callable(progress)) and type(deadline) is float and
             deadline-time.monotonic()>=205 and {n for _,n in socket.if_nameindex()}=={"lo"},"P10_LANE_SCOPE")
     io=Remote(tv,min(deadline,time.monotonic()+LIMIT)-CLEANUP_RESERVE)
@@ -698,8 +730,9 @@ def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_pi
             io.shell("getprop","ro.kernel.qemu").strip()=="1" and
             io.shell("getprop","ro.product.cpu.abi").strip()=="x86_64","P10_ENVIRONMENT")
     events=[]
+    plan=PHASES[:2]+PHASES[3:] if returns_only else PHASES
     def add(code):
-        require(len(events)<len(PHASES) and PHASES[len(events)]==code,"P10_BAD_PHASE")
+        require(len(events)<len(plan) and plan[len(events)]==code,"P10_BAD_PHASE")
         # The normal runner can atomically checkpoint this fixed enumerated
         # phase. A prefix is only partial evidence, never the final result.
         events.append(code)
@@ -736,6 +769,7 @@ def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_pi
                 add(PHASES[1])
                 resume=baseline
                 for n,mode in enumerate(MODE):
+                    if returns_only and mode=="CANCEL":continue
                     # A verified nonzero return at 6200 precedes ZERO. It is
                     # already safely outside ZERO's disjoint target band.
                     # Do not demand another raw update just to reach 12300.
@@ -760,7 +794,8 @@ def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_pi
                         playback_guard=lambda:io.shell("pidof",TV).strip()==owner.pid and same(before,get(),pid),
                         open_engine=(lambda:controls("P10_OPEN_ENGINE",timeout=12)) if fast_picker else None,
                         before_return=capture_handoff if armed else None,
-                        probe_focus=optical is not None and not cancel)
+                        probe_focus=optical is not None and not cancel,
+                        recover_missing_focus=recover_missing_focus and not cancel)
                     if cancel:
                         require(not io.shell("pidof",HELPER,check=False).strip(),"P10_CANCEL_INCORRECTLY_OPENED_HELPER")
                     if armed:
@@ -831,6 +866,7 @@ def run(tv,vod,proof,controls,scope,helper,emit,*,deadline,progress=None,fast_pi
                 add(PHASES[-1])
         finally:
             require(text(tv["adb"]("reverse","--list",timeout=4)).splitlines()==reverse,"P10_REVERSE_NOT_RESTORED")
-    require(tuple(events)==PHASES,"P10_TRIAL_INCOMPLETE")
+    require(tuple(events)==plan,"P10_TRIAL_INCOMPLETE")
     # One finite payload; raw window/session XML, timestamps, paths and URIs never leave the process.
-    emit({"case":"P10_EXTERNAL","diagnostic":"P10_OWNED_CHOOSER_RETURN_VERIFIED","phases":events})
+    diagnostic="P10_OWNED_EXTERNAL_RESULTS_VERIFIED" if returns_only else "P10_OWNED_CHOOSER_RETURN_VERIFIED"
+    emit({"case":"P10_EXTERNAL","diagnostic":diagnostic,"phases":events})
