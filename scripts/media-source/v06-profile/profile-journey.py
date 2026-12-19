@@ -1,4 +1,5 @@
 """V06 synthetic TV catalog-isolation sidecar. There is no device-launch CLI."""
+from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
@@ -273,6 +274,67 @@ def release_snapshot(raw,proof,playback):
     return None
 
 
+def release_observation(raw,proof,playback):
+    """Only a finite reason for a failed witness; never a new success path."""
+    result=release_snapshot(raw,proof,playback)
+    if result:return result,"RELEASE_ACCEPTED"
+    if type(raw) is not str or not 0<len(raw)<=700000 or "\0" in raw:
+        return None,"DUMP_INVALID"
+    lines=raw.splitlines()
+    if lines[0]!="MEDIA SESSION SERVICE (dumpsys media_session)" or lines.count("Audio playback (lastly played comes first)")!=1:
+        return None,"DUMP_BOUNDARY"
+    if ([line for line in lines if line.startswith("Global priority session is ")]!=["Global priority session is null"] or
+            lines.count("User Records:")!=1 or
+            [line for line in lines if line.startswith("Record for full_user=")]!=["Record for full_user=0"]):
+        return None,"STACK_OWNER"
+    if (len([x for x in lines if x.startswith("    token=")])==1 and
+            len([x for x in lines if x.startswith("    controller=")])==1 and
+            len([x for x in lines if re.fullmatch(r"      playbackActive=(?:true|false)",x)])==1):
+        return None,"SESSION2_RECORD_PRESENT"
+    item=proof["parse"](raw,MOVIE)
+    if item.status=="SESSION_MISSING":return None,"STACK_STRUCTURE"
+    if item.status=="SESSION_AMBIGUOUS":return None,"OWNED_RECORD_AMBIGUOUS"
+    if item.owner is None or item.owner[0]!=int(playback.pid) or item.record_tag!=playback.record:
+        return None,"OWNED_RECORD_CHANGED"
+    if item.status=="PLAYING":return None,"OWNED_RECORD_PLAYING"
+    if item.status=="PAUSED":return None,"OWNED_RECORD_PAUSED"
+    if item.status in ("STOPPED","NONE") and item.active is True:return None,"OWNED_RECORD_IDLE_ACTIVE"
+    if item.status in ("STOPPED","NONE") and item.active is False:return None,"STACK_STRUCTURE"
+    return None,"OWNED_RECORD_STATE_UNKNOWN"
+
+
+def service_observation(raw):
+    # Android 11 ActiveServices dumps the current per-user ServiceRecord
+    # before the app/started/connections fields. Do not mistake old ANR or
+    # a pending/restarting record for a running own PlaybackService.
+    if type(raw) is not str or not 0<len(raw)<=100000 or "\0" in raw:return "SERVICE_NOT_WITNESSED"
+    lines=raw.splitlines()
+    if lines[0]!="ACTIVITY MANAGER SERVICES (dumpsys activity services)" or any(
+            x.startswith("  Last ANR service:") for x in lines):return "SERVICE_NOT_WITNESSED"
+    active=None
+    matches=[]
+    for i,line in enumerate(lines[1:],1):
+        if line.startswith("  ") and not line.startswith(("    ","  * ")):
+            active = line == "  User 0 active services:"
+        if active and re.fullmatch(
+                r"  [*] ServiceRecord[{][a-f0-9]+ u0 com[.]fongmi[.]android[.]tv/(?:[.]service[.]PlaybackService|com[.]fongmi[.]android[.]tv[.]service[.]PlaybackService)[}]",line):
+            matches.append(i)
+    if len(matches)!=1:
+        return "SERVICE_NOT_LISTED" if not matches and lines[1:]==["  (nothing)"] else "SERVICE_NOT_WITNESSED"
+    i=matches[0]
+    if i+2>=len(lines) or not lines[i+1].startswith("    app="):return "SERVICE_NOT_WITNESSED"
+    f=re.fullmatch(r"    created=[^ ]+ started=(true|false) connections=(0|[1-9][0-9]{0,3})",lines[i+2])
+    if f is None:return "SERVICE_NOT_WITNESSED"
+    if lines[i+1]=="    app=null":return "SERVICE_LISTED_NO_PROCESS"
+    return {("true",True):"SERVICE_STARTED_AND_BOUND",("true",False):"SERVICE_STARTED",
+            ("false",True):"SERVICE_BOUND_ONLY",("false",False):"SERVICE_LISTED_IDLE"}[(f[1],int(f[2])>0)]
+
+
+def exit_leg(profile,catalog):
+    if catalog is None:return "RETURN_A"
+    return "FIRST_A" if profile=="north" else "FIRST_B"
+
+
 class Normal:
     """Adapter over already attached package-scoped Android 11 QA utilities."""
     def __init__(self,tv,vod,proof,storage,collection,j,pid,cut,controls):
@@ -457,12 +519,63 @@ class Normal:
             need(self.d.screen("VodActivity")==catalog,"EXIT_CATALOG_OWNER")
             self.d.back(catalog)
         need(self.d.screen("HomeActivity")==home,"EXIT_HOME_OWNER")
+        observations=deque(maxlen=3)
+        last_playing=None
+        consecutive_moves=0
+        advanced=False
+        leg=exit_leg(playback.profile,catalog)
         def released():
-            if self.d.owns(PKG,"HomeActivity")!=home:return None
+            nonlocal last_playing,consecutive_moves,advanced
+            if self.d.owns(PKG,"HomeActivity")!=home:
+                last_playing=None
+                consecutive_moves=0
+                observations.append("HOME_BEFORE_SAMPLE_CHANGED");return None
             raw=self.tv["shell"]("dumpsys","media_session",timeout=4)
-            if self.d.owns(PKG,"HomeActivity")!=home:return None
-            return release_snapshot(raw,self.p,playback)
-        self.stable(released,"EXIT_RELEASE_UNWITNESSED",8)
+            now=time.monotonic()
+            if self.d.owns(PKG,"HomeActivity")!=home:
+                last_playing=None
+                consecutive_moves=0
+                observations.append("HOME_AFTER_SAMPLE_CHANGED");return None
+            result,category=release_observation(raw,self.p,playback)
+            observations.append(category)
+            current = self.v["observed_episode"](raw,playback.episode,self.p) if category=="OWNED_RECORD_PLAYING" else None
+            if current is None or (current.owner[0],current.record_tag)!=(int(playback.pid),playback.record):
+                last_playing=None
+                consecutive_moves=0
+            elif last_playing is None or last_playing[0].owner!=current.owner:
+                last_playing=(current,now)
+                consecutive_moves=0
+            elif last_playing[0].updated!=current.updated:
+                # The first sample could have been published before Back.
+                # Require two fresh advances while the original Home is
+                # confirmed. The second pair uses wall-time as an anchor.
+                verdict=self.p["publication_pair"](last_playing[0],current,now-last_playing[1],
+                                      anchored=consecutive_moves>0)
+                consecutive_moves=consecutive_moves+1 if verdict=="POSITION_ADVANCED" else 0
+                if consecutive_moves>=2:advanced=True
+                last_playing=(current,now)
+            elif last_playing[0].position!=current.position or last_playing[0].speed!=current.speed:
+                last_playing=None
+                consecutive_moves=0
+            return result
+        try:
+            self.stable(released,"EXIT_RELEASE_UNWITNESSED",8)
+        except Exception as error:
+            if str(error)=="V06_PROFILE_EXIT_RELEASE_UNWITNESSED":
+                last=next((x for x in reversed(observations) if x!="RELEASE_ACCEPTED"),"NO_STABLE_PAIR")
+                service="SERVICE_NOT_WITNESSED"
+                # One read-only public App-scoped system sample. Never take
+                # it after the owner changes or at the expense of cleanup.
+                try:
+                    if self.cut-time.monotonic()>=8 and self.d.owns(PKG,"HomeActivity")==home:
+                        raw=self.tv["shell"]("dumpsys","activity","services",PKG+"/.service.PlaybackService",timeout=3)
+                        if self.d.owns(PKG,"HomeActivity")==home:
+                            service=service_observation(raw)
+                except Exception:
+                    pass
+                clock="CLOCK_ADVANCED_AT_HOME" if advanced else "CLOCK_ADVANCE_NOT_WITNESSED"
+                print("arm64-v8a",CASE,"RELEASE_OBSERVATION",leg,last,clock,service,flush=True)
+            raise
 
     def fresh(self,profile,lo,hi,gate):
         home=self.home(profile)
@@ -472,6 +585,7 @@ class Normal:
         owner=self.v["catalog_navigation"](self.tv,self.j.sites[profile],note,source=NAMES[profile])
         need(len(catalog)==1,"CATALOG_OWNER")
         reading=self.play(profile,owner,gate,lo,hi,favorite=True)
+        print("arm64-v8a",CASE,"PRE_BACK_PLAYBACK",exit_leg(profile,catalog[0]),"WITNESSED",flush=True)
         self.exit_owned(home,owner,catalog[0],playback=reading)
         return reading
     def resume(self,profile,gate):
