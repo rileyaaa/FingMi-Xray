@@ -263,8 +263,12 @@ def rejected_toast(raw,pid,*,empty=False):
     # NMS's text dump only exposes queued ToastRecord entries. Even the
     # same-PID record is not a receipt for rendered text or displayed pixels.
     lines=raw.splitlines()
-    sections=[i for i,row in enumerate(lines) if row==" Toast Queue:"]
-    if len(sections)!=1:return False
+    # API30 dumps its first Toast Queue immediately after the service
+    # state line. The queue header/records use two/four spaces; do not
+    # recognize a matching-looking notification in any other section.
+    sections=[i for i,row in enumerate(lines) if row=="  Toast Queue:"]
+    if len(sections)!=1 or sections[0]<1 or lines[sections[0]-1]!="Current Notification Manager state:":
+        return False
     i=sections[0]+1
     end=i
     while end<len(lines) and lines[end].strip():end+=1
@@ -273,7 +277,7 @@ def rejected_toast(raw,pid,*,empty=False):
     expected="(?:"+"|".join(map(re.escape,LOAD_ERRORS))+")"
     if not empty:
         expected+=r"(?:\n|\\n)"+re.escape(REJECTED)
-    pattern=(r"(?m)^[ \t]*TextToastRecord\{[0-9a-f]+ "+pid+":"+re.escape(PKG)
+    pattern=(r"(?m)^ {4}TextToastRecord\{[0-9a-f]+ "+pid+":"+re.escape(PKG)
              +r"/u0a[0-9]+ token=[^\r\n]{1,160}? text="+expected
              +r" duration=1\}[ \t]*$")
     return len(re.findall(pattern,queue))==1
@@ -569,6 +573,21 @@ def driver(storage,proof,active,clean,nonce):
     return Tv(active.view(),active.until)
 
 
+def wait_rejection(d, received, body_missing, toast_missing, *, empty=False):
+    seen_response=False
+    def sample():
+        nonlocal seen_response
+        if not seen_response:
+            seen_response=bool(received())
+        return seen_response and (d.rejected(empty=True) if empty else d.rejected())
+    try:
+        d.wait(sample,toast_missing,20)
+    except ValueError as error:
+        if str(error)==toast_missing and not seen_response:
+            raise ValueError(body_missing) from None
+        raise
+
+
 def exercise(d, fixture, report, *, check_empty=False, m3u_only=False):
     require(type(m3u_only) is bool and not (m3u_only and check_empty),"L04_IMPORT_SCOPED_PROGRAM")
     marked={}
@@ -595,7 +614,8 @@ def exercise(d, fixture, report, *, check_empty=False, m3u_only=False):
     d.home_settings()
     require(not d.rejected(),"L04_IMPORT_REJECTION_PREEXISTING")
     d.enter(fixture.url(BAD),{fixture.url(M3U)},arm(BAD))
-    d.wait(lambda:done(BAD) and d.rejected(),"L04_IMPORT_ERROR_NOT_WITNESSED",20)
+    wait_rejection(d,lambda:done(BAD),"L04_IMPORT_BAD_RESPONSE_BODY_NOT_WITNESSED",
+                   "L04_IMPORT_ERROR_TOAST_NOT_WITNESSED")
     report(RECORDS[2])
     # Settings does not automatically roll back its selection; reselect the
     # exact known-good prior entry through the ordinary history UI.
@@ -607,11 +627,38 @@ def exercise(d, fixture, report, *, check_empty=False, m3u_only=False):
         d.home_settings()
         require(not d.rejected(empty=True),"L04_IMPORT_EMPTY_REJECTION_PREEXISTING")
         d.enter(fixture.url(EMPTY),{fixture.url(M3U)},arm(EMPTY))
-        d.wait(lambda:done(EMPTY) and d.rejected(empty=True),"L04_IMPORT_EMPTY_ERROR_NOT_WITNESSED",20)
+        wait_rejection(d,lambda:done(EMPTY),"L04_IMPORT_EMPTY_RESPONSE_NOT_WITNESSED",
+                       "L04_IMPORT_EMPTY_TOAST_NOT_WITNESSED",empty=True)
         report(EMPTY_RECORDS[0])
         d.choose_history(fixture.url(M3U),arm(M3U))
         d.selected(fixture.url(M3U),lambda:done(M3U))
         playback(MPLAY,EMPTY_RECORDS[1])
+    return True
+
+
+def exercise_recovery(d, fixture, report):
+    # Establish the known-good setting without scoring M3U playback again.
+    # Only the rejected replacement and the normal history selection get
+    # new proof. No playlist is injected into app storage.
+    marked={}
+    def arm(key):
+        return lambda:marked.__setitem__(key,fixture.fence(key))
+    def done(key,when=None):
+        return key in marked and fixture.done(key,marked[key],fixture.clock() if when is None else when)
+    d.home_settings()
+    d.enter(fixture.url(M3U),{""},arm(M3U))
+    d.selected(fixture.url(M3U),lambda:done(M3U))
+    require(not d.rejected(),"L04_IMPORT_REJECTION_PREEXISTING")
+    d.enter(fixture.url(BAD),{fixture.url(M3U)},arm(BAD))
+    wait_rejection(d,lambda:done(BAD),"L04_IMPORT_BAD_RESPONSE_BODY_NOT_WITNESSED",
+                   "L04_IMPORT_ERROR_TOAST_NOT_WITNESSED")
+    report(RECORDS[2])
+    d.choose_history(fixture.url(M3U),arm(M3U))
+    d.selected(fixture.url(M3U),lambda:done(M3U))
+    d.back_to_home()
+    owned=d.play(LABELS[MPLAY],lambda at:done(MPLAY,at),arm(MPLAY))
+    d.exit_live(owned)
+    report(RECORDS[3])
     return True
 
 
@@ -626,7 +673,8 @@ def exercise_blank(d, fixture, report):
     d.home_settings()
     require(not d.rejected(empty=True),"L04_IMPORT_BLANK_REJECTION_PREEXISTING")
     d.enter(fixture.url(BLANK),{fixture.url(M3U)},arm(BLANK))
-    d.wait(lambda:done(BLANK) and d.rejected(empty=True),"L04_IMPORT_BLANK_REJECTION_NOT_WITNESSED",20)
+    wait_rejection(d,lambda:done(BLANK),"L04_IMPORT_BLANK_RESPONSE_BODY_NOT_WITNESSED",
+                   "L04_IMPORT_BLANK_TOAST_NOT_WITNESSED",empty=True)
     report(BLANK_RECORDS[0])
     d.choose_history(fixture.url(M3U),arm(M3U))
     d.selected(fixture.url(M3U),lambda:done(M3U))

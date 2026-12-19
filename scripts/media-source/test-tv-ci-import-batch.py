@@ -96,14 +96,14 @@ class Contract(unittest.TestCase):
     def setUpClass(cls):
         cls.mp4=M["clip"]()
 
-    def drive(self, budget, fault="",who=WHO,pin=PIN,*,m3u_only=False):
+    def drive(self, budget, fault="",who=WHO,pin=PIN,*,m3u_only=False,recovery_only=False):
         P=M.copy()
         state=SimpleNamespace(value=100.,ui=[],commands=[],drivers=[],within=False)
         bridge=F["Bridge"]()
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         r=C["Receipt"](Path(temp.name)/"r",who)
-        r.start(regression=True,live_import=not m3u_only,live_m3u=m3u_only)
+        r.start(regression=True,live_import=not (m3u_only or recovery_only),live_m3u=m3u_only,live_source_recovery=recovery_only)
         for step in ("RUNNER_READY","AVD_READY","ANDROID_READY"):
             r.advance(step)
         r.install(ABI,"STARTED")
@@ -179,6 +179,36 @@ class Contract(unittest.TestCase):
                 self.assertEqual(s.receipt.load()["v"],52)
                 self.assertEqual(s.receipt.load()["final"],"VERIFIED_TV_ARM64_LIVE_M3U_FOLLOWUP" if want_blank else "INCOMPLETE")
                 self.assertEqual(k.calls.count(("reverse","--remove")),1)
+
+    def test_source_recovery_does_not_rerun_either_verified_playback(self):
+        for budget,check_blank in ((825.,True),(824.5,False)):
+            with self.subTest(budget=budget):
+                s,k,row,fail=self.drive(budget,recovery_only=True)
+                self.assertEqual(s.receipt.load()["v"],53)
+                self.assertEqual(row["cases"]["L04_SOURCE_RECOVERY"],"VERIFIED")
+                self.assertEqual(row["proof"]["L04_SOURCE_RECOVERY"],list(M["RECORDS"][2:]))
+                self.assertNotIn(M["RECORDS"][1],row["proof"]["L04_SOURCE_RECOVERY"])
+                self.assertEqual(s.ui[:5],[("enter",M["M3U"]),("enter",M["BAD"]),
+                    ("history",M["BAD"]),("play",M["MPLAY"]),("exit","AtlasStandby")])
+                self.assertNotIn(("enter",M["TXT"]),s.ui)
+                self.assertEqual(row["cases"]["L04_BLANK_UPDATE"],"VERIFIED" if check_blank else "NOT_RUN")
+                self.assertEqual(fail,[] if check_blank else ["L04_BLANK_UPDATE"])
+                self.assertEqual(k.calls.count(("reverse","--remove")),1)
+                s.receipt.finish(None if check_blank else "INCOMPLETE_BATCH")
+                self.assertEqual(s.receipt.load()["final"],"VERIFIED_TV_ARM64_LIVE_SOURCE_RECOVERY" if check_blank else "INCOMPLETE")
+
+    def test_v53_rejects_the_old_proof_and_disallows_optional_before_recovery(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            r=C["Receipt"](Path(scratch)/"r",WHO)
+            r.start(regression=True,live_source_recovery=True)
+            for state in ("RUNNER_READY","AVD_READY","ANDROID_READY"):r.advance(state)
+            r.install(ABI,"STARTED")
+            r.install(ABI,"VERIFIED",apk_sha256=PIN)
+            r.case(ABI,"L04_SOURCE_RECOVERY","STARTED")
+            with self.assertRaises(ValueError):r.local_phase(ABI,"L04_SOURCE_RECOVERY",M["RECORDS"][1])
+            with self.assertRaises(ValueError):r.case(ABI,"L04_BLANK_UPDATE","STARTED")
+            r.local_phase(ABI,"L04_SOURCE_RECOVERY",M["RECORDS"][2])
+            with self.assertRaises(ValueError):r.case(ABI,"L04_BLANK_UPDATE","STARTED")
 
     def test_m3u_blank_never_starts_during_unfinished_m3u_proof(self):
         with tempfile.TemporaryDirectory() as scratch:
@@ -381,7 +411,7 @@ class Contract(unittest.TestCase):
         env=dict(globals())
         exec(compile(fn,"<independent-isolated-dispatch>","exec"),env)
         run=env["isolate_trace"]
-        for version in (C["LIVE_IMPORT_VERSION"],C["LIVE_M3U_VERSION"]):
+        for version in (C["LIVE_IMPORT_VERSION"],C["LIVE_M3U_VERSION"],C["LIVE_SOURCE_RECOVERY_VERSION"]):
             with self.subTest(version=version):
                 self.assertEqual(run(None,version=version),["private-probe","signed-staging","KVM gate","new private ADB",
                                "emulator placeholder","ANDROID_READY","ARM64 only import and blank","isolated cleanup"])

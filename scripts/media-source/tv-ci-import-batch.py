@@ -15,6 +15,7 @@ ABI = "arm64-v8a"
 PKG = "com.fongmi.android.tv"
 CASES = ("L04_IMPORT", "L04_BLANK_UPDATE")
 M3U_CASES = ("L04_M3U_IMPORT", "L04_BLANK_UPDATE")
+RECOVERY_CASES = ("L04_SOURCE_RECOVERY", "L04_BLANK_UPDATE")
 BASIC_ACTIVE = 600.
 BLANK_ACTIVE = 150.
 REVERSE_CLEANUP = 17.
@@ -58,7 +59,7 @@ def attested(ci, report, abi, pin, *, installed):
     body=report.load()
     if (abi!=ABI or type(pin) is not str or not re.fullmatch(r"[a-f0-9]{64}",pin) or
             {name for _,name in socket.if_nameindex()}!={"lo"} or
-            body["v"] not in (ci["LIVE_IMPORT_VERSION"],ci["LIVE_M3U_VERSION"]) or body["phase"]!="ANDROID_READY" or
+            body["v"] not in (ci["LIVE_IMPORT_VERSION"],ci["LIVE_M3U_VERSION"],ci["LIVE_SOURCE_RECOVERY_VERSION"]) or body["phase"]!="ANDROID_READY" or
             body["identity"]!=report.who or report.who["attempt"]!="1" or
             body["final"] is not None or set(body["tests"])!={ABI}):
         return False
@@ -68,10 +69,13 @@ def attested(ci, report, abi, pin, *, installed):
 
 
 def mode_scope(ci,report):
-    # Recorded v39 remains verifiable, but today's scope uses only the
-    # unfinished M3U journey from a freshly reset application.
-    current=report.load()["v"]==ci["LIVE_M3U_VERSION"]
-    return (M3U_CASES,ci["LIVE_M3U_STEPS"],True) if current else (CASES,ci["LIVE_IMPORT_STEPS"],False)
+    version=report.load()["v"]
+    if version==ci["LIVE_SOURCE_RECOVERY_VERSION"]:
+        return RECOVERY_CASES,ci["LIVE_SOURCE_RECOVERY_STEPS"],"recovery"
+    if version==ci["LIVE_M3U_VERSION"]:
+        return M3U_CASES,ci["LIVE_M3U_STEPS"],"m3u"
+    need(version==ci["LIVE_IMPORT_VERSION"],"L04_IMPORT_RECEIPT_VERSION")
+    return CASES,ci["LIVE_IMPORT_STEPS"],"basic"
 
 
 def finish(report, case, state, code):
@@ -82,7 +86,7 @@ def finish(report, case, state, code):
 def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sleep):
     need(attested(ci,report,ABI,pin,installed=True), "L04_IMPORT_STOCK_ATTESTATION")
     need(type(hard) is float and 0<hard-clock()<=1120., "L04_IMPORT_DEADLINE")
-    cases,steps_by_case,m3u_only=mode_scope(ci,report)
+    cases,steps_by_case,scope=mode_scope(ci,report)
     start=clock()
     whole=hard-start>=FULL_BUDGET
     if hard-start<BASE_BUDGET:
@@ -139,8 +143,8 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
             d=lock_to(main)
             d.pid=pid
             def ordinary(device, fixture, emit):
-                if m3u_only:return imp["exercise"](device,fixture,emit,m3u_only=True)
-                return imp["exercise"](device,fixture,emit)
+                if scope=="recovery":return imp["exercise_recovery"](device,fixture,emit)
+                return imp["exercise"](device,fixture,emit,m3u_only=scope=="m3u")
             base_ok=phase_driver(cases[0],main,ordinary,d,f)
             if base_ok and whole and overall-clock()>=BLANK_ACTIVE:
                 tail=Bound(runner,min(overall,clock()+BLANK_ACTIVE),clock,sleep)

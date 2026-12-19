@@ -61,6 +61,7 @@ class FakeUI:
         self.error=None
         self.plays=[]
         self.hits=[]
+        self.toast_reads=0
     def home_settings(self):
         assert self.surface=="Home"
         self.surface="Settings"
@@ -69,8 +70,13 @@ class FakeUI:
         idx=next(k for k in (TXT,M3U,BAD,EMPTY) if self.f.url(k)==value)
         self.field=value
         arm()
-        status,bits=fetch(self.f,idx)
         self.hits.append(idx)
+        if self.fault=="no_response" and idx==BAD:
+            status,bits=fetch(self.f,idx,method="HEAD")
+            assert status==200 and bits==b""
+            self.error=BAD  # a queued lookalike is not a completed post-key body.
+            return
+        status,bits=fetch(self.f,idx)
         assert status==200 and bits==self.f.data[idx]
         self.error=idx if idx in (BAD,EMPTY) else None
         if self.error is None:self.visible=value
@@ -80,6 +86,7 @@ class FakeUI:
         assert self.surface=="Settings"
         self.surface="Home"
     def rejected(self,*,empty=False):
+        self.toast_reads+=1
         if self.fault=="no_toast":
             return False
         return self.error==(EMPTY if empty else BAD)
@@ -219,8 +226,14 @@ class Import(unittest.TestCase):
         return d
 
     def test_bad_response_without_toast_is_not_recovery(self):
-        d=self.refused("no_toast","L04_IMPORT_ERROR_NOT_WITNESSED",2)
+        d=self.refused("no_toast","L04_IMPORT_ERROR_TOAST_NOT_WITNESSED",2)
         self.assertEqual(d.hits[-1],BAD)
+        self.assertEqual(d.plays.count("AtlasStandby"),1)
+
+    def test_head_only_response_remains_distinct_from_a_missing_toast(self):
+        d=self.refused("no_response","L04_IMPORT_BAD_RESPONSE_BODY_NOT_WITNESSED",2)
+        self.assertEqual(d.hits[-1],BAD)
+        self.assertEqual(d.toast_reads,1)  # only the pre-key no-stale check
         self.assertEqual(d.plays.count("AtlasStandby"),1)
 
     def test_missing_or_wrong_custom_header_not_playing(self):
@@ -262,9 +275,9 @@ class Import(unittest.TestCase):
     def test_only_one_exact_rejection_enqueued_by_the_live_pid(self):
         fn=M["rejected_toast"]
         def entry(pid,msg):
-            return f"  TextToastRecord{{bad0 {pid}:{PKG}/u0a123 token=t text={msg} duration=1}}"
+            return f"    TextToastRecord{{bad0 {pid}:{PKG}/u0a123 token=t text={msg} duration=1}}"
         def dump(*records):
-            return "Current Notification Manager state:\n Toast Queue:\n"+"\n".join(records)+"\n \n Notification List:\n"
+            return "Current Notification Manager state:\n  Toast Queue:\n"+"\n".join(records)+"\n  \n  Notification List:\n"
         bad=entry("21","配置取得失敗\n"+M["REJECTED"])
         empty=entry("21","配置取得失败")
         self.assertTrue(fn(dump(bad),"21"))
@@ -275,7 +288,11 @@ class Import(unittest.TestCase):
         self.assertFalse(fn(dump(bad,bad),"21"))
         self.assertFalse(fn(" Notification List:\n"+bad+"\n", "21"))
         self.assertFalse(fn(dump(empty)+bad, "21"))
-        self.assertFalse(fn(" Toast Queue:\n"+bad, "21"))
+        self.assertFalse(fn("  Toast Queue:\n"+bad, "21"))
+        self.assertFalse(fn(dump(bad).replace("\n  Toast Queue:","\n Toast Queue:"),"21"))
+        self.assertFalse(fn(dump(bad).replace("\n    TextToastRecord","\n  TextToastRecord"),"21"))
+        self.assertFalse(fn(dump(bad).replace("Current Notification Manager state:","  Notification List:"),"21"))
+        self.assertFalse(fn(dump(bad.replace("duration=1","duration=0")),"21"))
         self.assertIn("QUEUED",M["RECORDS"][2])
         self.assertIn("QUEUED",M["EMPTY_RECORDS"][0])
 
