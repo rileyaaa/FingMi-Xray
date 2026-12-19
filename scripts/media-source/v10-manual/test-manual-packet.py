@@ -18,7 +18,8 @@ class TestManualWire(unittest.TestCase):
     self.assertFalse(M["parse_control_output"]("V10_OP_OFF",packet("V10_MANUAL_CONTROL_OP_OFF_VERIFIED",False)))
     self.assertFalse(M["parse_control_output"]("V10_ED_ON",packet("V10_MANUAL_CONTROL_ED_ON_VERIFIED")))
  def test_same_root_gap_does_not_create_a_positive_packet(self):
-    for code in ("PRE_KEY_OWNER_UNAVAILABLE","PRE_KEY_VIEW_CHANGED","POST_KEY_OWNER_UNAVAILABLE",
+    for code in ("INITIAL_OWNER_UNAVAILABLE","INITIAL_OWNER_CHANGED","INITIAL_PROJECTION_UNWITNESSED",
+                 "INITIAL_VIEW_UNSTABLE","PRE_KEY_OWNER_UNAVAILABLE","PRE_KEY_VIEW_CHANGED","POST_KEY_OWNER_UNAVAILABLE",
                  "POST_KEY_VIEW_UNWITNESSED","POST_MENU_VIEW_UNWITNESSED","POST_FOCUS_MOVE_VIEW_UNWITNESSED",
                  "POST_VALUE_VIEW_UNWITNESSED","FINAL_OWNER_UNAVAILABLE","FINAL_VIEW_CHANGED"):
        token="V10_MANUAL_CONTROL_REFUSED_"+code

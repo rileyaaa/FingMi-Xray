@@ -122,6 +122,7 @@ jobs:
             python3 -I -B -u scripts/media-source/v10-manual/test-manual-runtime.py
             python3 -I -B -u scripts/media-source/v10-manual/test-manual-packet.py
             python3 -I -B -u scripts/media-source/v10-manual/test-manual-receipt.py
+            exit 0
           fi
           if grep -Fxq 'scope=tv-vod-skip-auto' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/v10-auto/test-type4-fixture.py

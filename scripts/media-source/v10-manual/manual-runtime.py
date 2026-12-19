@@ -133,7 +133,9 @@ def run(tv,vod,proof,controls,report,*,scope,deadline,reverse,app_absence,clips_
                 code=ctrl(mode,timeout=12)
                 if not code:
                     suffix=getattr(code,"reason","UNWITNESSED")
-                    ok={"SCOPE","INITIAL_NOT_STABLE","OWNER_CHANGED","BAD_FOCUS","BAD_STATE","UNEXPECTED_TRANSITION",
+                    ok={"SCOPE","INITIAL_NOT_STABLE","INITIAL_OWNER_UNAVAILABLE","INITIAL_OWNER_CHANGED",
+                        "INITIAL_PROJECTION_UNWITNESSED","INITIAL_VIEW_UNSTABLE",
+                        "OWNER_CHANGED","BAD_FOCUS","BAD_STATE","UNEXPECTED_TRANSITION",
                         "NO_ACK","POST_KEY_TIME","BAD_MODE","DEADLINE","SIBLING_NOT_AUTO","COMMAND_FAILED","PROTOCOL",
                         "PRE_KEY_OWNER_UNAVAILABLE","PRE_KEY_VIEW_CHANGED","POST_KEY_OWNER_UNAVAILABLE","POST_KEY_VIEW_UNWITNESSED",
                         "POST_MENU_VIEW_UNWITNESSED","POST_FOCUS_MOVE_VIEW_UNWITNESSED","POST_VALUE_VIEW_UNWITNESSED",

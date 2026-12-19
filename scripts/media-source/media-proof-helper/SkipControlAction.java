@@ -12,7 +12,8 @@ import org.fingmi593.wholeproof.SkipControlsRead.Role;
  */
 final class SkipControlAction {
     enum Key { MENU, LEFT, RIGHT, DOWN, UP, LONG_CENTER }
-    enum Failure { SCOPE, INITIAL_NOT_STABLE, OWNER_CHANGED, PRE_KEY_OWNER_UNAVAILABLE, PRE_KEY_VIEW_CHANGED,
+    enum Failure { SCOPE, INITIAL_OWNER_UNAVAILABLE, INITIAL_OWNER_CHANGED, INITIAL_PROJECTION_UNWITNESSED,
+                   INITIAL_VIEW_UNSTABLE, OWNER_CHANGED, PRE_KEY_OWNER_UNAVAILABLE, PRE_KEY_VIEW_CHANGED,
                    POST_KEY_OWNER_UNAVAILABLE, POST_MENU_VIEW_UNWITNESSED, POST_FOCUS_MOVE_VIEW_UNWITNESSED, POST_VALUE_VIEW_UNWITNESSED,
                    FINAL_OWNER_UNAVAILABLE, FINAL_VIEW_CHANGED, BAD_FOCUS, BAD_STATE,
                    UNEXPECTED_TRANSITION, NO_ACK, POST_KEY_TIME, BAD_MODE, DEADLINE }
@@ -55,9 +56,31 @@ final class SkipControlAction {
     }
     private void budget() throws Refuse {need(wire.now()<until,Failure.DEADLINE);}
     private Owned initial() throws Refuse,InterruptedException{
-        budget();Owned a=wire.owned();wire.waitRead(125L);budget();
-        need(same(a,wire.owned()),Failure.INITIAL_NOT_STABLE);
-        return a;
+        budget();
+        long cut=Math.min(until,wire.now()+750L);
+        Owned anchor=wire.owned();
+        need(anchor!=null,Failure.INITIAL_OWNER_UNAVAILABLE);
+        budget();
+        Owned prior=anchor.view()==null?null:anchor;
+        boolean projected=prior!=null;
+        // A paused video may be showing/hiding its control rail. Observe
+        // for at most six short intervals, never issuing input until two
+        // consecutive projections agree under the original window + root.
+        for(int read=0;read<6&&wire.now()+125L<=cut;read++){
+            wire.waitRead(125L);
+            budget();
+            if(wire.now()>cut)break;
+            Owned sample=wire.owned();
+            budget();
+            need(sample!=null,Failure.INITIAL_OWNER_UNAVAILABLE);
+            need(root(anchor,sample),Failure.INITIAL_OWNER_CHANGED);
+            if(wire.now()>cut)break; // a slow read is not evidence inside the window
+            if(sample.view()==null){prior=null;continue;}
+            projected=true;
+            if(same(prior,sample))return sample;
+            prior=sample;
+        }
+        throw new Refuse(projected?Failure.INITIAL_VIEW_UNSTABLE:Failure.INITIAL_PROJECTION_UNWITNESSED);
     }
     private Owned after(Owned old,Key key,Role expected,Label from,Label mode)
             throws Refuse,InterruptedException {
