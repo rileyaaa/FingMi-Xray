@@ -198,6 +198,58 @@ class Proof(unittest.TestCase):
         regular=flow.split("if grep -Fxq 'scope=tv-subtitle-offset' .ac/fingmi593-tv-test; then",1)[1].split('exit 0',1)[0]
         self.assertNotRegex(regular,r'xray|diagnostic|deploy|release|upload|sign')
         self.assertIn('test-tv-ci-offset-plan.py',regular)
-        self.assertRegex(flow,r'\|subtitle-offset\).*\n +bash scripts/xray-android-repro/check-tv.sh --stage-package')
+        start='      - name: Type-check all TV App sources against the same open pair (no Gradle, no signing)\n'
+        self.assertEqual(flow.count(start),1)
+        stage=flow.split(start,1)[1].split('\n      - name:',1)[0]
+        self.assertIn("if: ${{ steps.lane.outputs.mode == 'full' && success() }}",stage)
+        block=stage.split('        run: |\n',1)[1].splitlines()
+        self.assertTrue(block and all(line.startswith('          ') for line in block))
+        block=[line[10:] for line in block]
+        package='  bash scripts/xray-android-repro/check-tv.sh --stage-package'
+        self.assertEqual(block.count(package),1)
+        branch=block.index(package)
+        starts=[i for i,line in enumerate(block[:branch]) if line.startswith('if grep ')]
+        self.assertTrue(starts)
+        gates=block[starts[-1]:branch]
+        self.assertTrue(1<=len(gates)<=12)
+        other='  FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner'
+        self.assertEqual(block[branch:branch+4],[package,'else',other,'fi'])
+        for i,line in enumerate(gates):
+            # A bounded subset of the actual shell predicates, then harmless
+            # logging stubs: no script, build, or alternate diagnostic runs.
+            prefix='if ' if i==0 else '   '
+            suffix='; then' if i+1==len(gates) else ' ||'
+            self.assertTrue(line.startswith(prefix) and line.endswith(suffix))
+            predicate=line[len(prefix):-len(suffix)]
+            self.assertRegex(predicate,r"^grep -(?:E|F)(?:qx|xq) 'scope=tv-[a-z0-9|()?-]+' \.ac/fingmi593-tv-test$")
+        command='\n'.join(['set -euo pipefail',*gates,*block[branch:branch+4]])+'\n'
+        with TemporaryDirectory(prefix='p08-scope-') as tmp:
+            root=Path(tmp); p=root/'bin';p.mkdir()
+            (root/'.ac').mkdir()
+            (p/'grep').symlink_to('/usr/bin/grep')
+            gate=p/'bash'
+            gate.write_text("""#!/bin/sh
+case "$*" in
+  'scripts/xray-android-repro/check-tv.sh --stage-package') printf '%s\n' 'PACKAGE_ONLY';;
+  *) printf '%s\n' 'REJECTED_ALT_DISPATCH'; exit 73;;
+esac
+""")
+            gate.chmod(0o700)
+            mark=root/'.ac/fingmi593-tv-test'
+            def route(body,marker):
+                mark.write_bytes(marker)
+                r=subprocess.run(['/bin/bash','-c',body],cwd=root,env={'PATH':str(p)},text=True,
+                                 capture_output=True,timeout=5,check=False)
+                return r.returncode,r.stdout.splitlines()
+            for scope in (b'tv-subtitle-offset',b'tv-settings-prefs',b'tv-external-player',b'tv-category-filters'):
+                mark_bytes=raw.replace(b'tv-subtitle-offset',scope)
+                self.assertTrue(L['tv_regression_marker'](mark_bytes))
+                self.assertEqual(route(command,mark_bytes),(0,['PACKAGE_ONLY']))
+            unlisted=raw.replace(b'tv-subtitle-offset',b'tv-subtitle-offset-shadow')
+            self.assertFalse(L['tv_regression_marker'](unlisted))
+            self.assertEqual(route(command,unlisted),(73,['REJECTED_ALT_DISPATCH']))
+            missing=command.replace('subtitle-offset|','').replace('|subtitle-offset','')
+            self.assertNotIn('subtitle-offset',missing)
+            self.assertEqual(route(missing,raw),(73,['REJECTED_ALT_DISPATCH']))
 
 if __name__=='__main__':unittest.main(verbosity=2)
