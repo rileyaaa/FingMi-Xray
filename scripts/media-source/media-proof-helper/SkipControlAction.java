@@ -91,6 +91,9 @@ final class SkipControlAction {
         need(fresh!=null,Failure.PRE_KEY_OWNER_UNAVAILABLE);
         need(root(old,fresh),Failure.OWNER_CHANGED);
         need(same(old,fresh),Failure.PRE_KEY_VIEW_CHANGED);
+        // Leave time for the actual held DOWN/UP; never hurry it into a
+        // short or repeat the same activation when the read budget is low.
+        if(key==Key.LONG_CENTER)need(wire.now()+1900L<until,Failure.DEADLINE);
         keys++;
         need(wire.input(key),Failure.NO_ACK);
         long time=Math.min(until,wire.now()+2000L);
