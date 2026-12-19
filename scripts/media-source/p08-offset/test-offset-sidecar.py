@@ -20,7 +20,7 @@ PKG=R["PKG"]
 def req(value,code):
     if not value:raise ValueError(code)
 
-def shellshape(mode,focus,value=None,*,wrong=False):
+def shellshape(mode,focus,value=None,*,wrong=False,tabs_case=""):
     root=ET.Element("root")
     def node(parent,id,box,text="",**props):
         return ET.SubElement(parent,"node",{"package":PKG,"resource-id":PKG+":id/"+id,
@@ -46,7 +46,10 @@ def shellshape(mode,focus,value=None,*,wrong=False):
     if mode=="SETTINGS":
         node(root,"heading","[810,0][1170,50]","Subtitle settings",focusable="false",clickable="false")
         tabs=node(root,"tabGroup","[810,60][1210,112]")
-        for i,role in enumerate(R["TABS"]):node(tabs,role,f"[{810+100*i},60][{900+100*i},112]")
+        tab_ids=R["TABS"] if tabs_case!="single_primary" else R["TABS"][:3]
+        if tabs_case=="missing_required":tab_ids=tuple(x for x in tab_ids if x!="tabAdjust")
+        for i,role in enumerate(tab_ids):node(tabs,role,f"[{810+100*i},60][{900+100*i},112]")
+        if tabs_case=="duplicate_advanced":node(tabs,"tabAdvanced","[1105,60][1195,112]")
         if value is not None:
             node(root,"subtitleResetOffset","[1150,10][1210,55]")
             panel=node(root,"offset","[810,120][1210,310]")
@@ -76,7 +79,7 @@ class Device:
         assert 'uiautomator dump "$f" >/dev/null && cat -- "$f"' in command
         assert "input " not in command
     def ui(self):
-        return shellshape(self.state,self.focus,self.visible,wrong=self.fail=="secondary")
+        return shellshape(self.state,self.focus,self.visible,wrong=self.fail=="secondary",tabs_case=self.fail)
     def controls(self,mode,**kw):
         if mode=="OWNED_FULLSCREEN":
             self.hidden_reads+=1
@@ -233,6 +236,45 @@ class Test(unittest.TestCase):
                          [("SETTINGS","slider","DPAD_RIGHT"),("SETTINGS","slider","DPAD_LEFT")])
         self.assertEqual(sum(p=="subtitleResetOffset" and k=="DPAD_CENTER" for _,p,k,_ in d.keys),2)
         self.assertFalse(any(p in ("fingmiXray","replay") and k=="DPAD_CENTER" for _,p,k,_ in d.keys))
+    def test_actual_single_primary_layout_is_operable(self):
+        d=Device("single_primary")
+        for prev,ops,target in ((0,(),0),(0,("RIGHT_LONG",),30100),
+                                (30100,("RESET","LEFT_LONG"),-30100),(-30100,("RESET",),0)):
+            d.io.setting(prev,ops,target)
+        self.assertEqual(d.value,0)
+        self.assertEqual(d.state,"FULL")
+        self.assertFalse(any(f=="tabAdvanced" and k=="DPAD_CENTER" for _,f,k,_ in d.keys))
+    def test_malformed_mandatory_or_optional_tab_never_authorizes_settings_key(self):
+        for reason in ("missing_required","duplicate_advanced"):
+            with self.subTest(reason=reason):
+                d=Device(reason)
+                with self.assertRaisesRegex(ValueError,"^OFFSET_SETTINGS_ENTER_STRUCTURE_OR_FOCUS_NOT_WITNESSED$"):
+                    d.io.setting(0,(),0)
+                self.assertFalse(any(phase=="SETTINGS" for phase,*_ in d.keys))
+    def test_unavailable_settings_projection_is_not_a_shape_or_product_result(self):
+        d=Device()
+        read=d.io.view
+        def project(mode,timeout):
+            if d.state=="SETTINGS" and mode=="OFFSET_READ_ONLY":
+                return WIRE["Snapshot"]((),"OFFSET_PACKET_UNWITNESSED")
+            return read(mode,timeout)
+        d.io.view=project
+        with self.assertRaisesRegex(ValueError,"^OFFSET_SETTINGS_ENTER_PROJECTION_NOT_WITNESSED$"):
+            d.io.setting(0,(),0)
+        self.assertFalse(any(phase=="SETTINGS" for phase,*_ in d.keys))
+    def test_settings_owner_lost_is_distinct_from_projection(self):
+        d=Device()
+        read=d.io.window
+        d.io.window=lambda:None if d.state=="SETTINGS" else read()
+        with self.assertRaisesRegex(ValueError,"^OFFSET_SETTINGS_ENTER_OWNER_NOT_WITNESSED$"):
+            d.io.setting(0,(),0)
+        self.assertFalse(any(phase=="SETTINGS" for phase,*_ in d.keys))
+    def test_new_fixed_reasons_preserve_receipt_runner_grammar(self):
+        import re
+        for phase in ("ENTER","NAVIGATE","OPEN","RESET","ADJUST"):
+            for reason in ("PROJECTION","STRUCTURE_OR_FOCUS","OWNER","UNSTABLE","EXPECTED_READBACK"):
+                self.assertIsNotNone(re.fullmatch(r"OFFSET_[A-Z_]{3,59}",
+                    f"OFFSET_SETTINGS_{phase}_{reason}_NOT_WITNESSED"))
     def test_track_pinned_header_neighbours_never_activate_wrong_action(self):
         for initial in ("header_focus","row_first"):
             d=Device(initial)
@@ -287,7 +329,8 @@ class Test(unittest.TestCase):
     def test_ignored_long_key_or_visible_secondary_never_gets_repeated(self):
         for reason in ("ignored_long","secondary"):
             d=Device(reason)
-            with self.assertRaisesRegex(ValueError,"SETTINGS_NOT_WITNESSED"):
+            stage=("ADJUST_EXPECTED_READBACK" if reason=="ignored_long" else "OPEN_STRUCTURE_OR_FOCUS")
+            with self.assertRaisesRegex(ValueError,"^OFFSET_SETTINGS_"+stage+"_NOT_WITNESSED$"):
                 d.io.setting(0,("RIGHT_LONG",),30100)
             self.assertEqual(sum(a[3] for a in d.keys),int(reason=="ignored_long"))
     def test_duplicate_and_foreign_controls(self):

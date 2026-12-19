@@ -101,8 +101,15 @@ def read(nodes,owner,kind):
     if kind=="SETTINGS":
         tabs=named("tabGroup")
         if tabs is None or not any(n.get("text") in SETTINGS for n in allowed):return None
-        rows=[(named(k,tabs),k) for k in TABS]
+        # Stock hides Advanced after selecting the only subtitle track.
+        # The three primary tabs must still be uniquely observable. A
+        # visible, ambiguous optional tab must not lend keyboard ownership.
+        rows=[(named(k,tabs),k) for k in TABS[:3]]
         if any(n is None for n,_ in rows):return None
+        advanced=[n for n in allowed if ident(n)==TABS[3]]
+        if advanced:
+            if len(advanced)!=1 or named(TABS[3],tabs) is not advanced[0]:return None
+            rows.append((advanced[0],TABS[3]))
         active=named("offset")
         value=None
         if active is not None:
@@ -318,12 +325,15 @@ class OffsetRemote:
         if first!=self.window():return None
         self.popup_rejection="STRUCTURE_OR_FOCUS" if candidate is None else "UNSTABLE"
         return candidate
-    def stable(self,kind,expect=lambda _:True):
+    def stable(self,kind,expect=lambda _:True,*,phase=None):
+        need(phase in ("ENTER","NAVIGATE","OPEN","RESET","ADJUST") if kind=="SETTINGS" else phase is None,
+             "OFFSET_SETTINGS_PHASE_SCOPE")
         held=None
         def check():
             nonlocal held
             now=self.inspect(kind)
             if now is None or not expect(now):
+                if now is not None and kind=="SETTINGS":self.popup_rejection="EXPECTED_READBACK"
                 held=None;return None
             if now==held:return now
             held=now
@@ -331,8 +341,9 @@ class OffsetRemote:
         label="OFFSET_"+kind+"_NOT_WITNESSED"
         try:return self.wait(check,label,9)
         except Exception as error:
-            if kind!="TRACK" or str(error)!=label:raise
-            raise ValueError("OFFSET_TRACK_"+self.popup_rejection+"_NOT_WITNESSED") from None
+            if str(error)!=label or kind not in ("TRACK","SETTINGS"):raise
+            if kind=="TRACK":raise ValueError("OFFSET_TRACK_"+self.popup_rejection+"_NOT_WITNESSED") from None
+            raise ValueError("OFFSET_SETTINGS_"+phase+"_"+self.popup_rejection+"_NOT_WITNESSED") from None
     def send(self,key,*,long=False):
         self.budget(4)
         need(key in {"MENU","DPAD_CENTER","DPAD_UP","DPAD_DOWN","DPAD_LEFT","DPAD_RIGHT","BACK"} and
@@ -353,7 +364,8 @@ class OffsetRemote:
             arrivals=frozenset((expected,)) if isinstance(expected,str) else expected
             need(arrivals and arrivals.isdisjoint(has),"OFFSET_DIRECTION_NOT_WITNESSED")
             self.key(start,nextkey)
-            stable=self.stable(kind,lambda x:x.owner==start.owner and x.focus in arrivals)
+            stable=self.stable(kind,lambda x:x.owner==start.owner and x.focus in arrivals,
+                               phase="NAVIGATE" if kind=="SETTINGS" else None)
             has.add(stable.focus)
             start=stable
         need(start.focus==want,"OFFSET_REMOTE_BUDGET")
@@ -378,21 +390,21 @@ class OffsetRemote:
         self.key(self.strip("text"),"DPAD_CENTER")
         panel=self.stable("TRACK")
         self.key(self.target("TRACK",panel,"setting"),"DPAD_CENTER")
-        stage=self.stable("SETTINGS",lambda x:x.owner!=panel.owner)
+        stage=self.stable("SETTINGS",lambda x:x.owner!=panel.owner,phase="ENTER")
         stage=self.target("SETTINGS",stage,"tabOffset")
         if stage.value is None:
             self.key(stage,"DPAD_CENTER")
-            stage=self.stable("SETTINGS",lambda x:x.owner==stage.owner and x.value is not None)
+            stage=self.stable("SETTINGS",lambda x:x.owner==stage.owner and x.value is not None,phase="OPEN")
         need(stage.value==prior,"OFFSET_INITIAL_VALUE_NOT_WITNESSED")
         for op in commands:
             if op=="RESET":
                 stage=self.target("SETTINGS",stage,"subtitleResetOffset")
                 self.key(stage,"DPAD_CENTER")
-                stage=self.stable("SETTINGS",lambda x:x.owner==stage.owner and x.value==0)
+                stage=self.stable("SETTINGS",lambda x:x.owner==stage.owner and x.value==0,phase="RESET")
             else:
                 stage=self.target("SETTINGS",stage,"slider")
                 self.key(stage,"DPAD_RIGHT" if op=="RIGHT_LONG" else "DPAD_LEFT",long=True)
-                stage=self.stable("SETTINGS",lambda x:x.owner==stage.owner and x.value==expected and x.focus=="slider")
+                stage=self.stable("SETTINGS",lambda x:x.owner==stage.owner and x.value==expected and x.focus=="slider",phase="ADJUST")
         need(stage.value==expected,"OFFSET_TARGET_VALUE_NOT_WITNESSED")
         self.key(stage,"BACK")
         # A normal Back can return to either owned player surface. Do not
