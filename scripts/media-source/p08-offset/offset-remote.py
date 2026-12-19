@@ -11,6 +11,7 @@ OFFSET=frozenset(("Subtitle offset","字幕偏移"))
 RAIL=("next","prev","parse","player","fingmiXray","decoder","reset","replay","repeat","speed","scale","text",
       "audio","video","danmaku","edition","chapter","disc_menu","opening","ending")
 TABS=("tabAppearance","tabAdjust","tabOffset","tabAdvanced")
+TRACK_HEADER=frozenset(("content","translate","search","choose","setting"))
 NO_DRAWERS=frozenset(("recycler","channel","scroll","episode","error"))
 NO_HIDDEN_OVERLAY=NO_DRAWERS|{"control","action"}
 FOCUS=re.compile(r"^\s*mCurrentFocus=Window\{([a-fA-F0-9]{1,16}) u0 "+re.escape(PKG)+
@@ -77,7 +78,21 @@ def read(nodes,owner,kind):
         title=named("title");gear=named("setting");stack=named("recycler")
         if title is None or title.get("text") not in TITLES or gear is None or stack is None or not (
                 gear.get("content-desc") in SETTINGS and gear.get("clickable")=="true"):return None
-        rows=[(gear,"setting")]
+        # These are spatial focus neighbours, never activation targets.
+        # An unrelated or hidden action cannot stand in for the gear.
+        gb,sb=rect(gear),rect(stack)
+        if gb[3]>sb[1]:return None
+        header=[(gear,"setting")]
+        for peer in TRACK_HEADER-{"setting"}:
+            found=[n for n in allowed if ident(n)==peer and n.get("enabled")=="true"]
+            if not found:continue
+            n=one(found)
+            if n is None or n.get("clickable")!="true" or n.get("focusable")!="true":return None
+            lp,tp,rp,bp=rect(n)
+            if bp>sb[1] or min(bp,gb[3])<=max(tp,gb[1]) or not (rp<=gb[0] or gb[2]<=lp):return None
+            header.append((n,peer))
+        rows=sorted(header,key=lambda x:rect(x[0])[0])
+        if any(rect(a[0])[2]>rect(b[0])[0] for a,b in zip(rows,rows[1:])):return None
         for n in allowed:
             if n is not stack and n in stack.iter("node") and n.get("clickable")=="true" and n.get("focusable")=="true" and inside(rect(stack),rect(n)):
                 b=rect(n)
@@ -134,6 +149,22 @@ def route(current,want):
         if not choices:return None # no unknown offscreen destination key
         return ("DPAD_RIGHT" if towards>0 else "DPAD_LEFT"),min(choices)[1]
     if g is None:return None
+    if current.kind=="TRACK":
+        if want!="setting":return None
+        header=sorted((b[0],k) for k,b in options.items() if k in TRACK_HEADER)
+        ordered=[k for _,k in header]
+        if current.focus in ordered:
+            a,b=ordered.index(current.focus),ordered.index(want)
+            if a==b:return None
+            return ("DPAD_RIGHT",ordered[a+1]) if a<b else ("DPAD_LEFT",ordered[a-1])
+        if not current.focus.startswith("ROW_"):return None
+        up=sorted(((b[3],k) for k,b in options.items() if k.startswith("ROW_") and b[3]<=h[1]
+                   and min(b[2],h[2])>max(b[0],h[0])),reverse=True)
+        if up:
+            return None if len(up)>1 and up[0][0]==up[1][0] else ("DPAD_UP",up[0][1])
+        # The first visible track row can legitimately land on any named
+        # header tool. Read the actual stable focus before deciding a peer.
+        return "DPAD_UP",frozenset(ordered)
     if current.kind=="SETTINGS" and current.value is not None and want=="slider":
         if current.focus=="subtitleResetOffset" and "tabOffset" in options:return "DPAD_DOWN","tabOffset"
         if current.focus=="tabOffset" and h[3]<=g[1]:return "DPAD_DOWN","slider"
@@ -275,11 +306,18 @@ class OffsetRemote:
         if kind=="STRIP":
             sight=self.surface()
             return sight.strip if sight else None
+        self.popup_rejection="OWNER"
         first=self.window()
         if first is None or first==self.owner.window:return None
         self.budget(21)
-        candidate=read(snapshot(self.view),first,kind)
-        return candidate if first==self.window() else None
+        nodes=snapshot(self.view)
+        if not nodes:
+            self.popup_rejection="PROJECTION"
+            return None
+        candidate=read(nodes,first,kind)
+        if first!=self.window():return None
+        self.popup_rejection="STRUCTURE_OR_FOCUS" if candidate is None else "UNSTABLE"
+        return candidate
     def stable(self,kind,expect=lambda _:True):
         held=None
         def check():
@@ -290,7 +328,11 @@ class OffsetRemote:
             if now==held:return now
             held=now
             return None
-        return self.wait(check,"OFFSET_"+kind+"_NOT_WITNESSED",9)
+        label="OFFSET_"+kind+"_NOT_WITNESSED"
+        try:return self.wait(check,label,9)
+        except Exception as error:
+            if kind!="TRACK" or str(error)!=label:raise
+            raise ValueError("OFFSET_TRACK_"+self.popup_rejection+"_NOT_WITNESSED") from None
     def send(self,key,*,long=False):
         self.budget(4)
         need(key in {"MENU","DPAD_CENTER","DPAD_UP","DPAD_DOWN","DPAD_LEFT","DPAD_RIGHT","BACK"} and
@@ -303,13 +345,15 @@ class OffsetRemote:
         self.send(key,long=long)
     def target(self,kind,start,want):
         has={start.focus}
-        for _ in range(13 if kind=="STRIP" else 5):
+        for _ in range(13 if kind=="STRIP" else 7 if kind=="TRACK" else 5):
             if start.focus==want:return start
             path=route(start,want)
-            need(path is not None and path[1] not in has,"OFFSET_DIRECTION_NOT_WITNESSED")
+            need(path is not None,"OFFSET_DIRECTION_NOT_WITNESSED")
             nextkey,expected=path
+            arrivals=frozenset((expected,)) if isinstance(expected,str) else expected
+            need(arrivals and arrivals.isdisjoint(has),"OFFSET_DIRECTION_NOT_WITNESSED")
             self.key(start,nextkey)
-            stable=self.stable(kind,lambda x:x.owner==start.owner and x.focus==expected)
+            stable=self.stable(kind,lambda x:x.owner==start.owner and x.focus in arrivals)
             has.add(stable.focus)
             start=stable
         need(start.focus==want,"OFFSET_REMOTE_BUDGET")

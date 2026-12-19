@@ -37,7 +37,10 @@ def shellshape(mode,focus,value=None,*,wrong=False):
                 node(row,role,f"[{5+100*i},500][{90+100*i},580]")
     if mode=="TRACK":
         node(root,"title","[5,5][250,50]","Select subtitle track")
-        node(root,"setting","[440,5][500,70]",**{"content-desc":"Subtitle settings"})
+        for i,peer in enumerate(("content","translate","search","choose","setting")):
+            node(root,peer,f"[{260+46*i},5][{295+46*i},70]",**{"content-desc":"Subtitle settings" if peer=="setting" else ""})
+        if focus=="foreignHeader":
+            node(root,"foreignHeader","[200,5][244,70]")
         rec=node(root,"recycler","[0,82][520,240]")
         node(rec,"row","[5,85][510,125]","Atlas Offset")
     if mode=="SETTINGS":
@@ -163,6 +166,11 @@ class Device:
                 req(not flag,"WRONG_LONG_PRESS")
                 idx=R["TABS"].index(self.focus)
                 self.focus=R["TABS"][idx+(1 if key=="DPAD_RIGHT" else -1)]
+        elif key=="DPAD_UP" and self.state=="TRACK" and self.focus=="row":
+            self.focus="content"
+        elif key in ("DPAD_LEFT","DPAD_RIGHT") and self.state=="TRACK":
+            options=("content","translate","search","choose","setting")
+            self.focus=options[options.index(self.focus)+(1 if key=="DPAD_RIGHT" else -1)]
         elif key=="DPAD_DOWN" and self.focus=="tabOffset":
             self.focus="slider"
         elif key=="DPAD_DOWN" and self.focus=="subtitleResetOffset":
@@ -171,7 +179,8 @@ class Device:
             self.focus="subtitleResetOffset"
         elif key=="DPAD_CENTER":
             if self.state=="STRIP" and self.focus=="text":
-                self.state="TRACK";self.focus="setting"
+                self.state="TRACK";self.focus={
+                    "header_focus":"content","row_first":"row","unknown_header":"foreignHeader"}.get(self.fail,"setting")
             elif self.state=="STRIP" and self.focus=="replay":
                 self.state="FULL";self.focus=""
             elif self.state=="TRACK" and self.focus=="setting":
@@ -224,6 +233,22 @@ class Test(unittest.TestCase):
                          [("SETTINGS","slider","DPAD_RIGHT"),("SETTINGS","slider","DPAD_LEFT")])
         self.assertEqual(sum(p=="subtitleResetOffset" and k=="DPAD_CENTER" for _,p,k,_ in d.keys),2)
         self.assertFalse(any(p in ("fingmiXray","replay") and k=="DPAD_CENTER" for _,p,k,_ in d.keys))
+    def test_track_pinned_header_neighbours_never_activate_wrong_action(self):
+        for initial in ("header_focus","row_first"):
+            d=Device(initial)
+            d.io.setting(0,(),0)
+            track=[(focus,key) for phase,focus,key,_ in d.keys if phase=="TRACK"]
+            expected=[("content","DPAD_RIGHT"),("translate","DPAD_RIGHT"),("search","DPAD_RIGHT"),
+                      ("choose","DPAD_RIGHT"),("setting","DPAD_CENTER")]
+            if initial=="row_first":expected.insert(0,("row","DPAD_UP"))
+            self.assertEqual(track,expected)
+
+    def test_unknown_track_focus_gives_specific_reason_and_no_track_key(self):
+        d=Device("unknown_header")
+        with self.assertRaisesRegex(ValueError,"^OFFSET_TRACK_STRUCTURE_OR_FOCUS_NOT_WITNESSED$"):
+            d.io.setting(0,(),0)
+        self.assertFalse(any(phase=="TRACK" for phase,*_ in d.keys))
+
     def test_bad_or_duplicate_snapshot_never_authorizes_a_key(self):
         for raw,code in (("ignored",0),("<!DOCTYPE hierarchy><hierarchy></hierarchy>",0),
                          ("<hierarchy></hierarchy>",1),("<hierarchy></other></hierarchy>",0),

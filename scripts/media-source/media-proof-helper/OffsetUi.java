@@ -15,7 +15,7 @@ final class OffsetUi {
     static final Set<String> IDS=Set.of("progressLayout","control","action","recycler","channel","scroll",
         "episode","error","next","prev","parse","player","fingmiXray","decoder","reset","replay","repeat",
         "speed","scale","text","audio","video","danmaku","edition","chapter","disc_menu","opening","ending",
-        "title","setting","tabGroup","tabAppearance","tabAdjust","tabOffset","tabAdvanced","offset",
+        "title","setting","content","translate","search","choose","tabGroup","tabAppearance","tabAdjust","tabOffset","tabAdvanced","offset",
         "secondaryOffset","linkOffsetsRow","linkOffsets","subtitleResetAdjust","subtitleResetAdvanced",
         "timeOffset","slider","value","subtitleResetOffset");
     static final List<String> TERMS=List.of("Select subtitle track","選擇字幕","选择字幕","Subtitle settings",
