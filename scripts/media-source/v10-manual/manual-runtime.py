@@ -10,7 +10,10 @@ PKG="com.fongmi.android.tv"
 CASE="V10_SKIP_MANUAL"
 STEPS=("PAUSED_STOCK_VIDEO_OWNED","OP_ED_ALL_MODES_READ_BACK",
        "SAME_EPISODE_RESUMED_AFTER_EDIT","NORMAL_BACK_AND_RELEASE")
-MODES=("V10_OP_OFF","V10_ED_OFF","V10_OP_ONE","V10_ED_ONE","V10_OP_AUTO","V10_ED_AUTO")
+MODES=("V10_OP_OFF","V10_OP_ONE","V10_OP_AUTO","V10_ED_OFF","V10_ED_ONE","V10_ED_AUTO")
+# The pinned 76.000 s video is early enough for stock TV short-Up to
+# choose the opening chip even though both ends are eligible.
+OP_SHORTCUT_MAX=35000
 MIN=365
 CLEANUP=45
 
@@ -127,6 +130,7 @@ def run(tv,vod,proof,controls,report,*,scope,deadline,reverse,app_absence,clips_
                 return p
             paused()
             report(STEPS[0])
+            need(500<=frozen[0].position<=OP_SHORTCUT_MAX,"OP_SHORTCUT_POSITION")
             for mode in MODES:
                 paused()
                 # Allow the helper startup outside its internal 7.2 s read/key cut.
@@ -135,6 +139,7 @@ def run(tv,vod,proof,controls,report,*,scope,deadline,reverse,app_absence,clips_
                     suffix=getattr(code,"reason","UNWITNESSED")
                     ok={"SCOPE","INITIAL_NOT_STABLE","INITIAL_OWNER_UNAVAILABLE","INITIAL_OWNER_CHANGED",
                         "INITIAL_PROJECTION_UNWITNESSED","INITIAL_VIEW_UNSTABLE",
+                        "POST_OP_SHORTCUT_FOCUS_UNWITNESSED","POST_OP_SHORTCUT_VIEW_UNWITNESSED",
                         "OWNER_CHANGED","BAD_FOCUS","BAD_STATE","UNEXPECTED_TRANSITION",
                         "NO_ACK","POST_KEY_TIME","BAD_MODE","DEADLINE","SIBLING_NOT_AUTO","COMMAND_FAILED","PROTOCOL",
                         "PRE_KEY_OWNER_UNAVAILABLE","PRE_KEY_VIEW_CHANGED","POST_KEY_OWNER_UNAVAILABLE","POST_KEY_VIEW_UNWITNESSED",

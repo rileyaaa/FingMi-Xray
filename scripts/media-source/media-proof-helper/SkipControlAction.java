@@ -14,7 +14,7 @@ final class SkipControlAction {
     enum Key { MENU, LEFT, RIGHT, DOWN, UP, LONG_CENTER }
     enum Failure { SCOPE, INITIAL_OWNER_UNAVAILABLE, INITIAL_OWNER_CHANGED, INITIAL_PROJECTION_UNWITNESSED,
                    INITIAL_VIEW_UNSTABLE, OWNER_CHANGED, PRE_KEY_OWNER_UNAVAILABLE, PRE_KEY_VIEW_CHANGED,
-                   POST_KEY_OWNER_UNAVAILABLE, POST_MENU_VIEW_UNWITNESSED, POST_FOCUS_MOVE_VIEW_UNWITNESSED, POST_VALUE_VIEW_UNWITNESSED,
+                   POST_KEY_OWNER_UNAVAILABLE, POST_MENU_VIEW_UNWITNESSED, POST_FOCUS_MOVE_VIEW_UNWITNESSED, POST_VALUE_VIEW_UNWITNESSED, POST_OP_SHORTCUT_FOCUS_UNWITNESSED, POST_OP_SHORTCUT_VIEW_UNWITNESSED,
                    FINAL_OWNER_UNAVAILABLE, FINAL_VIEW_CHANGED, BAD_FOCUS, BAD_STATE,
                    UNEXPECTED_TRANSITION, NO_ACK, POST_KEY_TIME, BAD_MODE, DEADLINE }
     record Outcome(Role target, Label mode, Failure failure, Owned witness) { }
@@ -30,9 +30,10 @@ final class SkipControlAction {
     }
     private final Wire wire;
     private final long until;
+    private final boolean useEarlyOpShortcut;
     private int keys;
-    private SkipControlAction(Wire wire,long until){
-        this.wire=wire;this.until=until;
+    private SkipControlAction(Wire wire,long until,boolean useEarlyOpShortcut){
+        this.wire=wire;this.until=until;this.useEarlyOpShortcut=useEarlyOpShortcut;
     }
     private static void need(boolean value,Failure error) throws Refuse{
         if(!value)throw new Refuse(error);
@@ -95,6 +96,7 @@ final class SkipControlAction {
         long time=Math.min(until,wire.now()+2000L);
         Owned first=null;
         boolean fullView=false;
+        boolean openingShortcut=useEarlyOpShortcut&&old.view().fullscreen()&&key==Key.UP&&expected==Role.OP;
         while(wire.now()<time){
             wire.waitRead(100L);
             budget();
@@ -108,7 +110,7 @@ final class SkipControlAction {
             if(n.view()==null){first=null;continue;}
             fullView=true;
             if(n.view().fullscreen()){
-                need(key==Key.MENU,Failure.UNEXPECTED_TRANSITION);
+                need(key==Key.MENU||openingShortcut,Failure.UNEXPECTED_TRANSITION);
                 first=null;continue;
             }
             Role f=focus(n);
@@ -124,6 +126,8 @@ final class SkipControlAction {
             if(same(first,n))return n;
             first=n;
         }
+        if(openingShortcut)throw new Refuse(fullView?Failure.POST_OP_SHORTCUT_FOCUS_UNWITNESSED:
+                                                         Failure.POST_OP_SHORTCUT_VIEW_UNWITNESSED);
         if(fullView)throw new Refuse(Failure.POST_KEY_TIME);
         if(key==Key.MENU)throw new Refuse(Failure.POST_MENU_VIEW_UNWITNESSED);
         if(mode!=null)throw new Refuse(Failure.POST_VALUE_VIEW_UNWITNESSED);
@@ -132,10 +136,17 @@ final class SkipControlAction {
     private Outcome action(Role target,Label expected) throws Refuse,InterruptedException{
         need(target!=null&&target!=Role.NEXT&&expected!=null&&expected!=Label.NONE,Failure.SCOPE);
         Owned a=initial();
-        if(a.view().fullscreen())a=after(a,Key.MENU,Role.NEXT,null,null);
-        if(focus(a)==Role.NEXT)a=after(a,Key.LEFT,Role.ED,null,null); // checked exact XML link
+        if(a.view().fullscreen())a=useEarlyOpShortcut?after(a,Key.UP,Role.OP,null,null):
+                                                      after(a,Key.MENU,Role.NEXT,null,null);
+        if(focus(a)==Role.NEXT&&!useEarlyOpShortcut)a=after(a,Key.LEFT,Role.ED,null,null); // exact XML link
         if(focus(a)!=target){
-            need(find(a,Role.OP)!=null&&find(a,Role.ED)!=null,Failure.BAD_FOCUS);
+            var op=find(a,Role.OP);
+            var ed=find(a,Role.ED);
+            need(op!=null&&ed!=null,Failure.BAD_FOCUS);
+            if(useEarlyOpShortcut) {
+                need(focus(a)!=Role.NEXT&&op.area().r()<=ed.area().l()&&
+                     Math.max(op.area().t(),ed.area().t())<Math.min(op.area().b(),ed.area().b()),Failure.BAD_FOCUS);
+            }
             a=after(a,target==Role.OP?Key.LEFT:Key.RIGHT,target,null,null);
         }
         Label current=find(a,target).label();
@@ -153,9 +164,12 @@ final class SkipControlAction {
         return new Outcome(target,expected,null,settled);
     }
     static Outcome run(Wire wire,Role target,Label wanted,long timeout) throws InterruptedException {
+        return run(wire,target,wanted,timeout,false);
+    }
+    static Outcome run(Wire wire,Role target,Label wanted,long timeout,boolean useEarlyOpShortcut) throws InterruptedException {
         if(wire==null||timeout<1000||timeout>7600)return new Outcome(target,null,Failure.SCOPE,null);
         try {
-            return new SkipControlAction(wire,wire.now()+timeout).action(target,wanted);
+            return new SkipControlAction(wire,wire.now()+timeout,useEarlyOpShortcut).action(target,wanted);
         } catch (Refuse f) {
             return new Outcome(target,null,f.cause,null);
         }

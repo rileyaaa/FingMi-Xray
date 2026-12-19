@@ -17,7 +17,8 @@ class Fake:
     self.hide_at=0;self.pause_reads=0
  def tick(self,s):self.t+=s
  def seen(self):
-    return (12000+(self.t-self.initial)*1000) if self.resumed is None else (
+    initial_pos=36000 if self.kind=="too_late_for_op_shortcut" else 12000
+    return (initial_pos+(self.t-self.initial)*1000) if self.resumed is None else (
          self.posFrozen+(self.t-self.resumed+.15)*1000)
  def shell(self,*a,**kw):
     if a==("getprop","ro.kernel.qemu"):return "1"
@@ -143,7 +144,7 @@ class Test(unittest.TestCase):
  def test_bad_focus_stops_without_retry_or_unwitnessed_back(self):
     x=Fake("escaped_focus")
     with self.assertRaisesRegex(ValueError,"MODE_OP_ONE_BAD_FOCUS"):x.run(SCOPE)
-    self.assertEqual(x.commands,list(D["MODES"][:3]))
+    self.assertEqual(x.commands,list(D["MODES"][:2]))
     self.assertEqual(x.keys,["DPAD_CENTER","DPAD_CENTER"])
     self.assertEqual(x.marks,list(D["STEPS"][:1]))
     self.assertEqual(x.events[-1],"REVERSE_REMOVED")
@@ -154,6 +155,10 @@ class Test(unittest.TestCase):
           with self.assertRaisesRegex(ValueError,"V10_MANUAL"):x.run(SCOPE)
           self.assertEqual(x.marks,list(D["STEPS"][:n]))
           self.assertEqual(x.events[-1],"REVERSE_REMOVED")
+ def test_later_verified_pause_does_not_guess_the_opening_shortcut(self):
+     x=Fake("too_late_for_op_shortcut")
+     with self.assertRaisesRegex(ValueError,"OP_SHORTCUT_POSITION"):x.run(SCOPE)
+     self.assertEqual((x.keys,x.commands,x.marks),(["DPAD_CENTER","DPAD_CENTER"],[],list(D["STEPS"][:1])))
  def test_wrong_apk_before_any_guest_fixture(self):
     x=Fake("wrong_apk")
     with self.assertRaisesRegex(ValueError,"APK_BYTES"):x.run(SCOPE)
