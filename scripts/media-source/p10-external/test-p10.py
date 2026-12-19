@@ -334,7 +334,7 @@ class LandscapeFake(Fake):
         n(header,"title","TextView","[575,487][705,553]" if variant=="header_box" else
                 "[575,524][705,553]",label="Open with",focus=self.focus=="title" and variant!="no_focus",can=True)
         host=n(drawer,"profile_tabhost","TabHost","[320,570][960,720]")
-        grid=n(host,"wrong_list" if variant=="no_grid" else "resolver_list","RecyclerView",
+        grid=n(host,"wrong_list" if variant in ("no_grid","extra_wrong_grid") else "resolver_list","RecyclerView",
                "[320,570][960,720]",pkg="other" if variant=="wrong_grid" else "android")
         row_bounds="[320,570][960,666]" if variant=="post_move" and getattr(self,"moved_grid",False) else "[320,570][960,674]"
         row=n(grid,"","LinearLayout",row_bounds)
@@ -347,8 +347,9 @@ class LandscapeFake(Fake):
               else "[310,610][397,629]",label=s["CHOOSER_APP"])
             n(dst,"text2","TextView",f"[{x+5},632][{x+75},654]" if i!=0 or variant!="secondary_box"
               else "[325,632][395,667]",label=label)
-        if variant=="extra" or variant=="post_extra" and self.focus!="title":
-            n(row,"more","Button","[490,570][555,665]",can=True,click=True)
+        if variant.startswith("extra") or variant=="post_extra" and self.focus!="title":
+            n(row,"more","Button","[490,570][555,665]",can=True,click=True,
+              pkg="fixture.foreign" if variant=="extra_foreign" else "android")
         return ET.tostring(h,encoding="unicode")
 
 
@@ -497,7 +498,8 @@ class P10(unittest.TestCase):
         cases=(("cell_box","CH_CELL_BOX"),("primary_box","CH_PRIMARY_BOX"),("secondary_box","CH_SECONDARY_BOX"),
                ("cells_overlap","CH_CELL_OVERLAP"),("header_box","CH_HEADER_BOX"),("header_order","CH_HEADER_ORDER"),
                ("no_grid","CH_HEADER_RAIL"),("wrong_grid","CH_HEADER_COMPETITION"),("split_row","CH_HEADER_RAIL"),
-               ("extra","CH_HEADER_COMPETITION"),("no_focus","CH_INPUT_FOCUS"))
+               ("extra_foreign","CH_HEADER_COMPETITION"),("extra_wrong_grid","CH_HEADER_COMPETITION"),
+               ("no_focus","CH_INPUT_FOCUS"))
         for issue,code in cases:
             d=LandscapeFake(issue);final=[];phases=[]
             with self.subTest(issue=issue),self.assertRaisesRegex(s["Rejected"],"^"+s[code]+"$"):
@@ -505,6 +507,50 @@ class P10(unittest.TestCase):
             self.assertEqual(phases,list(s["PHASES"][:2]))
             self.assertFalse(d.pk or d.xml or d.route or final)
             self.assertEqual([a for a in d.trace if a[0] in ("CHOOSER","HELPER")],[])
+
+    def test_actual_cancel_is_independent_of_choice_navigation(self):
+        d=LandscapeFake("extra");final=[];phases=[]
+        with self.assertRaisesRegex(s["Rejected"],"^"+s["CH_HEADER_COMPETITION"]+"$"):
+            d.execute(final.append,phases.append)
+        self.assertEqual(phases,list(s["PHASES"][:3]))
+        self.assertEqual([(p,k) for p,_,k in d.trace if p in ("CHOOSER","HELPER")],
+                         [("CHOOSER","BACK")])
+        self.assertFalse(final or d.pk or d.route or d.xml)
+
+    def test_back_only_sample_may_not_open_or_steer(self):
+        d=LandscapeFake("extra");d.state="CHOOSER";d.focus="title"
+        r=s["Remote"]({"shell":d.shell},10**12);r.owned_chooser=True
+        row=r.read("CHOOSER",back_only=True)
+        self.assertTrue(row.back_only);self.assertIsNone(r.read("CHOOSER"))
+        for key in ("DPAD_CENTER","DPAD_DOWN","DPAD_LEFT"):
+            with self.assertRaisesRegex(s["Rejected"],"^P10_CHOOSER_BACK_ONLY$"):
+                r.key("CHOOSER",row,key)
+        self.assertFalse(d.trace or d.xml)
+
+    def test_cancel_rechecks_system_window_after_clock_and_does_not_fake_return(self):
+        d=LandscapeFake("extra");d.state="CHOOSER";d.focus="title"
+        r=s["Remote"]({"shell":d.shell},10**12);r.owned_chooser=True
+        row=r.read("CHOOSER",back_only=True)
+        before_tick=r.tick
+        def switch_at_key_tick():
+            tick=before_tick()
+            d.state="WRONG"
+            return tick
+        r.tick=switch_at_key_tick
+        with self.assertRaisesRegex(s["Rejected"],"^"+s["CH_WINDOW_CHANGED"]+"$"):
+            r.key("CHOOSER",row,"BACK",timed=True)
+        self.assertFalse(d.trace or d.xml)
+
+        d=LandscapeFake("extra");real=d.action;final=[];phases=[]
+        def wrong_return(key):
+            closing=d.state=="CHOOSER" and key=="BACK"
+            real(key)
+            if closing:d.state="WRONG"
+        d.action=wrong_return
+        with self.assertRaisesRegex(s["Rejected"],"^P10_CANCEL_CONTINUATION_UNWITNESSED$"):
+            d.execute(final.append,phases.append)
+        self.assertEqual(phases,list(s["PHASES"][:2]))
+        self.assertFalse(final or d.pk or d.route or d.xml)
 
     def test_off_beam_requires_same_rail_and_focus_after_only_one_down(self):
         for issue,code in (("stuck","CH_TITLE_MOVE"),("post_move","CH_TITLE_MOVE"),

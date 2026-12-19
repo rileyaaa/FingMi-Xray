@@ -118,6 +118,7 @@ class Panel:
     focus: str
     header: tuple=()
     rail: tuple=()
+    back_only: bool=False
 
 def box(node):
     m=RECT.fullmatch(node.get("bounds",""))
@@ -241,7 +242,7 @@ def together(a,b,axis):
     return min(a[axis+2],b[axis+2])>max(a[axis],b[axis])
 
 
-def chooser_rail(nodes,decor,owned,parents,cells):
+def chooser_rail(nodes,decor,owned,parents,cells,*,require_solo=True):
     """Strict read-only witness for an off-beam move in API30's two-target drawer."""
     def by_id(name):
         return one(n for n in nodes if n.get("package")=="android" and
@@ -264,7 +265,7 @@ def chooser_rail(nodes,decor,owned,parents,cells):
             any(not contain(box(row),box(n)) for n in cells) or
             not together(box(cells[0]),box(cells[1]),1)):
         return ()
-    if not isolated_chooser_actions(nodes,parents,heading,cells):return ()
+    if require_solo and not isolated_chooser_actions(nodes,parents,heading,cells):return ()
     return (box(drawer),box(grid),box(row),box(header),box(heading))
 
 
@@ -283,7 +284,7 @@ def isolated_chooser_actions(nodes,parents,heading,cells):
                    (n.get("focusable")=="true" or n.get("clickable")=="true") for n in nodes)
 
 
-def chooser_panel(xml,win):
+def chooser_panel(xml,win,*,back_only=False):
     """Read one API30 stock chooser tree; only return a bounded reason on refusal."""
     if not isinstance(xml,str) or not 0<len(xml)<=380000 or "<!" in xml or not xml.startswith("<"):
         return None,CH_XML
@@ -348,7 +349,14 @@ def chooser_panel(xml,win):
     bounds,container=box(active),box(parent)
     if not contain(box(decor),container) or not contain(container,bounds):return None,CH_HEADER_BOX
     if container[3]>min(x.box[1] for x in actions):return None,CH_HEADER_ORDER
-    if not isolated_chooser_actions(nodes,parents,active,cells):return None,CH_HEADER_COMPETITION
+    if not isolated_chooser_actions(nodes,parents,active,cells):
+        # BACK dismisses the verified system window without moving focus or
+        # activating a cell. Require the canonical two-cell rail even here,
+        # and do not authorize directional or activation actions on this sample.
+        shape=chooser_rail(nodes,decor,owned,parents,cells,require_solo=False) if back_only else ()
+        if not shape or any(n.get("package")!="android" for n in nodes):
+            return None,CH_HEADER_COMPETITION
+        return Panel("CHOOSER",win,tuple(actions),HEADER_FOCUS,(container,bounds),shape,True),CH_CHANGED
     # FocusFinder's FOCUS_DOWN allows candidates below the header even
     # without a beam intersection. Only the authenticated canonical
     # drawer with both fixture targets on its sole actionable row can
@@ -401,7 +409,7 @@ class Remote:
         self.chooser_reason=reason
         return result
 
-    def read(self,kind):
+    def read(self,kind,*,back_only=False):
         require(kind in READ_KINDS,"P10_READ_SCOPE")
         if kind=="CHOOSER":self.chooser_window=None
         win=self.read_step(kind,"BEFORE",lambda:self.read_owner(kind))
@@ -434,14 +442,14 @@ class Remote:
             return None
         if kind=="CHOOSER" and self.owned_chooser:
             self.chooser_window=win
-            parsed,self.chooser_reason=chooser_panel(raw,win)
+            parsed,self.chooser_reason=chooser_panel(raw,win,back_only=back_only)
             return parsed
         return panel(raw,win,kind)
-    def stable(self,kind,condition=lambda _:True,*,attempts=3,locked_chooser=None):
+    def stable(self,kind,condition=lambda _:True,*,attempts=3,locked_chooser=None,back_only=False):
         last=None
         seen=set()
         for _ in range(attempts):
-            now=self.read(kind)
+            now=self.read(kind,back_only=back_only)
             if locked_chooser is not None:
                 require(self.chooser_window==locked_chooser,
                         CH_WINDOW_CHANGED if self.chooser_window is not None else self.chooser_reason)
@@ -460,8 +468,11 @@ class Remote:
         require(v is not None,"P10_GUEST_CLOCK")
         return int(v[1])*1000+int(v[2])*10
     def key(self,kind,before,key,*,timed=False):
-        require(self.read(kind)==before,"P10_UI_CHANGED_BEFORE_KEY")
+        allow_back=kind=="CHOOSER" and key=="BACK" and self.owned_chooser
+        require(not before.back_only or allow_back,"P10_CHOOSER_BACK_ONLY")
+        require(self.read(kind,back_only=allow_back)==before,"P10_UI_CHANGED_BEFORE_KEY")
         tick=self.tick() if timed else None
+        if allow_back:require(self.read_owner(kind)==before.win,CH_WINDOW_CHANGED)
         self.press(key)
         return (tick,time.monotonic()) if timed else None
     def press(self,key):
@@ -505,7 +516,7 @@ class Remote:
         eng=self.stable("ENGINE",lambda x:x.win!=full and x.win[1]==full[1] and
                         (open_engine is None or x.win==picker))
         self.key("ENGINE",self.target("ENGINE",eng,"other"),"DPAD_CENTER")
-        chooser=self.stable("CHOOSER",lambda x:x.win!=full and x.win!=eng.win)
+        chooser=self.stable("CHOOSER",lambda x:x.win!=full and x.win!=eng.win,back_only=mode=="CANCEL")
         if mode=="CANCEL":
             return self.key("CHOOSER",chooser,"BACK",timed=True)
         if chooser.focus==HEADER_FOCUS:
