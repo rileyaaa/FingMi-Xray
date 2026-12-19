@@ -86,6 +86,20 @@ class Guest:
     d.enter(NET,{""},lambda:self.holds.append(self.submit))
 
 class OwnedUI(unittest.TestCase):
+ def test_only_known_fixture_names_with_exact_nonce_can_be_submitted(self):
+    for key in (M["TXT"],M["M3U"],M["BAD"],M["EMPTY"],M["BLANK"]):
+       with self.subTest(key=key):
+          g=Guest();d,_=g.view();d.editor=lambda:None
+          u=NET.rsplit("/",1)[0]+"/"+M["FILES"][key]
+          d.enter(u,{""},lambda:g.holds.append(g.submit))
+          self.assertEqual((g.holds,g.field,g.submit),([0],u,1))
+    for target in (NET.replace("127.0.0.1","192.0.2.1"),NET.replace("11123","99999"),
+                   NET.replace("0"*16,"1"*16),NET.replace("atlas.txt","extra.txt"),
+                   NET.replace("atlas.txt","a.mp4"),NET+"?secret=synthetic",NET.rsplit("/",1)[0]+"/../atlas.txt"):
+       with self.subTest(target=target):
+          g=Guest();d,_=g.view();d.editor=lambda:None
+          with self.assertRaisesRegex(ValueError,"URL_SCOPE"):d.enter(target,{""},lambda:g.holds.append(1))
+          self.assertEqual((g.keys,g.text,g.holds,g.submit),([],[],[],0))
  def test_used_full_bounded_idle_window_not_old_four_seconds(self):
     g=Guest(latency=5.2);d,_=g.view()
     self.assertIsNotNone(d.snapshot(P,"SettingActivity"))

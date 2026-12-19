@@ -96,7 +96,7 @@ def regression_version(mode):
     if LANES["tv_local_lines"](project):
         return CI["LOCAL_LINES_VERSION"]
     if LANES["tv_live_import"](project):
-        return CI["LIVE_IMPORT_VERSION"]
+        return CI["LIVE_M3U_VERSION"]
     if LANES["tv_local_sources"](project):
         return CI["LOCAL_SOURCES_VERSION"]
     if LANES["tv_external_player"](project):
@@ -2218,7 +2218,7 @@ def isolated(root, sdk, pair, *, mode="full"):
         require(REPORT.who["attempt"]=="1","XRAY_CALL_PROBE_SCOPE")
         xray=runpy.run_path(str(XRAY_TEST / "call-probe/probe-runner.py"))
     profile=REPORT.load()["v"] if regression else None
-    live_import=profile==CI["LIVE_IMPORT_VERSION"]
+    live_import=profile in (CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"])
     prefs_only=profile==CI["A06_SETTINGS_VERSION"]
     filters_only=profile==CI["V02_FILTERS_VERSION"]
     profiles_only=profile in (CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
@@ -2408,6 +2408,7 @@ def main():
                          v10_owned_controls=profile==CI["V10_OWNED_CONTROLS_VERSION"],
                          local_sources=profile==CI["LOCAL_SOURCES_VERSION"],
                          live_import=profile==CI["LIVE_IMPORT_VERSION"],
+                         live_m3u=profile==CI["LIVE_M3U_VERSION"],
                          local_lines=profile==CI["LOCAL_LINES_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
@@ -2429,7 +2430,7 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        local_sources=regression_version(opt.mode) in (CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+        local_sources=regression_version(opt.mode) in (CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
         pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")

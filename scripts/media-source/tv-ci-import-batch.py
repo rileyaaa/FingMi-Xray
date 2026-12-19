@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 ABI = "arm64-v8a"
 PKG = "com.fongmi.android.tv"
 CASES = ("L04_IMPORT", "L04_BLANK_UPDATE")
+M3U_CASES = ("L04_M3U_IMPORT", "L04_BLANK_UPDATE")
 BASIC_ACTIVE = 600.
 BLANK_ACTIVE = 150.
 REVERSE_CLEANUP = 17.
@@ -57,13 +58,20 @@ def attested(ci, report, abi, pin, *, installed):
     body=report.load()
     if (abi!=ABI or type(pin) is not str or not re.fullmatch(r"[a-f0-9]{64}",pin) or
             {name for _,name in socket.if_nameindex()}!={"lo"} or
-            body["v"]!=ci["LIVE_IMPORT_VERSION"] or body["phase"]!="ANDROID_READY" or
+            body["v"] not in (ci["LIVE_IMPORT_VERSION"],ci["LIVE_M3U_VERSION"]) or body["phase"]!="ANDROID_READY" or
             body["identity"]!=report.who or report.who["attempt"]!="1" or
             body["final"] is not None or set(body["tests"])!={ABI}):
         return False
     row=body["tests"][ABI]
     return (not row["cases"] and not row["proof"] and row["install"]==("VERIFIED" if installed else "NOT_RUN")
             and row["apk_sha256"]==(pin if installed else None))
+
+
+def mode_scope(ci,report):
+    # Recorded v39 remains verifiable, but today's scope uses only the
+    # unfinished M3U journey from a freshly reset application.
+    current=report.load()["v"]==ci["LIVE_M3U_VERSION"]
+    return (M3U_CASES,ci["LIVE_M3U_STEPS"],True) if current else (CASES,ci["LIVE_IMPORT_STEPS"],False)
 
 
 def finish(report, case, state, code):
@@ -74,13 +82,14 @@ def finish(report, case, state, code):
 def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sleep):
     need(attested(ci,report,ABI,pin,installed=True), "L04_IMPORT_STOCK_ATTESTATION")
     need(type(hard) is float and 0<hard-clock()<=1120., "L04_IMPORT_DEADLINE")
+    cases,steps_by_case,m3u_only=mode_scope(ci,report)
     start=clock()
     whole=hard-start>=FULL_BUDGET
     if hard-start<BASE_BUDGET:
-        for case in CASES:
+        for case in cases:
             report.case(ABI,case,"STARTED")
             finish(report,case,"NOT_RUN","L04_IMPORT_BUDGET")
-        return list(CASES)
+        return list(cases)
     imp=load("tv-ci-live-import.py")
     storage=load("tv-ci-source-storage.py")
     proof=load("tv-ci-media-proof.py")
@@ -100,7 +109,7 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
     def phase_driver(case, active, work, d, fixture):
         written=[]
         def record(step):
-            steps=ci["LIVE_IMPORT_STEPS"][case]
+            steps=steps_by_case[case]
             need(clock()<active.until and len(written)<len(steps) and step==steps[len(written)],
                  "L04_IMPORT_PHASE_SCOPE")
             report.local_phase(ABI,case,step)
@@ -109,7 +118,7 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
         started[case]=True
         try:
             yes=work(d,fixture,record)
-            tested[case]=(yes is True and tuple(written)==ci["LIVE_IMPORT_STEPS"][case] and clock()<active.until,"L04_IMPORT_INCOMPLETE")
+            tested[case]=(yes is True and tuple(written)==steps_by_case[case] and clock()<active.until,"L04_IMPORT_INCOMPLETE")
         except (runner["Stop"],ValueError,OSError,subprocess.SubprocessError) as exc:
             is_stop=isinstance(exc,runner["Stop"])
             code=str(exc) if isinstance(exc,ValueError) or is_stop else ""
@@ -129,7 +138,10 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
         with imp["server"](main,clean,nonce,mp4) as f:
             d=lock_to(main)
             d.pid=pid
-            base_ok=phase_driver(CASES[0],main,imp["exercise"],d,f)
+            def ordinary(device, fixture, emit):
+                if m3u_only:return imp["exercise"](device,fixture,emit,m3u_only=True)
+                return imp["exercise"](device,fixture,emit)
+            base_ok=phase_driver(cases[0],main,ordinary,d,f)
             if base_ok and whole and overall-clock()>=BLANK_ACTIVE:
                 tail=Bound(runner,min(overall,clock()+BLANK_ACTIVE),clock,sleep)
                 # Reuse the same fixture/nonce and same proven app; not a
@@ -138,7 +150,7 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
                 after=lock_to(tail)
                 after.serial=d.serial
                 after.pid=pid
-                phase_driver(CASES[1],tail,imp["exercise_blank"],after,f)
+                phase_driver(cases[1],tail,imp["exercise_blank"],after,f)
         need(clock()<clean.until,"L04_IMPORT_CLEANUP_DEADLINE")
     except (runner["Stop"],ValueError,OSError,subprocess.SubprocessError):
         # Cleanup/setup ambiguity cannot leave VERIFIED facts even when all
@@ -147,10 +159,10 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
             tested[key]=(False,"L04_IMPORT_CLEANUP_OR_SCOPE_UNVERIFIED")
 
     failures=[]
-    for case in CASES:
+    for case in cases:
         if case not in started:
             report.case(ABI,case,"STARTED")
-            reason="L04_IMPORT_OPTIONAL_BUDGET" if case==CASES[1] and not whole else "L04_IMPORT_PHASE_NOT_ENTERED"
+            reason="L04_IMPORT_OPTIONAL_BUDGET" if case==cases[1] and not whole else "L04_IMPORT_PHASE_NOT_ENTERED"
             finish(report,case,"NOT_RUN",reason)
             failures.append(case)
         else:
@@ -164,6 +176,7 @@ def drive(ci, runner, report, pin, hard, *, clock=time.monotonic, sleep=time.sle
 def batch(ci, runner, report, apk, abi, pin, scratch, hard, *,clock=time.monotonic,sleep=time.sleep):
     need(attested(ci,report,abi,pin,installed=False), "L04_IMPORT_STOCK_ATTESTATION")
     need(type(hard) is float and 0<hard-clock()<=1120., "L04_IMPORT_DEADLINE")
+    cases,_,_=mode_scope(ci,report)
     old=load("tv-ci-local-sources.py")
     helper="org.fingmi593.wholeproof"
     app_cut=hard-ENV_RESERVE
@@ -174,8 +187,8 @@ def batch(ci, runner, report, apk, abi, pin, scratch, hard, *,clock=time.monoton
              old["clean_handoff"](runner,helper,min(clock()+12,app_cut-APP_CLEANUP),clock),
              "L04_IMPORT_PREEXISTING_DEVICE_STATE")
         if hard-clock()<BASE_BUDGET:
-            print(ABI,"L04_IMPORT","NOT_RUN","L04_IMPORT_BUDGET_BEFORE_INSTALL")
-            return list(CASES)
+            print(ABI,cases[0],"NOT_RUN","L04_IMPORT_BUDGET_BEFORE_INSTALL")
+            return list(cases)
         report.install(abi,"STARTED")
         try:
             runner["package_info"](abi,apk,pin)

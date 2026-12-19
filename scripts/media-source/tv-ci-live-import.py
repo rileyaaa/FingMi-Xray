@@ -42,6 +42,16 @@ MIN_REMAINING=ACTIVE+CLEANUP+ENV_RESERVE
 def require(ok,code):
     if not ok: raise ValueError(code)
 
+IMPORT_FILES=frozenset(FILES[k] for k in (TXT,M3U,BAD,EMPTY,BLANK))
+
+def exact_import_source(source,nonce):
+    # Match the actual finite test names (including atlas.m3u), not a
+    # permissive URL grammar. This lane can never submit a real source.
+    if type(source) is not str or type(nonce) is not str or SCOPE.fullmatch(nonce) is None:
+        return False
+    hit=re.fullmatch(r"http://127[.]0[.]0[.]1:([1-9][0-9]{3,4})/atlas-import-"+nonce+r"/([a-z0-9.]+)",source)
+    return hit is not None and 1024<=int(hit[1])<=65535 and hit[2] in IMPORT_FILES
+
 
 def clip():
     mp4=subprocess.check_output(
@@ -465,8 +475,8 @@ def driver(storage,proof,active,clean,nonce):
             hint = text in EDITOR_HINTS and "" in old
             require(base[1].get("focused")=="true" and (text in old or hint),
                     "L04_IMPORT_EDITOR_WRONG_PROFILE")
-            require(re.fullmatch(r"http://127[.]0[.]0[.]1:[0-9]{4,5}/atlas-import-[0-9a-f]{16}/[a-z.]+",source)
-                    is not None and len(text)<=104,"L04_IMPORT_URL_SCOPE")
+            require(exact_import_source(source,nonce),"L04_IMPORT_URL_SCOPE")
+            require(len(text)<=104,"L04_IMPORT_EDITOR_TEXT_LIMIT")
             if text and not hint:
                 require(self.owns(PKG,"SettingActivity")==base[0],"L04_IMPORT_EDITOR_WINDOW_CHANGED")
                 self.sh("input","keyboard","keyevent","KEYCODE_MOVE_END",
@@ -559,7 +569,8 @@ def driver(storage,proof,active,clean,nonce):
     return Tv(active.view(),active.until)
 
 
-def exercise(d, fixture, report, *, check_empty=False):
+def exercise(d, fixture, report, *, check_empty=False, m3u_only=False):
+    require(type(m3u_only) is bool and not (m3u_only and check_empty),"L04_IMPORT_SCOPED_PROGRAM")
     marked={}
     def arm(key):
         return lambda:marked.__setitem__(key,fixture.fence(key))
@@ -570,13 +581,14 @@ def exercise(d, fixture, report, *, check_empty=False):
         lease=d.play(LABELS[key],lambda at:done(key,at),arm(key))
         d.exit_live(lease)
         report(phase)
-    d.home_settings()
-    d.enter(fixture.url(TXT),{""},arm(TXT))
-    d.selected(fixture.url(TXT),lambda:done(TXT))
-    playback(TPLAY,RECORDS[0])
+    if not m3u_only:
+        d.home_settings()
+        d.enter(fixture.url(TXT),{""},arm(TXT))
+        d.selected(fixture.url(TXT),lambda:done(TXT))
+        playback(TPLAY,RECORDS[0])
 
     d.home_settings()
-    d.enter(fixture.url(M3U),{fixture.url(TXT)},arm(M3U))
+    d.enter(fixture.url(M3U),{""} if m3u_only else {fixture.url(TXT)},arm(M3U))
     d.selected(fixture.url(M3U),lambda:done(M3U))
     playback(MPLAY,RECORDS[1])
 
