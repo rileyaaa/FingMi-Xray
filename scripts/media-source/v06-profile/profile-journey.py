@@ -5,8 +5,10 @@ from dataclasses import dataclass
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-import json,re,socket,threading,time
+import json,re,runpy,socket,threading,time
 import xml.etree.ElementTree as ET
+
+RELEASE=runpy.run_path(str(Path(__file__).with_name("session-release.py")))
 
 CASE="V06_PROFILE"
 PKG="com.fongmi.android.tv"
@@ -208,6 +210,7 @@ class Playback:
     episode:str
     first:int
     position:int
+    media_user:int=0
 
 def record(value,p):
     return (type(value) is Playback and value.profile==p and value.episode==EPISODE[p] and
@@ -500,7 +503,7 @@ class Normal:
                 need((a.owner,a.record_tag)==(b.owner,b.record_tag) and b.position<=upper,"SAVE_BAND_EXPIRED")
                 return b if b.position>=lower else None
             b=self.tv["wait"](band,"V06_PROFILE_SAVE_POINT_NOT_REACHED",26)
-        return Playback(self.pid,owner.window,a.record_tag,profile,label,first.position,b.position)
+        return Playback(self.pid,owner.window,a.record_tag,profile,label,first.position,b.position,a.owner[2])
     def exit_owned(self,home,owner,catalog=None,*,playback):
         owner.verify(self.tv,"V06_PROFILE_EXIT_OWNER")
         video=self.d.owns(PKG,"VideoActivity")
@@ -563,6 +566,12 @@ class Normal:
         except Exception as error:
             if str(error)=="V06_PROFILE_EXIT_RELEASE_UNWITNESSED":
                 last=next((x for x in reversed(observations) if x!="RELEASE_ACCEPTED"),"NO_STABLE_PAIR")
+                if last=="STACK_OWNER" and not advanced:
+                    scoped=self.app_release_pair(home,playback)
+                    if scoped=="APP_SCOPED_VERIFIED":
+                        print("arm64-v8a",CASE,"RELEASE_APP_SCOPED",leg,"VERIFIED",flush=True)
+                        return
+                    print("arm64-v8a",CASE,"RELEASE_APP_SCOPED_REASON",leg,scoped,flush=True)
                 service="SERVICE_NOT_WITNESSED"
                 # One read-only public App-scoped system sample. Never take
                 # it after the owner changes or at the expense of cleanup.
@@ -576,6 +585,33 @@ class Normal:
                 clock="CLOCK_ADVANCED_AT_HOME" if advanced else "CLOCK_ADVANCE_NOT_WITNESSED"
                 print("arm64-v8a",CASE,"RELEASE_OBSERVATION",leg,last,clock,service,flush=True)
             raise
+
+    def app_release_pair(self,home,playback):
+        # An unrelated global/profile session must not keep TV from proceeding,
+        # but a complete native dump AND real absent app service are required
+        # twice. No keys, no acceptance of owned, incomplete or unknown records.
+        started=time.monotonic()
+        if self.cut-started<18:return "APP_SCOPED_LOW_BUDGET"
+        expected=playback.media_user
+        evidence=[]
+        for n in range(2):
+            if n:time.sleep(.55)
+            if time.monotonic()-started>=14:return "APP_SCOPED_TIMEOUT"
+            try:
+                if self.d.owns(PKG,"HomeActivity")!=home:return "APP_SCOPED_HOME_CHANGED"
+                raw=self.tv["shell"]("dumpsys","media_session",timeout=3)
+                if self.d.owns(PKG,"HomeActivity")!=home:return "APP_SCOPED_HOME_CHANGED"
+                stack=RELEASE["app_absence_status"](raw,expected)
+                if stack!="COMPLETE_APP_ABSENT":return stack
+                service=self.tv["shell"]("dumpsys","activity","services",PKG+"/.service.PlaybackService",timeout=3)
+                if self.d.owns(PKG,"HomeActivity")!=home:return "APP_SCOPED_HOME_CHANGED"
+                if service_observation(service)!="SERVICE_NOT_LISTED":return "APP_SCOPED_SERVICE_NOT_ABSENT"
+                evidence.append(time.monotonic())
+            except Exception:
+                return "APP_SCOPED_READ_UNAVAILABLE"
+        if len(evidence)==2 and .5<=evidence[1]-evidence[0]<=9 and time.monotonic()-started<14:
+            return "APP_SCOPED_VERIFIED"
+        return "APP_SCOPED_PAIR_UNSTABLE"
 
     def fresh(self,profile,lo,hi,gate):
         home=self.home(profile)

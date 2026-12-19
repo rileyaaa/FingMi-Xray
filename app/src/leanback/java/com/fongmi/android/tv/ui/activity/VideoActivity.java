@@ -1350,7 +1350,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private String openingText(long opening) {
-        return opening <= 0 ? getString(R.string.play_op) : Util.timeMs(opening);
+        return skipText(R.string.play_op, opening);
     }
 
     private void onEnding() {
@@ -1381,7 +1381,13 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private String endingText(long ending) {
-        return ending <= 0 ? getString(R.string.play_ed) : Util.timeMs(ending);
+        return skipText(R.string.play_ed, ending);
+    }
+
+    private String skipText(int kind, long value) {
+        if (value > 0) return Util.timeMs(value);
+        int mode = History.isAutoSkip(value) ? R.string.setting_auto : R.string.setting_off;
+        return getString(kind) + " · " + getString(mode);
     }
 
     private void onPlayer() {
