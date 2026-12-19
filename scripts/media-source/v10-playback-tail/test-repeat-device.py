@@ -66,7 +66,9 @@ class Fake:
     assert name=="REPEAT_ARM" and self.full and self.arm_at is None
     self.commands.append(name)
     self.tick(.45);self.arm_at=self.t
-    return Evidence(self.kind!="button_refused","VERIFIED" if self.kind!="button_refused" else "NO_MATCH")
+    supplied={"button_refused":"NO_MATCH","known_refused":"REPEAT_OWNER_CHANGED",
+              "unlisted_refused":"SYNTHETIC_PRIVATE_FIELD_MUST_NOT_ESCAPE"}
+    return Evidence(self.kind not in supplied,supplied.get(self.kind,"VERIFIED"))
  def window(self,t,which):
     return {"VodActivity":"abc","VideoActivity":"ef1"}.get(which) if self.activity==which else None
  def verify(self,t,why):
@@ -132,7 +134,9 @@ class Test(unittest.TestCase):
     self.assertEqual(x.keys,["DPAD_CENTER","BACK","BACK"])
     self.assertEqual(x.events,["REVERSE_OPEN","CATALOG","REVERSE_REMOVED"])
  def test_no_action_or_unobserved_repeat_does_not_count(self):
-    for k,txt,n in (("button_refused","REPEAT_UI_NOT_WITNESSED",1),("no_restart","PRE_MARK_FORWARD",2),
+    for k,txt,n in (("button_refused","REPEAT_RUNTIME_CONTROL_NO_MATCH",1),
+                    ("known_refused","REPEAT_RUNTIME_CONTROL_REPEAT_OWNER_CHANGED",1),
+                    ("unlisted_refused","REPEAT_UI_NOT_WITNESSED",1),("no_restart","PRE_MARK_FORWARD",2),
                     ("wrong_title","MARKER_REPLAY_NOT_WITNESSED",2),("unexpected_resolve","EVIDENCE_NOT_SINGLE_EPISODE",2)):
        with self.subTest(k=k):
           x=Fake(k)

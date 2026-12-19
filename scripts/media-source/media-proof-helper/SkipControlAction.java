@@ -12,7 +12,8 @@ import org.fingmi593.wholeproof.SkipControlsRead.Role;
  */
 final class SkipControlAction {
     enum Key { MENU, LEFT, RIGHT, DOWN, UP, LONG_CENTER }
-    enum Failure { SCOPE, INITIAL_NOT_STABLE, OWNER_CHANGED, BAD_FOCUS, BAD_STATE,
+    enum Failure { SCOPE, INITIAL_NOT_STABLE, OWNER_CHANGED, PRE_KEY_OWNER_UNAVAILABLE, PRE_KEY_VIEW_CHANGED,
+                   POST_KEY_OWNER_UNAVAILABLE, POST_KEY_VIEW_UNWITNESSED, FINAL_OWNER_UNAVAILABLE, FINAL_VIEW_CHANGED, BAD_FOCUS, BAD_STATE,
                    UNEXPECTED_TRANSITION, NO_ACK, POST_KEY_TIME, BAD_MODE, DEADLINE }
     record Outcome(Role target, Label mode, Failure failure, Owned witness) { }
     interface Wire {
@@ -37,7 +38,7 @@ final class SkipControlAction {
     private static boolean root(Owned a,Owned b){
         return a!=null&&b!=null&&a.window()==b.window()&&a.root().equals(b.root());
     }
-    private static boolean same(Owned a,Owned b){return root(a,b)&&Objects.equals(a.view(),b.view());}
+    private static boolean same(Owned a,Owned b){return root(a,b)&&a.view()!=null&&Objects.equals(a.view(),b.view());}
     private static Role focus(Owned a) throws Refuse {
         Role selected=null;
         for(Chip chip:a.view().controls())if(chip.focused()){
@@ -61,17 +62,27 @@ final class SkipControlAction {
             throws Refuse,InterruptedException {
         budget();
         need(keys<4,Failure.SCOPE);
-        need(same(old,wire.owned()),Failure.OWNER_CHANGED);
+        var fresh=wire.owned();
+        need(fresh!=null,Failure.PRE_KEY_OWNER_UNAVAILABLE);
+        need(root(old,fresh),Failure.OWNER_CHANGED);
+        need(same(old,fresh),Failure.PRE_KEY_VIEW_CHANGED);
         keys++;
         need(wire.input(key),Failure.NO_ACK);
         long time=Math.min(until,wire.now()+2000L);
         Owned first=null;
+        boolean fullView=false;
         while(wire.now()<time){
             wire.waitRead(100L);
             budget();
             if(wire.now()>=time)break;
             Owned n=wire.owned();
+            need(n!=null,Failure.POST_KEY_OWNER_UNAVAILABLE);
             need(root(old,n),Failure.OWNER_CHANGED);
+            // During the normal focus/scroll animation a still-owned
+            // window can temporarily have no complete action projection.
+            // Observe only; do not send or retry a key on that evidence.
+            if(n.view()==null){first=null;continue;}
+            fullView=true;
             if(n.view().fullscreen()){
                 need(key==Key.MENU,Failure.UNEXPECTED_TRANSITION);
                 first=null;continue;
@@ -89,7 +100,7 @@ final class SkipControlAction {
             if(same(first,n))return n;
             first=n;
         }
-        throw new Refuse(Failure.POST_KEY_TIME);
+        throw new Refuse(fullView?Failure.POST_KEY_TIME:Failure.POST_KEY_VIEW_UNWITNESSED);
     }
     private Outcome action(Role target,Label expected) throws Refuse,InterruptedException{
         need(target!=null&&target!=Role.NEXT&&expected!=null&&expected!=Label.NONE,Failure.SCOPE);
@@ -108,7 +119,10 @@ final class SkipControlAction {
         need(state!=null,Failure.BAD_STATE);
         Owned settled=after(a,state,target,current,expected);
         budget();
-        need(same(settled,wire.owned()),Failure.OWNER_CHANGED);
+        var finalView=wire.owned();
+        need(finalView!=null,Failure.FINAL_OWNER_UNAVAILABLE);
+        need(root(settled,finalView),Failure.OWNER_CHANGED);
+        need(same(settled,finalView),Failure.FINAL_VIEW_CHANGED);
         return new Outcome(target,expected,null,settled);
     }
     static Outcome run(Wire wire,Role target,Label wanted,long timeout) throws InterruptedException {

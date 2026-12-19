@@ -113,7 +113,8 @@ def run(tv,vod,proof,controls,report,*,scope,deadline,reverse,app_absence,clips_
                 if not code:
                     suffix=getattr(code,"reason","UNWITNESSED")
                     ok={"SCOPE","INITIAL_NOT_STABLE","OWNER_CHANGED","BAD_FOCUS","BAD_STATE","UNEXPECTED_TRANSITION",
-                        "NO_ACK","POST_KEY_TIME","BAD_MODE","DEADLINE","SIBLING_NOT_AUTO","COMMAND_FAILED","PROTOCOL"}
+                        "NO_ACK","POST_KEY_TIME","BAD_MODE","DEADLINE","SIBLING_NOT_AUTO","COMMAND_FAILED","PROTOCOL",
+                        "PRE_KEY_OWNER_UNAVAILABLE","PRE_KEY_VIEW_CHANGED","POST_KEY_OWNER_UNAVAILABLE","POST_KEY_VIEW_UNWITNESSED","FINAL_OWNER_UNAVAILABLE","FINAL_VIEW_CHANGED"}
                     need(False,"MODE_"+mode.removeprefix("V10_")+"_"+(suffix if suffix in ok else "UNWITNESSED"))
                 paused()
             report(STEPS[1])

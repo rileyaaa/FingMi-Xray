@@ -42,7 +42,7 @@ final class ManualV10Mode {
         return evaluate(text,new SkipControlAction.Wire() {
             @Override public long now(){return SystemClock.uptimeMillis();}
             @Override public SkipControlsRead.Owned owned(){
-                return SkipControlsRead.read(ui,ownedFullscreen.getAsBoolean());
+                return SkipControlsRead.sample(ui,ownedFullscreen.getAsBoolean());
             }
             @Override public boolean input(SkipControlAction.Key key){return SkipRemoteAndroid.input(ui,key);}
             @Override public void waitRead(long time)throws InterruptedException{Thread.sleep(time);}

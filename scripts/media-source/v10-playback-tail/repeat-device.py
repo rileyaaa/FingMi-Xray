@@ -125,7 +125,12 @@ def run(tv,vod,proof,storage,controls,report,*,scope,deadline,reverse,app_absenc
             pre=observe(label)
             need(pre is not None and 12000<=pre.stats.position<=26000,"REPEAT_ENTRY_NOT_CURRENT")
             signal=ctrl("REPEAT_ARM",timeout=12)
-            need(bool(signal) and getattr(signal,"reason",None)=="VERIFIED","REPEAT_UI_NOT_WITNESSED")
+            helper_reason=getattr(signal,"reason",None)
+            if not signal and helper_reason in ("REPEAT_BUDGET","REPEAT_KNOWN_RAIL_NOT_WITNESSED","REPEAT_OWNER_CHANGED",
+                    "REPEAT_FOCUS_CHANGED","REPEAT_STATE_NOT_NEW","REPEAT_KEY_NOT_ACKNOWLEDGED",
+                    "REPEAT_INPUT_STALE","REPEAT_HELPER_UNAVAILABLE","COMMAND_FAILED","PROTOCOL","NO_MATCH"):
+                raise Refused("V10_REPEAT_RUNTIME_CONTROL_"+helper_reason)
+            need(bool(signal) and helper_reason=="VERIFIED","REPEAT_UI_NOT_WITNESSED")
             def anchored(a,b,dt):return proof["publication_pair"](a,b,dt,anchored=True)
             def remember():
                 n=observe(label)

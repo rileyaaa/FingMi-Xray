@@ -89,21 +89,27 @@ final class SkipControlsRead {
         }
     }
 
-    static Owned read(UiAutomation ui, boolean checkedFullscreen) {
+    // Only a successfully witnessed active window/root may carry an
+    // unready view. No role or focus is authorized by that partial result.
+    static Owned sample(UiAutomation ui, boolean checkedFullscreen) {
         var base=OffsetUi.pick(ui); // existing exact active-app, overlay and root guards
         if (base==null) return null;
         var s=new Scan(base.window());
         s.visit(base.root(),0,false,false);
-        if (s.bad) return null;
+        if (s.bad) return new Owned(base.window(),base.root(),null);
         if (s.controls==0&&s.actions==0&&checkedFullscreen)
             return new Owned(base.window(),base.root(),new View(true,null,List.of()));
         if (s.controls!=1||s.actions!=1||s.rail==null||s.allFocus!=1||
-            s.items.stream().filter(Chip::focused).count()!=1)return null;
+            s.items.stream().filter(Chip::focused).count()!=1)return new Owned(base.window(),base.root(),null);
         return new Owned(base.window(),base.root(),new View(false,s.rail,List.copyOf(s.items)));
     }
 
+    static Owned read(UiAutomation ui,boolean checkedFullscreen) {
+        var seen=sample(ui,checkedFullscreen);
+        return seen!=null&&seen.view()!=null?seen:null;
+    }
     static View pair(Owned a,Owned b) {
-        if (a==null||b==null||a.window()!=b.window()||!a.root().equals(b.root())||!a.view().equals(b.view()))return null;
+        if (a==null||b==null||a.window()!=b.window()||!a.root().equals(b.root())||a.view()==null||!a.view().equals(b.view()))return null;
         return b.view();
     }
 }

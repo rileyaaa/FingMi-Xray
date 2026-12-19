@@ -8,6 +8,7 @@ import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import static org.fingmi593.wholeproof.RepeatAction.Role;
@@ -86,7 +87,9 @@ final class RepeatAndroid {
             var a=list.get(i-1);var b=list.get(i);
             if(a.right()>b.left()||Math.min(a.bottom(),b.bottom())<=Math.max(a.top(),b.top()))return null;
         }
-        return new Frame(window,root,false,list.stream().map(Tile::role).toList(),focused,selection,
+        var roles=new ArrayList<Role>(list.size());
+        for(var tile:list)roles.add(tile.role());
+        return new Frame(window,root,false,Collections.unmodifiableList(roles),focused,selection,
                 List.of(new Tile(null,whole),new Tile(null,rb),List.copyOf(list)));
     }
     static RepeatAction.Result run(UiAutomation ui) throws InterruptedException {

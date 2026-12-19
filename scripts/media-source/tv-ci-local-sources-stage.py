@@ -70,9 +70,13 @@ def cleanup(ci, temp, who):
 
 if __name__ == "__main__":
     lanes=runpy.run_path(str(HERE/"tv-ci-lane.py"))
+    # The package commands and the cleanup must agree on exactly the
+    # two scopes that allocate this owner-stamped workspace.
+    folder=HERE.parents[1]
     need(len(sys.argv)==2 and sys.argv[1]=="cleanup" and os.environ.get("GITHUB_ACTIONS")=="true"
          and os.environ.get("GITHUB_JOB")=="android-test"
-         and (any(lanes[n](HERE.parents[1]) for n in ("tv_local_sources","tv_local_lines","tv_live_import","tv_settings_prefs","tv_category_filters","tv_vod_profiles","tv_vod_skip_auto","tv_vod_skip_manual"))), "L04_STAGE_SCOPE")
+         and (lanes["tv_stock_with_helper_pack"](folder) or lanes["tv_stock_only_pack"](folder)),
+         "L04_STAGE_SCOPE")
     ci=runpy.run_path(str(HERE/"tv-ci-receipt.py"))
     cleanup(ci, Path(os.environ["RUNNER_TEMP"]).absolute(), ci["identity"](os.environ))
     print("L04_OWNED_SIGNATURE_AND_APK_WORKSPACE_CLEAN")
