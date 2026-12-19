@@ -170,6 +170,14 @@ class PlaybackClock:
         bound=M["Bound"]({"shell":self.sh},self.now()+100,self.now,self.sleep)
         result=M["driver"]({"Driver":Surface},P,bound,bound,NONCE)
         result.pid="21"
+        # This fixture tests the playback clock after a known activation.
+        # The actual Home navigation is tested in the independent owned UI fixture.
+        def open_known(goal,arm):
+            assert goal=="live"
+            result.next_action=arm
+            result.key(result.screen("HomeActivity"),"DPAD_CENTER")
+            assert result.next_action is None
+        result.home_function=open_known
         return result
     def go(self):
         return self.make().play("AtlasStandby",lambda when:self.fault!="no_body",lambda:self.protocol.append("fence"))
@@ -322,5 +330,5 @@ class Import(unittest.TestCase):
 
 if __name__=="__main__":
     simulated=runpy.run_path(str(HERE/"test-tv-ci-live-import-owned-ui.py"))
-    OwnedUI,HomeUI=simulated["OwnedUI"],simulated["HomeUI"]
+    OwnedUI,HomeUI,LiveFromHome=simulated["OwnedUI"],simulated["HomeUI"],simulated["LiveFromHome"]
     unittest.main(verbosity=2)

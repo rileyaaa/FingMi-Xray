@@ -332,19 +332,30 @@ def driver(storage,proof,active,clean,nonce):
             else:
                 super().key(owner,key)
 
-        def choose(self,rule,cls,arm=None):
+        def choose(self,rule,cls,arm=None,*,stage=None):
+            allowed=("LIVE_MENU","SOURCE_CONFIRM","LIVE_HISTORY","HISTORY_ROW")
+            require(stage is None or stage in allowed,"L04_IMPORT_FOCUS_STAGE_SCOPE")
             require(self.next_action is None,"L04_IMPORT_ACTION_CONFLICT")
             self.next_action=arm
             try:
                 self.click(rule,cls=cls)
                 require(self.next_action is None,"L04_IMPORT_ACTION_MISSING")
+            except ValueError as exc:
+                known=("STORAGE_FOCUS_NO_PROGRESSION","STORAGE_FOCUS_UNWITNESSED","STORAGE_FOCUS_CHANGED",
+                       "STORAGE_FOCUS_OWNER_CHANGED","STORAGE_FOCUS_CYCLE","STORAGE_UI_NOT_WITNESSED")
+                code=str(exc)
+                if stage is not None and code in known:
+                    raise ValueError("L04_IMPORT_"+stage+"_"+code.removeprefix("STORAGE_")) from None
+                raise
             finally:
                 self.next_action=None
 
-        def option(self,id,cls):
-            return self.choose(lambda n:label(n,id),cls)
+        def option(self,id,cls,*,stage=None):
+            return self.choose(lambda n:label(n,id),cls,stage=stage)
 
-        def home_settings(self):
+        def home_function(self,goal,arm=None):
+            require((goal=="setting" and arm is None) or (goal=="live" and callable(arm)),
+                    "L04_IMPORT_HOME_GOAL_SCOPE")
             # Exact stock function-row parser already exercised by normal TV
             # VOD navigation. Function cards have anonymous focusable roots;
             # comparing the roots' resource IDs/text alone loses real moves.
@@ -361,6 +372,7 @@ def driver(storage,proof,active,clean,nonce):
                 q=parser(s.nodes,source="FongMi-Xray")
                 return q if q is not None and q.roles in roles_ok else None
             anchor=self.wait(inspect,"L04_IMPORT_HOME_FUNCTION_ROW_NOT_WITNESSED",19)
+            require(goal in anchor.roles,"L04_IMPORT_HOME_FUNCTION_NOT_VISIBLE")
             def settle(focus):
                 previous=None
                 def read():
@@ -375,26 +387,36 @@ def driver(storage,proof,active,clean,nonce):
                 return self.wait(read,"L04_IMPORT_HOME_FOCUS_NOT_WITNESSED",28)
             current=settle((*anchor.roles,"title"))
             for _ in range(len(anchor.roles)+1):
-                if current.focus=="setting":
-                    self.key(home,"DPAD_CENTER")
-                    setting=self.screen("SettingActivity")
-                    short=".ui.activity.SettingActivity"
-                    require(setting[2] in (short,PKG+short),"L04_IMPORT_SETTINGS_WRONG_ACTIVITY")
+                if current.focus==goal:
+                    require(self.next_action is None,"L04_IMPORT_ACTION_CONFLICT")
+                    self.next_action=arm
+                    try:
+                        self.key(home,"DPAD_CENTER")
+                        require(self.next_action is None,"L04_IMPORT_ACTION_MISSING")
+                    finally:
+                        self.next_action=None
                     return
                 if current.focus=="title":
                     key="DPAD_DOWN"
                     expected=anchor.roles
                 else:
-                    i=anchor.roles.index(current.focus)+1
-                    key="DPAD_RIGHT"
-                    expected=(anchor.roles[i],)
+                    i=anchor.roles.index(current.focus)
+                    offset=1 if i<anchor.roles.index(goal) else -1
+                    key="DPAD_RIGHT" if offset==1 else "DPAD_LEFT"
+                    expected=(anchor.roles[i+offset],)
                 self.key(home,key)
                 current=settle(expected)
             raise ValueError("L04_IMPORT_HOME_NAVIGATION_LIMIT")
 
+        def home_settings(self):
+            self.home_function("setting")
+            setting=self.screen("SettingActivity")
+            short=".ui.activity.SettingActivity"
+            require(setting[2] in (short,PKG+short),"L04_IMPORT_SETTINGS_WRONG_ACTIVITY")
+
         def editor(self):
             self.screen("SettingActivity")
-            self.option("live","SettingActivity")
+            self.option("live","SettingActivity",stage="LIVE_MENU")
             self.wait(lambda:self.editor_view(),"L04_IMPORT_LIVE_EDITOR",19)
 
         def editor_view(self):
@@ -467,7 +489,7 @@ def driver(storage,proof,active,clean,nonce):
                 require(final is not None and final[0]==base[0] and final[1].get("text","")==source,
                         "L04_IMPORT_EDITOR_CHANGED_BEFORE_CONFIRM")
                 arm()
-            self.choose(lambda n:label(n,"positive"),"SettingActivity",before_submit)
+            self.choose(lambda n:label(n,"positive"),"SettingActivity",before_submit,stage="SOURCE_CONFIRM")
 
         def selected(self,expected,loaded):
             self.wait(lambda: loaded() and self.has(lambda n:label(n,"liveUrl",{expected}),"SettingActivity")
@@ -475,10 +497,10 @@ def driver(storage,proof,active,clean,nonce):
 
         def choose_history(self,expected,arm):
             self.screen("SettingActivity")
-            self.option("liveHistory","SettingActivity")
+            self.option("liveHistory","SettingActivity",stage="LIVE_HISTORY")
             target=lambda n:label(n,"text",{expected})
             self.wait(lambda:self.has(target,"SettingActivity"),"L04_IMPORT_HISTORY_ROW_UNWITNESSED",12)
-            self.choose(target,"SettingActivity",arm)
+            self.choose(target,"SettingActivity",arm,stage="HISTORY_ROW")
 
         def back_to_home(self):
             self.back(self.screen("SettingActivity"))
@@ -491,8 +513,7 @@ def driver(storage,proof,active,clean,nonce):
             return self.owns(PKG,"SettingActivity")==own and rejected_toast(raw,self.pid,empty=empty)
 
         def play(self,expected,received,arm):
-            self.screen("HomeActivity")
-            self.choose(lambda n:label(n,"text",{"Live","直播"}),"HomeActivity",arm)
+            self.home_function("live",arm)
             owner=self.screen("LiveActivity")
             first=None
             def sample():

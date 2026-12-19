@@ -1,10 +1,13 @@
 """Real L04 UI driver and controlled shell clock, without Android or outward network."""
-import html,pathlib,runpy,time,unittest
+import hashlib,html,http.client,pathlib,runpy,threading,time,unittest
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from xml.etree import ElementTree as ET
 from types import SimpleNamespace as N
 ROOT=pathlib.Path(__file__).resolve().parent
 M=runpy.run_path(str(ROOT/"tv-ci-live-import.py"))
 ST=runpy.run_path(str(ROOT/"tv-ci-source-storage.py"))
+PROOF=runpy.run_path(str(ROOT/"tv-ci-media-proof.py"))
 P=M["PKG"]; TAG="1234"; NET="http://127.0.0.1:11123/atlas-import-0000000000000000/atlas.txt"
 
 class DriverStop(Exception):pass
@@ -121,10 +124,12 @@ class OwnedUI(unittest.TestCase):
     self.assertEqual((g.dumps,g.deleted,g.keys),([],[],[]))
 
 class HomeGuest(Guest):
- def __init__(self,*,issue="",focus="vod"):
+ def __init__(self,*,issue="",focus="vod",target="setting"):
     super().__init__(start=focus)
-    self.page="HomeActivity";self.home_issue=issue
-    self.roles=("vod","live","search","keep","connect","setting") if issue=="live" else ("vod","search","keep","connect","setting")
+    self.page="HomeActivity";self.home_issue=issue;self.target=target
+    self.actions=[];self.media_reads=0;self.activate=lambda:None
+    self.roles=("vod","live","search","keep","connect","setting") if issue=="live" or (
+        target=="live" and issue!="no_live") else ("vod","search","keep","connect","setting")
  def board(self):
     if self.page!="HomeActivity":return super().board()
     root=ET.Element("hierarchy")
@@ -147,6 +152,15 @@ class HomeGuest(Guest):
  def sh(self,*args,timeout=4,check=True):
     if args==("dumpsys","window"):
        return "mCurrentFocus=Window{"+self.tag+" u0 "+P+"/.ui.activity."+self.page+"}\n"
+    if args==("dumpsys","media_session"):
+       assert self.page=="LiveActivity"
+       self.media_reads+=1
+       position=self.media_reads*900
+       return ("MEDIA SESSION SERVICE (dumpsys media_session)\n\nUser Records:\n"
+               f"    Fixture {P}/Fixture (userId=0)\n"
+               f"      ownerPid=1001, ownerUid=10123, userId=0\n      package={P}\n      active=true\n"
+               "      metadata: size=2, description=Atlas593, null, null\n"
+               f"      state=PlaybackState {{state=PLAYING(3), position={position}, speed=1.0, updated={position}}}\n")
     if args[:3]==("input","dpad","keyevent"):
        k=args[-1];self.keys.append(k)
        if k=="KEYCODE_DPAD_DOWN" and self.focus=="title":self.focus=self.roles[0]
@@ -156,8 +170,12 @@ class HomeGuest(Guest):
           elif self.home_issue=="skip_role":self.focus=self.roles[n+1]
           elif self.home_issue=="owner_changes":self.tag="abcde";self.focus=self.roles[n]
           else:self.focus=self.roles[n]
-       elif k=="KEYCODE_DPAD_CENTER" and self.focus=="setting":
-          self.page="SettingActivity"; self.submit+=1
+       elif k=="KEYCODE_DPAD_LEFT" and self.focus in self.roles[1:]:
+          self.focus=self.roles[self.roles.index(self.focus)-1]
+       elif k=="KEYCODE_DPAD_CENTER" and self.focus==self.target:
+          self.page="SettingActivity" if self.target=="setting" else "LiveActivity"
+          self.submit+=1;self.actions.append("center")
+          self.activate()
        else:raise AssertionError("unexpected Home key or target")
        return N(returncode=0,stdout="")
     return super().sh(*args,timeout=timeout,check=check)
@@ -178,4 +196,55 @@ class HomeUI(unittest.TestCase):
           g=HomeGuest(issue=issue);d,_=g.view()
           with self.assertRaisesRegex(ValueError,code):d.home_settings()
           self.assertEqual((len(g.keys),g.submit,g.cache),(keys,0,{}))
+
+class LiveFromHome(unittest.TestCase):
+ def test_owned_semantic_live_not_anonymous_card_and_real_http_fence(self):
+    movie=M["clip"]()
+    expected=hashlib.sha256(movie).hexdigest()
+    for start,direction,steps in (("setting","DPAD_LEFT",4),("vod","DPAD_RIGHT",1)):
+       with self.subTest(start=start):
+          g=HomeGuest(focus=start,target="live")
+          d,_=g.view()
+          # This supplied parser is used by the real production-shaped
+          # Tv.play method. No fake play/emit function substitutes for it.
+          d=M["driver"](ST,PROOF,M["Bound"]({"shell":g.sh,"Stop":DriverStop,"require":M["require"]},g.until,g.clock,g.wait),
+                            M["Bound"]({"shell":g.sh,"Stop":DriverStop,"require":M["require"]},g.until+24.,g.clock,g.wait),"0"*16)
+          d.pid="1001"
+          got=[]
+          class Handler(BaseHTTPRequestHandler):
+             def log_message(self,*a):pass
+             def do_GET(self):
+                if self.path!="/atlas-test-live.mp4":self.send_error(404);return
+                self.send_response(200);self.send_header("Content-Length",str(len(movie)));self.end_headers(); self.wfile.write(movie)
+          with ThreadingHTTPServer(("127.0.0.1",0),Handler) as h:
+             runner=threading.Thread(target=h.serve_forever,kwargs={"poll_interval":.05},daemon=True);runner.start()
+             def act():
+                assert g.actions==["fence","center"],g.actions
+                with closing(http.client.HTTPConnection("127.0.0.1",h.server_port,timeout=2)) as c:
+                   c.request("GET","/atlas-test-live.mp4")
+                   r=c.getresponse()
+                   assert r.status==200
+                   got.append(hashlib.sha256(r.read()).hexdigest())
+             g.activate=act
+             try:
+                self.assertEqual(d.play("Atlas593",lambda _:got==[expected],lambda:g.actions.append("fence"))[2],
+                                 ".ui.activity.LiveActivity")
+             finally:
+                h.shutdown();runner.join(2)
+          self.assertEqual(g.keys,["KEYCODE_"+direction]*steps+["KEYCODE_DPAD_CENTER"])
+          self.assertGreaterEqual(g.media_reads,2)
+          self.assertEqual((g.actions,got),(["fence","center"],[expected]))
+ def test_missing_live_never_moves_input_or_starts_http(self):
+    g=HomeGuest(issue="no_live",focus="setting",target="live");d,_=g.view()
+    with self.assertRaisesRegex(ValueError,"HOME_FUNCTION_NOT_VISIBLE"):
+       d.play("Atlas593",lambda _:False,lambda:g.actions.append("fence"))
+    self.assertEqual((g.keys,g.actions,g.submit),([],[],0))
+ def test_settings_progress_refusal_not_relabelled_into_media_error(self):
+    g=HomeGuest();d,_=g.view()
+    def stuck(*a,**k):raise ValueError("STORAGE_FOCUS_NO_PROGRESSION")
+    d.click=stuck
+    with self.assertRaisesRegex(ValueError,"LIVE_MENU_FOCUS_NO_PROGRESSION"):
+       d.option("live","SettingActivity",stage="LIVE_MENU")
+    self.assertEqual((g.keys,g.actions,g.submit),([],[],0))
+
 if __name__=="__main__":unittest.main(verbosity=2)
