@@ -1,13 +1,21 @@
 """Ordinary TV-only settings persistence. No files, history, media or permission scopes."""
 from dataclasses import dataclass
+from pathlib import Path
 import re
+import runpy
 import socket
 import time
 import xml.etree.ElementTree as ET
 
 PKG="com.fongmi.android.tv"
 HOME=PKG+"/.ui.activity.HomeActivity"
-HOME_LABELS=frozenset(("Setting","設定","设置"))
+CLEAN_HOME_TITLE="FongMi-Xray"
+HOME_ROLES=(("vod","search","keep","connect","setting"),
+            ("vod","live","search","keep","connect","setting"))
+SETTINGS_CLICK_FAILURES=frozenset(("STORAGE_FOCUS_UNWITNESSED","STORAGE_FOCUS_CYCLE",
+    "STORAGE_FOCUS_CHANGED","STORAGE_FOCUS_NO_PROGRESSION","STORAGE_FOCUS_OWNER_CHANGED",
+    "STORAGE_FOCUS_BUDGET","STORAGE_UI_NOT_WITNESSED","STORAGE_PERMISSION_TARGET_CHANGED",
+    "STORAGE_KEY_NOT_ACKNOWLEDGED"))
 SETTINGS_ACTIVITIES=frozenset(("HomeActivity","SettingActivity"))
 PID=re.compile(r"[1-9][0-9]{0,9}\Z")
 BOX=re.compile(r"\[(\d{1,4}),(\d{1,4})\]\[(\d{1,4}),(\d{1,4})\]\Z")
@@ -132,6 +140,10 @@ def trial(d,report):
 
 def settings_reader(storage,tv,until):
     raw_shell=tv["shell"]
+    # Reuse the existing witnessed TV func-row parser; no VOD, network,
+    # catalog setup or other side effects are invoked by loading the file.
+    home_state=runpy.run_path(str(Path(__file__).resolve().parents[1]/"tv-ci-vod.py"))["home_state"]
+    rejected=tv.get("Stop",ValueError)
 
     def bounded_shell(*args,timeout=20,check=True):
         left=until-time.monotonic()
@@ -142,12 +154,70 @@ def settings_reader(storage,tv,until):
 
     class Reader(storage["Driver"]):
         def settings(self):
-            # The generic runner's home_item clicks the coordinates (and can
-            # repeat it). This case uses only ordinary focus-proven TV keys.
-            home=self.screen("HomeActivity")
-            self.click(lambda n:rid(n,"text") and n.get("text") in HOME_LABELS,
-                       cls="HomeActivity",anchor=home)
-            return self.screen("SettingActivity")
+            def exact_window(activity):
+                win=self.owns(PKG,activity)
+                short=".ui.activity."+activity
+                return win if win is not None and win[2] in (short,PKG+short) else None
+
+            home=self.wait(lambda:exact_window("HomeActivity"),"A06_HOME_SCREEN_UNWITNESSED",10)
+            owner_pid=self.pid
+
+            def inspect():
+                need(self.pid==owner_pid,"A06_HOME_OWNER_CHANGED")
+                # snapshot already double-checks the actual focused window
+                # and PID. Only probe again on a refused observation.
+                surface=self.snapshot(PKG,"HomeActivity")
+                window=surface.owner if surface is not None else exact_window("HomeActivity")
+                need(self.pid==owner_pid and window==home,"A06_HOME_OWNER_CHANGED")
+                if surface is None:return None
+                menu=home_state(surface.nodes,source=CLEAN_HOME_TITLE)
+                return menu if menu is not None and menu.roles in HOME_ROLES else None
+
+            anchor=self.wait(inspect,"A06_HOME_FUNCTION_ROW_UNWITNESSED",12)
+
+            def settle(focuses,reason):
+                previous=None
+                def settled():
+                    nonlocal previous
+                    item=inspect()
+                    if (item is None or item.surface!=anchor.surface or item.roles!=anchor.roles or
+                            item.focus not in focuses):
+                        previous=None
+                        return None
+                    if item==previous:return item
+                    previous=item
+                    return None
+                return self.wait(settled,reason,12)
+
+            prior=settle((*anchor.roles,"title"),"A06_HOME_FUNCTION_FOCUS_UNWITNESSED")
+            # One title-to-row move and up to five actual right neighbours.
+            # The card roots share an ID (or have none); identify each by the
+            # exact visible child function label, never by changed coordinates.
+            for _ in range(len(anchor.roles)+1):
+                if prior.focus=="setting":
+                    self.key(home,"DPAD_CENTER")
+                    return self.wait(lambda:exact_window("SettingActivity"),
+                                     "A06_SETTINGS_SCREEN_UNWITNESSED",10)
+                if prior.focus=="title":
+                    key="DPAD_DOWN"
+                    expected=anchor.roles
+                else:
+                    i=anchor.roles.index(prior.focus)
+                    key="DPAD_RIGHT"
+                    expected=(anchor.roles[i+1],)
+                self.key(home,key)
+                prior=settle(expected,"A06_HOME_FOCUS_MOVE_UNWITNESSED")
+            raise ValueError("A06_HOME_NAVIGATION_BOUND")
+
+        def click(self,select,*,cls,anchor):
+            need(cls=="SettingActivity","A06_PREFERENCE_SCOPE")
+            try:
+                return super().click(select,cls=cls,anchor=anchor)
+            except (rejected,ValueError) as error:
+                code=str(error)
+                if code in SETTINGS_CLICK_FAILURES:
+                    raise ValueError("A06_SETTINGS_"+code.removeprefix("STORAGE_")) from None
+                raise
 
         def launch(self):
             # Same stock launcher intent as the host runner, but with every

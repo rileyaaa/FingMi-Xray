@@ -112,10 +112,26 @@ class Guest:
         if k=="DPAD_CENTER":self.activate();return
         if k=="BACK" and self.page=="SettingActivity":
             self.page="HomeActivity";self.focus="settings";return
-        destinations={("HomeActivity","vod","DPAD_RIGHT"):"settings",
-                      ("SettingActivity","size","DPAD_DOWN"):"incognito",
+        if self.page=="HomeActivity":
+            if self.issue=="HOME_STUCK":self.drift=True;return
+            if k=="DPAD_DOWN":
+                assert self.focus=="title";self.focus="vod";return
+            assert k=="DPAD_RIGHT" and self.focus in self.home_roles
+            if self.issue=="HOME_PID_CHANGED":self.pid="980"
+            if self.issue=="HOME_WINDOW_CHANGED":self.frame+=1
+            if self.issue=="HOME_RESUME_OTHER":self.focus="title";return
+            step=2 if self.issue=="HOME_SKIP" else 1
+            self.focus=self.home_roles[self.home_roles.index(self.focus)+step]
+            return
+        if self.issue=="SETTINGS_STUCK":return
+        destinations={("SettingActivity","size","DPAD_DOWN"):"incognito",
                       ("SettingActivity","incognito","DPAD_UP"):"size"}
         self.focus=destinations[(self.page,self.focus,k)]
+
+    @property
+    def home_roles(self):
+        return (("vod","live","search","keep","connect","settings") if self.issue=="HOME_TITLE_OPTIONAL_LIVE"
+                else ("vod","search","keep","connect","settings"))
     def tree(self):
         root=ET.Element("hierarchy")
         def elem(parent,rid,bounds,text="",focus=False,action=False):
@@ -123,11 +139,30 @@ class Guest:
                 "enabled":"true","focused":str(focus).lower(),"focusable":str(action).lower(),"clickable":str(action).lower()})
         top=elem(root,"decor","[0,0][640,480]")
         if self.page=="HomeActivity":
-            for i,(key,text) in enumerate((("vod","VOD"),("settings","Setting"))):
-                x=20+110*i
-                box=elem(top,key,f"[{x},10][{x+100},90]",focus=self.focus==key,action=True)
-                n=elem(box,"text",f"[{x+20},30][{x+80},60]",text=text)
-                if self.issue=="WRONG_HOME_LABEL" and key=="settings":n.set("text","Something else")
+            title=elem(top,"title","[18,5][630,38]","FongMi-Xray",self.focus=="title")
+            title.set("focusable","true")
+            scroll=elem(top,"recycler","[0,40][640,475]")
+            row=elem(scroll,"row_content","[5,52][634,145]")
+            row.set("class","androidx.leanback.widget.HorizontalGridView")
+            labels={"vod":"Vod","live":"Live","search":"Search","keep":"Keep","connect":"Connect","settings":"Setting"}
+            if self.issue=="HOME_DUPLICATE":labels["connect"]="Setting"
+            if self.issue=="WRONG_HOME_LABEL":labels["settings"]="Something else"
+            if self.issue=="HOME_WRONG_TITLE":title.set("text","Another screen")
+            for i,key in enumerate(self.home_roles):
+                x=15+100*i+(2 if getattr(self,"drift",False) or
+                             self.issue=="HOME_ZOOM_BOUND_CHANGED" and self.focus==key else 0)
+                card=elem(row,"",f"[{x},64][{x+84},138]",focus=self.focus==key,action=True)
+                # The actual AdapterFuncBinding sets only the descendant label;
+                # all focusable card roots share no resource id or text.
+                card.set("resource-id","")
+                card.set("class","androidx.appcompat.widget.LinearLayoutCompat")
+                elem(card,"icon",f"[{x+12},71][{x+72},88]")
+                elem(card,"text",f"[{x+12},95][{x+72},124]",text=labels[key])
+            if self.issue=="HOME_FOREIGN_FOCUS":
+                extra=elem(top,"foreign","[500,150][570,190]",focus=True)
+                extra.set("package","fixture.outside")
+            if self.issue=="HOME_UNKNOWN_FOCUS":
+                for node in top.iter("node"):node.set("focused","false")
         else:
             for idx,(key,value) in enumerate((("size",("Small","Medium","Large","Extra")[self.val[1]]),
                                                ("incognito",("Off","On")[self.val[0]]))):
@@ -164,7 +199,7 @@ class Guest:
         if cmd[:3]==("am","start","-W"):
             assert cmd[-1]==TV["HOME"] and self.pid is None
             self.generation+=1;self.frame+=1;self.pid=str(419+self.generation)
-            self.page="HomeActivity";self.focus="vod"
+            self.page="HomeActivity";self.focus="title" if self.issue=="HOME_TITLE_OPTIONAL_LIVE" else "vod"
             if self.issue=="LOST_COLD" and self.generation==2:self.val=[False,2]
             return ret("Status: ok")
         if cmd==("am","force-stop",P):
@@ -173,7 +208,8 @@ class Guest:
         if cmd==("dumpsys","activity","activities"):
             return ret("mResumedActivity: ActivityRecord{aa u0 "+P+"/.ui.activity."+self.page+" t7}")
         if cmd==("dumpsys","window"):
-            return ret(f"  mCurrentFocus=Window{{{self.frame:x} u0 {P}/.ui.activity.{self.page}}}")
+            prefix=".unrelated.activity." if self.issue=="HOME_WRONG_ACTIVITY" and self.page=="HomeActivity" else ".ui.activity."
+            return ret(f"  mCurrentFocus=Window{{{self.frame:x} u0 {P}/{prefix}{self.page}}}")
         if cmd[:2]==("uiautomator","dump"):
             self.xml[cmd[2]]=self.tree()
             if self.issue=="LATE_XML" and self.page=="SettingActivity":
@@ -229,7 +265,7 @@ class EndToEnd(unittest.TestCase):
     def test_real_batch_refuses_wrong_bytes_api_home_or_late_read(self):
         for issue,code,num in (("WRONG_PIN","A06_CURRENT_APK_DIGEST",0),
                                ("WRONG_API","A06_PREFERENCE_DEVICE_NOT_RUN",0),
-                               ("WRONG_HOME_LABEL","STORAGE_FOCUS_UNWITNESSED",0),
+                               ("WRONG_HOME_LABEL","A06_HOME_FUNCTION_ROW_UNWITNESSED",0),
                                ("LATE_XML","A06_ACTIVE_DEADLINE",0),
                                ("LOST_COLD","A06_PREFERENCE_READBACK_UNWITNESSED",2)):
             with self.subTest(issue=issue):
@@ -245,6 +281,51 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(failed,["A06_PREFS"])
         self.assertEqual(receipt["tests"][ABI]["cases"],{"A06_PREFS":"NOT_RUN"})
         self.assertFalse(f.keys or f.done or f.generation or f.installed or f.xml)
+
+    def test_normal_title_and_optional_live_role_are_dpad_only(self):
+        f=Guest("HOME_TITLE_OPTIONAL_LIVE")
+        failed,body,_,_=f.batch()
+        self.assertEqual((failed,body["final"],f.done),([],"VERIFIED_TV_ARM64_SETTINGS_PREFS",2))
+        self.assertEqual([focus for stage,key,focus in f.keys if stage=="HomeActivity" and key=="DPAD_DOWN"],
+                         ["title"]*3)
+        self.assertEqual(sum(step==("HomeActivity","DPAD_CENTER","settings") for step in f.keys),4)
+        self.assertNotIn("TAP",[key for _,key,_ in f.keys])
+        self.assertFalse(f.xml or f.installed)
+
+    def test_named_home_neighbours_and_owner_before_opening_settings(self):
+        for issue,why,n in (("HOME_DUPLICATE","FUNCTION_ROW_UNWITNESSED",0),
+                            ("HOME_WRONG_TITLE","FUNCTION_ROW_UNWITNESSED",0),
+                            ("HOME_WRONG_ACTIVITY","SCREEN_UNWITNESSED",0),
+                            ("HOME_FOREIGN_FOCUS","FUNCTION_ROW_UNWITNESSED",0),
+                            ("HOME_UNKNOWN_FOCUS","FUNCTION_FOCUS_UNWITNESSED",0),
+                            ("HOME_SKIP","FOCUS_MOVE_UNWITNESSED",1),
+                            ("HOME_RESUME_OTHER","FOCUS_MOVE_UNWITNESSED",1),
+                            ("HOME_STUCK","FOCUS_MOVE_UNWITNESSED",1),
+                            ("HOME_PID_CHANGED","OWNER_CHANGED",1),
+                            ("HOME_WINDOW_CHANGED","OWNER_CHANGED",1)):
+            with self.subTest(issue=issue):
+                f=Guest(issue);failed,body,_,trace=f.batch()
+                self.assertEqual((failed,body["final"]),(["A06_PREFS"],"INCOMPLETE"))
+                self.assertIn("A06_HOME_"+why,trace)
+                self.assertEqual(body["tests"][ABI]["proof"],{})
+                self.assertEqual(f.keys,[("HomeActivity","DPAD_RIGHT","vod")]*n)
+                self.assertFalse(f.xml or f.installed or f.done)
+
+    def test_focus_zoom_is_not_an_identity_and_may_change_when_real_role_moves(self):
+        f=Guest("HOME_ZOOM_BOUND_CHANGED");failed,body,_,_=f.batch()
+        self.assertEqual((failed,body["final"]),([],"VERIFIED_TV_ARM64_SETTINGS_PREFS"))
+        first=[event[2] for event in f.keys if event[:2]==("HomeActivity","DPAD_RIGHT")][:4]
+        self.assertEqual(first,["vod","search","keep","connect"])
+        self.assertFalse(f.xml or f.installed)
+
+    def test_settings_list_focus_refusal_not_home_failure(self):
+        f=Guest("SETTINGS_STUCK")
+        failed,body,_,trace=f.batch()
+        self.assertEqual(failed,["A06_PREFS"])
+        self.assertIn("A06_SETTINGS_FOCUS_NO_PROGRESSION",trace)
+        self.assertEqual(body["tests"][ABI]["proof"],{"A06_PREFS":[LABELS[0]]})
+        self.assertEqual([key for p,key,_ in f.keys if p=="SettingActivity"],["DPAD_DOWN"])
+        self.assertFalse(f.done or f.xml or f.installed)
 
     def test_actual_stock_cleanup_cli_retains_foreign_owner_and_other_files(self):
         with TemporaryDirectory(prefix="a06-actual-cli-") as tmp:
