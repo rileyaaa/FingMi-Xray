@@ -17,6 +17,8 @@ GSON_COORD = "com/google/code/gson/gson/2.15.0/gson-2.15.0.jar"
 OKHTTP_COORD = "com/squareup/okhttp3/okhttp-jvm/5.5.1/okhttp-jvm-5.5.1.jar"
 DOH_COORD = "com/squareup/okhttp3/okhttp-dnsoverhttps/5.5.1/okhttp-dnsoverhttps-5.5.1.jar"
 LOGGING_COORD = "com/squareup/okhttp3/logging-interceptor/5.5.1/logging-interceptor-5.5.1.jar"
+OKIO_COORD = "com/squareup/okio/okio-jvm/3.18.1/okio-jvm-3.18.1.jar"
+KOTLIN_COORD = "org/jetbrains/kotlin/kotlin-stdlib/2.1.21/kotlin-stdlib-2.1.21.jar"
 MAVEN_ONLY = {
     "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.pom":
         ("slf4j-api-2.0.18.pom", 2826, "6c2c7f2c02774cc2b7b619fbd2df7873cdad29718926e44754b87f70d1eb43cb"),
@@ -26,6 +28,10 @@ MAVEN_ONLY = {
         ("slf4j-bom-2.0.18.pom", 7874, "9219aab601575126c4e66e1331eb2b0c6c17a330ac4d5a07e3cd11d580a0c12d"),
 }
 CHECKOUT = {
+    KOTLIN_COORD: ("kotlin-stdlib-2.1.21.jar", 1724058,
+                   "263bdc679e1f62012db7b091796279b6d71cf36f4797a98ff1ace05835f201c8"),
+    OKIO_COORD: ("okio-jvm-3.18.1.jar", 392463,
+                 "b97b640557a650d15411f2be29aef558c4e422a83653cb18ba494311dbed18be"),
     LOGGING_COORD: ("logging-interceptor-5.5.1.jar", 19667,
                     "26e45873bfead71a617cf75f8672938721608b39785140eb7e4a4bb9fb353b07"),
     DOH_COORD: ("okhttp-dnsoverhttps-5.5.1.jar", 21659,
@@ -64,6 +70,19 @@ DOH_RIGHTS = {
 LOGGING_RIGHTS = {
     'LICENSE.txt': (11358, 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'),
     'THIRD-PARTY.md': (684, 'dda5414751505029a284f3817278292c7f828c857e93c5f31df04597cddb8157'),
+}
+
+
+OKIO_RIGHTS = {
+    "LICENSE.txt": (11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
+    "THIRD-PARTY.md": (630, '3e57cbacfaf7a8975371628f8452e4b69602324071e5b9313afb487474b17a51'),
+}
+
+
+KOTLIN_RIGHTS = {
+    "LICENSE.txt": (11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
+    "NOTICE.txt": (482, "0b09a83d3ef7795c7dec65e815866597c066c53898f2852a76599b8f5552941a"),
+    "THIRD-PARTY.md": (649, '54f2fe6a6b2d42fa5fac1e69b7535719036b5ab311c57a3164a031b1f065b54a'),
 }
 
 
@@ -136,6 +155,10 @@ def read_checkout(root, pin, size=None, *, coordinate=COORD):
             verify_notices(path.parent, DOH_RIGHTS, "DOH_CHECKOUT_NOTICE_REFUSED")
         if coordinate == LOGGING_COORD:
             verify_notices(path.parent, LOGGING_RIGHTS, "LOGGING_CHECKOUT_NOTICE_REFUSED")
+        if coordinate == OKIO_COORD:
+            verify_notices(path.parent, OKIO_RIGHTS, "OKIO_CHECKOUT_NOTICE_REFUSED")
+        if coordinate == KOTLIN_COORD:
+            verify_notices(path.parent, KOTLIN_RIGHTS, "KOTLIN_CHECKOUT_NOTICE_REFUSED")
         return data
     except FileNotFoundError:
         raise Refused("JUPNP_CHECKOUT_REQUIRED") from None
