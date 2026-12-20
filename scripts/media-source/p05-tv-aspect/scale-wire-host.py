@@ -45,24 +45,45 @@ def parse(reply):
             return None
     return decoded
 
-def join(records, owner, sequence, deadline):
+def join(records, owner, sequence, deadline, *, advice=lambda _code:None):
+    def missing(stage,reason):
+        # Indices and suffixes are fixed here; never expose observations,
+        # publication/guest times, screenshots, owner identity or wire bytes.
+        advice(f"P05_SCALE_CLOCK_{stage}_{reason}")
+        return UNWITNESSED,()
+
     if (records is None or len(records)!=4 or type(owner) is not OWNER
         or not 10000<=owner.uid<=19999 or owner.pid<1 or not owner.wms or not owner.session
         or not 12<=len(sequence)<=300 or any(type(x) is not Poll or x.owner!=owner for x in sequence)
         or any(x.observed>=y.observed for x,y in zip(sequence,sequence[1:]))):
-        return UNWITNESSED,()
-    verified=[]
+        return missing(0,"INVALID_SAMPLE_SET")
+    candidates={None:()}
     for i,(r,mode,prior) in enumerate(zip(records,MODE,BEFORE)):
         ack=None if i==0 else Press(owner,r.sent,prior,mode,True,1)
         images=(Picture(owner,r.t1,r.e1,mode,r.p1),Picture(owner,r.t2,r.e2,mode,r.p2))
         left=[x for x in sequence if 0<r.t1-x.observed<=1600 and x.observed>=(r.sent if i else 0)]
         middle=[x for x in sequence if x.observed>=r.e1 and 0<r.t2-x.observed<=1600]
         right=[x for x in sequence if 0<=x.observed-r.e2<=3300]
-        if not all(1<=len(items)<=16 for items in (left,middle,right)):return UNWITNESSED,tuple(verified)
-        found=next(((m,n,p) for m,n,p in product(reversed(left),reversed(middle),right)
-                   if J["after_press"](mode,owner,ack,images,(m,n,p),deadline=deadline)),None)
-        if found is None or i and verified[-1][3][-1].published>=found[0].published:
-            return UNWITNESSED,tuple(verified)
-        verified.append((mode,ack,images,found))
-    if not J["complete"](owner,verified,deadline=deadline):return UNWITNESSED,()
+        if not all(1<=len(items)<=16 for items in (left,middle,right)):
+            return missing(i+1,"BRACKET_UNWITNESSED")
+        next_states={}
+        matched_local=False
+        for m,n,p in product(reversed(left),reversed(middle),right):
+            if p in next_states:continue
+            if not J["after_press"](mode,owner,ack,images,(m,n,p),deadline=deadline):
+                continue
+            matched_local=True
+            matches=next((path for prior,path in candidates.items()
+                          if prior is None or J["continued"](prior,m,ack)),None)
+            if matches is not None:
+                next_states[p]=(*matches,(mode,ack,images,(m,n,p)))
+        # A late legal local match can obscure an earlier coherent four-mode
+        # path. Keep at most one validated path for each final observed sample;
+        # later compatibility depends only on that final sample. No evidence
+        # from a rejected partial path gets a proof receipt.
+        if not next_states:
+            return missing(i+1,"CONTINUITY_UNWITNESSED" if matched_local else "MOTION_OR_PHASE_UNWITNESSED")
+        candidates=next_states
+    if not any(J["complete"](owner,verified,deadline=deadline) for verified in candidates.values()):
+        return missing(0,"ORDER_UNWITNESSED")
     return "P05_SCALE_PHOTOS_AND_CLOCKS_WITNESSED",PHASES

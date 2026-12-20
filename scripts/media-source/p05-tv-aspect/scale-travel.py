@@ -89,6 +89,18 @@ def after_press(expected, owner, press, pictures, evidence, *, deadline):
     return True
 
 
+def continued(last, first, press):
+    if (press is None or not last.observed<press.ack<=first.observed
+            or last.published>first.published or first.owner!=last.owner):
+        return False
+    # An unchanged official position publication can straddle the ordinary
+    # aspect key. It is not another distinct position observation. Each mode
+    # still independently requires three monotonically advancing publications.
+    elapsed=first.published-last.published
+    movement=first.media-last.media
+    return movement==0 if elapsed==0 else movement>0 and abs(movement-elapsed)<=260
+
+
 def complete(owner, journey, *, deadline):
     if len(journey)!=4 or tuple(x[0] for x in journey)!=("Original","Fill","Zoom","Original"):
         return False
@@ -97,6 +109,6 @@ def complete(owner, journey, *, deadline):
             return False
         if i==0 and press is not None:
             return False
-        if i and (press is None or journey[i-1][3][-1].observed>=press.ack):
+        if i and not continued(journey[i-1][3][-1],clock[0],press):
             return False
     return True

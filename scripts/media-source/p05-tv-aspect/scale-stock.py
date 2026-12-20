@@ -60,7 +60,7 @@ class ReceiptOrder:
             self.phases.append(code)
             self.emit(code)
 
-def trial(sh,io,codec,verify,uid,*,sleep=time.sleep):
+def trial(sh,io,codec,verify,uid,*,sleep=time.sleep,advice=lambda _code:None):
     need(io.deadline-io.now()>=111 and verify(),"P05_SCALE_CAPACITY_OR_OWNER")
     anchor=io.sample()
     need(codec["scope"](anchor,io.pid) and anchor.owner[1]==uid and 0<=anchor.position<=30000,
@@ -95,7 +95,7 @@ def trial(sh,io,codec,verify,uid,*,sleep=time.sleep):
             if sequence[-1].observed>=payload[-1].e2:break
             sleep(.3);poll()
         need(payload is not None and verify() and io.now()<cut,"P05_SCALE_HELPER_NOT_WITNESSED")
-        reason,facts=WIRE["join"](payload,identified,sequence,sequence[-1].observed)
+        reason,facts=WIRE["join"](payload,identified,sequence,sequence[-1].observed,advice=advice)
         need(reason=="P05_SCALE_PHOTOS_AND_CLOCKS_WITNESSED" and facts==WIRE["PHASES"],
              "P05_SCALE_EXACT_CLOCK_OR_PICTURE_UNWITNESSED")
         return facts
@@ -155,7 +155,10 @@ def run(tv,proof,controls,report,*,scope,apk_sha,helper_sha,base,base_mp4,deadli
         player=vod["current_window"](tv,"VideoActivity")
         need(player is not None,"P05_SCALE_NO_STOCK_WINDOW")
         verify=lambda:sh("pidof",APP,timeout=2)==str(io.pid) and vod["current_window"](tv,"VideoActivity")==player
-        for fact in trial(sh,io,codec,verify,app_uid):emit(fact)
+        def safe_advice(reason):
+            if re.fullmatch(r"P05_SCALE_CLOCK_(?:0_(?:INVALID_SAMPLE_SET|ORDER_UNWITNESSED)|[1-4]_(?:BRACKET_UNWITNESSED|CONTINUITY_UNWITNESSED|MOTION_OR_PHASE_UNWITNESSED))",reason):
+                print(reason,flush=True)
+        for fact in trial(sh,io,codec,verify,app_uid,advice=safe_advice):emit(fact)
         need(engine["active"]("EXO",io.view,io.sample,codec["same"],tv["require"]) and verify(),
              "P05_SCALE_STOCK_EXO_CHANGED")
     own["frames"]=frames
