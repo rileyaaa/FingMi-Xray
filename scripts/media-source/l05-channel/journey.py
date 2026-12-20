@@ -27,6 +27,9 @@ FINISHED=("GROUPS_SAME_NAME_BOTH_PLAY","MERGED_FAVORITE_ENTRY_PLAY",
           "CANCEL_TWIN_PRESERVES_ANCHOR","PROVIDER_SWITCH_OWN_PLAY",
           "ORIGINAL_PROVIDER_LAST_NOT_OVERWRITTEN","NORMAL_EXIT_RELEASE")
 KEYS=frozenset(("DPAD_LEFT","DPAD_RIGHT","DPAD_UP","DPAD_DOWN","DPAD_CENTER","MENU","BACK"))
+ACTIVATION_REFUSALS=frozenset((
+    "L05_ACTIVATION_TARGET_CHANGED","L05_ACTIVATION_ROLE_REFUSED","L05_ACTIVATION_LAST_FRAME_CHANGED",
+    "L05_ACTIVATION_LONG_TIMEOUT_RANGE","L05_ACTIVATION_KEY_NOT_ACKNOWLEDGED","L05_ACTIVATION_SURFACE_NOT_STABLE"))
 WINDOW=re.compile(r"(?m)^[ \t]*mCurrentFocus=Window\{([a-fA-F0-9]{1,16}) u0 "+
                   re.escape(PKG)+r"/(?:(?:"+re.escape(PKG)+r")?\.ui\.activity\.)(HomeActivity|LiveActivity|SettingActivity)\}[ \t]*$")
 PID=re.compile(r"[1-9][0-9]{0,9}")
@@ -101,11 +104,15 @@ def packet(result,wanted="READ"):
     if getattr(result,"returncode",None)!=0 or type(out) is not str or len(out)>280 or not out.isascii():
         return None
     lines=out.splitlines()
-    if len(lines)!=2 or lines[1]!="INSTRUMENTATION_CODE: -1":return None
+    if len(lines)!=2:return None
     prefix="INSTRUMENTATION_RESULT: l05="
     if not lines[0].startswith(prefix):return None
     wire=lines[0][len(prefix):]
-    if wanted=="LONG":return True if wire=="L05_LONG_DISPATCHED" else None
+    if wanted in ("LONG","SELECT"):
+        ack="L05_LONG_DISPATCHED" if wanted=="LONG" else "L05_SHORT_DISPATCHED"
+        if lines[1]=="INSTRUMENTATION_CODE: 0" and wire in ACTIVATION_REFUSALS:return wire
+        return True if lines[1]=="INSTRUMENTATION_CODE: -1" and wire==ack else None
+    if lines[1]!="INSTRUMENTATION_CODE: -1":return None
     m=re.fullmatch(r"L05_1;([A-Z]+),([A-Z0-9]+),([A-Z]),(0|[1-9][0-9]?),(0|[1-9][0-9]?),(0|[1-9][0-9]?)",wire)
     if not m:return None
     state,focus,group=m[1],m[2],m[3]
@@ -217,11 +224,23 @@ class Driver:
             self.req(abs(j-i)==1,"L05_CHANNEL_FOCUS_NOT_ADJACENT")
             self.key(owner,"DPAD_DOWN" if j>i else "DPAD_UP")
             s=self.shape(owner,("DRAWER",),lambda v:v.group==wanted and v.focus==name)
-        self.req(self.view(owner)==s,"L05_CHANNEL_TARGET_MOVED")
+        self.req(s.state=="DRAWER" and s.group==wanted and s.focus==name and s.rows&ROW[name]!=0,
+                 "L05_CHANNEL_TARGET_MOVED")
         return s
+    def dispatch_row(self,owner,target,kind):
+        # App hides the drawer after 5s without a normal key. One scoped
+        # helper rechecks the captured shape, root and window, then sends
+        # exactly one stock input pair. Do not consume a separate host READ
+        # between focus and input or reopen/retry if its guard is refused.
+        self.req(kind in ("LONG","SELECT") and target.state=="DRAWER" and target.focus in ROW,
+                 "L05_CHANNEL_ACTION_SCOPE")
+        edge=time.monotonic()
+        code="L05_LONG_OK_NOT_ACKNOWLEDGED" if kind=="LONG" else "L05_TUNE_OK_NOT_ACKNOWLEDGED"
+        result=self.view(owner,kind=kind,seen=target)
+        self.req(result is True,result if result in ACTIVATION_REFUSALS else code)
+        return edge
     def toggle(self,owner,group,name):
-        target=self.row(owner,group,name)
-        self.req(self.view(owner,kind="LONG",seen=target) is True,"L05_LONG_OK_NOT_ACKNOWLEDGED")
+        self.dispatch_row(owner,self.row(owner,group,name),"LONG")
     def playback(self,owner,k,cut,previous=None):
         first=None
         capture=0.0
@@ -279,7 +298,7 @@ class Driver:
         s=self.row(owner,group,name)
         # Clicking an already selected path may enter guide. Never guess it is tuning.
         self.req(not (s.played&ROW[name]),"L05_TARGET_ALREADY_PLAYING")
-        edge=self.key(owner,"DPAD_CENTER")
+        edge=self.dispatch_row(owner,s,"SELECT")
         p=self.playback(owner,k,edge,previous)
         self.root(owner)
         self.selected(owner,group,name,close=True)

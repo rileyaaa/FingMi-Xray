@@ -227,8 +227,14 @@ class Fake:
                 return response("INSTRUMENTATION_RESULT: l05=L05_1;SOURCE,PA,X,1,0,0\nINSTRUMENTATION_CODE: -1")
             if mode=="READ":
                 return response(f"INSTRUMENTATION_RESULT: l05=L05_1;{self.view().wire()}\nINSTRUMENTATION_CODE: -1")
-            assert mode=="LONG" and args[args.index("expect")+1]==self.view().wire()
-            assert self.mode=="DRAWER" and self.focus in ("T11","T21","A12")
+            assert mode in ("LONG","SELECT")
+            if args[args.index("expect")+1]!=self.view().wire() or self.mode!="DRAWER":
+                return response("INSTRUMENTATION_RESULT: l05=L05_UNWITNESSED\nINSTRUMENTATION_CODE: 0")
+            if mode=="SELECT":
+                assert self.focus in J["ROW"]
+                self.dispatch("DPAD_CENTER")
+                return response("INSTRUMENTATION_RESULT: l05=L05_SHORT_DISPATCHED\nINSTRUMENTATION_CODE: -1")
+            assert self.focus in ("T11","T21","A12")
             self.keys.append("LONG_"+self.focus)
             mark="A" if self.focus=="A12" else "T"
             if mark in self.keep:

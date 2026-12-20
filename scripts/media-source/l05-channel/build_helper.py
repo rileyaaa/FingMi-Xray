@@ -43,7 +43,7 @@ def verify(tree, members):
 
 def verify_code(code,expected):
     need(code==expected and code.startswith(b"dex\n") and b"org/fingmi593/l05proof/L05Probe" in code and
-         b"L05_LONG_DISPATCHED" in code and b"L05_UNWITNESSED" in code and
+         b"L05_LONG_DISPATCHED" in code and b"L05_SHORT_DISPATCHED" in code and b"L05_UNWITNESSED" in code and
          not any(x in code for x in (b"vless://",b"trojan://",b"https://",b"ACTION_SET_TEXT",b"/.WholeProof")),
          "L05_HELPER_DEX_SCOPE")
 

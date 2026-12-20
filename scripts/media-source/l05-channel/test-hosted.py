@@ -276,7 +276,7 @@ MANIFEST=f"""N: android={XML_URI} (line=1)
         A: {XML_URI}:name(0x01010003)=".L05Probe" (Raw: ".L05Probe")
         A: {XML_URI}:targetPackage(0x01010021)="org.fingmi593.l05proof" (Raw: "org.fingmi593.l05proof")
 """
-DEX=b"dex\n035\0Lorg/fingmi593/l05proof/L05Probe; L05_LONG_DISPATCHED L05_UNWITNESSED"
+DEX=b"dex\n035\0Lorg/fingmi593/l05proof/L05Probe; L05_LONG_DISPATCHED L05_SHORT_DISPATCHED L05_UNWITNESSED"
 TREE=["AndroidManifest.xml","classes.dex"]
 
 def current_tail_receipt(tmp,material):
@@ -349,6 +349,8 @@ def helper(tmp):
     fail(lambda:K["verify"](MANIFEST,TREE+["classes.dex"]),"L05_HELPER_MANIFEST_SCOPE")
     fail(lambda:K["verify"](MANIFEST,TREE+["lib/arm64-v8a/out.so"]),"L05_HELPER_MANIFEST_SCOPE")
     fail(lambda:K["verify_code"](DEX+b" ACTION_SET_TEXT",DEX+b" ACTION_SET_TEXT"),"L05_HELPER_DEX_SCOPE")
+    bad=DEX.replace(b"L05_SHORT_DISPATCHED",b"L05_STALE_HELPER")
+    fail(lambda:K["verify_code"](bad,bad),"L05_HELPER_DEX_SCOPE")
     K["verify_code"](DEX,DEX)
     print("L05_HELPER_MANIFEST_DALVIK_POLICY 17/17, official format projection; no compiler or signer pass claimed")
 

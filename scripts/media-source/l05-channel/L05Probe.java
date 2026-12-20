@@ -83,27 +83,31 @@ public final class L05Probe extends Instrumentation {
         return ui.injectInputEvent(new KeyEvent(down,SystemClock.uptimeMillis(),kind,KeyEvent.KEYCODE_DPAD_CENTER,
             0,0,-1,0,flags,InputDevice.SOURCE_DPAD),true);
     }
-    private static boolean hold(UiAutomation ui,Sample before,String wanted){
-        if(!before.seen().state().equals("DRAWER")||!before.seen().wire().equals(wanted)
-            ||!(before.seen().focus().startsWith("T")||before.seen().focus().equals("A12")))return false;
-        if(!same(before,sample(ui)))return false;
-        long timeout=ViewConfiguration.getLongPressTimeout(),down=SystemClock.uptimeMillis();
-        if(timeout<250||timeout>1000)return false;
+    private static String activate(UiAutomation ui,Sample before,String wanted,boolean longPress){
+        String focus=before.seen().focus();
+        if(!before.seen().state().equals("DRAWER")||!before.seen().wire().equals(wanted))return "L05_ACTIVATION_TARGET_CHANGED";
+        if(longPress){
+            if(!(focus.startsWith("T")||focus.equals("A12")))return "L05_ACTIVATION_ROLE_REFUSED";
+        }else if(!List.of("T11","A12","T21","S22","T31","B32").contains(focus))return "L05_ACTIVATION_ROLE_REFUSED";
+        if(!same(before,sample(ui)))return "L05_ACTIVATION_LAST_FRAME_CHANGED";
+        long timeout=longPress?ViewConfiguration.getLongPressTimeout():0,down=SystemClock.uptimeMillis();
+        if(longPress&&(timeout<250||timeout>1000))return "L05_ACTIVATION_LONG_TIMEOUT_RANGE";
         boolean accepted=false, released=false;
         try{
             accepted=key(ui,down,KeyEvent.ACTION_DOWN,0);
-            if(accepted)SystemClock.sleep(timeout+85);
+            if(accepted&&longPress)SystemClock.sleep(timeout+85);
         }finally{
             released=key(ui,down,KeyEvent.ACTION_UP,accepted?0:KeyEvent.FLAG_CANCELED);
         }
-        return accepted&&released;
+        if(!accepted||!released)return "L05_ACTIVATION_KEY_NOT_ACKNOWLEDGED";
+        return longPress?"L05_LONG_DISPATCHED":"L05_SHORT_DISPATCHED";
     }
     @Override public void onStart(){
         String wire=null;
         try{
             if(args==null){finish(0,new Bundle());return;}
             String mode=args.getString("mode","");
-            if(!mode.equals("READ")&&!mode.equals("LONG")){finish(0,new Bundle());return;}
+            if(!mode.equals("READ")&&!mode.equals("LONG")&&!mode.equals("SELECT")){finish(0,new Bundle());return;}
             UiAutomation ui=getUiAutomation();
             if(ui!=null){
                 var svc=ui.getServiceInfo();
@@ -115,13 +119,13 @@ public final class L05Probe extends Instrumentation {
                     Sample b=sample(ui);
                     if(same(a,b)){
                         if(mode.equals("READ"))wire="L05_1;"+b.seen().wire();
-                        else if(hold(ui,b,args.getString("expect","")))wire="L05_LONG_DISPATCHED";
-                    }
+                        else wire=activate(ui,b,args.getString("expect",""),mode.equals("LONG"));
+                    }else if(!mode.equals("READ"))wire="L05_ACTIVATION_SURFACE_NOT_STABLE";
                 }
             }
         }catch(RuntimeException e){wire=null;} // no raw framework exception or accessibility tree
         Bundle b=new Bundle();
         b.putString("l05",wire==null?"L05_UNWITNESSED":wire);
-        finish(wire==null?0:-1,b);
+        finish(wire==null||wire.startsWith("L05_ACTIVATION_")?0:-1,b);
     }
 }
