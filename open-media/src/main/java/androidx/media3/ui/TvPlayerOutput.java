@@ -11,6 +11,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.VideoTransform;
 
@@ -25,6 +26,8 @@ public final class TvPlayerOutput extends FrameLayout implements DiscMenuControl
     private final Runnable refresh = this::refresh;
     private Player player, backend;
     private View surface;
+    private boolean mpvVodTexture, changingSurface;
+    private Object textureItem;
     private TextView debug;
     private DiscMenuController disc;
     private DiscMenuController.Listener activity;
@@ -117,31 +120,66 @@ public final class TvPlayerOutput extends FrameLayout implements DiscMenuControl
     }
 
     public void bind(Player next, boolean texture) {
+        bind(next, texture, false);
+    }
+
+    public void bind(Player next, boolean texture, boolean ownsMpvVodTexture) {
+        final boolean renew = next != null && texture && ownsMpvVodTexture;
         if (player != next) {
-            if (player != null) player.removeListener(this);
+            Player previousPlayer = player;
+            if (previousPlayer != null) previousPlayer.removeListener(this);
+            if (mpvVodTexture) {
+                replaceSurface(null);
+                if (player != previousPlayer) return; // A nested detach ended this presentation.
+            }
             binding.bind(null, null, false);
             backend = null;
             player = next;
+            textureItem = null;
             host.setPlayer(next);
             if (next != null) next.addListener(this);
         }
-        if (surface == null || texture != (surface instanceof TextureView)) {
-            if (surface != null) {
-                binding.bind(player, null, false);
-                removeView(surface);
-            }
-            surface = texture ? new TextureView(getContext()) : new SurfaceView(getContext());
-            surface.setClickable(false);
-            surface.setFocusable(false);
-            addView(surface, new FrameLayout.LayoutParams(-1, -1));
+        // MPV needs a genuinely empty TextureView, not just a new Surface
+        // wrapper around a view that still contains the previous owner's frame.
+        if (surface == null || texture != (surface instanceof TextureView) || renew != mpvVodTexture) {
+            replaceSurface(texture);
+            textureItem = null;
         }
+        mpvVodTexture = renew;
+        if (renew && textureItem == null) textureItem = textureItem(next);
         sync();
+    }
+
+    private void replaceSurface(Boolean texture) {
+        if (changingSurface) return;
+        changingSurface = true;
+        Player expectedPlayer = player;
+        try {
+            var previous = surface;
+            surface = null;
+            // Keep the old MPV listener attached while the platform detaches
+            // its view, so an in-use native window is retired by its owner.
+            if (previous != null && mpvVodTexture) removeView(previous);
+            binding.bind(player, null, false);
+            if (previous != null && previous.getParent() == this) removeView(previous);
+            if (texture != null && player == expectedPlayer) {
+                surface = texture ? new TextureView(getContext()) : new SurfaceView(getContext());
+                surface.setClickable(false);
+                surface.setFocusable(false);
+                addView(surface, new FrameLayout.LayoutParams(-1, -1));
+            }
+        } finally {
+            changingSurface = false;
+        }
     }
 
     public void unbind() {
         discMenu(null, null);
         if (player != null) player.removeListener(this);
+        if (mpvVodTexture) replaceSurface(null);
         binding.bind(null, null, false);
+        mpvVodTexture = false;
+        textureItem = null;
         backend = null;
         player = null;
         host.setPlayer(null);
@@ -161,9 +199,30 @@ public final class TvPlayerOutput extends FrameLayout implements DiscMenuControl
         else owner.clearVideoSurfaceView((SurfaceView) target);
     }
 
+    private Object textureItem(Player source) {
+        if (!source.isCommandAvailable(Player.COMMAND_GET_TIMELINE)) return null;
+        Timeline timeline = source.getCurrentTimeline();
+        int row = source.getCurrentMediaItemIndex();
+        if (row < 0 || row >= timeline.getWindowCount()) return null;
+        return timeline.getWindow(row, new Timeline.Window()).uid;
+    }
+
     @Override public void onEvents(Player source, Player.Events events) {
-        if (source == player && events.containsAny(Player.EVENT_AVAILABLE_COMMANDS_CHANGED,
-                Player.EVENT_VIDEO_SIZE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAYBACK_STATE_CHANGED)) sync();
+        if (source != player || changingSurface) return;
+        if (mpvVodTexture && events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+            Object currentItem = textureItem(source);
+            if (currentItem != null) {
+                // Real timeline occurrence, not title/metadata, a repeat of
+                // the same window UID, or a transient empty playlist.
+                if (textureItem != null && !textureItem.equals(currentItem)) {
+                    replaceSurface(true);
+                    if (source != player || !mpvVodTexture) return;
+                }
+                textureItem = currentItem;
+            }
+        }
+        if (events.containsAny(Player.EVENT_AVAILABLE_COMMANDS_CHANGED, Player.EVENT_VIDEO_SIZE_CHANGED,
+                Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAYBACK_STATE_CHANGED)) sync();
     }
 
     private void sync() {

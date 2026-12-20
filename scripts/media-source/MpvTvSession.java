@@ -45,7 +45,8 @@ import java.util.Objects;
  */
 public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provider {
     private final MpvPlaybackSlot slot = new MpvPlaybackSlot();
-    private final MpvTvOutput output = new MpvTvOutput(slot, this::surfaceChanged);
+    private final MpvTvOutput.FirstFrame<Surface> firstFrame = new MpvTvOutput.FirstFrame<>();
+    private final MpvTvOutput output = new MpvTvOutput(slot, this::surfaceChanged, this::textureFrame);
     private final ListenableFutureTask<Void> drained = ListenableFutureTask.create(() -> null);
     private final Handler ui;
     private final IsoNavigationPlayerController navigation;
@@ -115,6 +116,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
             } catch (IOException | RuntimeException | LinkageError rejected) {
                 slot.retire();
                 opening = prepared = false;
+                firstFrame.discard();
                 failure = new PlaybackException("Unavailable MPV media input", null,
                         PlaybackException.ERROR_CODE_IO_UNSPECIFIED);
             }
@@ -137,8 +139,10 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
                 if (!offsets.equals(SubtitleOffsets.ZERO)) applySubtitleOffsets(item, offsets);
                 if (snapshot.playWhenReady != play) item.handleSetPlayWhenReady(play);
             }
-            if (snapshot.playbackState == STATE_ENDED || snapshot.playerError != null) prepared = false;
-            else again = true;
+            if (snapshot.playbackState == STATE_ENDED || snapshot.playerError != null) {
+                prepared = false;
+                firstFrame.discard();
+            } else again = true;
         }
         if (captions != null) captions.pulse();
         // Listener delivery may stop, release or replace this occurrence.
@@ -179,8 +183,14 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         if (released) return;
         detach(true);
         surface = target;
+        firstFrame.surface(target);
         tune();
         schedule();
+    }
+
+    private void textureFrame(Surface source) {
+        if (!released && prepared && media != null && (opening || item != null) &&
+                firstFrame.frame(source, identity)) schedule();
     }
 
     public final IsoNavigationPlayerController disc() { return navigation; }
@@ -200,7 +210,10 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         if (item != null) {
             var state = item.getState();
             commands.addAll(state.availableCommands);
+            boolean rendered = firstFrame.take(identity, surface != null && surface.isValid() &&
+                    state.playbackState == STATE_READY && state.videoSize.width > 0 && state.videoSize.height > 0);
             return state.buildUpon().setAvailableCommands(commands.build())
+                    .setNewlyRenderedFirstFrame(rendered)
                     .setVolume(volume).setUnmuteVolume(unmuteVolume).setRepeatMode(repeatMode)
                     .setPlayWhenReady(play, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST).build();
         }
@@ -230,6 +243,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         media = incoming;
         active = navigation.prepareInput(incoming, next);
         identity = new Object();
+        firstFrame.item(incoming == null ? null : identity);
         position = start;
         offsets = SubtitleOffsets.ZERO;
         endingMs = 0;
@@ -251,6 +265,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
 
     @Override protected ListenableFuture<?> handleStop() {
         prepared = false;
+        firstFrame.discard();
         detach(true);
         failure = null;
         return Futures.immediateVoidFuture();
@@ -265,6 +280,8 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         detach(false);
         navigation.close();
         output.clear(null);
+        firstFrame.item(null);
+        firstFrame.surface(null);
         surface = null;
         media = null;
         loader = null;

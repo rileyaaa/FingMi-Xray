@@ -14,6 +14,7 @@ import java.util.function.Consumer;
 final class MpvTvOutput {
     private final MpvPlaybackSlot slot;
     private final Consumer<Surface> change;
+    private final Consumer<Surface> frame;
     private final ArrayDeque<Owned> retirements = new ArrayDeque<>();
     private Object target;
     private Registration active;
@@ -21,9 +22,10 @@ final class MpvTvOutput {
 
     private record Owned(Surface wrapper, SurfaceTexture texture) { }
 
-    MpvTvOutput(MpvPlaybackSlot slot, Consumer<Surface> change) {
+    MpvTvOutput(MpvPlaybackSlot slot, Consumer<Surface> change, Consumer<Surface> frame) {
         this.slot = slot;
         this.change = change;
+        this.frame = frame;
     }
 
     void attach(Object output) {
@@ -80,9 +82,49 @@ final class MpvTvOutput {
         return retirements.isEmpty();
     }
 
+    /** An initially empty texture may witness only its original movie/occurrence. UI thread only. */
+    static final class FirstFrame<S> {
+        private S surface;
+        private Object item;
+        private boolean qualified, pending, emitted;
+
+        void surface(S next) {
+            if (surface == next) return;
+            surface = next;
+            qualified = next != null;
+            pending = emitted = false;
+        }
+
+        void item(Object next) {
+            if (item == next) return;
+            if (surface != null && item != null) qualified = false;
+            item = next;
+            pending = emitted = false;
+        }
+
+        void discard() {
+            qualified = pending = emitted = false;
+        }
+
+        boolean frame(S observed, Object owner) {
+            if (observed == null || observed != surface || owner == null || owner != item ||
+                    !qualified || pending || emitted) return false;
+            pending = true;
+            return true;
+        }
+
+        boolean take(Object owner, boolean readyVideo) {
+            if (!readyVideo || owner == null || owner != item || !qualified || !pending || emitted) return false;
+            pending = false;
+            emitted = true;
+            return true;
+        }
+    }
+
     private final class Registration implements SurfaceHolder.Callback, TextureView.SurfaceTextureListener {
         private SurfaceHolder holder;
         private SurfaceTexture texture;
+        private boolean freshTexture, reportedFrame;
 
         void publish(Surface surface) {
             if (this != active) return;
@@ -111,6 +153,8 @@ final class MpvTvOutput {
             var next = new Surface(source);
             if (next.isValid()) {
                 texture = source;
+                freshTexture = source.getTimestamp() == 0;
+                reportedFrame = false;
                 publish(next);
             } else next.release();
         }
@@ -127,6 +171,13 @@ final class MpvTvOutput {
             return false;
         }
         @Override public void onSurfaceTextureSizeChanged(SurfaceTexture source, int width, int height) { }
-        @Override public void onSurfaceTextureUpdated(SurfaceTexture source) { }
+        @Override public void onSurfaceTextureUpdated(SurfaceTexture source) {
+            if (this != active || source != texture || !freshTexture || reportedFrame ||
+                    current == null || !current.isValid() || source.getTimestamp() <= 0) return;
+            // TextureView may refresh on window re-layout before any buffer has arrived.
+            // Only a current, initially empty texture with an actual timestamp is evidence.
+            reportedFrame = true;
+            frame.accept(current);
+        }
     }
 }
