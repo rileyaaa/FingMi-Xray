@@ -7,6 +7,7 @@ import time
 
 J=run_path(str(Path(__file__).with_name("journey.py")))
 P=J["PKG"]
+R=run_path(str(Path(__file__).with_name("release_transcript.py")))
 
 
 class Stop(Exception):pass
@@ -47,7 +48,9 @@ class TV:
             pid,tok,name=self.w()
             return f"  mCurrentFocus=Window{{{tok} u0 {P}/.ui.activity.{name}}}"
         if a==("dumpsys","media_session"):
-            return "Global priority session is null\nUser Records:\nRecord for full_user=0\n  Sessions Stack - have 0 sessions:\nAudio playback (lastly played comes first)\n"
+            return SimpleNamespace(returncode=0,stdout=R["dump"]())
+        if a==("dumpsys","activity","services",R["COMPONENT"]):
+            return SimpleNamespace(returncode=0,stdout=R["NO_SERVICE"])
         if a[:3]==("input","dpad","keyevent"):
             k=a[-1].removeprefix("KEYCODE_");self.got.append(k)
             if k=="DPAD_RIGHT":

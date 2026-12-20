@@ -47,6 +47,11 @@ class Book:
     def started(self,path,cut):
         with self.mu:
             return any(p==path and at>=cut for p,at in self.starts)
+    def release_activity(self,cut):
+        with self.mu:
+            if self.invalid:return "MEDIA_TRACE_UNWITNESSED"
+            return ("MEDIA_REQUEST_AFTER_ABSENCE" if any(
+                p in MEDIA.values() and start>=cut for p,start in self.starts) else "QUIET")
     def count(self,path):
         with self.mu:return sum(p==path for p,_ in self.starts)
     def whole(self,path,cut,until=None):

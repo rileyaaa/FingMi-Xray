@@ -11,6 +11,7 @@ import time
 DIR=Path(__file__).resolve().parent
 FIX=runpy.run_path(str(DIR/"fixture.py"))
 V=runpy.run_path(str(DIR.parent/"tv-ci-vod.py"))
+REL=runpy.run_path(str(DIR/"release.py"))
 PROOF=runpy.run_path(str(DIR.parent/"tv-ci-media-proof.py"))
 PROOF["parse"].__globals__["LABELS"]=frozenset(FIX["NAMES"].values())
 PKG=V["PKG"]
@@ -120,21 +121,6 @@ def packet(result,wanted="READ"):
     known={"N":3,"S":12,"B":48}
     return obj if ((rows==known[group]) if group in known else rows&~(3 if g==7 else 48)==0) else None
 
-
-def release(raw,pid):
-    # Never interpret an empty, truncated or ambiguous shell capture as stopped.
-    pat=r"(?m)^Global priority session is null$|^User Records:$|^Record for full_user=0$|^  Sessions Stack - have [0-9]{1,3} sessions:$|^Audio playback \(lastly played comes first\)"
-    rows=list(re.finditer(pat,raw))
-    if (len(rows)!=5 or tuple(x[0] for x in rows[:3])!=("Global priority session is null","User Records:","Record for full_user=0")
-        or not rows[3][0].startswith("  Sessions Stack - have ") or not rows[4][0].startswith("Audio playback")
-        or len(re.findall(r"(?m)^Record for full_user=",raw))!=1):return False
-    stack=raw[rows[3].end():rows[4].start()]
-    packages=re.findall(r"(?m)^      package=([^\r\n]+)$",stack)
-    if len(packages)!=int(re.search(r"have ([0-9]+)",rows[3][0])[1]):return False
-    read=PROOF["parse"](raw,"Atlas Twin")
-    return (read.status=="SESSION_MISSING" or
-            (read.status in ("NONE","STOPPED") and read.active is False and read.owner is not None
-             and read.owner[0]==pid and read.owner[2]==0 and read.record_tag is not None))
 
 
 class Driver:
@@ -320,21 +306,53 @@ class Driver:
             self.modal_parent=None
         self.wait(lambda:self.own("LiveActivity")==owner,"L05_PROVIDER_DID_NOT_RETURN_TO_OWNER",14)
         return at
+    def release_snapshot(self,home,until):
+        def dump(*args):
+            left=until-time.monotonic()
+            if left<.15:return None
+            try:
+                out=self.sh("dumpsys",*args,timeout=min(3,left),check=False)
+            except self.tv["Stop"]:
+                return None
+            return out.stdout if getattr(out,"returncode",None)==0 and type(getattr(out,"stdout",None)) is str else None
+        if time.monotonic()>=until:return "PAIR_UNWITNESSED"
+        self.owner(home)
+        raw=dump("media_session")
+        status=REL["session_status"](raw,home[0],PROOF["parse"])
+        if status=="RELEASED":
+            status=REL["service_status"](dump("activity","services",REL["COMPONENT"]))
+        self.owner(home)
+        return status if time.monotonic()<until else "PAIR_UNWITNESSED"
+
     def exit_live(self,owner):
         initial=self.view(owner)
         if initial and initial.state in ("DRAWER","INFO","RAIL"):
             self.key(owner,"BACK")
-        self.shape(owner,("FULL",))
+        full=self.shape(owner,("FULL",))
+        self.req(self.view(owner)==full,"L05_EXIT_PLAYER_SHAPE_MOVED")
         self.key(owner,"BACK")
         home=self.wait(lambda:self.own("HomeActivity"),"L05_HOME_NOT_RETURNED",14)
         self.req(home[0]==owner[0],"L05_NORMAL_EXIT_RESTARTED_APP")
-        def free():
-            self.owner(home)
-            raw=self.sh("dumpsys","media_session",timeout=4)
-            self.owner(home)
-            return release(raw,owner[0])
-        self.wait(free,"L05_EXIT_NOT_STOPPED",12)
-        self.req(free(),"L05_EXIT_NOT_STOPPED")
+        pair=REL["Pair"]()
+        nested_end=min(time.monotonic()+12.,self.deadline-8)
+        reason="PAIR_UNWITNESSED"
+        def released():
+            nonlocal reason
+            status=self.release_snapshot(home,nested_end)
+            # A timed-out final poll must not hide a previous concrete boundary.
+            if status!="PAIR_UNWITNESSED":
+                reason=status if status!="RELEASED" else "PAIR_UNWITNESSED"
+            def late(cut):
+                nonlocal reason
+                media=self.book.release_activity(cut)
+                if media!="QUIET":reason=media
+                return media!="QUIET"
+            return pair.observe(status,time.monotonic(),late)
+        try:
+            self.wait(released,"L05_EXIT_PAIR_DEADLINE",12)
+        except self.tv["Stop"] as e:
+            if str(e)!="L05_EXIT_PAIR_DEADLINE":raise
+            self.req(False,"L05_EXIT_"+reason)
         return home
     def enter(self,home):
         self.owner(home)
@@ -345,7 +363,7 @@ class Driver:
         owner=self.wait(lambda:self.own("LiveActivity"),"L05_LIVE_NOT_OPEN",16)
         self.req(owner[0]==home[0] and owner!=home,"L05_ENTRY_RESTARTED_APP")
         return owner,edge
-    def run(self,origin,book):
+    def run(self,origin,book,*,tail):
         initial=self.ops["configure_live"](origin+"/catalog.json",book,self.deadline)
         self.req(type(initial) is tuple and self.own("HomeActivity")==initial,"L05_CONFIG_DID_NOT_RETURN_HOME")
         owner,edge=self.enter(initial)
@@ -353,6 +371,17 @@ class Driver:
         p=self.playback(owner,"N",edge)
         self.selected(owner,"N","T11",close=False)
         self.toggle(owner,"N","A12")
+        if tail:
+            # Clean-room seed only: same source A, one kept anchor, the South
+            # twin playing and marked. Do not reproduce the previous round's
+            # two assertions or publish those stages again.
+            p=self.tune(owner,"S","T21","S",p)
+            self.toggle(owner,"S","T21")
+        else:
+            p=self.group_and_favorite(owner,p)
+        return self.finish_tail(owner,p,tail=tail)
+
+    def group_and_favorite(self,owner,p):
         # Take a fresh warm sample before panel navigation, not the start-of-play sample.
         self.owner(owner)
         p=PROOF["parse"](self.sh("dumpsys","media_session",timeout=5),"Atlas Twin")
@@ -370,7 +399,12 @@ class Driver:
         self.req(keep.rows==3 and keep.groups==7,"L05_MERGED_KEEP_AND_ANCHOR_UNWITNESSED")
         p=self.tune(owner,"K","T11","N",p)
         self.record(FINISHED[1])
-        p=self.tune(owner,"S","T21","S",p)
+        return self.tune(owner,"S","T21","S",p)
+
+    def finish_tail(self,owner,p,*,tail):
+        self.req(p.owner is not None and p.owner[0]==owner[0] and p.status=="PLAYING",
+                 "L05_TAIL_SEED_NOT_PLAYING")
+        if tail:print("L05_TAIL_SEED_READY_UNSCORED",flush=True)
         home=self.exit_live(owner)
         owner,edge=self.enter(home)
         p=self.playback(owner,"S",edge)
@@ -394,7 +428,7 @@ class Driver:
         p=self.tune(owner,"S","T21","S",p)
 
         b=self.provider(owner,"PB")
-        self.wait(lambda:book.whole("/provider-b.json",b),"L05_NEW_PROVIDER_BODY_MISSING",15)
+        self.wait(lambda:self.book.whole("/provider-b.json",b),"L05_NEW_PROVIDER_BODY_MISSING",15)
         p=self.playback(owner,"B",b,p)
         s=self.open_drawer(owner)
         self.req(s.group=="B" and s.groups==9 and s.rows==48 and s.played==ROW["T31"],"L05_NEW_PROVIDER_WRONG_GROUP")
@@ -420,9 +454,9 @@ def isolated_loopback():
         return False
 
 
-def run(tv,ops,clips,report,*,abi,verified,deadline,cleanup_deadline):
+def run(tv,ops,clips,report,*,abi,verified,deadline,cleanup_deadline,tail=False):
     req=tv["require"]
-    req(abi=="arm64-v8a" and verified is True and type(deadline) in (int,float)
+    req(type(tail) is bool and abi=="arm64-v8a" and verified is True and type(deadline) in (int,float)
         and type(cleanup_deadline) in (int,float) and math.isfinite(cleanup_deadline)
         and ACTIVE<=deadline-time.monotonic()<=930 and RESERVE<=cleanup_deadline-deadline<=135,
         "L05_DISPOSABLE_SCOPE_OR_BUDGET")
@@ -430,15 +464,16 @@ def run(tv,ops,clips,report,*,abi,verified,deadline,cleanup_deadline):
     req(frozenset(ops)=={"configure_live","enter_live","cold_stock_home","mirror"},"L05_STOCK_ADAPTER_UNVERIFIED")
     req(tv["shell"]("getprop","ro.kernel.qemu",timeout=4)=="1" and
         tv["shell"]("getprop","ro.build.version.sdk",timeout=4)=="30","L05_API30_SCOPE")
+    expected=FINISHED[2:] if tail else FINISHED
     stages=[]
     def record(code):
-        req(time.monotonic()<deadline and tuple(stages)==FINISHED[:len(stages)] and
-            len(stages)<len(FINISHED) and code==FINISHED[len(stages)],"L05_STAGE_ORDER")
+        req(time.monotonic()<deadline and tuple(stages)==expected[:len(stages)] and
+            len(stages)<len(expected) and code==expected[len(stages)],"L05_STAGE_ORDER")
         stages.append(code)
         if code!=FINISHED[-1]:report(code)
     with FIX["serve"](clips,ops["mirror"]) as (origin,book):
-        Driver(tv,ops,book,deadline,record).run(origin,book)
-    req(time.monotonic()<cleanup_deadline and tuple(stages)==FINISHED,"L05_CLEANUP_OR_EVIDENCE_UNWITNESSED")
+        Driver(tv,ops,book,deadline,record).run(origin,book,tail=tail)
+    req(time.monotonic()<cleanup_deadline and tuple(stages)==expected,"L05_CLEANUP_OR_EVIDENCE_UNWITNESSED")
     report(FINISHED[-1])
     return True
 
@@ -507,7 +542,9 @@ def stock_ops(tv,start_home,*,cleanup_adb=None,recheck_stock=None):
     def cold(home,deadline):
         d=reader(deadline)
         d.owner(home)
-        req(release(sh("dumpsys","media_session",timeout=4),home[0]),"L05_COLD_BEFORE_RELEASE_UNWITNESSED")
+        # Cold launch may not create its own proof of the preceding normal exit.
+        req(d.release_snapshot(home,min(time.monotonic()+8.,deadline-8))=="RELEASED",
+            "L05_COLD_BEFORE_RELEASE_UNWITNESSED")
         d.owner(home)
         if recheck_stock is not None:req(recheck_stock(),"L05_COLD_STOCK_IDENTITY_CHANGED")
         out=sh("am","force-stop",PKG,timeout=7,check=False)
@@ -551,6 +588,6 @@ def stock_ops(tv,start_home,*,cleanup_adb=None,recheck_stock=None):
 
 
 def run_stock(tv,clips,report,*,start_home,abi,verified,deadline,cleanup_deadline,
-              cleanup_adb=None,recheck_stock=None):
+              cleanup_adb=None,recheck_stock=None,tail=False):
     return run(tv,stock_ops(tv,start_home,cleanup_adb=cleanup_adb,recheck_stock=recheck_stock),clips,report,abi=abi,verified=verified,
-               deadline=deadline,cleanup_deadline=cleanup_deadline)
+               deadline=deadline,cleanup_deadline=cleanup_deadline,tail=tail)

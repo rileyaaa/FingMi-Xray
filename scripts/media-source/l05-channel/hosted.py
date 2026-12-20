@@ -20,6 +20,7 @@ HELPER="org.fingmi593.l05proof"
 ABI="arm64-v8a"
 CASE="L05_CHANNEL_JOURNEY"
 STEPS=J["FINISHED"]
+TAIL_STEPS=STEPS[2:]
 SHA=re.compile(r"[0-9a-f]{64}")
 HOME=re.compile(re.escape(PKG)+r"/(?:com[.]fongmi[.]android[.]tv)?[.]ui[.]activity[.]HomeActivity")
 MEDIA_CAP=1024*1024
@@ -154,11 +155,16 @@ def uninstall(sh,adb,pkg,expected):
              "L05_UNINSTALL_UNCONFIRMED")
 
 
-def batch(ci,runner,report,apk,abi,expected,inputs,deadline,*,clock=time.monotonic):
+def batch(ci,runner,report,apk,abi,expected,inputs,deadline,*,clock=time.monotonic,tail=False):
     body=report.load()
+    need(type(tail) is bool,"L05_HOSTED_SCOPE")
+    steps=TAIL_STEPS if tail else STEPS
+    version=ci.get("L05_CHANNEL_TAIL_VERSION") if tail else ci["L05_CHANNEL_VERSION"]
+    declared=ci.get("L05_CHANNEL_TAIL_STEPS") if tail else ci["L05_CHANNEL_STEPS"]
+    need(type(version) is int and (not tail or version!=ci["L05_CHANNEL_VERSION"]),"L05_HOSTED_SCOPE")
     need(body["identity"]==report.who and report.who["attempt"]=="1" and body["phase"]=="ANDROID_READY"
-         and body["v"]==ci["L05_CHANNEL_VERSION"] and abi==ABI and set(body["tests"])=={ABI}
-         and body["tests"][ABI]["install"]=="NOT_RUN" and ci["L05_CHANNEL_STEPS"]=={CASE:STEPS}
+         and body["v"]==version and abi==ABI and set(body["tests"])=={ABI}
+         and body["tests"][ABI]["install"]=="NOT_RUN" and declared=={CASE:steps}
          and type(expected) is str and SHA.fullmatch(expected) and type(inputs) is Input
          and inputs.stock_sha==expected and type(deadline) is float and math.isfinite(deadline)
          and J["isolated_loopback"](),"L05_HOSTED_SCOPE")
@@ -205,15 +211,16 @@ def batch(ci,runner,report,apk,abi,expected,inputs,deadline,*,clock=time.monoton
         retire_deadline=min(deadline,cut+RESERVE)
         cleanup_adb=clipped(adb,retire_deadline-100,clock)
         def on_phase(phase):
-            need(len(seen)<len(STEPS) and phase==STEPS[len(seen)],"L05_PHASE_BOUNDARY")
+            need(len(seen)<len(steps) and phase==steps[len(seen)],"L05_PHASE_BOUNDARY")
             report.local_phase(ABI,CASE,phase)
             seen.append(phase)
             print(ABI,CASE,phase,"VERIFIED")
         status="ASSERTION_NOT_MET"
         ok=J["run_stock"](protected,inputs.clips,on_phase,start_home=lambda:home_start(protected,runner["HOME"]),
                           abi=ABI,verified=True,deadline=cut,cleanup_deadline=retire_deadline,
-                          cleanup_adb=cleanup_adb,recheck_stock=lambda:installed_sha(protected["shell"],PKG)==expected)
-        if ok is True and tuple(seen)==STEPS:
+                          cleanup_adb=cleanup_adb,recheck_stock=lambda:installed_sha(protected["shell"],PKG)==expected,
+                          **({"tail":True} if tail else {}))
+        if ok is True and tuple(seen)==steps:
             status="VERIFIED"
             code="L05_CASE_COMPLETE"
     except (runner["Stop"],ValueError,OSError,subprocess.SubprocessError) as exc:

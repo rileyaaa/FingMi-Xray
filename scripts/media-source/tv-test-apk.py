@@ -221,7 +221,8 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
         require(media and not (hls_only or xray_probe or p10_test_companion or stock_only)
                 and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
                 and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
-                and module("ci-lane")["tv_live_channel_journey"](A["ROOT"]), "L05_SIGN_SCOPE")
+                and (module("ci-lane")["tv_live_channel_journey"](A["ROOT"])
+                     or module("ci-lane")["tv_live_channel_tail"](A["ROOT"])), "L05_SIGN_SCOPE")
     if p06_helper:
         require(media and not (hls_only or xray_probe or p10_test_companion or stock_only)
                 and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
@@ -345,7 +346,8 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
     scratch = tmp
     require(not hls_only or media, "HLS requires the media signing lane")
     require(not (local_sources and live_import), "L04_SIGN_SCOPE")
-    l05_helper=local_sources and module("ci-lane")["tv_live_channel_journey"](A["ROOT"])
+    l05_helper=local_sources and (module("ci-lane")["tv_live_channel_journey"](A["ROOT"])
+                                  or module("ci-lane")["tv_live_channel_tail"](A["ROOT"]))
     p06_helper=local_sources and module("ci-lane")["tv_exo_audio_focus"](A["ROOT"])
     require(not (l05_helper and p06_helper),"TEST_HELPER_SELECTION_CONFLICT")
     if local_sources or live_import:

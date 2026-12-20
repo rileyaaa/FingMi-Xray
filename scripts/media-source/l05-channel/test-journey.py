@@ -16,6 +16,7 @@ P=J["PKG"]
 MEDIA=J["MEDIA"]
 F=J["FINISHED"]
 FLAGS=J["ROW"]
+R=run_path(str(Path(__file__).with_name("release_transcript.py")))
 
 
 class Stop(Exception):pass
@@ -47,20 +48,11 @@ def clips(path):
     return MK["generate"](path,shutil.which("ffmpeg"),shutil.which("ffprobe"))
 
 
-def session(pid,title,start,tag="atlas",stopped=False):
-    op=1 if stopped else 3
+def session(pid,title,start,tag="atlas",state=3):
     now=time.monotonic()
     pos=int(1000*(now-start))
-    return ("Global priority session is null\nUser Records:\nRecord for full_user=0\n"
-            "  Sessions Stack - have 1 sessions:\n"
-            f"    {tag} {P}/{tag} (userId=0)\n      ownerPid={pid}, ownerUid=10142, userId=0\n"
-            f"      package={P}\n      active={'false' if stopped else 'true'}\n"
-            f"      metadata: size=2, description={title}, null, null\n"
-            f"      state=PlaybackState {{state={op}, position={pos}, speed=1.0, updated={int(now*1000)}}}\n"
-            "Audio playback (lastly played comes first)\n")
-
-EMPTY=("Global priority session is null\nUser Records:\nRecord for full_user=0\n"
-       "  Sessions Stack - have 0 sessions:\nAudio playback (lastly played comes first)\n")
+    return R["dump"](R["record"](pid,title,state=state,pos=pos,updated=int(now*1000),tag=tag),
+                     route=f"{P}/{tag} (userId=0)" if state==3 else "null")
 
 
 class Fake:
@@ -71,7 +63,7 @@ class Fake:
         self.source="PA";self.group="N";self.focus="VIDEO";self.sel="N"
         self.last={"PA":"N","PB":"B"};self.keep=set();self.stopped=True
         self.keys=[];self.result=[];self.port=0;self.link=False;self.fresh=False;self.begin=time.monotonic()
-        self.ledger=[];self.canceled=False
+        self.ledger=[];self.canceled=False;self.media_exit_reads=0;self.serv_reads=0
     def owner(self):return self.pid,self.token,self.activity
     def download(self,path):
         c,data=http(self.port,path)
@@ -137,7 +129,7 @@ class Fake:
         if self.mode=="FULL":
             if key=="BACK":
                 self.activity="HomeActivity";self.cap+=1;self.token=f"abc{self.cap:x}"
-                self.stopped=self.kind!="playing_after_back"
+                self.stopped=self.kind!="playing_after_back";self.media_exit_reads=0;self.serv_reads=0
             if key=="MENU":
                 self.mode="RAIL";self.focus="CONFIG"
             if key=="DPAD_CENTER":
@@ -201,9 +193,31 @@ class Fake:
                         f"    mActivityRecord=ActivityRecord{{aa u0 {comp} t37}}\n")
             return w["WMS_DISPLAYS"]+"\n"+f"  mCurrentFocus=Window{{{self.token} u0 {tag}}}\n"+w["WMS_TOKENS"]+"\n"+w["WMS_WINDOWS"]+"\n"+block(0,self.token,tag)+block(1,self.host,comp)+"  mTopFocusedDisplayId=0\n"
         if args==("dumpsys","media_session"):
-            if self.kind=="truncated_exit" and self.stopped:return "User Records:"
-            if self.stopped:return EMPTY
+            if self.activity=="HomeActivity":
+                self.media_exit_reads+=1
+                if self.kind=="truncated_exit":
+                    raw=R["SHORT_ABSENT"]
+                elif self.kind=="paused_exit":
+                    raw=session(self.pid,J["TITLES"][self.sel],self.begin,state=2)
+                elif self.kind=="inactive_exit":
+                    raw=session(self.pid,J["TITLES"][self.sel],self.begin,state=1)
+                elif self.kind=="stale_pid_exit":
+                    raw=session(self.pid-1,J["TITLES"][self.sel],self.begin)
+                elif self.kind=="playing_after_back":
+                    raw=session(self.pid,J["TITLES"][self.sel],self.begin)
+                elif self.kind=="foreign_complete":
+                    raw=R["dump"](priority=R["record"](888,tag="other",pkg=R["FOREIGN"]),other_user=True)
+                elif self.kind=="one_read_rc_failure" and self.media_exit_reads>1:
+                    return response(R["dump"](),1)
+                else:raw=R["dump"]()
+                return response(raw) if kw.get("check") is False else raw
             return session(self.pid,J["TITLES"][self.sel],self.begin)
+        if args==("dumpsys","activity","services",R["COMPONENT"]):
+            assert kw["check"] is False and self.activity=="HomeActivity"
+            self.serv_reads+=1
+            if self.kind=="changed_home":self.token="dad"
+            if self.kind=="late_exit_get" and self.serv_reads==2:self.download(MEDIA[self.sel])
+            return response(R["OWN_SERVICE"] if self.kind=="service_retained" else R["NO_SERVICE"])
         if args[:3]==("input","dpad","keyevent"):
             self.dispatch(args[-1].removeprefix("KEYCODE_"))
             return response()
@@ -231,16 +245,16 @@ class Fake:
                           "enter_live":self.enter,"cold_stock_home":self.cold}
 
 
-def run(clip,kind,fail,prior,frozen=None):
+def run(clip,kind,fail,prior,frozen=None,*,tail=False):
     f=Fake(kind,clip)
     try:
         send=time.monotonic()+J["ACTIVE"]+10
         assert J["run"](f.tv(),f.ops(),clip,f.result.append,abi="arm64-v8a",
-                        verified=True,deadline=send,cleanup_deadline=send+J["RESERVE"]+2)
+                        verified=True,deadline=send,cleanup_deadline=send+J["RESERVE"]+2,tail=tail)
         assert fail is None
     except Stop as error:
         assert str(error)==fail,(kind,str(error),fail,f.keys,f.result)
-    assert not f.link and tuple(f.result)==F[:prior],(kind,f.result)
+    assert not f.link and tuple(f.result)==(F[2:2+prior] if tail else F[:prior]),(kind,f.result)
     if frozen is not None:assert f.keys[-1]==frozen, (kind,f.keys)
     if fail is None:
         assert set(f.ledger)>=set(("/north.mp4","/south.mp4","/anchor.mp4","/other.mp4","/provider-a.json","/provider-b.json"))
@@ -270,8 +284,15 @@ with TemporaryDirectory(prefix="l05-media-") as temp:
     run(bodies,"wrong_cold","L05_FRESH_MEDIA_AND_CLOCK_UNWITNESSED",3,"OWNED_LIVE_CARD")
     run(bodies,"delete_unrelated","L05_KEEP_CANCEL_REMOVED_OTHER_STATION",4,"LONG_T11")
     run(bodies,"ambiguous_provider","L05_SOURCE_UNWITNESSED",5,"DPAD_CENTER")
-    run(bodies,"playing_after_back","L05_EXIT_NOT_STOPPED",2,"BACK")
-    run(bodies,"truncated_exit","L05_EXIT_NOT_STOPPED",2,"BACK")
+    run(bodies,"playing_after_back","L05_EXIT_SESSION_PLAYING_PUBLISHED",2,"BACK")
+    run(bodies,"truncated_exit","L05_EXIT_SESSION_DUMP_UNWITNESSED",2,"BACK")
+    for kind,err in (("foreign_complete",None),("paused_exit","SESSION_PAUSED_RETAINED"),
+                     ("inactive_exit","SESSION_INACTIVE_RETAINED"),("stale_pid_exit","SESSION_STALE_OWNER"),
+                     ("service_retained","SERVICE_RETAINED"),("changed_home","L05_WINDOW_OR_PID_CHANGED"),
+                     ("one_read_rc_failure","SESSION_DUMP_UNWITNESSED"),("late_exit_get","MEDIA_REQUEST_AFTER_ABSENCE")):
+        verdict=None if err is None else err if err.startswith("L05_") else "L05_EXIT_"+err
+        run(bodies,kind,verdict,6 if not err else 0,"BACK" if err else None,tail=True)
+    print("L05_TAIL_TRUE_HTTP_FAKE_ANDROID 8/8; tail 6 only, mismatched release never enters warm path")
     f=Fake("radio",bodies)
     with MK["serve"](bodies,f.mirror) as (origin,book):
         start=time.monotonic()
@@ -294,5 +315,6 @@ with TemporaryDirectory(prefix="l05-media-") as temp:
         except Stop as error:assert str(error)=="L05_DISPOSABLE_SCOPE_OR_BUDGET"
     assert not f.link and not f.keys
     ns["isolated_loopback"]=original
-assert not J["release"](EMPTY.replace("User Records:\n","")+"User Records:\n",501)
-print("L05_HOST_REAL_HTTP_MEDIA 9 journeys + range/early-body chronology + 4 rejected scopes; Android NOT_RUN")
+bad=R["dump"]().replace("User Records:\n","User Records:\nUser Records:\n")
+assert J["REL"]["session_status"](bad,501,J["PROOF"]["parse"])=="SESSION_DUMP_UNWITNESSED"
+print("L05_HOST_REAL_HTTP_MEDIA 9 original journeys + range/early-body chronology + 4 rejected scopes; Android NOT_RUN")
