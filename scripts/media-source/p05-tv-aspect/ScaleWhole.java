@@ -1,0 +1,84 @@
+package org.fingmi593.wholeproof;
+
+import android.app.UiAutomation;
+import android.os.SystemClock;
+import java.util.List;
+import java.util.ArrayList;
+
+/** Four visible aspect modes and synthetic frames under one retained Android root. */
+final class ScaleWhole {
+  static final String MODE="PV_MODE_FULL";
+  static final String REJECTED="P05_MODE_ORDERED_UNWITNESSED";
+  static final String PREFIX="P05_MODE_BATCH_PRIVATE;";
+  static final List<String> PREVIOUS=List.of("Original","Original","Fill","Zoom");
+  static final List<String> NEXT=List.of("Original","Fill","Zoom","Original");
+  static final List<ScalePixels.Mode> MODES=List.of(ScalePixels.Mode.FIT,ScalePixels.Mode.FILL,
+                                                    ScalePixels.Mode.ZOOM,ScalePixels.Mode.FIT);
+  interface Device {
+    long now();
+    void sleep(long ms);
+    ScaleReader.Hidden current();
+    ScaleActor.Outcome action(String from,boolean use,long stop);
+    ScaleReader.Optical capture(ScaleReader.Hidden expect);
+  }
+  record Frame(int phase,long begin,long finish) {}
+  record Stage(long sent,Frame one,Frame two) {}
+
+  private static Stage photos(Device d,ScaleReader.Hidden keep,ScalePixels.Mode mode,long sent,long end){
+    Frame first=null;int tries=0;
+    while(d.now()+130<end&&tries++<35){
+      if(!keep.equals(d.current()))return null;
+      var got=d.capture(keep);
+      if(!keep.equals(d.current())||d.now()>=end)return null;
+      if(got!=null&&got.verdict().mode()==mode&&got.begin()>0&&got.finish()>got.begin()&&
+             got.finish()-got.begin()<=900&&got.finish()<=d.now()&&(sent==0||got.begin()>=sent)){
+        var snap=new Frame(got.verdict().phase(),got.begin(),got.finish());
+        if(first==null)first=snap;
+        else if(snap.begin()-first.finish()>=2250&&snap.phase()==1-first.phase()){
+          return new Stage(sent,first,snap);
+        }else if(snap.phase()==first.phase()&&snap.begin()-first.finish()>=5500)first=snap;
+      }
+      d.sleep(350);
+    }
+    return null;
+  }
+
+  static List<Stage> run(Device d,long end) {
+    var root=d.current();
+    if(root==null||end-d.now()<20000||end-d.now()>98000)return List.of();
+    var sequence=new ArrayList<Stage>();
+    for(int i=0;i<4;i++){
+      long start=d.now(),cut=Math.min(end,start+7300);
+      if(!root.equals(d.current())||cut-start<900)return List.of();
+      var mode=d.action(PREVIOUS.get(i),i!=0,cut);
+      if(d.now()>=cut||mode.result()!=ScaleActor.Result.READY||!root.equals(mode.owner())
+            ||!PREVIOUS.get(i).equals(mode.from())||!NEXT.get(i).equals(mode.to())
+            ||(i==0?mode.acknowledged()!=0:mode.acknowledged()<=start||mode.acknowledged()>d.now()))
+        return List.of();
+      var pics=photos(d,root,MODES.get(i),mode.acknowledged(),Math.min(end,d.now()+14700));
+      if(pics==null)return List.of();
+      sequence.add(pics);
+    }
+    return List.copyOf(sequence);
+  }
+
+  static String android(UiAutomation ui) {
+    var device=new Device(){
+      public long now(){return SystemClock.elapsedRealtime();}
+      public void sleep(long ms){SystemClock.sleep(ms);}
+      public ScaleReader.Hidden current(){return ScaleReader.hidden(ui);}
+      public ScaleActor.Outcome action(String from,boolean use,long stop){
+        return ScaleActor.run(ScaleActor.android(ui),from,use,stop);
+      }
+      public ScaleReader.Optical capture(ScaleReader.Hidden expected){return ScaleReader.observe(ui,expected);}
+    };
+    var out=run(device,device.now()+89500);
+    if(out.size()!=4)return REJECTED;
+    var rows=new ArrayList<String>();
+    for(var stage:out){
+      var a=stage.one();var b=stage.two();
+      rows.add(stage.sent()+","+a.phase()+","+a.begin()+","+a.finish()+","+b.phase()+","+b.begin()+","+b.finish());
+    }
+    return PREFIX+String.join(";",rows);
+  }
+}
