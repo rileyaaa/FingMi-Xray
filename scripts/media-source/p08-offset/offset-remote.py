@@ -11,6 +11,7 @@ OFFSET=frozenset(("Subtitle offset","字幕偏移"))
 RAIL=("next","prev","parse","player","fingmiXray","decoder","reset","replay","repeat","speed","scale","text",
       "audio","video","danmaku","edition","chapter","disc_menu","opening","ending")
 TABS=("tabAppearance","tabAdjust","tabOffset","tabAdvanced")
+RESET_TAB=dict(zip(("reset","subtitleResetAdjust","subtitleResetOffset","subtitleResetAdvanced"),TABS,strict=True))
 # Stock Leanback PlaybackDialogTab has 1.5 dp strokes. MaterialButtonGroup
 # offsets adjacent strokes, so their accessibility rectangles legitimately
 # intersect. Bound the exception to this single known row and <= 6 px
@@ -120,15 +121,16 @@ def read(nodes,owner,kind,*,refuse=lambda _:None):
         return shape(owner,kind,focus,rows,entry)
     if kind=="SETTINGS":
         tabs=named("tabGroup")
-        if tabs is None or len([n for n in allowed if n.get("text") in SETTINGS])!=1:return None
+        if tabs is None or len([n for n in allowed if n.get("text") in SETTINGS])!=1:
+            refuse("TITLE_OR_TABS");return None
         # Stock hides Advanced after selecting the only subtitle track.
         # The three primary tabs must still be uniquely observable. A
         # visible, ambiguous optional tab must not lend keyboard ownership.
         rows=[(named(k,tabs),k) for k in TABS[:3]]
-        if any(n is None for n,_ in rows):return None
+        if any(n is None for n,_ in rows):refuse("PRIMARY_TABS");return None
         advanced=[n for n in allowed if ident(n)==TABS[3]]
         if advanced:
-            if len(advanced)!=1 or named(TABS[3],tabs) is not advanced[0]:return None
+            if len(advanced)!=1 or named(TABS[3],tabs) is not advanced[0]:refuse("OPTIONAL_TAB");return None
             rows.append((advanced[0],TABS[3]))
         # Only the exact visible clickable tabs can authorize adjacent keys.
         # Hide/show of the optional Advanced tab is permitted; a rearranged,
@@ -139,34 +141,39 @@ def read(nodes,owner,kind,*,refuse=lambda _:None):
             return None
         active=named("offset")
         value=None
-        if active is None and focus.get("focused")=="true" and ident(focus)=="reset":
-            # The only ordinary Appearance header reset is wired Down to
-            # its checked tab by SubtitleSettingPanel.updateFixedResetViews.
-            reset=named("reset")
-            if (reset is not focus or reset.get("clickable")!="true" or rect(reset)[3]>rect(tabs)[1]
-                    or any(ident(n) in ("subtitleResetAdjust","subtitleResetOffset","subtitleResetAdvanced") for n in allowed)):
-                return None
-            rows.append((reset,"reset"))
+        role=ident(focus)
+        if active is None and role in RESET_TAB:
+            # Fixed reset views are shown only for the current pane. Stock
+            # can hand focus to the next pane's own header reset. Its exact
+            # nextFocusDown is the checked tab: recognize it, never click it.
+            definite=[n for n in allowed if ident(n) in RESET_TAB]
+            reset=named(role)
+            if (role=="subtitleResetOffset" or reset is not focus or definite!=[focus]
+                    or RESET_TAB[role] not in {k for _,k in rows} or reset.get("clickable")!="true"
+                    or rect(reset)[3]>rect(tabs)[1]):refuse("NONOFFSET_HEADER");return None
+            rows.append((reset,role))
         if active is not None:
             # No accessible second-track/link or reset from the wrong tab.
             if any(ident(n) in ("secondaryOffset","linkOffsetsRow","linkOffsets","reset",
                                 "subtitleResetAdjust","subtitleResetAdvanced") for n in allowed):
-                return None
+                refuse("OFFSET_EXTRA_CONTROL");return None
             primary=named("timeOffset",active)
             slider=named("slider",primary) if primary is not None else None
             amount=named("value",primary) if primary is not None else None
             reset=named("subtitleResetOffset")
             if slider is None or amount is None or reset is None or slider.get("content-desc") not in OFFSET or not (
                     reset.get("clickable")=="true" and inside(rect(primary),rect(slider)) and inside(rect(primary),rect(amount))):
-                return None
+                refuse("OFFSET_CONTROL");return None
             m=NUMBER.fullmatch(amount.get("text",""))
-            if m is None:return None
+            if m is None:refuse("OFFSET_VALUE");return None
             value=(int(m[2])*1000+int(m[3]))*(1 if m[1]=="+" else -1)
             upper=[n for n in allowed if n.get("enabled")=="true" and n.get("focusable")=="true" and
                    rect(n)[3]<=rect(tabs)[1]]
-            if len(upper)!=1 or upper[0] is not reset:return None
+            if len(upper)!=1 or upper[0] is not reset:refuse("OFFSET_HEADER");return None
             rows.extend(((slider,"slider"),(reset,"subtitleResetOffset")))
-        return shape(owner,kind,focus,rows,entry,value)
+        result=shape(owner,kind,focus,rows,entry,value)
+        if result is None:refuse("FOCUS_ROLE")
+        return result
     return None
 
 def shape(owner,kind,focus,rows,entry,value=None):
@@ -210,8 +217,8 @@ def route(current,want):
     if current.kind=="SETTINGS" and want=="tabOffset":
         order=tab_order(options)
         if not order:return None
-        if current.focus=="reset" and current.value is None:
-            return "DPAD_DOWN","tabAppearance"
+        if current.focus in RESET_TAB and RESET_TAB[current.focus] in order:
+            return "DPAD_DOWN",RESET_TAB[current.focus]
         if current.focus in order:
             i,j=order.index(current.focus),order.index(want)
             if i==j:return None
@@ -417,8 +424,14 @@ class OffsetRemote:
             nextkey,expected=path
             arrivals=frozenset((expected,)) if isinstance(expected,str) else expected
             need(arrivals and arrivals.isdisjoint(has),"OFFSET_DIRECTION_NOT_WITNESSED")
+            # When a real tab selection hands focus to the selected pane's
+            # own visible reset, only the exact verified header role can
+            # lead back Down. Down itself must reach the tab, not cycle.
+            next_header=frozenset(r for r,t in RESET_TAB.items() if t in arrivals) if (
+                kind=="SETTINGS" and nextkey in ("DPAD_RIGHT","DPAD_LEFT")) else frozenset()
+            admitted=arrivals|(next_header-has)
             self.key(start,nextkey)
-            stable=self.stable(kind,lambda x:x.owner==start.owner and x.focus in arrivals,
+            stable=self.stable(kind,lambda x:x.owner==start.owner and x.focus in admitted,
                                phase="NAVIGATE" if kind=="SETTINGS" else None)
             has.add(stable.focus)
             start=stable

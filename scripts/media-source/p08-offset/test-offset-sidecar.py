@@ -58,6 +58,9 @@ def shellshape(mode,focus,value=None,*,wrong=False,tabs_case=""):
             node(tabs,role,f"[{left},60][{left+width},112]")
         if tabs_case=="header_reset" and value is None:
             node(root,"reset","[1150,10][1210,55]")
+        if tabs_case in ("adjust_header","double_header","foreign_header") and focus in ("subtitleResetAdjust","subtitleResetAdvanced"):
+            node(root,focus,"[1150,10][1210,55]")
+            if tabs_case=="double_header":node(root,"reset","[1100,10][1140,55]")
         if tabs_case=="duplicate_advanced":node(tabs,"tabAdvanced","[1105,60][1195,112]")
         if value is not None:
             node(root,"subtitleResetOffset","[1150,10][1210,55]")
@@ -189,6 +192,9 @@ class Device:
                 if self.fail=="misdirected":self.focus="tabAdvanced"
                 if self.fail!="tab_unapplied":
                     self.visible=self.value if self.focus=="tabOffset" else None
+                if self.focus=="tabAdjust" and self.fail in ("adjust_header","double_header","foreign_header"):
+                    self.focus="subtitleResetAdvanced" if self.fail=="foreign_header" else "subtitleResetAdjust"
+                if self.focus=="tabOffset" and self.fail=="offset_header":self.focus="subtitleResetOffset"
         elif key=="DPAD_UP" and self.state=="TRACK" and self.focus=="row":
             self.focus="content"
         elif key in ("DPAD_LEFT","DPAD_RIGHT") and self.state=="TRACK":
@@ -198,6 +204,8 @@ class Device:
             self.focus="slider"
         elif key=="DPAD_DOWN" and self.focus=="subtitleResetOffset":
             self.focus="tabOffset"
+        elif key=="DPAD_DOWN" and self.focus=="subtitleResetAdjust":
+            self.focus="tabAdjust"
         elif key=="DPAD_DOWN" and self.focus=="reset":
             self.focus="tabAppearance"
         elif key=="DPAD_UP" and self.focus=="tabOffset":
@@ -270,7 +278,8 @@ class Test(unittest.TestCase):
         for reason in ("missing_required","duplicate_advanced"):
             with self.subTest(reason=reason):
                 d=Device(reason)
-                with self.assertRaisesRegex(ValueError,"^OFFSET_SETTINGS_ENTER_STRUCTURE_OR_FOCUS_NOT_WITNESSED$"):
+                label="PRIMARY_TABS" if reason=="missing_required" else "OPTIONAL_TAB"
+                with self.assertRaisesRegex(ValueError,"^OFFSET_SETTINGS_ENTER_"+label+"_NOT_WITNESSED$"):
                     d.io.setting(0,(),0)
                 self.assertFalse(any(phase=="SETTINGS" for phase,*_ in d.keys))
     def test_unavailable_settings_projection_is_not_a_shape_or_product_result(self):
@@ -294,7 +303,8 @@ class Test(unittest.TestCase):
     def test_new_fixed_reasons_preserve_receipt_runner_grammar(self):
         import re
         for phase in ("ENTER","NAVIGATE","OPEN","RESET","ADJUST"):
-            for reason in ("PROJECTION","STRUCTURE_OR_FOCUS","OWNER","UNSTABLE","EXPECTED_READBACK","TAB_GEOMETRY","INPUT_FOCUS"):
+            for reason in ("PROJECTION","STRUCTURE_OR_FOCUS","OWNER","UNSTABLE","EXPECTED_READBACK","TAB_GEOMETRY","INPUT_FOCUS",
+                "TITLE_OR_TABS","PRIMARY_TABS","OPTIONAL_TAB","NONOFFSET_HEADER","OFFSET_EXTRA_CONTROL","OFFSET_CONTROL","OFFSET_VALUE","OFFSET_HEADER","FOCUS_ROLE"):
                 self.assertIsNotNone(re.fullmatch(r"OFFSET_[A-Z_]{3,59}",
                     f"OFFSET_SETTINGS_{phase}_{reason}_NOT_WITNESSED"))
     def test_stock_overlapping_tabs_adjacent_keys_and_no_tab_center(self):
@@ -314,6 +324,22 @@ class Test(unittest.TestCase):
         setup=[(f,k) for area,f,k,_ in d.keys if area=="SETTINGS"]
         self.assertEqual(setup,[("reset","DPAD_DOWN"),("tabAppearance","DPAD_RIGHT"),
                                 ("tabAdjust","DPAD_RIGHT"),("tabOffset","BACK")])
+
+    def test_stock_header_handoff_goes_down_to_its_own_tab_never_center(self):
+        for variant,role in (("adjust_header","subtitleResetAdjust"),("offset_header","subtitleResetOffset")):
+            d=Device(variant)
+            d.io.setting(0,(),0)
+            setup=[(f,k) for area,f,k,_ in d.keys if area=="SETTINGS"]
+            self.assertEqual([key for focus,key in setup if focus==role],["DPAD_DOWN"])
+            self.assertEqual(d.state,"FULL")
+            self.assertFalse(any(k=="DPAD_CENTER" for _,k in setup))
+
+    def test_wrong_or_multiply_visible_header_is_not_followed(self):
+        for variant,reason in (("double_header","NONOFFSET_HEADER"),("foreign_header","EXPECTED_READBACK")):
+            d=Device(variant)
+            with self.assertRaisesRegex(ValueError,"^OFFSET_SETTINGS_NAVIGATE_"+reason+"_NOT_WITNESSED$"):
+                d.io.setting(0,(),0)
+            self.assertEqual([k for area,_,k,_ in d.keys if area=="SETTINGS"],["DPAD_RIGHT"])
 
     def test_untrusted_tab_geometry_or_popup_owner_never_delivers_key(self):
         for reason in ("wrong_geometry","popup_session","popup_switched"):
@@ -386,7 +412,7 @@ class Test(unittest.TestCase):
     def test_ignored_long_key_or_visible_secondary_never_gets_repeated(self):
         for reason in ("ignored_long","secondary"):
             d=Device(reason)
-            stage=("ADJUST_EXPECTED_READBACK" if reason=="ignored_long" else "NAVIGATE_STRUCTURE_OR_FOCUS")
+            stage=("ADJUST_EXPECTED_READBACK" if reason=="ignored_long" else "NAVIGATE_OFFSET_EXTRA_CONTROL")
             with self.assertRaisesRegex(ValueError,"^OFFSET_SETTINGS_"+stage+"_NOT_WITNESSED$"):
                 d.io.setting(0,("RIGHT_LONG",),30100)
             self.assertEqual(sum(a[3] for a in d.keys),int(reason=="ignored_long"))
