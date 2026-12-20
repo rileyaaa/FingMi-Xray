@@ -17,7 +17,8 @@ final class P05Pair {
     static final String RAW_DARK="P05_FRAME_FIXED_GRID_DARK";
     static final String RAW_OTHER="P05_FRAME_FIXED_GRID_OTHER";
     static final String LATE="P05_PAIR_LATE_UNWITNESSED";
-    static final long LIMIT=25_000L, MAX_SHUTTER=1200L;
+    static final String LATE_STABILITY="P05_PAIR_LATE_STABILITY_UNWITNESSED";
+    static final long LIMIT=25_000L, MAX_SHUTTER=1200L, LATE_DWELL=2800L;
     private P05Pair() {}
     record Frame(String type,long start,long end) {}
     interface View {
@@ -32,8 +33,8 @@ final class P05Pair {
         long finish=opened+LIMIT;
         Object owner=view.owner();
         if(owner==null) return OWNER;
-        Frame early=null;
-        boolean usable=false;
+        Frame early=null, lateSeed=null;
+        boolean usable=false, sawLate=false;
         int dark=0,other=0;
         long prior=opened;
         for(int attempt=0; attempt<43; attempt++){
@@ -55,18 +56,30 @@ final class P05Pair {
                     if(RAW_DARK.equals(candidate.type()))dark++;
                     if(RAW_OTHER.equals(candidate.type()))other++;
                 }
-                if(early==null && FrameGrid.FIRST.equals(candidate.type()))early=candidate;
-                else if(FrameGrid.SECOND.equals(candidate.type())){
-                    if(early==null)return BEFORE_FIRST;
-                    if(candidate.start()<=early.end()||candidate.end()-early.start()>LIMIT)return CLOCK;
-                    return PREFIX+early.start()+","+early.end()+","+candidate.start()+","+candidate.end();
+                if (FrameGrid.FIRST.equals(candidate.type())) {
+                    if (sawLate) return LATE_STABILITY;
+                    if (early == null) early = candidate;
+                } else if (FrameGrid.SECOND.equals(candidate.type())) {
+                    if (early == null) return BEFORE_FIRST;
+                    if (candidate.start() <= early.end() || candidate.end() - early.start() > LIMIT) return CLOCK;
+                    sawLate = true;
+                    if (lateSeed == null) lateSeed = candidate;
+                    // The colour switches before the independent late-position
+                    // interval. Keep observing the exact pattern in the same
+                    // window, then sample inside the authored phase.
+                    if (candidate.start() - lateSeed.end() >= LATE_DWELL)
+                        return PREFIX + early.start() + "," + early.end() + "," + candidate.start() + "," + candidate.end();
+                } else {
+                    lateSeed = null; // A gap cannot count toward stable dwell.
                 }
+            } else {
+                lateSeed = null;
             }
             prior=observed;
             view.pause(Math.min(625L,Math.max(0,finish-observed)));
         }
         if(!usable)return CAPTURE;
-        if(early!=null)return LATE;
+        if(early!=null)return sawLate?LATE_STABILITY:LATE;
         if(dark>=2 && other==0)return DARK;
         if(other>=2 && dark==0)return OTHER;
         if(dark>0 && other>0)return MIXED;

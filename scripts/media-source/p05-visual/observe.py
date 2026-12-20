@@ -38,7 +38,8 @@ STEPS=("FRESH_PROCESS_USER_ENGINE_SETTING_VERIFIED","MPV_TEXTURE_SETTING_NORMAL_
 STAMP=re.compile(r"P05_PAIR_PRIVATE;([1-9][0-9]{0,12}),([1-9][0-9]{0,12}),([1-9][0-9]{0,12}),([1-9][0-9]{0,12})")
 FAILURES=frozenset(("P05_PAIR_OWNER_UNWITNESSED","P05_PAIR_CAPTURE_CLOCK_UNWITNESSED",
                     "P05_PAIR_CAPTURE_UNAVAILABLE","P05_PAIR_EARLY_UNWITNESSED","P05_PAIR_LATE_UNWITNESSED",
-                    "P05_PAIR_LATE_PATTERN_BEFORE_FIRST","P05_PAIR_PRE_FIRST_DARK_GRID_SAMPLES",
+                    "P05_PAIR_LATE_PATTERN_BEFORE_FIRST","P05_PAIR_LATE_STABILITY_UNWITNESSED",
+                    "P05_PAIR_PRE_FIRST_DARK_GRID_SAMPLES",
                     "P05_PAIR_PRE_FIRST_OTHER_GRID_SAMPLES","P05_PAIR_PRE_FIRST_MIXED_GRID_SAMPLES"))
 SHA=re.compile(r"[0-9a-f]{64}")
 APK_PATH=re.compile(r"package:(/data/app/[A-Za-z0-9_+.=/~-]+/base[.]apk)")
@@ -104,38 +105,54 @@ def user_uid(shell,pkg):
     need(found is not None,"P05_PACKAGE_UID_UNWITNESSED")
     return int(found[1])
 
-def lower_upper(samples,start,end,pid,codec,kind,owner_uid):
-    # Use the nearest independently observed publications; never search
-    # farther back for a sample that happens to make ambiguous pixels pass.
+def phase_clock_reason(before,after,start,right_edge):
+    # Diagnostics only. Acceptance is owned by the original pinned codec gate.
+    if not 0<=right_edge-start<=3300:return "SHUTTER_WINDOW_STRETCHED"
+    if not 0<=start-before.updated<=4000:return "PUBLICATION_AT_CAPTURE_UNWITNESSED"
+    if not before.updated<=after.updated<=right_edge+10:return "PUBLICATION_ORDER_UNWITNESSED"
+    if abs(after.position-before.position-(after.updated-before.updated))>750:return "POSITION_RATE_DRIFT"
+    return "OUTSIDE_FIXED_PHASE_MARGIN"
+
+def phase_witness(samples,start,end,pid,codec,kind,owner_uid):
+    # Same proximity, identity and clock requirements. The only extra output
+    # is a fixed category, never raw window IDs or times.
     left=next((x for x in reversed(samples) if x.upper<=start),None)
     right=next((x for x in samples if x.lower>=end),None)
     if left is None or right is None or not 0<=start-left.upper<=2000 or not 0<=right.lower-end<=2000:
-        return None
+        return "NO_NEARBY_BRACKET",None
     before,after=left.item,right.item
     if not (codec["scope"](before,pid) and codec["scope"](after,pid) and codec["same"](before,after)
             and before.owner[2]==0 and 10000<=before.owner[1]<=19999
-            and (owner_uid is None or before.owner[1]==owner_uid)
-            # The post-shutter publication may normally occur while polling.
-            # Prove the *larger* interval through the completed read is
-            # all inside this phase, not that the publication precedes the shutter.
-            and codec["paced_phase_clock"](kind,before,after,start,right.upper)
-            and codec["frame_valid"](kind,True,before,after,owner=pid,windows=codec["PACED_WINDOWS"])):
-        return None
-    return left,right
+            and (owner_uid is None or before.owner[1]==owner_uid)):
+        return "OWNER_OR_PLAYING_UNWITNESSED",None
+    if not codec["paced_phase_clock"](kind,before,after,start,right.upper):
+        return phase_clock_reason(before,after,start,right.upper),None
+    if not codec["frame_valid"](kind,True,before,after,owner=pid,windows=codec["PACED_WINDOWS"]):
+        return "RAW_PUBLISHED_POSITION_UNWITNESSED",None
+    return None,(left,right)
 
-def match(pair,series,pid,codec,*,owner_uid=None):
-    if type(pair) is not Pair or not 4<=len(series)<=110:return False
+def lower_upper(samples,start,end,pid,codec,kind,owner_uid):
+    return phase_witness(samples,start,end,pid,codec,kind,owner_uid)[1]
+
+def match_refusal(pair,series,pid,codec,*,owner_uid=None):
+    if type(pair) is not Pair or not 4<=len(series)<=110:
+        return "POLL_COUNT_UNWITNESSED"
     if any(not (type(x.lower) is int and type(x.upper) is int and 0<=x.lower<=x.upper and
                 x.upper-x.lower<=1800 and math.isfinite(x.watch)) for x in series):
-        return False
-    if any(a.upper>b.lower or a.watch>=b.watch for a,b in zip(series,series[1:])):return False
-    one=lower_upper(series,pair.first,pair.first_end,pid,codec,A,owner_uid)
-    two=lower_upper(series,pair.second,pair.second_end,pid,codec,B,owner_uid)
-    if not one or not two:return False
+        return "POLL_SHUTTER_UNWITNESSED"
+    if any(a.upper>b.lower or a.watch>=b.watch for a,b in zip(series,series[1:])):
+        return "POLL_ORDER_UNWITNESSED"
+    x,one=phase_witness(series,pair.first,pair.first_end,pid,codec,A,owner_uid)
+    if x is not None:return "EARLY_"+x
+    y,two=phase_witness(series,pair.second,pair.second_end,pid,codec,B,owner_uid)
+    if y is not None:return "LATE_"+y
     first,last=one[1],two[1]
-    # This bound uses the same monotonic host clock for both polls;
-    # elapsedRealtime is compared only with guest /proc/uptime above.
-    return codec["distinct_clock"](first.item,last.item,last.watch-first.watch,max_elapsed=34.)
+    if not codec["distinct_clock"](first.item,last.item,last.watch-first.watch,max_elapsed=34.):
+        return "CROSS_PHASE_CLOCK_UNWITNESSED"
+    return None
+
+def match(pair,series,pid,codec,*,owner_uid=None):
+    return match_refusal(pair,series,pid,codec,owner_uid=owner_uid) is None
 
 def raw_capture(shell,budget):
     return shell("am","instrument","-w","-r","-e","mode",MODE,INSTRUMENT,
@@ -190,7 +207,10 @@ def sample_pair(io,shell,codec,*,check_identity,owner_uid=None,sleep=time.sleep)
         raise ValueError(value)
     need(io.now()<until and check_identity(),"P05_CAPTURE_LATE_OR_IDENTITY_CHANGED")
     poll()
-    need(match(value,logs,io.pid,codec,owner_uid=owner_uid),"P05_PHASE_CLOCK_OR_SESSION_UNWITNESSED")
+    reason=match_refusal(value,logs,io.pid,codec,owner_uid=owner_uid)
+    if reason is not None:
+        print("P05_CAPTURE_CLOCK_REJECTION",reason,flush=True)
+        raise ValueError("P05_PHASE_CLOCK_OR_SESSION_UNWITNESSED")
     return True
 
 def public_info_wire(out):

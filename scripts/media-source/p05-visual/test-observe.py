@@ -34,11 +34,11 @@ wires=[wire(rc=1),wire("P05_PAIR_PRIVATE;0,100,300,400"),wire("P05_PAIR_PRIVATE;
        NS(returncode=0,stdout=""),NS(returncode=0,stdout="x"*351)]
 assert all(type(O["packet"](w)) is str for w in wires)
 assert O["packet"](wires[8])=="P05_PAIR_EARLY_UNWITNESSED"
-for value in ("P05_PAIR_LATE_PATTERN_BEFORE_FIRST","P05_PAIR_PRE_FIRST_DARK_GRID_SAMPLES",
+for value in ("P05_PAIR_LATE_PATTERN_BEFORE_FIRST","P05_PAIR_LATE_STABILITY_UNWITNESSED","P05_PAIR_PRE_FIRST_DARK_GRID_SAMPLES",
               "P05_PAIR_PRE_FIRST_OTHER_GRID_SAMPLES","P05_PAIR_PRE_FIRST_MIXED_GRID_SAMPLES"):
     assert O["packet"](wire(value,"NO_MATCH",0))==value
     assert O["packet"](wire(value))=="P05_PAIR_WIRE_UNWITNESSED"
-print("P05_FINITE_WIRE 22/22; negative classes cannot be success")
+print("P05_FINITE_WIRE 24/24; negative classes cannot be success")
 for tag in O["INFO_RESULTS"]:
     assert O["public_info_wire"](wire(tag))==tag
     assert O["public_info_wire"](wire(tag,"NO_MATCH",0))==O["INFO_UNKNOWN"]
@@ -89,6 +89,29 @@ guest_shift=[replace(s,lower=s.lower+delta,upper=s.upper+delta,
                      item=NS(**(vars(s.item)|{"updated":s.item.updated+delta}))) for s in series]
 assert O["match"](q,guest_shift,pid,codec)
 print("P05_PHASE_BOOT_AND_HOST_CLOCK 21/21; both independent epoch shifts, late/wrong owner rejected")
+
+# The authored second image starts at 18.000s, not at the later witness gate.
+# The two tests below use the same shared player epoch and original thresholds.
+early_cover=series[:2]
+def stable_sample(g,t):
+    # Gallery timeline is guest monotonic minus 5300; no wall/guest mixing.
+    return S(g,g+20,g/1000,media(t-5300,t))
+too_early=early_cover+[stable_sample(23255,23150),stable_sample(23710,23650)]
+later=early_cover+[stable_sample(26140,25950),stable_sample(26570,26520)]
+# Match watches in one paired monotonic epoch while holding same media identity.
+too_early=[replace(x,watch=x.lower/1000) for x in too_early]
+later=[replace(x,watch=x.lower/1000) for x in later]
+boundary=replace(good,second=23400,second_end=23480)
+guarded=replace(good,second=26350,second_end=26430)
+assert O["match_refusal"](boundary,too_early,pid,codec,owner_uid=10142)=="LATE_OUTSIDE_FIXED_PHASE_MARGIN"
+assert O["match"](guarded,later,pid,codec,owner_uid=10142)
+assert O["match_refusal"](guarded,later[:3],pid,codec)=="POLL_COUNT_UNWITNESSED"
+too_old=later[:2]+[replace(later[2],item=media(16000,20000))]+later[3:]
+assert O["match_refusal"](guarded,too_old,pid,codec)=="LATE_PUBLICATION_AT_CAPTURE_UNWITNESSED"
+moved_owner=later[:3]+[replace(later[3],item=media(21220,26520,record_tag="late-other"))]
+assert O["match_refusal"](guarded,moved_owner,pid,codec)=="LATE_OWNER_OR_PLAYING_UNWITNESSED"
+print("P05_FIXED_PHASE_MARGIN 5/5 unchanged temporal and owner gates; first late raster rejected, stable late raster admitted.")
+
 pre=O["pre_capture_clock"]
 x=series[0]
 assert pre(x,pid,codec,10142)=="FIRST_WINDOW_AT_PRE_READ"

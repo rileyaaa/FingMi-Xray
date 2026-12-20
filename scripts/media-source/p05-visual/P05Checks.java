@@ -52,18 +52,25 @@ final class P05Checks {
     }
     private static void model()throws Exception {
         String e=FrameGrid.FIRST,l=FrameGrid.SECOND,n=FrameGrid.NONE;
-        need(new Rig(n,e,n,l).go().startsWith(P05Pair.PREFIX),"ordinary phase pair");
-        need(new Rig(e,l).go().startsWith(P05Pair.PREFIX),"one retained root");
+        need(new Rig(n,e,n,l,l,l,l,l,l).go().startsWith(P05Pair.PREFIX),"ordinary stable late phase and same root");
+        String held=new Rig(e,l,l,l,l,l,l).go();
+        need(held.startsWith(P05Pair.PREFIX),"one retained root and sustained second scene");
+        String[] seen=held.substring(P05Pair.PREFIX.length()).split(",");
+        need(Long.parseLong(seen[2]) - (5000+649+24) >= P05Pair.LATE_DWELL,"late sample cannot be transition frame");
+        need(new Rig(e,l).go().equals(P05Pair.LATE_STABILITY),"one provisional late frame fails");
+        need(new Rig(e,l,l,l,l,l,n,l,l,l,l,l).go().equals(P05Pair.LATE_STABILITY),"time cannot accumulate through a gap");
+        need(new Rig(e,l,l,l,e,l,l,l,l,l,l).go().equals(P05Pair.LATE_STABILITY),"pixel rewind is not forward playback");
         need(new Rig(e,e,e).go().equals(P05Pair.LATE),"identical emitted phase");
         need(new Rig(l,e).go().equals(P05Pair.BEFORE_FIRST),"refused wrong order");
         need(new Rig(P05Pair.RAW_DARK,P05Pair.RAW_DARK).go().equals(P05Pair.DARK),"fixed dark sample repeat");
         need(new Rig(P05Pair.RAW_OTHER,P05Pair.RAW_OTHER).go().equals(P05Pair.OTHER),"unmatched visible samples");
         need(new Rig(P05Pair.RAW_DARK,P05Pair.RAW_OTHER).go().equals(P05Pair.MIXED),"mixed sampled pixels");
-        need(new Rig(P05Pair.RAW_DARK,e,l).go().startsWith(P05Pair.PREFIX),"first/late gate remains exact");
+        need(new Rig(P05Pair.RAW_DARK,e,l,l,l,l,l,l).go().startsWith(P05Pair.PREFIX),"first/late gate remains exact");
         need(new Rig(n,n).go().equals(P05Pair.EARLY),"dark frames do not pass");
         need(new Rig(P05Pair.CAPTURE).go().equals(P05Pair.EARLY),"blank followed by missing fixture");
         var r=new Rig(e,l);r.moveAt=4;need(r.go().equals(P05Pair.OWNER),"same-window other root");
         var earlyMotion=new Rig(e,l);earlyMotion.moveAt=3;need(earlyMotion.go().equals(P05Pair.OWNER),"during capture root");
+        var lateMotion=new Rig(e,l,l,l,l,l,l);lateMotion.moveAt=11;need(lateMotion.go().equals(P05Pair.OWNER),"root change while B is settling");
         var bad=new Rig(e,l);bad.bad=1;need(bad.go().equals(P05Pair.CLOCK),"stale capture");
         var slow=new Rig(e,l);slow.bad=2;need(slow.go().equals(P05Pair.CLOCK),"slow capture");
         var late=new Rig(e,l);late.bad=3;need(!late.go().startsWith(P05Pair.PREFIX),"finished beyond cut");
@@ -77,7 +84,7 @@ final class P05Checks {
         need(P05Pair.RAW_OTHER.equals(P05Optical.sampleClass((x,y)->0xff353531,960,540,0,0,640,360)),"not dark");
         need(P05Pair.RAW_OTHER.equals(P05Optical.sampleClass((x,y)->0x00111111,960,540,0,0,640,360)),"not opaque");
         need(P05Pair.CAPTURE.equals(P05Optical.sampleClass((x,y)->0xff101010,960,540,-1,0,640,360)),"invalid crop");
-        System.out.println("P05_JAVA_PAIR_AND_CROP 25/25 same-root order and finite sampled-pixel distinctions; no false qualification");
+        System.out.println("P05_JAVA_PAIR_AND_CROP 30/30 same-root order and finite sampled-pixel distinctions; no false qualification");
     }
     public static void main(String[] args)throws Exception {
         if(args.length==1&&args[0].equals("h264"))ffmpeg();
