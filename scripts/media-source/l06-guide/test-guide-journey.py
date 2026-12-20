@@ -63,6 +63,25 @@ class Evidence(unittest.TestCase):
             x=late();x[key].pop()
             self.assertIsNone(g["late_switch"](**x))
 
+    def test_two_fresh_identical_fixed_responses_never_stand_for_an_epg_refresh(self):
+        b=g["PAGE"][1]; body=g["WholeBody"]
+        x=late(); two=(body(b,8.,9.,0,120,120),body(b,9.,10.,0,120,120))
+        args={**x,"spans":two,"media_size":120}
+        self.assertEqual(g["late_media_state"](two,7.,13.,120),"REPEATED_IDENTICAL_B_FULL_BODIES")
+        self.assertEqual(g["late_switch"](**args),"OLD_BODY_FINISHED_B_RETAINED")
+        x["guide"].append(Transfer(g["PROGRAMME"][1],16.5,18,"COMPLETE"))
+        self.assertIsNone(g["late_switch"](**args))
+
+    def test_duplicate_partial_wrong_size_stale_and_storm_cannot_manufacture_cover(self):
+        b=g["PAGE"][1]; body=g["WholeBody"]
+        def check(spans):return g["late_media_coverage"](spans,7.,13.,120)
+        full=body(b,8.,9.,0,120,120)
+        self.assertFalse(check((full,body(b,9.,10.,0,121,121))))
+        self.assertFalse(check((body(b,8.,9.,0,55,120),body(b,9.,10.,0,55,120))))
+        self.assertFalse(check((body(b,6.,8.,0,120,120),body(b,6.1,8.,0,120,120))))
+        self.assertFalse(check(tuple(replace(full,started=8+i*.1,finished=9+i*.1) for i in range(5))))
+        self.assertTrue(check((full,body(b,9.,10.,50,120,120))))
+
     def test_same_title_or_position_cannot_stand_for_after_switch(self):
         for after in (pair(19,1,43),pair(19,1,window="b2"),pair(19,0),pair(19,1,pos=2999)):
             self.assertIsNone(g["late_switch"](**{**late(),"b_after":after}))

@@ -136,16 +136,18 @@ class LateFake(Fake):
                 expected=self.sample_b if self.sample_b is not None else fixture
                 self.assert_range(response,expected,limit)
             return
-        if self.variant not in {"ranged","ranged_gap","ranged_head","duplicate_whole"}:
+        if self.variant not in {"ranged","ranged_gap","ranged_head","duplicate_whole","full_flood","repeated_partial"}:
             self.request(path)
             return
-        if self.variant=="duplicate_whole":
-            self.request(path);self.request(path)
+        if self.variant in {"duplicate_whole","full_flood"}:
+            expected=fixture if self.sample_b is None else self.sample_b
+            for _ in range(2 if self.variant=="duplicate_whole" else 5):self.require(self.request(path)==expected,"MOCK_FIXED_BODY_MISMATCH")
             return
         limit=len(fixture)//2
         second=limit+1 if self.variant=="ranged_gap" else limit
         parts=[]
-        for index,(lo,hi) in enumerate(((0,limit-1),(second,len(fixture)-1))):
+        extents=((0,limit-1),(0,limit-1)) if self.variant=="repeated_partial" else ((0,limit-1),(second,len(fixture)-1))
+        for index,(lo,hi) in enumerate(extents):
             method="HEAD" if self.variant=="ranged_head" and index else "GET"
             req=Request(self.origin+path,method=method,headers={"Range":f"bytes={lo}-{hi}"})
             with wire["urlopen"](req,timeout=2) as resp:
@@ -301,8 +303,18 @@ class LateJourney(TestCase):
         self.assertEqual([k for _,_,k in f.keys].count("BACK"),1)
         self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
 
-    def test_no_gap_head_only_or_duplicate_full_body_credit(self):
-        for variant in ("ranged_gap","ranged_head","duplicate_whole"):
+    def test_repeated_fixed_b_bodies_after_key_still_witness_only_same_station(self):
+        f=LateFake("duplicate_whole")
+        small=runpy.run_path(str(ROOT/"guide-acceptance.py"))["compact_second_clip"](ROOT.parent)
+        self.assertLess(len(small),32768)
+        self.assertTrue(f.run_late(small))
+        self.assertEqual(f.phases,["OLD_BODY_FINISHED_B_RETAINED"])
+        self.assertEqual([k for _,_,k in f.keys].count("DPAD_DOWN"),1)
+        self.assertEqual([k for _,_,k in f.keys].count("BACK"),1)
+        self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
+
+    def test_no_gap_head_repeated_partial_or_full_body_flood_credit(self):
+        for variant in ("ranged_gap","ranged_head","repeated_partial","full_flood"):
             with self.subTest(variant=variant):
                 f=LateFake(variant)
                 with self.assertRaisesRegex(Stop,"^GUIDE_LATE_B_MEDIA_COVERAGE_MISSING$"):f.run_late()

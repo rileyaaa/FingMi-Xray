@@ -129,22 +129,28 @@ def cold_cache(**observed):
 LATE_RESULTS=("OLD_BODY_FINISHED_B_RETAINED","OLD_CONNECTION_CLOSED_B_RETAINED")
 
 
+MAX_COMPLETE_B_BODIES=4
+
+
 def late_media_state(spans,cut,before,expected):
-    """Fixed output only; the verified coverage gate remains all bytes."""
+    """Prove the fixed object, not a particular number of requests for it."""
     if (type(spans) is not tuple or len(spans)>128 or not clock(cut,before) or cut>=before
             or type(expected) is not int or not 0<expected<=6*1024*1024):return "AMBIGUOUS"
     rows=tuple(x for x in spans if type(x) is WholeBody and x.path==PAGE[1])
     if not rows:return "NO_COMPLETED_B_SPAN"
     if not any(in_range(x.started,x.finished,cut,before) for x in rows):return "NO_FRESH_B_SPAN"
     if not complete_cold_body(spans,PAGE[1],cut,before,expected):return "INCOMPLETE_B_COVERAGE"
-    if sum(x.first==0 and x.after==expected and in_range(x.started,x.finished,cut,before) for x in rows)>1:
-        return "DUPLICATE_B_FULL_BODIES"
-    return "COMPLETE"
+    whole=sum(x.first==0 and x.after==expected and in_range(x.started,x.finished,cut,before) for x in rows)
+    if whole>MAX_COMPLETE_B_BODIES:
+        return "EXCESS_REPEATED_B_FULL_BODIES"
+    # The isolated fixture serves the same immutable bytes for this one path.
+    # Count the repeated transfer separately, never as another playback or EPG proof.
+    return "REPEATED_IDENTICAL_B_FULL_BODIES" if whole>1 else "COMPLETE"
 
 
 def late_media_coverage(spans,cut,before,expected):
     """A complete fixed B clip may arrive in ordinary HTTP range requests."""
-    return late_media_state(spans,cut,before,expected)=="COMPLETE"
+    return late_media_state(spans,cut,before,expected) in ("COMPLETE","REPEATED_IDENTICAL_B_FULL_BODIES")
 
 
 def late_reason(*,old_station_visible,b_before,b_after,switch_at,unblock_at,guide,media,deadline,

@@ -341,7 +341,15 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_w
                     print("GUIDE_LATE_B_COVERAGE",code,flush=True)
                 raise
             before=pair(1,cut)
+            _,closed=seen(with_spans=True)
+            state=evidence["late_media_state"](closed,cut,before[0].at,media_size)
+            # Do not release A until the validated B media was already fully
+            # covered before the first independent B position sample.
+            req(state in ("COMPLETE","REPEATED_IDENTICAL_B_FULL_BODIES"),
+                "GUIDE_LATE_B_MEDIA_COVERAGE_MISSING")
             fact("B_FIXED_MEDIA_BYTES_COVERED")
+            if state=="REPEATED_IDENTICAL_B_FULL_BODIES":
+                print("GUIDE_LATE_B_TRANSPORT",state,flush=True)
             drawer=open_rows(True)
             fact("B_VISIBLE_PROGRAMME_BEFORE_A_RELEASE")
             read_b=lambda limit:read_control("LG_SECOND_ROWS",limit)
