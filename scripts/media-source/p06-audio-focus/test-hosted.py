@@ -289,6 +289,11 @@ class Guest:
     def sh(self,*a,timeout=16,check=True):
         assert timeout>0
         self.t+=.044
+        if a[:2]==("sh","-c"):
+            slot=N["SHOT"]
+            assert a==("sh","-c",slot["SCRIPT"]) and check is False and timeout<=3
+            chunks=[f"\n{tag}\n"+self.sh(*args) for tag,args in slot["SLOTS"]]
+            return proc(out="".join(chunks)+"\n"+slot["END"]+"\n")
         if a[:3]==("pm","list","packages"):
             item=a[6]
             return f"package:{item} uid:{self.pkg[item][0]}" if item in self.pkg else ""

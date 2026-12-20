@@ -12,6 +12,7 @@ from contextlib import contextmanager
 ROOT=Path(__file__).resolve().parent
 FX=runpy.run_path(str(ROOT/"fixture.py"))
 D=runpy.run_path(str(ROOT/"pulse_drive.py"))
+SHOT=runpy.run_path(str(ROOT/"snapshot.py"))
 V=FX["V"]
 S=runpy.run_path(str(ROOT.parent/"tv-ci-source-storage.py"))
 F=D["F"]
@@ -274,17 +275,12 @@ class TV:
     def snapshot(self,chosen,timeout):
         end=min(self.pulse_deadline,self.clock()+timeout)
         sh=limited(self.base["shell"],end,self.clock)
-        def window():
-            current=S["WIN"].findall(sh("dumpsys","window",timeout=1.3))
-            return tuple(current[0]) if len(current)==1 else None
         try:
-            if window()!=chosen.video or owned_pid(sh)!=str(chosen.pid):return None
-            audio=sh("dumpsys","audio",timeout=1.6)
-            media=sh("dumpsys","media_session",timeout=1.3)
-            if window()!=chosen.video or owned_pid(sh)!=str(chosen.pid) or self.clock()>=end:return None
-            return chosen.video[0],chosen.pid,audio,media
+            out=sh("sh","-c",SHOT["SCRIPT"],timeout=timeout,check=False)
         except (ValueError,self.base["Stop"]):
-            return None
+            return "P06_SNAPSHOT_SHELL_UNWITNESSED"
+        if self.clock()>=end:return "P06_SNAPSHOT_LATE"
+        return SHOT["parse"](out,chosen.video,chosen.pid,S["WIN"])
 
     def exit(self,chosen,expect,timeout):
         if expect!=(chosen.video[0],chosen.pid):return False
@@ -370,11 +366,16 @@ def run(runner,clip,scope,deadline,cleanup,emit,*,clock=time.monotonic,spawn=pul
         emit(ENTRY_PHASE)
         from dataclasses import replace
         scope=replace(scope,exact_media_fetched=book.full_since(chosen.since,len(clip)))
-        done=D["run"](scope,deadline=deadline,clock=clock,wait=runner["wait"],
-            snapshot=lambda timeout:tv.snapshot(chosen,timeout),
-            pulse=pulse_adapter(runner,clock,spawn=spawn),
-            exit_normally=lambda expected,timeout:tv.exit(chosen,expected,timeout),
-            audio=lambda timeout:limited(runner["shell"],deadline,clock)("dumpsys","audio",timeout=timeout),
-            emit=lambda phase:emit(RETURN_PHASE) if phase==D["PHASE"] else need(False,"P06_RESULT_CODE"))
+        notes=set()
+        try:
+            done=D["run"](scope,deadline=deadline,clock=clock,wait=runner["wait"],
+                snapshot=lambda timeout:tv.snapshot(chosen,timeout),
+                pulse=pulse_adapter(runner,clock,spawn=spawn),
+                exit_normally=lambda expected,timeout:tv.exit(chosen,expected,timeout),
+                audio=lambda timeout:limited(runner["shell"],deadline,clock)("dumpsys","audio",timeout=timeout),
+                emit=lambda phase:emit(RETURN_PHASE) if phase==D["PHASE"] else need(False,"P06_RESULT_CODE"),
+                diagnose=notes.add)
+        finally:
+            if notes:print("P06_PREFOCUS_READOUT",",".join(sorted(notes)),flush=True)
         need(done is True,"P06_AUDIO_PROBE_INCOMPLETE")
     return True
