@@ -1,0 +1,6 @@
+# 593 TV focused TimeBar
+The existing `tv-focused-timebar` QA scope exercises one trial-signed stock ARM64 TV APK on isolated API 30, with a single owned helper and synthetic loopback playback. It adds no permissions, released builds, persistent credentials, source URLs or captured pictures.
+
+Only score the ordinary preview from the actual focused time bar. After a normal pause, the helper must see the +10 s preview before Back is sent within 710 ms. The player must still hold the original position beyond the normal 1 s commit timer. Then repeat the normal preview and confirm with OK: the same episode must jump to the expected advance and publish two truly advancing playing samples. Finally use ordinary Back and independently witness both session and service release, then retire only the matching packages and reverse rule. Helper input acknowledgement or a single PLAYING state is not a pass.
+
+Run `bash scripts/media-source/p07-focused/check-hosted.sh` for the local simulated Android path; `project-timebar.py /path/to/verified/android-framework-reference.jar` adds a platform-reference compilation test. Neither offline path is an emulator run or an actual signed package. Other seek controls, mouse drag, live TV, alternate engines, Android 9 and physical TV are not covered by this one case. Only the existing bounded test receipt is exported.

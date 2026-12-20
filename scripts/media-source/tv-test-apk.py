@@ -213,8 +213,8 @@ def catvod_alignment(project):
 
 def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False, xray_probe=False,
               p10_test_companion=False, stock_only=False, l05_helper=False, p06_helper=False,
-              l05_unsigned=None,p06_unsigned=None,p05_helper=False,p05_unsigned=None,p08_helper=False,p08_unsigned=None):
-    require(sum((bool(l05_helper),bool(p06_helper),bool(p05_helper),bool(p08_helper)))<=1,"TEST_HELPER_SELECTION_CONFLICT")
+              l05_unsigned=None,p06_unsigned=None,p05_helper=False,p05_unsigned=None,p08_helper=False,p08_unsigned=None,p07_helper=False,p07_unsigned=None):
+    require(sum((bool(l05_helper),bool(p06_helper),bool(p05_helper),bool(p08_helper),bool(p07_helper)))<=1,"TEST_HELPER_SELECTION_CONFLICT")
     require(not stock_only or (media and not hls_only and not xray_probe and not p10_test_companion),
             "L04_SIGN_SCOPE")
     if l05_helper:
@@ -234,6 +234,11 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
                 and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
                 and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
                 and module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]), "P05_SIGN_SCOPE")
+    if p07_helper:
+        require(media and not (hls_only or xray_probe or p10_test_companion or stock_only)
+                and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
+                and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
+                and module("ci-lane")["tv_focused_timebar"](A["ROOT"]), "P07_TIMEBAR_SIGN_SCOPE")
     if p08_helper:
         require(media and not (hls_only or xray_probe or p10_test_companion or stock_only)
                 and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
@@ -274,7 +279,11 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
         require(p08_unsigned == work/"helper"/"aligned.apk" and p08_unsigned.is_file() and not p08_unsigned.is_symlink(),
                 "P08_DUAL_SIGN_INPUT_UNAVAILABLE")
         helper_unsigned=p08_unsigned
-    if not xray_probe and not hls_only and not stock_only and not (l05_helper or p06_helper or p05_helper or p08_helper):
+    if p07_helper:
+        require(p07_unsigned == work/"helper"/"aligned.apk" and p07_unsigned.is_file() and not p07_unsigned.is_symlink(),
+                "P07_TIMEBAR_SIGN_INPUT_UNAVAILABLE")
+        helper_unsigned=p07_unsigned
+    if not xray_probe and not hls_only and not stock_only and not (l05_helper or p06_helper or p05_helper or p08_helper or p07_helper):
         held=media and module("ci-lane")["tv_home_history_view"](A["ROOT"])
         try:
             if held:
@@ -381,7 +390,8 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
     p06_helper=local_sources and module("ci-lane")["tv_exo_audio_focus"](A["ROOT"])
     p05_helper=local_sources and module("ci-lane")["tv_p05_owned_visual"](A["ROOT"])
     p08_helper=local_sources and module("ci-lane")["tv_dual_subtitles"](A["ROOT"])
-    require(sum((bool(l05_helper),bool(p06_helper),bool(p05_helper),bool(p08_helper)))<=1,"TEST_HELPER_SELECTION_CONFLICT")
+    p07_helper=local_sources and module("ci-lane")["tv_focused_timebar"](A["ROOT"])
+    require(sum((bool(l05_helper),bool(p06_helper),bool(p05_helper),bool(p08_helper),bool(p07_helper)))<=1,"TEST_HELPER_SELECTION_CONFLICT")
     if local_sources or live_import:
         require(media and not hls_only and not xray_probe and not p10_test_companion
                 and os.environ.get("GITHUB_ACTIONS")=="true"
@@ -456,6 +466,21 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                     code="DUAL_UNSIGNED_HELPER_UNCLASSIFIED"
                 raise SystemExit(code) from None
             print("P08_DUAL_HELPER_UNSIGNED_VERIFIED",flush=True)
+        p07_unsigned=None
+        if p07_helper:
+            require(who["attempt"]=="1", "P07_TIMEBAR_SIGN_SCOPE")
+            try:
+                preview=runpy.run_path(str(HERE/"p07-focused/project-timebar.py"))
+                p07_unsigned=preview["build"](gate,sdk,work,builder=HERE/"tv-ci-media-helper.py",
+                                              source=HERE/"media-proof-helper",scope=preview["STOCK_SCOPE"])
+            except (OSError,ValueError,subprocess.SubprocessError) as exc:
+                code=str(exc)
+                if code not in {"P07_UNSIGNED_BUILD_SCOPE","P07_UNSIGNED_FILE_SCOPE","P07_UNSIGNED_PIN_CHANGED",
+                    "P07_UNSIGNED_BUILDER_SCOPE","P07_EXISTING_HELPER_SIZE_CAP","P07_MISSING_EXACT_D8_ROUTES",
+                    "P07_LAYOUT_INVALID","P07_HELPER_EXTRA_SCOPE","P07_STOCK_WHOLE_PIN","P07_STOCK_CONTEXT"}:
+                    code="P07_TIMEBAR_UNSIGNED_HELPER_UNCLASSIFIED"
+                raise SystemExit(code) from None
+            print("P07_TIMEBAR_HELPER_UNSIGNED_VERIFIED",flush=True)
         project = work / "proof"
         names, pins, stock = O["materialize"](tmp / "open-media", tmp / "fingmi593-owned/bridge.aar",
                                                project, sdk / "ndk/30.0.16248370", pin)
@@ -502,7 +527,8 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                   **({"l05_helper": True, "l05_unsigned": l05_unsigned} if l05_helper else {}),
                   **({"p06_helper": True, "p06_unsigned": p06_unsigned} if p06_helper else {}),
                   **({"p05_helper": True, "p05_unsigned": p05_unsigned} if p05_helper else {}),
-                  **({"p08_helper": True, "p08_unsigned": p08_unsigned} if p08_helper else {}))
+                  **({"p08_helper": True, "p08_unsigned": p08_unsigned} if p08_helper else {}),
+                  **({"p07_helper": True, "p07_unsigned": p07_unsigned} if p07_helper else {}))
         if local_sources or live_import:
             _,staged_pin=module("ci-local-sources-stage")["verify"](ci,scratch/"pair",who,stock_only=live_import)
             if l05_helper or p06_helper:
