@@ -51,7 +51,7 @@ def fixtures(base,evidence,origin,epoch,offset,sample):
 
 @contextmanager
 def serve(tv,base,evidence,sample,*,epoch,offset):
-    marks=[];inflight={};lock=threading.Lock();released=threading.Event();entered=threading.Event()
+    marks=[];media_spans=[];inflight={};transmitted={};lock=threading.Lock();released=threading.Event();entered=threading.Event()
     class Clip(tv["Clip"]):
         def send_header(self,key,value):
             if key.lower()=="content-type" and self.path in data_path:value="application/json"
@@ -97,7 +97,13 @@ def serve(tv,base,evidence,sample,*,epoch,offset):
                         route,mark=inflight.pop(key)
                         outcome="COMPLETE" if key in full else "FAILED"
                         full.discard(key)
-                        marks.append(evidence["Transfer"](route,mark,time.monotonic(),outcome))
+                        finish=time.monotonic()
+                        marks.append(evidence["Transfer"](route,mark,finish,outcome))
+                        bounds=transmitted.pop(key,None)
+                        if bounds is not None and len(media_spans)<129:
+                            # Make overflow unprovable, never silently trim edges.
+                            media_spans.append(evidence["WholeBody"](
+                                route,mark,finish,*bounds,len(self.server.files[self.path])))
                         local.current=None
             return super().serve(body)
 
@@ -120,14 +126,17 @@ def serve(tv,base,evidence,sample,*,epoch,offset):
         def on_body(path,first,last):
             cur=getattr(local,"current",None)
             key=getattr(cur,"l06_key",None)
-            if key is not None and (first,last)==(0,len(server.files[path])-1):
+            if key is not None and path in track:
                 with lock:
-                    if key in inflight and track[path]==inflight[key][0]:full.add(key)
+                    if key in inflight and track[path]==inflight[key][0]:
+                        if (first,last)==(0,len(server.files[path])-1):full.add(key)
+                        if path==base["CLIPS"][1]:transmitted[key]=(first,last+1)
         server.on_body_sent=on_body
-        def observed():
+        def observed(*,with_spans=False):
             with lock:
                 pending=tuple(evidence["Transfer"](path,start,start,"PENDING") for path,start in inflight.values())
-                return tuple(marks)+pending
+                trace=tuple(marks)+pending
+                return (trace,tuple(media_spans)) if with_spans else trace
         port=f"tcp:{server.server_port}"
         tv["adb"]("reverse","--no-rebind",port,port)
         worker=threading.Thread(target=server.serve_forever,daemon=True)
@@ -253,17 +262,23 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_w
         else:
             # Do not spend a normal five-second panel lifetime on the B
             # playback preconditions. A's selected prior response stays held.
+            def complete_b():
+                _,spans=seen(with_spans=True)
+                return evidence["late_media_coverage"](spans,cut,time.monotonic(),len(sample))
+            # Do not start the drawer clock until new B has a complete body;
+            # D07's first successful response may have been a partial 206.
+            wait(complete_b,"GUIDE_LATE_B_MEDIA_COVERAGE_MISSING",5)
             before=pair(1,cut)
             drawer=open_rows(True)
             read_b=lambda limit:read_control("LG_SECOND_ROWS",limit)
             release,after_guide=timing["observe_late"](window=drawer,before=before,unblock=released.set,
                           wait_old=wait_old,read_rows=read_b,read_player=same_player,clock=time.monotonic,need=req)
             after=pair(1,release)
-        current_mark=seen()
-        result=evidence["late_switch"](old_station_visible=a,b_before=before,b_after=after,switch_at=cut,
+        current_mark,spans=seen(with_spans=True) if timed_witness else (seen(),None)
+        result=evidence["late_reason"](old_station_visible=a,b_before=before,b_after=after,switch_at=cut,
                            unblock_at=release,guide=tuple(x for x in current_mark if x.path.startswith("/day/")),
-                           media=current_mark,deadline=deadline)
-        req(result is not None,"GUIDE_LATE_RESULT_WITNESS_REFUSED")
+                           media=current_mark,deadline=deadline,spans=spans,media_size=len(sample))
+        req(result in evidence["LATE_RESULTS"],result if timed_witness else "GUIDE_LATE_RESULT_WITNESS_REFUSED")
         if timing is None:
             press("BACK");control("LG_PLAYER")
         else:

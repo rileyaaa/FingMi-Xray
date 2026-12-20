@@ -126,30 +126,51 @@ def cold_cache(**observed):
     return result if result=="COLD_GUIDE_VISIBLE_WITH_NO_XML_GET" else None
 
 
-def late_switch(*,old_station_visible,b_before,b_after,switch_at,unblock_at,guide,media,deadline):
-    """Distinguish a complete late server body from a real closed connection."""
+LATE_RESULTS=("OLD_BODY_FINISHED_B_RETAINED","OLD_CONNECTION_CLOSED_B_RETAINED")
+
+
+def late_media_coverage(spans,cut,before,expected):
+    """A complete fixed B clip may arrive in ordinary HTTP range requests."""
+    path=PAGE[1]
+    if not complete_cold_body(spans,path,cut,before,expected):return False
+    # Preserve the old ambiguity guard for two independent full requests;
+    # overlaps among genuine ranges do not create additional coverage.
+    return sum(type(x) is WholeBody and x.path==path and x.first==0 and x.after==expected
+               and in_range(x.started,x.finished,cut,before) for x in spans)<=1
+
+
+def late_reason(*,old_station_visible,b_before,b_after,switch_at,unblock_at,guide,media,deadline,
+                spans=None,media_size=None):
+    """A finite late-guide decision, without exposing times, UI or bodies."""
     if not (clock(switch_at,unblock_at,deadline) and switch_at<unblock_at<deadline and deadline-switch_at<=MAX_ACTIVE):
-        return None
+        return "GUIDE_LATE_LEDGER_CLOCK_ORDER"
     if not visible(old_station_visible,0,max(0,switch_at-60),switch_at):
-        return None
-    if not (visible(b_before,1,switch_at,unblock_at) and visible(b_after,1,unblock_at,deadline)):
-        return None
+        return "GUIDE_LATE_LEDGER_OLD_POSITION"
+    if not visible(b_before,1,switch_at,unblock_at):
+        return "GUIDE_LATE_LEDGER_B_BEFORE_POSITION"
+    if not visible(b_after,1,unblock_at,deadline):
+        return "GUIDE_LATE_LEDGER_B_AFTER_POSITION"
     if not (old_station_visible[0].pid==b_before[0].pid==b_after[0].pid and
-            old_station_visible[0].window==b_before[0].window==b_after[0].window
-            and 0<b_after[0].pos-b_before[-1].pos<=int(1000*(b_after[0].at-b_before[-1].at))+1100):
-        return None
-    bought=one_fresh(media,PAGE[1],switch_at,b_before[0].at)
+            old_station_visible[0].window==b_before[0].window==b_after[0].window):
+        return "GUIDE_LATE_LEDGER_OWNER_CHANGED"
+    if not 0<b_after[0].pos-b_before[-1].pos<=int(1000*(b_after[0].at-b_before[-1].at))+1100:
+        return "GUIDE_LATE_LEDGER_CROSS_SAMPLE_POSITION"
+    complete=(one_fresh(media,PAGE[1],switch_at,b_before[0].at) is not None if spans is None else
+              late_media_coverage(spans,switch_at,b_before[0].at,media_size))
+    if not complete:return "GUIDE_LATE_B_MEDIA_COVERAGE_MISSING"
     fresh=one_fresh(guide,PROGRAMME[1],switch_at,b_before[0].at)
-    if not bought or not fresh:
-        return None
+    if not fresh:return "GUIDE_LATE_LEDGER_B_PROGRAMME_FRESHNESS"
     before=tuple(t for t in guide if t.path==PROGRAMME[0] and ordered(t) and
                  t.start<switch_at and unblock_at<=t.end<b_after[0].at and
                  t.outcome in ("COMPLETE","DISCONNECTED"))
-    if len(before)!=1:
-        return None
+    if len(before)!=1:return "GUIDE_LATE_LEDGER_OLD_RESPONSE_CARDINALITY"
     if any(t.path==PROGRAMME[1] and t is not fresh for t in guide):
-        # A B refresh may make the B rows correct again. It must not be
-        # mistaken for evidence that the late A reply left them intact.
-        return None
-    return ("OLD_BODY_FINISHED_B_RETAINED" if before[0].outcome=="COMPLETE"
-            else "OLD_CONNECTION_CLOSED_B_RETAINED")
+        # A B refresh may make the B rows correct again. It cannot prove that
+        # the old A response left them intact, even if the refresh failed.
+        return "GUIDE_LATE_LEDGER_B_PROGRAMME_REFETCHED"
+    return LATE_RESULTS[0] if before[0].outcome=="COMPLETE" else LATE_RESULTS[1]
+
+
+def late_switch(**observed):
+    result=late_reason(**observed)
+    return result if result in LATE_RESULTS else None

@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from pathlib import Path
 import runpy
 import time
+from urllib.request import Request
 from unittest import TestCase,main
 from unittest.mock import patch
 
@@ -81,7 +82,28 @@ class LateFake(Fake):
             time.sleep(.04)
         if self.variant!="wrong_station":self.station=1
         self.pos=0
-        self.request(base["CLIPS"][1]);self.request("/day/atlas-593-two/2026-12-19")
+        self.fetch_b()
+        self.request("/day/atlas-593-two/2026-12-19")
+    def fetch_b(self):
+        path=base["CLIPS"][1]
+        if self.variant not in {"ranged","ranged_gap","ranged_head","duplicate_whole"}:
+            self.request(path)
+            return
+        if self.variant=="duplicate_whole":
+            self.request(path);self.request(path)
+            return
+        limit=len(fixture)//2
+        second=limit+1 if self.variant=="ranged_gap" else limit
+        parts=[]
+        for index,(lo,hi) in enumerate(((0,limit-1),(second,len(fixture)-1))):
+            method="HEAD" if self.variant=="ranged_head" and index else "GET"
+            req=Request(self.origin+path,method=method,headers={"Range":f"bytes={lo}-{hi}"})
+            with wire["urlopen"](req,timeout=2) as resp:
+                assert resp.status==206 and resp.headers["Content-Range"]==f"bytes {lo}-{hi}/{len(fixture)}"
+                value=resp.read()
+                assert value==(fixture[lo:hi+1] if method=="GET" else b"")
+                parts.append(value)
+        if self.variant=="ranged":assert b"".join(parts)==fixture
     def run_late(self):
         serve=late["run"].__globals__["serve"]
         @contextmanager
@@ -112,6 +134,22 @@ class LateJourney(TestCase):
                                                   "DPAD_CENTER","DPAD_RIGHT","BACK"])
         self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
 
+    def test_same_fixed_clip_can_arrive_in_two_real_http_ranges(self):
+        f=LateFake("ranged")
+        self.assertTrue(f.run_late())
+        self.assertEqual(f.phases,["OLD_BODY_FINISHED_B_RETAINED"])
+        self.assertEqual([k for _,_,k in f.keys].count("BACK"),2)
+        self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
+
+    def test_no_gap_head_only_or_duplicate_full_body_credit(self):
+        for variant in ("ranged_gap","ranged_head","duplicate_whole"):
+            with self.subTest(variant=variant):
+                f=LateFake(variant)
+                with self.assertRaisesRegex(Stop,"^GUIDE_LATE_B_MEDIA_COVERAGE_MISSING$"):f.run_late()
+                self.assertEqual(f.phases,[])
+                self.assertEqual([k for _,_,k in f.keys].count("DPAD_RIGHT"),1)
+                self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
+
     def test_b_after_one_dpad_right_distinguishes_states_without_trying_again(self):
         for variant,why in (("b_retained","B_CHANNEL_LIST_RETAINED"),
                             ("b_fullscreen","B_FULLSCREEN_WITHOUT_GUIDE"),
@@ -140,7 +178,7 @@ class LateJourney(TestCase):
         for variant,why in (("wrong_station","B_MEDIA_UNWITNESSED"),("too_early","OLD_RESPONSE_OR_CANCEL_UNWITNESSED"),
                             ("b_after_wrong","B_AFTER_PROGRAMME_UNWITNESSED"),
                             ("b_stuck_open","B_EXIT_PLAYER_UNWITNESSED"),
-                            ("refetched","RESULT_WITNESS_REFUSED"),("session_remains","NORMAL_EXIT_UNWITNESSED")):
+                            ("refetched","LEDGER_B_PROGRAMME_REFETCHED"),("session_remains","NORMAL_EXIT_UNWITNESSED")):
             with self.subTest(variant=variant):
                 f=LateFake(variant)
                 with self.assertRaisesRegex(Stop,"^GUIDE_LATE_"+why+"$"):f.run_late()
