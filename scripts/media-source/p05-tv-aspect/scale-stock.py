@@ -34,6 +34,32 @@ def load(base,name):
     need(PINS[name]==hashlib.sha1(f"blob {len(data)}\0".encode()+data).hexdigest(),"P05_SCALE_BASE_PINS")
     return runpy.run_path(str(p))
 
+class ReceiptOrder:
+    """Strict projection of the stock format runner, not a proof from settings."""
+    SETUP="FRESH_PROCESS_USER_ENGINE_SETTING_VERIFIED"
+
+    def __init__(self,emit,deadline,*,now=time.monotonic):
+        self.emit=emit
+        self.deadline=deadline
+        self.now=now
+        self.configured=False
+        self.phases=[]
+        self.legacy_release=False
+
+    def accept(self,code):
+        ready=not self.legacy_release and self.now()<self.deadline
+        if code==self.SETUP:
+            need(ready and not self.configured and not self.phases,"P05_SCALE_RECEIPT_SCOPE")
+            self.configured=True
+            return
+        need(ready and self.configured and len(self.phases)<len(STEPS) and code==STEPS[len(self.phases)],
+             "P05_SCALE_RECEIPT_SCOPE")
+        if code==STEPS[-1]:
+            self.legacy_release=True
+        else:
+            self.phases.append(code)
+            self.emit(code)
+
 def trial(sh,io,codec,verify,uid,*,sleep=time.sleep):
     need(io.deadline-io.now()>=111 and verify(),"P05_SCALE_CAPACITY_OR_OWNER")
     anchor=io.sample()
@@ -119,17 +145,11 @@ def run(tv,proof,controls,report,*,scope,apk_sha,helper_sha,base,base_mp4,deadli
         need(len(old)<=20000 and old.startswith(b"\x1a\x45\xdf\xa3"),"P05_SCALE_BASE_CATALOG_PIN")
         return normal_catalog(tv_,vod_,mp4,movie,guard)
     own["catalog"]=catalog
-    state=[]; selected=None; legacy_release=False
-    def on_phase(code):
-        nonlocal legacy_release
-        need(len(state)<len(STEPS) and not legacy_release and code==STEPS[len(state)]
-             and time.monotonic()<deadline,"P05_SCALE_RECEIPT_SCOPE")
-        if code=="NORMAL_BACK_AND_RELEASE":legacy_release=True
-        else:
-            state.append(code);report(code)
+    receipt=ReceiptOrder(report,deadline)
+    selected=None
     def frames(io,_codec,emit,_why,**flags):
         nonlocal selected
-        need(selected is None and tuple(state)==STEPS[:2] and _codec is codec
+        need(selected is None and tuple(receipt.phases)==STEPS[:2] and _codec is codec
              and flags.get("diagnose") is False,"P05_SCALE_NO_STOCK_PLAY")
         selected=io.pid
         player=vod["current_window"](tv,"VideoActivity")
@@ -139,9 +159,9 @@ def run(tv,proof,controls,report,*,scope,apk_sha,helper_sha,base,base_mp4,deadli
         need(engine["active"]("EXO",io.view,io.sample,codec["same"],tv["require"]) and verify(),
              "P05_SCALE_STOCK_EXO_CHANGED")
     own["frames"]=frames
-    done=fmt_run(tv,vod,proof,codec,engine,CASE,base_mp4,controls,on_phase,lambda _:None,deadline=deadline-16,
+    done=fmt_run(tv,vod,proof,codec,engine,CASE,base_mp4,controls,receipt.accept,lambda _:None,deadline=deadline-16,
                  version=version,fixtures=base/"fixtures")
-    need(done is True and legacy_release and selected is not None and
+    need(done is True and receipt.legacy_release and selected is not None and
          observe["strict_release"](tv,vod,release,selected,min(deadline,time.monotonic()+13.)),
          "P05_SCALE_BACK_RELEASE_UNWITNESSED")
     report(STEPS[-1])
