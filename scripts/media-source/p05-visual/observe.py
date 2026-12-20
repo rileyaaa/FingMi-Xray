@@ -241,6 +241,12 @@ def run(tv,vod,proof,controls,report,*,scope,apk_sha,helper_sha,media_source,bas
             emit(code)
     inner=fmt["run"]
     inner.__globals__["frames"]=frames
+    route=runpy.run_path(str(HERE/"render-route.py"))
+    def stock_settings(tv,vod,_engine,controls,case,mode,report):
+        need(case==CASE and mode=="MPV","P05_RENDER_FORMAT_SCOPE")
+        need(route["setup"](tv,vod,controls,report,min(deadline-148.,time.monotonic()+80.)) is True,
+             "P05_RENDER_SETTINGS_UNWITNESSED")
+    inner.__globals__["setting_preflight"]=stock_settings
     # Keep an independent hold for the stronger V06-era retirement proof.
     ok=inner(tv,vod,proof,codec,engine,CASE,base_mp4,controls,on_phase,lambda _:None,
              deadline=deadline-15,version=version,fixtures=base/"fixtures")

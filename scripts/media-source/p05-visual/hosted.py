@@ -36,6 +36,32 @@ MAX_FIXTURE=65536
 def need(ok,code):
     if not ok:raise ValueError(code)
 
+
+LEGACY_STOCK_FAILURES=frozenset((
+    "FORMAT_PAIR_ASSET_REQUESTED_BEFORE_SELECTION","FORMAT_PAIR_BACK_DETAIL_UNWITNESSED",
+    "FORMAT_PAIR_DETAIL_REPLACED","FORMAT_PAIR_DETAIL_UNWITNESSED","FORMAT_PAIR_ENGINE_NOT_WITNESSED",
+    "FORMAT_PAIR_ENGINE_SETTINGS_NOT_VERIFIED","FORMAT_PAIR_EXIT_NOT_WITNESSED",
+    "FORMAT_PAIR_EXIT_SURFACE_UNWITNESSED","FORMAT_PAIR_FULLSCREEN_UNWITNESSED",
+    "FORMAT_PAIR_INVALID_RESPONSE_SCOPE","FORMAT_PAIR_OWNED_START_NOT_WITNESSED",
+    "FORMAT_PAIR_OWNER_CHANGED","FORMAT_PAIR_RENDER_NOT_MPV","FORMAT_PAIR_RENDER_PREFERENCE_NOT_VERIFIED",
+    "FORMAT_PAIR_SCOPE","ADB_SHELL_TIMEOUT","UI_DUMP_UNAVAILABLE"))
+FALLBACK_BY_PHASE=("P05_STOCK_ROUTE_UNWITNESSED","P05_RENDER_ROUTE_UNWITNESSED",
+                   "P05_CATALOG_ROUTE_UNWITNESSED","P05_FULLSCREEN_OR_ENGINE_UNWITNESSED",
+                   "P05_DISPLAY_PAIR_UNWITNESSED","P05_DISPLAY_PAIR_UNWITNESSED",
+                   "P05_NORMAL_EXIT_UNWITNESSED")
+
+
+def failure_code(exception,confirmed):
+    # Only static codes from the synthetic tester are printed. Labels, raw
+    # roots, stderr, endpoint details and unknown exception text stay private.
+    shape=tuple(confirmed)
+    if len(shape)>=len(STEPS) or shape!=STEPS[:len(shape)]:return FALLBACK_BY_PHASE[0]
+    raw=str(exception)
+    if re.fullmatch(r"P05_[A-Z0-9_]{1,72}",raw):return raw
+    if raw in LEGACY_STOCK_FAILURES:
+        print("P05_FINITE_STOCK_REFUSAL",raw,flush=True)
+    return FALLBACK_BY_PHASE[len(shape)]
+
 def base_clip(media_source):
     loader=O["load"](media_source/"tv-ci-format-pin.py",ASSET_LOADER)
     h264=loader["load"](media_source/"fixtures","H264")
@@ -248,8 +274,7 @@ def batch(ci,media,runner,report,apk,abi,pin,data,media_source,deadline,*,clock=
                       staged_same_job=True,verify_once_signed=True) is True and legacy_end and tuple(seen)==STEPS[:-1])
         if not finished:code="P05_JOURNEY_UNWITNESSED"
     except (runner["Stop"],ValueError,OSError,sp.SubprocessError) as exc:
-        message=str(exc)
-        code=message if re.fullmatch(r"P05_[A-Z0-9_]{1,72}",message) else "P05_STOCK_ROUTE_UNWITNESSED"
+        code=failure_code(exc,seen)
         if seen:status="ASSERTION_NOT_MET"
     finally:
         clean=True

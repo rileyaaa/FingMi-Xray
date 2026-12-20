@@ -24,3 +24,5 @@ for path in ("tv-ci-format-pair.py","tv-ci-format-pin.py","tv-ci-format-start.py
 PY
 python3 -I -B -u "$here/test-observe.py" "$fixture"
 python3 -I -B -u "$here/test-hosted.py"
+
+python3 -I -B -u "$here/test-render-route.py"
