@@ -163,9 +163,11 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline):
         owner=base["live_owner"](tv);req(owner is not None,"GUIDE_LATE_LIVE_OWNER")
         def owned():
             req(base["live_owner"](tv)==owner and deadline-time.monotonic()>=13,"GUIDE_LATE_WINDOW_TIME")
+        def read_control(name,seconds=8):
+            owned();ok=controls(name,timeout=seconds);owned()
+            return ok
         def control(name):
-            owned();ok=controls(name,timeout=8);owned()
-            req(bool(ok),"GUIDE_LATE_"+name+"_UNWITNESSED")
+            req(read_control(name),"GUIDE_LATE_"+name+"_UNWITNESSED")
         def press(key):
             owned();vod["dpad_key"](tv,key,"GUIDE_LATE_KEY_REFUSED")
         def current(station):
@@ -182,7 +184,27 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline):
         def open_rows(second):
             control("LG_PLAYER");control("LNAV")
             press("DPAD_CENTER");control("LG_SECOND_LIST" if second else "LG_LIST")
-            press("DPAD_RIGHT");control("LG_SECOND_ROWS" if second else "LG_ROWS")
+            press("DPAD_RIGHT")
+            if not second:
+                control("LG_ROWS")
+            else:
+                seen=read_control("LG_SECOND_ROWS")
+                if seen:return
+                known={prefix:"GUIDE_LATE_B_"+prefix for prefix in
+                       ("PLAYER_CONTEXT","CHANNEL_PANE","PROGRAMME_PANE","ROW_NODE_COUNT",
+                        "PANE_OR_COUNT","TITLE_PAIR","TIME_FORMAT","ROW_BOUNDS")}
+                flag=getattr(seen,"reason",None)
+                if type(flag) is str and flag.startswith("LIVE_GUIDE_SECOND_"):
+                    atom=flag.removeprefix("LIVE_GUIDE_SECOND_")
+                    if atom in known:req(False,known[atom])
+                # Only when there was no stable finite reason, distinguish
+                # the residual station chooser or cleared fullscreen by two
+                # bounded read-only calls. Never resend the Right key.
+                if read_control("LG_SECOND_LIST",6):
+                    req(False,"GUIDE_LATE_B_CHANNEL_LIST_RETAINED")
+                if read_control("LG_PLAYER",6):
+                    req(False,"GUIDE_LATE_B_FULLSCREEN_WITHOUT_GUIDE")
+                req(False,"GUIDE_LATE_B_PROGRAMME_PANE_OR_ROWS_UNWITNESSED")
         wait(entered.is_set,"GUIDE_LATE_OLD_HTTP_NEVER_STARTED",8)
         warm_cut=time.monotonic()
         open_rows(False);a=pair(0,warm_cut)

@@ -66,21 +66,64 @@ def one_fresh(events,path,cut,deadline,outcome="COMPLETE"):
     return rows[0] if len(rows)==1 else None
 
 
-def cold_cache(*,warm,cold,warm_start,quit_at,relaunch_at,normal_exit_at,xml_gets,receipt,deadline):
-    """Player must genuinely relaunch and request new media, not restart a helper."""
+@dataclass(frozen=True)
+class WholeBody:
+    # All spans are only recorded after the instrumented local HTTP writer
+    # returned successfully for this request on the same fixed fixture.
+    path:str
+    started:float
+    finished:float
+    first:int
+    after:int
+    total:int
+
+
+def complete_cold_body(spans,path,after,before,expected):
+    if not (type(spans) is tuple and len(spans)<=128 and clock(after,before) and after<before
+            and type(expected) is int and 0<expected<=6*1024*1024):
+        return False
+    values=tuple(x for x in spans if isinstance(x,WholeBody) and x.path==path)
+    chunks=[]
+    for x in values:
+        if not clock(x.started,x.finished) or x.started>x.finished or type(x.first) is not int or type(x.after) is not int or type(x.total) is not int:
+            return False
+        if x.total!=expected or not 0<=x.first<x.after<=expected:return False
+        if after<x.started<=x.finished<before:chunks.append((x.first,x.after))
+    if not 1<=len(chunks)<=64:return False
+    delivered=0
+    for low,high in sorted(chunks):
+        if low>delivered:return False
+        delivered=max(delivered,high)
+    return delivered==expected
+
+
+def cold_reason(*,warm,cold,warm_start,quit_at,relaunch_at,normal_exit_at,xml_gets,receipt,deadline,
+                spans=None,media_size=None):
+    """A single finite reason, never a path, raw event list, PID or timestamp."""
     if not (clock(warm_start,quit_at,relaunch_at,normal_exit_at,deadline) and
             warm_start<quit_at<relaunch_at<normal_exit_at<deadline and deadline-warm_start<=MAX_ACTIVE):
-        return None
-    if not (visible(warm,0,warm_start,quit_at) and visible(cold,0,relaunch_at,normal_exit_at)):
-        return None
+        return "GUIDE_CACHE_OWNED_CLOCK_ORDER"
+    if not visible(warm,0,warm_start,quit_at):return "GUIDE_CACHE_WARM_POSITION_PAIR"
+    if not visible(cold,0,relaunch_at,normal_exit_at):return "GUIDE_CACHE_COLD_POSITION_PAIR"
+    if warm[0].pid==cold[0].pid:return "GUIDE_CACHE_NEW_PID_MISSING"
+    if any(t.path==XML and t.start>=relaunch_at for t in xml_gets):
+        # A failed or partial request is still a fetch attempt. A HEAD is
+        # also treated as an attempt by the fixture; no alternate counting.
+        return "GUIDE_CACHE_COLD_XML_REQUEST_ATTEMPT"
     if (len(xml_gets)!=1 or xml_gets[0].path!=XML or xml_gets[0].outcome!="COMPLETE" or
             not in_range(xml_gets[0].start,xml_gets[0].end,warm_start,warm[0].at)):
-        # A failed or partial XML channel *request* is still a fetch attempt.
-        return None
-    if warm[0].pid==cold[0].pid:
-        return None
-    media=one_fresh(receipt,PAGE[0],relaunch_at,cold[0].at)
-    return "COLD_GUIDE_VISIBLE_WITH_NO_XML_GET" if media is not None else None
+        return "GUIDE_CACHE_WARM_XML_LEDGER_AMBIGUOUS"
+    if spans is None:
+        complete=one_fresh(receipt,PAGE[0],relaunch_at,cold[0].at) is not None
+    else:
+        complete=complete_cold_body(spans,PAGE[0],relaunch_at,cold[0].at,media_size)
+    if not complete:return "GUIDE_CACHE_COLD_MEDIA_COVERAGE_MISSING"
+    return "COLD_GUIDE_VISIBLE_WITH_NO_XML_GET"
+
+
+def cold_cache(**observed):
+    result=cold_reason(**observed)
+    return result if result=="COLD_GUIDE_VISIBLE_WITH_NO_XML_GET" else None
 
 
 def late_switch(*,old_station_visible,b_before,b_after,switch_at,unblock_at,guide,media,deadline):

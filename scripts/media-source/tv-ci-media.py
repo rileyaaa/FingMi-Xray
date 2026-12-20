@@ -962,6 +962,10 @@ def parse_control_output(mode, result):
                   "QUEUE_MOVE_UNWITNESSED","QUEUE_CENTER_REFUSED","QUEUE_HELPER_UNAVAILABLE"}
     if mode in GUIDE_MODES:
         refusals={"LIVE_GUIDE_STATE_NOT_WITNESSED","LIVE_GUIDE_STATE_UNAVAILABLE"}
+        if mode=="LG_SECOND_ROWS":
+            refusals.update("LIVE_GUIDE_SECOND_"+part for part in
+                            ("PLAYER_CONTEXT","CHANNEL_PANE","PROGRAMME_PANE","ROW_NODE_COUNT","PANE_OR_COUNT",
+                             "TITLE_PAIR","TIME_FORMAT","ROW_BOUNDS"))
         if mode=="LG_LIST":
             refusals.update("LIVE_GUIDE_LIST_"+detail for detail in
                             ("DRAWER_ABSENT","SHAPE_UNAVAILABLE","STATION_UNWITNESSED","FOCUS_UNWITNESSED"))

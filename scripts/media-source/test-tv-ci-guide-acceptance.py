@@ -32,6 +32,20 @@ class Case(unittest.TestCase):
             self.assertFalse(parse("LG_LIST",SimpleNamespace(returncode=0,stdout=cmd+yes)))
             self.assertFalse(parse("LG_LIST",SimpleNamespace(returncode=0,stdout=cmd+cmd+yes)))
 
+    def test_second_guide_diagnostics_can_only_report_fixed_refusal(self):
+        for suffix in ("PLAYER_CONTEXT","CHANNEL_PANE","PROGRAMME_PANE","ROW_NODE_COUNT","PANE_OR_COUNT",
+                       "TITLE_PAIR","TIME_FORMAT","ROW_BOUNDS"):
+            atom="LIVE_GUIDE_SECOND_"+suffix
+            prefix=f"INSTRUMENTATION_STATUS: probe={atom}\nINSTRUMENTATION_STATUS_CODE: 1\n"
+            denied="INSTRUMENTATION_RESULT: signal=NO_MATCH\nINSTRUMENTATION_CODE: 0\n"
+            accepted="INSTRUMENTATION_RESULT: signal=WITNESSED\nINSTRUMENTATION_CODE: -1\n"
+            made=lambda raw:SimpleNamespace(returncode=0,stdout=raw)
+            exact=M["parse_control_output"]("LG_SECOND_ROWS",made(prefix+denied))
+            self.assertEqual(exact.reason,atom)
+            self.assertFalse(exact)
+            self.assertFalse(M["parse_control_output"]("LG_SECOND_ROWS",made(prefix+accepted)))
+            self.assertEqual(M["parse_control_output"]("LG_ROWS",made(prefix+denied)).reason,"PROTOCOL")
+
     def use(self, anomaly, runner=S):
         seq=[];notes=[];stage=["home"];navigator=[anomaly!="touch"]
         def req(value,reason):

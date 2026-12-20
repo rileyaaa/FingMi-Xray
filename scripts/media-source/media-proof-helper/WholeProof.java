@@ -880,8 +880,13 @@ public final class WholeProof extends Instrumentation {
         return new GuideList(null,"FOCUS_UNWITNESSED");
     }
 
-    private static Object liveGuideShape(AccessibilityNodeInfo root,int window,String mode) {
-        if(!own(root)||root.getWindowId()!=window||!fullscreenShape(root)||!ids(root,"control").isEmpty())return null;
+    private static Object liveGuideShape(AccessibilityNodeInfo root,int window,String mode,String[] reason) {
+        if(!own(root)||root.getWindowId()!=window)return null;
+        boolean specific="LG_SECOND_ROWS".equals(mode);
+        if(!fullscreenShape(root)||!ids(root,"control").isEmpty()){
+            if(specific)reason[0]="PLAYER_CONTEXT";
+            return null;
+        }
         var channels=ids(root,"channel");
         var guides=ids(root,"epgData");
         if("LG_PLAYER".equals(mode))
@@ -889,12 +894,18 @@ public final class WholeProof extends Instrumentation {
                     ?guideBox(root):null;
         boolean replay="LR_PAST".equals(mode);
         boolean midnight="LG_MIDNIGHT_ROWS".equals(mode),second="LG_SECOND_ROWS".equals(mode);
-        if((!replay&&!midnight&&!second&&!"LG_ROWS".equals(mode))||guides.size()!=1||!channels.isEmpty())return null;
+        if((!replay&&!midnight&&!second&&!"LG_ROWS".equals(mode))||guides.size()!=1||!channels.isEmpty()){
+            if(specific)reason[0]=!channels.isEmpty()?"CHANNEL_PANE":"PROGRAMME_PANE";
+            return null;
+        }
         var pane=guides.get(0);
         if(pane.getWindowId()!=window)return null;
         var titles=ids(pane,"title");
         var times=ids(pane,"time");
-        if(titles.size()!=2||times.size()!=2)return null;
+        if(titles.size()!=2||times.size()!=2){
+            if(specific)reason[0]="ROW_NODE_COUNT";
+            return null;
+        }
         var rows=new ArrayList<GuideRows.GuideRow>();
         var owners=new HashSet<AccessibilityNodeInfo>();
         var archive=new ArrayList<ReplayGuide.Row>();
@@ -920,12 +931,14 @@ public final class WholeProof extends Instrumentation {
         rows.sort(Comparator.comparingInt(r->r.row().y()));
         var bounds=guideBox(pane);
         boolean exact=midnight?GuideRows.midnight(bounds,rows):second?GuideRows.exactSecond(bounds,rows):GuideRows.exact(bounds,rows);
+        if(second&&!exact)reason[0]=GuideRows.secondIssue(bounds,rows).name();
         return exact?List.copyOf(rows):null;
     }
 
     private boolean readLiveGuide(UiAutomation ui) throws InterruptedException {
         Object previous=null;
         boolean second="LG_SECOND_LIST".equals(mode),listMode=second||"LG_LIST".equals(mode);
+        boolean secondRows="LG_SECOND_ROWS".equals(mode);
         String refusal=null,stableRefusal=null;
         int window=-1;
         for(int tick=0;tick<18;tick++){
@@ -935,17 +948,19 @@ public final class WholeProof extends Instrumentation {
                 stableRefusal=null;break;
             }
             var list=listMode&&observed.id()>=0?liveGuideList(observed.root(),observed.id(),second):null;
-            var current=listMode?(list==null?null:list.row()):liveGuideShape(observed.root(),observed.id(),mode);
+            String[] shapeReason={null};
+            var current=listMode?(list==null?null:list.row()):liveGuideShape(observed.root(),observed.id(),mode,shapeReason);
             if(previous!=null&&current!=null&&window==observed.id()&&previous.equals(current)){
                 mark("LIVE_GUIDE_STATE_WITNESSED");return true;
             }
-            var detail=list==null?null:list.refusal();
+            var detail=secondRows?shapeReason[0]:list==null?null:list.refusal();
             stableRefusal=detail!=null&&window==observed.id()&&detail.equals(refusal)?detail:null;
             if(observed.id()>=0)window=observed.id();
             refusal=detail;
             previous=current;
         }
-        mark(stableRefusal==null?"LIVE_GUIDE_STATE_NOT_WITNESSED":"LIVE_GUIDE_LIST_"+stableRefusal);
+        mark(stableRefusal==null?"LIVE_GUIDE_STATE_NOT_WITNESSED":
+                (secondRows?"LIVE_GUIDE_SECOND_":"LIVE_GUIDE_LIST_")+stableRefusal);
         return false;
     }
 

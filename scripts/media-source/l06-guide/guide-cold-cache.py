@@ -54,7 +54,7 @@ def served(tv,guide,cross,evidence,sample,*,epoch,offset):
                 v={guide["GUIDE"]:"application/xml",**dict.fromkeys(guide["LOGOS"],"image/png")}.get(self.path,v)
             return super().send_header(k,v)
 
-    started={};completed=set();journal=[];lock=threading.Lock();local=threading.local()
+    started={};completed=set();journal=[];spans=[];lock=threading.Lock();local=threading.local()
     with http.server.ThreadingHTTPServer(("127.0.0.1",0),Clip) as server:
         origin=f"http://127.0.0.1:{server.server_port}"
         assets=cross["_fixture"](guide,origin,epoch,(sample,sample),tuple(guide["synthetic_logo"](i) for i in (0,1)),
@@ -64,13 +64,20 @@ def served(tv,guide,cross,evidence,sample,*,epoch,offset):
         server.d07_requests=tv["D07Requests"]()
         def mark(path,first,last):
             key=getattr(local,"key",None)
-            if key is None or (first,last)!=(0,len(server.files[path])-1):return
+            if key is None:return
             with lock:
-                if key in started and started[key][0]==path:completed.add(key)
+                owner=started.get(key)
+                if owner is None or owner[0]!=path:return
+                size=len(server.files[path])
+                if (first,last)==(0,size-1):completed.add(key)
+                if path in guide["CLIPS"] and len(spans)<=128:
+                    spans.append(evidence["WholeBody"](path,owner[1],time.monotonic(),first,last+1,size))
         server.on_body_sent=mark
         port=f"tcp:{server.server_port}"
         tv["adb"]("reverse","--no-rebind",port,port)
         worker=threading.Thread(target=server.serve_forever,daemon=True)
+        def spans_read():
+            with lock:return tuple(spans)
         def evidence_read():
             with lock:
                 inflight=[evidence["Transfer"](path,at,at,"FAILED") for path,at in started.values()]
@@ -79,6 +86,7 @@ def served(tv,guide,cross,evidence,sample,*,epoch,offset):
         try:
             worker.start()
             online=True
+            server.l06_completed_spans=spans_read
             yield origin,server,evidence_read
         finally:
             try:
@@ -160,9 +168,9 @@ def run(tv,vod,guide,cross,sample,controls,bootstrap,released,report,*,stock,dea
         req(fresh is not None and fresh[0]!=warm[0].pid,"GUIDE_CACHE_PROCESS_DID_NOT_RESTART")
         after=visit(boot)
         trace=receipts()
-        found=evidence["cold_cache"](warm=warm,cold=after,warm_start=t0,quit_at=left,relaunch_at=boot,
+        found=evidence["cold_reason"](warm=warm,cold=after,warm_start=t0,quit_at=left,relaunch_at=boot,
                      normal_exit_at=time.monotonic(),xml_gets=tuple(x for x in trace if x.path==guide["GUIDE"]),
-                     receipt=trace,deadline=deadline)
-        req(found=="COLD_GUIDE_VISIBLE_WITH_NO_XML_GET","GUIDE_CACHE_COLD_SERVER_OR_CLOCK_REFUSED")
+                     receipt=trace,deadline=deadline,spans=server.l06_completed_spans(),media_size=len(sample))
+        req(found=="COLD_GUIDE_VISIBLE_WITH_NO_XML_GET",found)
     report("COLD_GUIDE_VISIBLE_WITH_NO_XML_GET")
     return True

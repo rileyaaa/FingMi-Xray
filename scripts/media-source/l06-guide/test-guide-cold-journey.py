@@ -99,7 +99,7 @@ class ColdJourney(TestCase):
 
     def test_cold_head_attempt_disallows_cache_even_with_correct_ui(self):
         f=Fake("cold_head")
-        with self.assertRaisesRegex(Stop,"^GUIDE_CACHE_COLD_SERVER_OR_CLOCK_REFUSED$"):f.run()
+        with self.assertRaisesRegex(Stop,"^GUIDE_CACHE_COLD_XML_REQUEST_ATTEMPT$"):f.run()
         self.assertEqual(f.phases,["MIDNIGHT_OWNED_XML_AND_NORMAL_BACK"])
         self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
 
