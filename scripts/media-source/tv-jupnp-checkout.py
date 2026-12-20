@@ -1,8 +1,10 @@
 """Read exactly the reviewed publisher inputs; no download fallback."""
+from io import BytesIO
 import hashlib
 import os
 from pathlib import Path
 import stat
+from zipfile import BadZipFile, ZipFile
 
 COORD = "org/jupnp/org.jupnp/3.0.6/org.jupnp-3.0.6.jar"
 CENTRAL = "https://repo.maven.apache.org/maven2/"
@@ -19,6 +21,7 @@ DOH_COORD = "com/squareup/okhttp3/okhttp-dnsoverhttps/5.5.1/okhttp-dnsoverhttps-
 LOGGING_COORD = "com/squareup/okhttp3/logging-interceptor/5.5.1/logging-interceptor-5.5.1.jar"
 OKIO_COORD = "com/squareup/okio/okio-jvm/3.18.1/okio-jvm-3.18.1.jar"
 KOTLIN_COORD = "org/jetbrains/kotlin/kotlin-stdlib/2.1.21/kotlin-stdlib-2.1.21.jar"
+COMMONS_IO_COORD = "commons-io/commons-io/2.16.1/commons-io-2.16.1.jar"
 MAVEN_ONLY = {
     "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.pom":
         ("slf4j-api-2.0.18.pom", 2826, "6c2c7f2c02774cc2b7b619fbd2df7873cdad29718926e44754b87f70d1eb43cb"),
@@ -28,6 +31,8 @@ MAVEN_ONLY = {
         ("slf4j-bom-2.0.18.pom", 7874, "9219aab601575126c4e66e1331eb2b0c6c17a330ac4d5a07e3cd11d580a0c12d"),
 }
 CHECKOUT = {
+    COMMONS_IO_COORD: ("commons-io-2.16.1.jar", 508826,
+                       "f41f7baacd716896447ace9758621f62c1c6b0a91d89acee488da26fc477c84f"),
     KOTLIN_COORD: ("kotlin-stdlib-2.1.21.jar", 1724058,
                    "263bdc679e1f62012db7b091796279b6d71cf36f4797a98ff1ace05835f201c8"),
     OKIO_COORD: ("okio-jvm-3.18.1.jar", 392463,
@@ -110,6 +115,32 @@ def verify_notices(folder, notices, refused):
             raise Refused(refused) from None
 
 
+def commons_io_notices(folder, data):
+    # The exact pinned publisher payload anchors its original legal bytes.
+    # No independent sidecar substitution, unpacking, evaluation or fallback.
+    names=("LICENSE.txt","NOTICE.txt")
+    reason="COMMONS_IO_CHECKOUT_NOTICE_REFUSED"
+    try:
+        checked={}
+        with ZipFile(BytesIO(data)) as blob:
+            entries=blob.namelist()
+            for name in names:
+                inner="META-INF/"+name
+                if entries.count(inner)!=1:
+                    raise Refused(reason)
+                info=blob.getinfo(inner)
+                if info.is_dir() or not 1<=info.file_size<=32768:
+                    raise Refused(reason)
+                with blob.open(info) as handle:
+                    body=handle.read(info.file_size+1)
+                if len(body)!=info.file_size or b"Apache" not in body or (name=="LICENSE.txt" and b"Version 2.0" not in body):
+                    raise Refused(reason)
+                checked[name]=(len(body),hashlib.sha256(body).hexdigest())
+        verify_notices(folder,checked,reason)
+    except (ValueError,RuntimeError,KeyError,OSError,BadZipFile):
+        raise Refused(reason) from None
+
+
 def compiler_coordinate(name, url):
     coord = COORD_FOR_URL.get(url)
     named = COORD_FOR_NAME.get(name)
@@ -159,6 +190,8 @@ def read_checkout(root, pin, size=None, *, coordinate=COORD):
             verify_notices(path.parent, OKIO_RIGHTS, "OKIO_CHECKOUT_NOTICE_REFUSED")
         if coordinate == KOTLIN_COORD:
             verify_notices(path.parent, KOTLIN_RIGHTS, "KOTLIN_CHECKOUT_NOTICE_REFUSED")
+        if coordinate == COMMONS_IO_COORD:
+            commons_io_notices(path.parent,data)
         return data
     except FileNotFoundError:
         raise Refused("JUPNP_CHECKOUT_REQUIRED") from None
