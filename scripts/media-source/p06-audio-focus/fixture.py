@@ -121,7 +121,7 @@ def serve(adb,cleanup,clip,clock,*,bind=http.server.ThreadingHTTPServer):
         origin="http://127.0.0.1:"+str(server.server_port)
         server.fixture=Catalog(origin,clip)
         journal=server.journal=Journal(clock=clock)
-        mine=False; thread=None
+        mine=False; thread=None; observed=()
         def current(call):
             raw=call("reverse","--list",check=False,timeout=4)
             need(raw.returncode==0 and type(raw.stdout) is str and len(raw.stdout)<=4000,"P06_REVERSE_LIST")
@@ -133,9 +133,13 @@ def serve(adb,cleanup,clip,clock,*,bind=http.server.ThreadingHTTPServer):
             mine=got.returncode==0 and got.stdout.strip() in ("",port[4:])
             need(mine,"P06_REVERSE_ATTACH")
             def pair(rows):
+                # Android 11 adbd writes "(reverse)" if the device-side
+                # transport has no serial. It is not the host -s selector.
                 return (len(rows)==1 and len(rows[0])==3 and
-                        rows[0][0] in ("host","emulator-5554","UsbFfs","usb") and rows[0][1:]==(port,port))
-            need(pair(current(adb)),"P06_REVERSE_NOT_OWNED")
+                        rows[0][0] in ("(reverse)","host","emulator-5554","UsbFfs","usb")
+                        and rows[0][1:]==(port,port))
+            observed=current(adb)
+            need(pair(observed),"P06_REVERSE_NOT_OWNED")
             thread=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.08},daemon=True)
             thread.start()
             yield origin,journal
@@ -147,6 +151,6 @@ def serve(adb,cleanup,clip,clock,*,bind=http.server.ThreadingHTTPServer):
             if mine:
                 rows=current(cleanup)
                 if rows:
-                    need(pair(rows),"P06_REVERSE_OWNER_CHANGED")
+                    need(pair(rows) and (not pair(observed) or rows==observed),"P06_REVERSE_OWNER_CHANGED")
                     got=cleanup("reverse","--remove",port,check=False,timeout=5)
                     need(got.returncode==0 and not current(cleanup),"P06_REVERSE_NOT_RETIRED")

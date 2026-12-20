@@ -267,7 +267,8 @@ class Guest:
     def adb(self,*a,timeout,check=False):
         self.t+=.03
         if a==("reverse","--list"):
-            return proc(out="host "+self.host+" "+self.host+"\n" if self.host else "")
+            serial="host" if self.variant=="starts_before_fullscreen" else "(reverse)"
+            return proc(out=serial+" "+self.host+" "+self.host+"\n" if self.host else "")
         if a[:2]==("reverse","--no-rebind"):
             assert not self.host and a[2]==a[3]
             self.host=a[2];self.calls.append("ATTACH_REVERSE")
@@ -379,6 +380,51 @@ def end_to_end(root,pair,data):
         print("P06_REAL_HTTP_FAKE_GUEST",variant,"NORMAL_PASS" if variant in ("clean","starts_before_fullscreen") else "REFUSED",guest.pulses)
     print("P06_HOSTED_END_TO_END 20/20; HTTP and media are real, Android NOT_RUN")
 
+def reverse_rows(clip):
+    def run(allow, present="", cleanup=None,ack=0,reason=None):
+        calls=[]; port=None
+        def dispatch(final,*a,timeout,check=False):
+            nonlocal port
+            calls.append((final,a[1]))
+            if a==("reverse","--list"):
+                if port is None:return proc(out=present)
+                shape=allow if not final or cleanup is None else cleanup
+                return proc(out=shape.format(port=port))
+            if a[:2]==("reverse","--no-rebind"):
+                assert a[2]==a[3] and not final and port is None
+                if ack==0:port=a[2]
+                return proc(ack)
+            assert a==("reverse","--remove",port) and final
+            port=None
+            return proc()
+        def adb(*a,**k):return dispatch(False,*a,**k)
+        def retire(*a,**k):return dispatch(True,*a,**k)
+        yielded=[]
+        def exercise():
+            with FX["serve"](adb,retire,clip,time.monotonic) as (origin,_):
+                assert origin.startswith("http://127.0.0.1:");yielded.append(True)
+        if reason is None:exercise()
+        else:refusal(exercise,reason)
+        return calls,yielded
+    canonical="(reverse) {port} {port}\n"
+    old="host {port} {port}\n"
+    for row in (canonical,old):
+        calls,y=run(row)
+        assert y==[True] and calls.count((True,"--remove"))==1
+    for row in ("other {port} {port}\n","(reverse) {port} tcp:27\n",
+                "(reverse) {port} {port}\n(reverse) tcp:26 tcp:26\n",
+                "{port} {port}\n"):
+        calls,y=run(row,reason="P06_REVERSE_OWNER_CHANGED")
+        assert not y and (True,"--remove") not in calls
+    calls,y=run(canonical,cleanup=old,reason="P06_REVERSE_OWNER_CHANGED")
+    assert y==[True] and (True,"--remove") not in calls
+    calls,y=run(canonical,ack=1,reason="P06_REVERSE_ATTACH")
+    assert not y and all(not final for final,_ in calls)
+    calls,y=run(canonical,present="(reverse) tcp:27 tcp:27\n",reason="P06_REVERSE_NOT_PRISTINE")
+    assert not y and calls==[(False,"--list")]
+    print("P06_ANDROID11_ADBD_REVERSE_OWNERSHIP 9/9; raw API30 shape, Android NOT_RUN")
+
+
 def sign_scope(root):
     p=HERE.parent/"tv-test-apk.py"
     fn=next(x for x in ast.parse(p.read_text()).body if isinstance(x,ast.FunctionDef) and x.name=="sign_pair")
@@ -444,6 +490,7 @@ if __name__=="__main__":
         sign_scope(p)
         work,pair,data=staged(p)
         end_to_end(p,pair,data)
+        reverse_rows(data.clip)
         helper_scope()
         sibling=p/"pack"/"sibling";sibling.write_text("keep")
         ST["cleanup"](CI,p/"pack",WHO)
