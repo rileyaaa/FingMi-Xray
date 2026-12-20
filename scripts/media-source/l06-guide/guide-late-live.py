@@ -143,8 +143,10 @@ def serve(tv,base,evidence,sample,*,epoch,offset):
                 tv["adb"]("reverse","--remove",port,check=False)
 
 
-def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline):
+def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_witness=False):
     evidence=runpy.run_path(str(ROOT/"guide-journey-evidence.py"))
+    tv["require"](type(timed_witness) is bool,"GUIDE_LATE_TIMING_SCOPE")
+    timing=runpy.run_path(str(ROOT/"late-drawer-window.py")) if timed_witness else None
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
     req(type(stock) is tuple and len(stock)==4 and stock[:2]==("arm64-v8a",30)
         and type(stock[1]) is int and stock[2] is True and stock[3] is True and
@@ -184,12 +186,24 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline):
         def open_rows(second):
             control("LG_PLAYER");control("LNAV")
             press("DPAD_CENTER");control("LG_SECOND_LIST" if second else "LG_LIST")
+            started=time.monotonic()
             press("DPAD_RIGHT")
+            ack=time.monotonic()
             if not second:
                 control("LG_ROWS")
             else:
-                seen=read_control("LG_SECOND_ROWS")
-                if seen:return
+                if timing is None:
+                    seen=read_control("LG_SECOND_ROWS")
+                    if seen:return True
+                else:
+                    window=timing["Drawer"].checked(started,ack)
+                    req(window is not None,"GUIDE_LATE_B_DRAWER_KEY_TIMING")
+                    budget=window.read_time(time.monotonic())
+                    req(budget is not None,"GUIDE_LATE_B_PRE_RELEASE_PANEL_BUDGET")
+                    seen=read_control("LG_SECOND_ROWS",budget)
+                    if seen:
+                        req(time.monotonic()<window.earlier_expiry(),"GUIDE_LATE_B_PRE_RELEASE_PANEL_BUDGET")
+                        return window
                 known={prefix:"GUIDE_LATE_B_"+prefix for prefix in
                        ("PLAYER_CONTEXT","CHANNEL_PANE","PROGRAMME_PANE","ROW_NODE_COUNT",
                         "PANE_OR_COUNT","TITLE_PAIR","TIME_FORMAT","ROW_BOUNDS")}
@@ -225,20 +239,39 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline):
         def b_guide():
             return any(x.path==evidence["PROGRAMME"][1] and x.outcome=="COMPLETE" and x.start>=cut for x in seen())
         wait(b_guide,"GUIDE_LATE_B_REPLACEMENT_BODY_UNWITNESSED",12)
-        open_rows(True);before=pair(1,cut);control("LG_SECOND_ROWS")
-        release=time.monotonic()
-        released.set()
-        def old_end():
-            return next((x for x in seen() if x.path==evidence["PROGRAMME"][0] and x.start<cut and
-                         x.outcome in ("COMPLETE","DISCONNECTED") and x.end>=release),None)
-        wait(old_end,"GUIDE_LATE_OLD_RESPONSE_OR_CANCEL_UNWITNESSED",7)
-        control("LG_SECOND_ROWS");after=pair(1,release);control("LG_SECOND_ROWS")
+        def wait_old(release):
+            def finished():
+                return next((x for x in seen() if x.path==evidence["PROGRAMME"][0] and x.start<cut and
+                             x.outcome in ("COMPLETE","DISCONNECTED") and x.end>=release),None)
+            return wait(finished,"GUIDE_LATE_OLD_RESPONSE_OR_CANCEL_UNWITNESSED",7)
+        def same_player():
+            return read_control("LG_PLAYER",4) and current(1) is not None
+        if timing is None:
+            open_rows(True);before=pair(1,cut);control("LG_SECOND_ROWS")
+            release=time.monotonic();released.set();wait_old(release)
+            control("LG_SECOND_ROWS");after=pair(1,release);control("LG_SECOND_ROWS")
+        else:
+            # Do not spend a normal five-second panel lifetime on the B
+            # playback preconditions. A's selected prior response stays held.
+            before=pair(1,cut)
+            drawer=open_rows(True)
+            read_b=lambda limit:read_control("LG_SECOND_ROWS",limit)
+            release,after_guide=timing["observe_late"](window=drawer,before=before,unblock=released.set,
+                          wait_old=wait_old,read_rows=read_b,read_player=same_player,clock=time.monotonic,need=req)
+            after=pair(1,release)
         current_mark=seen()
         result=evidence["late_switch"](old_station_visible=a,b_before=before,b_after=after,switch_at=cut,
                            unblock_at=release,guide=tuple(x for x in current_mark if x.path.startswith("/day/")),
                            media=current_mark,deadline=deadline)
         req(result is not None,"GUIDE_LATE_RESULT_WITNESS_REFUSED")
-        press("BACK");control("LG_PLAYER")
+        if timing is None:
+            press("BACK");control("LG_PLAYER")
+        else:
+            # Normal expiry is not a second Back. Confirm the same visible
+            # B player before the single normal final exit below.
+            timing["await_normal_close"](drawer,after_guide,read_player=same_player,
+                wait_hidden=lambda read:wait(read,"GUIDE_LATE_B_EXIT_PLAYER_UNWITNESSED",11),
+                clock=time.monotonic,need=req)
         req(current(1) is not None,"GUIDE_LATE_BACK_STATION_CHANGED")
         press("BACK")
         def released_player():

@@ -172,10 +172,10 @@ def release_reader(tv,vod,session,*,clock=time.monotonic):
     return released
 
 
-def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,clock=time.monotonic,sleep=time.sleep):
+def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,late_only=False,clock=time.monotonic,sleep=time.sleep):
     body=report.load()
     need(body["identity"]==report.who and report.who.get("attempt")=="1" and body["phase"]=="ANDROID_READY"
-         and body["v"]==ci["GUIDE_LIFETIME_VERSION"] and set(body["tests"])=={abi} and abi==ABI
+         and type(late_only) is bool and body["v"]==ci["GUIDE_LATE_ONLY_VERSION" if late_only else "GUIDE_LIFETIME_VERSION"] and set(body["tests"])=={abi} and abi==ABI
          and type(expected) is str and PIN.fullmatch(expected) and body["tests"][abi]["install"]=="VERIFIED"
          and body["tests"][abi]["apk_sha256"]==expected and type(deadline) is float and math.isfinite(deadline)
          and {n for _,n in socket.if_nameindex()}=={"lo"},"GUIDE_STOCK_OWNER")
@@ -183,9 +183,9 @@ def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,clock=
     storage=script(media_source,"tv-ci-source-storage.py")
     catalog=script(media_source,"tv-ci-vod.py")
     live=script(media_source,"tv-ci-live-guide.py")
-    cross=script(media_source,"tv-ci-guide-cross-day.py")
+    cross=None if late_only else script(media_source,"tv-ci-guide-cross-day.py")
     session=script(media_source,"v06-profile/session-release.py")
-    warm=runpy.run_path(str(HERE/"guide-cold-cache.py"))
+    warm=None if late_only else runpy.run_path(str(HERE/"guide-cold-cache.py"))
     late=runpy.run_path(str(HERE/"guide-late-live.py"))
     # Identical locally generated H.264 fixture plays on both regular channels;
     # different attested request paths and station titles establish switch.
@@ -195,10 +195,11 @@ def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,clock=
         raise runner["Stop"]("GUIDE_AUTHORED_H264_UNAVAILABLE") from None
     ensure_end=deadline-STOCK_CLEAN
     misses=[]
-    for i,case in enumerate(CASES):
+    cases=(CASES[1],) if late_only else CASES
+    for i,case in enumerate(cases):
         report.case(abi,case,"STARTED")
         seen=[];why="GUIDE_NOT_RUN_TIME";status="NOT_RUN"
-        end=per_case_cut(deadline,clock(),case,CASES[i+1] if i+1<len(CASES) else None)
+        end=per_case_cut(deadline,clock(),case,cases[i+1] if i+1<len(cases) else None)
         if end is not None:
             try:
                 owned_helper=media["PACKAGE"]
@@ -228,7 +229,7 @@ def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,clock=
                             ok=warm["run"](tv,catalog,live,cross,clip,controls,boot,release,proof,
                                           stock=witness,deadline=action)
                         else:
-                            ok=late["run"](tv,catalog,live,clip,controls,release,proof,stock=witness,deadline=action)
+                            ok=late["run"](tv,catalog,live,clip,controls,release,proof,stock=witness,deadline=action,timed_witness=late_only)
                 if (ok is True and tuple(seen)==STEPS[case] and
                         stock["clean_handoff"](runner,owned_helper,min(ensure_end,clock()+HANDOFF),clock)):
                     status="VERIFIED";why="GUIDE_OWNED_COMPLETE"
@@ -241,10 +242,10 @@ def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,clock=
     return misses
 
 
-def batch(ci,media,runner,report,apk,abi,expected,media_source,deadline):
+def batch(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,late_only=False):
     body=report.load()
     need(body["identity"]==report.who and report.who.get("attempt")=="1" and body["phase"]=="ANDROID_READY"
-         and body["v"]==ci["GUIDE_LIFETIME_VERSION"] and set(body["tests"])=={ABI} and abi==ABI and
+         and type(late_only) is bool and body["v"]==ci["GUIDE_LATE_ONLY_VERSION" if late_only else "GUIDE_LIFETIME_VERSION"] and set(body["tests"])=={ABI} and abi==ABI and
          type(expected) is str and PIN.fullmatch(expected) and type(deadline) is float and math.isfinite(deadline) and
          {n for _,n in socket.if_nameindex()}=={"lo"},"GUIDE_BATCH_SCOPE")
     stock=script(media_source,"tv-ci-local-sources.py")
@@ -254,6 +255,8 @@ def batch(ci,media,runner,report,apk,abi,expected,media_source,deadline):
     try:
         runner["package_info"](abi,apk,expected)
         report.install(abi,"VERIFIED",apk_sha256=expected)
+        if late_only:
+            return drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,late_only=True)
         return drive(ci,media,runner,report,apk,abi,expected,media_source,deadline)
     finally:
         if "package:"+APP in sh("pm","list","packages",APP,timeout=5).splitlines():
