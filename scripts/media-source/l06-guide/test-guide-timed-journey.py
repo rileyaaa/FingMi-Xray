@@ -86,6 +86,13 @@ class LateFake(Fake):
         self.request("/day/atlas-593-two/2026-12-19")
     def fetch_b(self):
         path=base["CLIPS"][1]
+        if self.variant in {"first_32k","first_96"}:
+            limit=32768 if self.variant=="first_32k" else 96
+            req=Request(self.origin+path,headers={"Range":f"bytes=0-{limit-1}"})
+            with wire["urlopen"](req,timeout=2) as response:
+                expected=self.sample_b if self.sample_b is not None else fixture
+                self.assert_range(response,expected,limit)
+            return
         if self.variant not in {"ranged","ranged_gap","ranged_head","duplicate_whole"}:
             self.request(path)
             return
@@ -104,7 +111,13 @@ class LateFake(Fake):
                 assert value==(fixture[lo:hi+1] if method=="GET" else b"")
                 parts.append(value)
         if self.variant=="ranged":assert b"".join(parts)==fixture
-    def run_late(self):
+    @staticmethod
+    def assert_range(response,asset,limit):
+        assert response.status==206 and response.headers["Content-Range"]==f"bytes 0-{min(limit,len(asset))-1}/{len(asset)}"
+        assert response.read()==asset[:limit]
+
+    def run_late(self,sample_b=None):
+        self.sample_b=sample_b
         serve=late["run"].__globals__["serve"]
         @contextmanager
         def test_serve(*args,**kwargs):
@@ -120,19 +133,55 @@ class LateFake(Fake):
             with patch.object(late["socket"],"if_nameindex",lambda:[(1,"lo")]),                  patch.dict(late["run"].__globals__,{"serve":test_serve}):
                 return late["run"](tv,vod,base,fixture,self.controls,
                             lambda live_pid:self.pid==live_pid and self.state=="HOME" and self.variant!="session_remains",
-                            self.phases.append,stock=("arm64-v8a",30,True,True),deadline=time.monotonic()+420,timed_witness=True)
+                            self.phases.append,stock=("arm64-v8a",30,True,True),deadline=time.monotonic()+420,timed_witness=True, sample_b=sample_b)
         finally:
             self.pool.shutdown(wait=True)
 
 
 class LateJourney(TestCase):
+    @staticmethod
+    def capture_fact(target, fn):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        log=StringIO()
+        try:
+            with redirect_stdout(log):return fn()
+        finally:
+            target.extend(l.removeprefix("GUIDE_LATE_NONCREDIT ") for l in log.getvalue().splitlines()
+                          if l.startswith("GUIDE_LATE_NONCREDIT "))
+
     def test_actual_loopback_switch_then_only_old_reply_release(self):
-        f=LateFake()
-        self.assertTrue(f.run_late())
+        f=LateFake();actual=[]
+        self.assertTrue(self.capture_fact(actual,f.run_late))
+        self.assertEqual(actual,["A_PROGRAMME_AND_PLAYING_BEFORE_SWITCH","B_NEW_RESPONSE_AND_PLAYING_NOT_FULL_MEDIA",
+            "B_FIXED_MEDIA_BYTES_COVERED","B_VISIBLE_PROGRAMME_BEFORE_A_RELEASE","A_DELAYED_BODY_FINISHED",
+            "B_VISIBLE_PROGRAMME_AFTER_A_RELEASE","B_RETAINED_WITHOUT_REFETCH_AND_ADVANCING",
+            "B_NORMAL_BACK_RELEASE_WITNESSED"])
         self.assertEqual(f.phases,["OLD_BODY_FINISHED_B_RETAINED"])
         self.assertEqual([k for _,_,k in f.keys],["DPAD_CENTER","DPAD_RIGHT","BACK","DPAD_DOWN",
                                                   "DPAD_CENTER","DPAD_RIGHT","BACK"])
         self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
+
+    def test_compact_fixture_full_first_range_without_relaxing_coverage(self):
+        load=runpy.run_path(str(ROOT/"guide-acceptance.py"))
+        small=load["compact_second_clip"](ROOT.parent)
+        self.assertNotEqual(small,fixture)
+        self.assertLess(len(small),32768)
+        for asset,variant,witness in ((None,"first_32k",False),(small,"first_32k",True),(small,"first_96",False)):
+            with self.subTest(variant=variant,witness=witness):
+                f=LateFake(variant)
+                if witness:
+                    self.assertTrue(f.run_late(asset))
+                    self.assertEqual(f.phases,["OLD_BODY_FINISHED_B_RETAINED"])
+                    self.assertEqual([k for _,_,k in f.keys].count("BACK"),2)
+                else:
+                    actual=[]
+                    with self.assertRaisesRegex(Stop,"^GUIDE_LATE_B_MEDIA_COVERAGE_MISSING$"):
+                        self.capture_fact(actual,lambda:f.run_late(asset))
+                    self.assertEqual(actual,["A_PROGRAMME_AND_PLAYING_BEFORE_SWITCH","B_NEW_RESPONSE_AND_PLAYING_NOT_FULL_MEDIA"])
+                    self.assertEqual(f.phases,[])
+                    self.assertEqual([k for _,_,k in f.keys].count("DPAD_RIGHT"),1)
+                self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
 
     def test_same_fixed_clip_can_arrive_in_two_real_http_ranges(self):
         f=LateFake("ranged")
@@ -181,7 +230,13 @@ class LateJourney(TestCase):
                             ("refetched","LEDGER_B_PROGRAMME_REFETCHED"),("session_remains","NORMAL_EXIT_UNWITNESSED")):
             with self.subTest(variant=variant):
                 f=LateFake(variant)
-                with self.assertRaisesRegex(Stop,"^GUIDE_LATE_"+why+"$"):f.run_late()
+                actual=[]
+                with self.assertRaisesRegex(Stop,"^GUIDE_LATE_"+why+"$"):
+                    self.capture_fact(actual,f.run_late)
+                self.assertNotIn("B_NORMAL_BACK_RELEASE_WITNESSED",actual)
+                if variant=="refetched":
+                    self.assertIn("B_VISIBLE_PROGRAMME_AFTER_A_RELEASE",actual)
+                    self.assertNotIn("B_RETAINED_WITHOUT_REFETCH_AND_ADVANCING",actual)
                 self.assertEqual(f.phases,[])
                 self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
                 self.assertEqual([k for _,_,k in f.keys].count("DPAD_DOWN"),1)

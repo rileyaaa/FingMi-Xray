@@ -44,26 +44,38 @@ def script(media_source,name):
     return runpy.run_path(str(Path(media_source)/name))
 
 
-def authored_clip(media_source):
+def authored_fixture(media_source,parents,name,size,digest,reason):
     """A fixed public Git fixture is not a chmod 0600 private receipt."""
     root=Path(media_source)
     need(root.is_absolute() and root.resolve()==root,"GUIDE_AUTHORED_ROOT")
     directory=os.O_DIRECTORY|os.O_RDONLY|os.O_CLOEXEC|os.O_NOFOLLOW
     with ExitStack() as opened:
         parent=os.open(root,directory);opened.callback(os.close,parent)
-        for name in ("p10-external","res","raw"):
-            parent=os.open(name,directory,dir_fd=parent);opened.callback(os.close,parent)
+        for directory_name in parents:
+            parent=os.open(directory_name,directory,dir_fd=parent);opened.callback(os.close,parent)
         flags=os.O_RDONLY|os.O_CLOEXEC|os.O_NOFOLLOW|os.O_NONBLOCK
-        fd=os.open("p10_control.mp4",flags,dir_fd=parent)
+        fd=os.open(name,flags,dir_fd=parent)
         with os.fdopen(fd,"rb") as fp:
             info=os.fstat(fp.fileno())
             need(stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode)==0o644
                  and info.st_nlink==1 and info.st_uid==os.getuid()
-                 and info.st_size==131732,"GUIDE_AUTHORED_FILE")
-            data=fp.read(131733)
-    need(len(data)==131732 and hashlib.sha256(data).hexdigest()==
-         "e4783962a38e48275973b3826806e97cb4ecfab0b20802cbbe41bc28053e0f3f","GUIDE_AUTHORED_H264")
+                 and info.st_size==size,"GUIDE_AUTHORED_FILE")
+            data=fp.read(size+1)
+    need(len(data)==size and hashlib.sha256(data).hexdigest()==digest,reason)
     return data
+
+
+def authored_clip(media_source):
+    return authored_fixture(media_source,("p10-external","res","raw"),"p10_control.mp4",131732,
+        "e4783962a38e48275973b3826806e97cb4ecfab0b20802cbbe41bc28053e0f3f","GUIDE_AUTHORED_H264")
+
+
+def compact_second_clip(media_source):
+    # Independent B clip: 36 seconds of public synthetic H.264 rewrapped
+    # without re-encoding into MP4. Less than an ordinary 32KiB first range,
+    # but HEAD, gaps and duplicate complete responses still get no credit.
+    return authored_fixture(media_source,("l06-guide",),"compact-b.mp4",16107,
+        "023ff4796ee6a72891561106325f19a26bad28db2b09303d28b0642c36331158","GUIDE_COMPACT_B_H264")
 
 
 def case_floor(case):
@@ -187,10 +199,11 @@ def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,late_o
     session=script(media_source,"v06-profile/session-release.py")
     warm=None if late_only else runpy.run_path(str(HERE/"guide-cold-cache.py"))
     late=runpy.run_path(str(HERE/"guide-late-live.py"))
-    # Identical locally generated H.264 fixture plays on both regular channels;
-    # different attested request paths and station titles establish switch.
+    # The older lifetime/cold profile retains the original fixture. The
+    # narrow late profile alone makes the new B media distinct and compact.
     try:
         clip=authored_clip(media_source)
+        sample_b=compact_second_clip(media_source) if late_only else None
     except (OSError,ValueError):
         raise runner["Stop"]("GUIDE_AUTHORED_H264_UNAVAILABLE") from None
     ensure_end=deadline-STOCK_CLEAN
@@ -229,7 +242,7 @@ def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,late_o
                             ok=warm["run"](tv,catalog,live,cross,clip,controls,boot,release,proof,
                                           stock=witness,deadline=action)
                         else:
-                            ok=late["run"](tv,catalog,live,clip,controls,release,proof,stock=witness,deadline=action,timed_witness=late_only)
+                            ok=late["run"](tv,catalog,live,clip,controls,release,proof,stock=witness,deadline=action,timed_witness=late_only,**({"sample_b":sample_b} if late_only else {}))
                 if (ok is True and tuple(seen)==STEPS[case] and
                         stock["clean_handoff"](runner,owned_helper,min(ensure_end,clock()+HANDOFF),clock)):
                     status="VERIFIED";why="GUIDE_OWNED_COMPLETE"

@@ -18,8 +18,8 @@ HOLD=55
 IDS=("atlas-593-one","atlas-593-two")
 
 
-def fixtures(base,evidence,origin,epoch,offset,sample):
-    original=base["fixture"](origin,epoch,(sample,sample),tuple(base["synthetic_logo"](i) for i in (0,1)),
+def fixtures(base,evidence,origin,epoch,offset,sample,*,sample_b=None):
+    original=base["fixture"](origin,epoch,(sample,sample if sample_b is None else sample_b),tuple(base["synthetic_logo"](i) for i in (0,1)),
                              zone_offset_minutes=offset)
     z=timezone(timedelta(minutes=offset))
     today=datetime.fromtimestamp(epoch,z)
@@ -50,7 +50,7 @@ def fixtures(base,evidence,origin,epoch,offset,sample):
 
 
 @contextmanager
-def serve(tv,base,evidence,sample,*,epoch,offset):
+def serve(tv,base,evidence,sample,*,epoch,offset,sample_b=None):
     marks=[];media_spans=[];inflight={};transmitted={};lock=threading.Lock();released=threading.Event();entered=threading.Event()
     class Clip(tv["Clip"]):
         def send_header(self,key,value):
@@ -117,7 +117,7 @@ def serve(tv,base,evidence,sample,*,epoch,offset):
     local=threading.local();full=set()
     with http.server.ThreadingHTTPServer(("127.0.0.1",0),Clip) as server:
         origin=f"http://127.0.0.1:{server.server_port}"
-        server.files,routes=fixtures(base,evidence,origin,epoch,offset,sample)
+        server.files,routes=fixtures(base,evidence,origin,epoch,offset,sample,sample_b=sample_b)
         server.hits=set();server.d07_requests=tv["D07Requests"]()
         data_path=set(routes.values())
         track={routes["A_OLD"]:evidence["PROGRAMME"][0],routes["B_BASE"]:evidence["PROGRAMME"][1],
@@ -152,7 +152,7 @@ def serve(tv,base,evidence,sample,*,epoch,offset):
                 tv["adb"]("reverse","--remove",port,check=False)
 
 
-def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_witness=False):
+def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_witness=False,sample_b=None):
     evidence=runpy.run_path(str(ROOT/"guide-journey-evidence.py"))
     tv["require"](type(timed_witness) is bool,"GUIDE_LATE_TIMING_SCOPE")
     timing=runpy.run_path(str(ROOT/"late-drawer-window.py")) if timed_witness else None
@@ -168,7 +168,16 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_w
         "GUIDE_LATE_CLOCK_UNWITNESSED")
     offset=(int(zone[1:3])*60+int(zone[3:]))*(-1 if zone[0]=="-" else 1)
 
-    with serve(tv,base,evidence,sample,epoch=int(epoch),offset=offset) as (origin,server,seen,entered,released):
+    req(sample_b is None or (timed_witness is True and type(sample_b) is bytes and
+         0<len(sample_b)<32768 and sample_b!=sample),"GUIDE_LATE_B_FIXTURE_SCOPE")
+    media_size=len(sample if sample_b is None else sample_b)
+    with serve(tv,base,evidence,sample,epoch=int(epoch),offset=offset,
+               **({"sample_b":sample_b} if sample_b is not None else {})) as (origin,server,seen,entered,released):
+        def fact(status):
+            # These names describe separate observations, not scored phases.
+            # They carry no title, timestamp, URL, visual data or raw device text.
+            if timed_witness:
+                print("GUIDE_LATE_NONCREDIT",status,flush=True)
         tv["select_playlist"](origin,server)
         tv["d07_initial"]("arm64-v8a",server)
         owner=base["live_owner"](tv);req(owner is not None,"GUIDE_LATE_LIVE_OWNER")
@@ -233,6 +242,7 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_w
         open_rows(False);a=pair(0,warm_cut)
         control("LG_ROWS");press("BACK");control("LG_PLAYER");control("LNAV")
         owned();req(current(0) is not None,"GUIDE_LATE_OLD_TITLE_CHANGED")
+        fact("A_PROGRAMME_AND_PLAYING_BEFORE_SWITCH")
         # The guide journey can exceed D07’s short fresh-launch window.
         # Verify no backup request already exists; A is witnessed separately.
         cut=time.monotonic()
@@ -248,11 +258,14 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_w
         def b_guide():
             return any(x.path==evidence["PROGRAMME"][1] and x.outcome=="COMPLETE" and x.start>=cut for x in seen())
         wait(b_guide,"GUIDE_LATE_B_REPLACEMENT_BODY_UNWITNESSED",12)
+        fact("B_NEW_RESPONSE_AND_PLAYING_NOT_FULL_MEDIA")
         def wait_old(release):
             def finished():
                 return next((x for x in seen() if x.path==evidence["PROGRAMME"][0] and x.start<cut and
                              x.outcome in ("COMPLETE","DISCONNECTED") and x.end>=release),None)
-            return wait(finished,"GUIDE_LATE_OLD_RESPONSE_OR_CANCEL_UNWITNESSED",7)
+            prior=wait(finished,"GUIDE_LATE_OLD_RESPONSE_OR_CANCEL_UNWITNESSED",7)
+            fact("A_DELAYED_BODY_FINISHED" if prior.outcome=="COMPLETE" else "A_DELAYED_TRANSPORT_DISCONNECTED")
+            return prior
         def same_player():
             return read_control("LG_PLAYER",4) and current(1) is not None
         if timing is None:
@@ -264,21 +277,32 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_w
             # playback preconditions. A's selected prior response stays held.
             def complete_b():
                 _,spans=seen(with_spans=True)
-                return evidence["late_media_coverage"](spans,cut,time.monotonic(),len(sample))
+                return evidence["late_media_coverage"](spans,cut,time.monotonic(),media_size)
             # Do not start the drawer clock until new B has a complete body;
             # D07's first successful response may have been a partial 206.
-            wait(complete_b,"GUIDE_LATE_B_MEDIA_COVERAGE_MISSING",5)
+            try:
+                wait(complete_b,"GUIDE_LATE_B_MEDIA_COVERAGE_MISSING",5)
+            except Exception as exc:  # exact wait refusal below; always rethrow unchanged
+                if str(exc)=="GUIDE_LATE_B_MEDIA_COVERAGE_MISSING":
+                    _,spans=seen(with_spans=True)
+                    code=evidence["late_media_state"](spans,cut,time.monotonic(),media_size)
+                    print("GUIDE_LATE_B_COVERAGE",code,flush=True)
+                raise
             before=pair(1,cut)
+            fact("B_FIXED_MEDIA_BYTES_COVERED")
             drawer=open_rows(True)
+            fact("B_VISIBLE_PROGRAMME_BEFORE_A_RELEASE")
             read_b=lambda limit:read_control("LG_SECOND_ROWS",limit)
             release,after_guide=timing["observe_late"](window=drawer,before=before,unblock=released.set,
                           wait_old=wait_old,read_rows=read_b,read_player=same_player,clock=time.monotonic,need=req)
+            fact("B_VISIBLE_PROGRAMME_AFTER_A_RELEASE")
             after=pair(1,release)
         current_mark,spans=seen(with_spans=True) if timed_witness else (seen(),None)
         result=evidence["late_reason"](old_station_visible=a,b_before=before,b_after=after,switch_at=cut,
                            unblock_at=release,guide=tuple(x for x in current_mark if x.path.startswith("/day/")),
-                           media=current_mark,deadline=deadline,spans=spans,media_size=len(sample))
+                           media=current_mark,deadline=deadline,spans=spans,media_size=media_size)
         req(result in evidence["LATE_RESULTS"],result if timed_witness else "GUIDE_LATE_RESULT_WITNESS_REFUSED")
+        fact("B_RETAINED_WITHOUT_REFETCH_AND_ADVANCING")
         if timing is None:
             press("BACK");control("LG_PLAYER")
         else:
@@ -293,5 +317,7 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_w
             return bool(vod["current_window"](tv,"HomeActivity")) and sh("pidof",PKG)==str(owner[0]) and released_app(owner[0])
         wait(released_player,"GUIDE_LATE_NORMAL_EXIT_UNWITNESSED",10)
         req(time.monotonic()<deadline,"GUIDE_LATE_DEADLINE")
+        # Normal app exit is not certification of outer host cleanup.
+        fact("B_NORMAL_BACK_RELEASE_WITNESSED")
     report(result)
     return True
