@@ -8,7 +8,7 @@ W,H=320,240
 LEVEL=(34,73,116,164,213)
 BW,BH=(8,6)
 MODES=("FIT","FILL","ZOOM")
-BARS=11
+BARS=16  # digital black in the fixture's explicitly limited BT.601 luma
 
 def clip(px,py,phase):
     x,y=min(BW-1,int(px*BW)),min(BH-1,int(py*BH))
@@ -22,10 +22,16 @@ def ff(*args,stdin=None):
     return tool([F,"-v","error","-nostdin","-threads","1","-filter_threads","1",*args],stdin)
 
 def input_clip(file):
-    frames=[bytes(clip((x+.5)/W,(y+.5)/H,i) for y in range(H) for x in range(W)) for i in (0,1)]
-    ff("-n","-f","rawvideo","-pix_fmt","gray","-s",f"{W}x{H}","-r","8","-i","pipe:0",
-       "-c:v","libx264","-profile:v","baseline","-pix_fmt","yuv420p","-crf","12",
-       "-threads:v","1","-fflags","+bitexact",str(file),stdin=8*frames[0]+8*frames[1])
+    # Author Y directly. Gray-to-YUV and YUV-to-gray negotiate range differently
+    # across FFmpeg versions; neither conversion belongs in a geometry test.
+    uv=bytes([128])*(W*H//2)
+    frames=[bytes(clip((x+.5)/W,(y+.5)/H,i) for y in range(H) for x in range(W))+uv
+            for i in (0,1)]
+    ff("-n","-f","rawvideo","-pix_fmt","yuv420p","-s",f"{W}x{H}","-r","8",
+       "-color_range","tv","-i","pipe:0",
+       "-c:v","libx264","-profile:v","baseline","-pix_fmt","yuv420p","-color_range","tv",
+       "-crf","12","-threads:v","1","-fflags","+bitexact",str(file),
+       stdin=8*frames[0]+8*frames[1])
 
 def dimensions(cp, vw,vh,aspect):
     vals=tool(["java","-cp",str(cp),"P05Measure",str(vw),str(vh),str(aspect)]).splitlines()
@@ -35,16 +41,18 @@ def realistic(file,vw,vh,mw,mh):
     # YUV420 strides require even pixel origins and sizes. For host rendering only,
     # extend measure by at most one pixel; evidence samples are far from boundaries.
     mw,mh=(mw//2)*2,(mh//2)*2
-    filters=[f"scale={mw}:{mh}:flags=neighbor"]
+    filters=[f"scale={mw}:{mh}:flags=neighbor:in_range=tv:out_range=tv"]
     if mw>vw or mh>vh:
         filters.append(f"crop={min(mw,vw)}:{min(mh,vh)}:max(0\\,(iw-{vw})/2):max(0\\,(ih-{vh})/2)")
     if mw<vw or mh<vh:
-        filters.append(f"pad={vw}:{vh}:(ow-iw)/2:(oh-ih)/2:0x0b0b0b")
+        filters.append(f"pad={vw}:{vh}:(ow-iw)/2:(oh-ih)/2:black")
     raw=ff("-i",str(file),"-vf",",".join(filters),"-frames:v","9",
-           "-pix_fmt","gray","-f","rawvideo","pipe:1")
+           "-pix_fmt","yuv420p","-color_range","tv","-f","rawvideo","pipe:1")
     n=vw*vh
-    assert len(raw)==9*n
-    return raw[:n],raw[-n:]
+    frame=n+n//2
+    assert len(raw)==9*frame
+    assert raw[n:frame]==bytes([128])*(frame-n)
+    return raw[:n],raw[-frame:-frame+n]
 
 ANCHORS=(.056,.151,.278,.399,.523,.644,.748,.852,.944)
 
@@ -89,6 +97,10 @@ def audit(cp,folder):
             for i,frame in enumerate(pair):
                 assert pass_frame(frame,vw,vh,active,i),(vw,vh,primary,i)
                 scores[0]+=1
+                # A conversion to full-range gray is not an admissible shortcut.
+                to_full=bytes(min(255,max(0,(v-16)*255//219)) for v in range(256))
+                assert not pass_frame(frame.translate(to_full),vw,vh,active,i),("range",vw,vh,primary,i)
+                scores[1]+=1
                 for other,shape in got.items():
                     if other==primary:continue
                     assert not pass_frame(frame,vw,vh,shape,i),(vw,vh,primary,other,i)
@@ -100,7 +112,7 @@ def audit(cp,folder):
                 for yy in range(y-5,y+6):bad[yy*vw+x-5:yy*vw+x+6]=b"\0"*11
                 assert not pass_frame(bad,vw,vh,active,i)
                 scores[1]+=3
-    print("P05_ASPECT_HOST",scores[0],"valid /",scores[1],"wrong mode, frozen phase, black or obscured rejected")
+    print("P05_ASPECT_HOST",scores[0],"valid /",scores[1],"wrong mode, range, frozen phase, black or obscured rejected")
     print("P05_SYNTHETIC_ASPECT_FIXTURE",clipfile.stat().st_size,hashlib.sha256(clipfile.read_bytes()).hexdigest())
     print("P05_ACTUAL_APP_LAYOUT_COMPOSITOR_NOT_RUN")
 
