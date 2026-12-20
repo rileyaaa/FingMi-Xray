@@ -40,10 +40,59 @@ final class OffsetUi {
         int i=TERMS.indexOf(exact);return i<0?"_":Integer.toString(i);
     }
 
-    private void walk(AccessibilityNodeInfo n,int parent,int depth,int window) {
+    static final Pattern THUMB=Pattern.compile("(Subtitle offset|字幕偏移),(Value|值), ([+-][0-9]{1,3}[.][0-9]{3}s)");
+    private int add(int parent,String role,Rect a,int flags,String label,String desc) {
+        if(++used>MAX){invalid=true;return parent;}
+        if(rows.length()>0)rows.append(';');
+        rows.append(parent).append(',').append(role).append(',').append(a.left).append(',').append(a.top)
+            .append(',').append(a.right).append(',').append(a.bottom).append(',').append(flags).append(',')
+            .append(label).append(',').append(desc);
+        if(rows.length()>BOUND){invalid=true;return parent;}
+        return used;
+    }
+    private static int bits(AccessibilityNodeInfo n) {
+        return (n.isEnabled()?1:0)|(n.isFocusable()?2:0)|(n.isClickable()?4:0)|(n.isFocused()?8:0);
+    }
+    private static boolean local(AccessibilityNodeInfo n,int window) {
+        return n!=null&&PKG.equals(String.valueOf(n.getPackageName()))&&n.getWindowId()==window;
+    }
+
+    // Material 1.14 deliberately hides the slider HOST node. Its one public
+    // keyboard-accessible SeekBar thumb is the control. No other invisible
+    // subtree is traversed, or hidden labels/values emitted.
+    private void primaryThumb(AccessibilityNodeInfo host,int parent,int window) {
+        var row=host.getParent();
+        if(!local(host,window)||!local(row,window)||!row.isVisibleToUser()
+           ||!(PREFIX+"timeOffset").equals(row.getViewIdResourceName())||host.getChildCount()!=1||!host.isEnabled())return;
+        var pane=row.getParent();
+        if(!local(pane,window)||!pane.isVisibleToUser()||!(PREFIX+"offset").equals(pane.getViewIdResourceName()))return;
+        var thumb=host.getChild(0);
+        if(!local(thumb,window)||!thumb.isVisibleToUser()
+           ||!"android.widget.SeekBar".equals(String.valueOf(thumb.getClassName()))
+           ||thumb.getViewIdResourceName()!=null||!thumb.isEnabled()||!thumb.isFocusable())return;
+        var range=thumb.getRangeInfo();
+        if(range==null||range.getType()!=AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_FLOAT
+           ||range.getMin()!=-300000f||range.getMax()!=300000f||!Float.isFinite(range.getCurrent())
+           ||range.getCurrent()<range.getMin()||range.getCurrent()>range.getMax())return;
+        var desc=thumb.getContentDescription();
+        if(desc==null||desc.length()>48)return;
+        var match=THUMB.matcher(desc);
+        if(!match.matches()||"Subtitle offset".equals(match.group(1))!="Value".equals(match.group(2)))return;
+        var area=new Rect();var outer=new Rect();
+        thumb.getBoundsInScreen(area);row.getBoundsInScreen(outer);
+        if(!acceptable(area)||!acceptable(outer)||!outer.contains(area))return;
+        // Keep the existing typed wire roles. The separately visible numeric
+        // label remains mandatory; no raw virtual description leaves Android.
+        add(parent,"slider",area,bits(thumb),"_",tag(match.group(1),false));
+    }
+
+    private void walk(AccessibilityNodeInfo n,int parent,int depth,int window,int chain) {
         if(invalid||n==null)return;
         if(++visited>1200||depth>40){invalid=true;return;}
-        if(!n.isVisibleToUser())return;
+        if(!n.isVisibleToUser()){
+            if(chain==2&&(PREFIX+"slider").equals(n.getViewIdResourceName()))primaryThumb(n,parent,window);
+            return;
+        }
         if(!PKG.equals(String.valueOf(n.getPackageName()))||n.getWindowId()!=window){invalid=true;return;}
         var id=n.getViewIdResourceName();
         String role=id!=null&&id.startsWith(PREFIX)?id.substring(PREFIX.length()):"";
@@ -52,16 +101,10 @@ final class OffsetUi {
         String label=tag(n.getText(),"value".equals(role));
         String desc=tag(n.getContentDescription(),false);
         if(acceptable(area)&&(!role.equals("_")||n.isFocusable()||n.isFocused()||!label.equals("_")||!desc.equals("_"))){
-            if(++used>MAX){invalid=true;return;}
-            int bits=(n.isEnabled()?1:0)|(n.isFocusable()?2:0)|(n.isClickable()?4:0)|(n.isFocused()?8:0);
-            if(rows.length()>0)rows.append(';');
-            rows.append(parent).append(',').append(role).append(',').append(area.left).append(',').append(area.top)
-                .append(',').append(area.right).append(',').append(area.bottom).append(',').append(bits).append(',')
-                .append(label).append(',').append(desc);
-            if(rows.length()>BOUND){invalid=true;return;}
-            parent=used;
+            parent=add(parent,role,area,bits(n),label,desc);
         }
-        for(int i=0;i<n.getChildCount()&&!invalid;i++)walk(n.getChild(i),parent,depth+1,window);
+        int next=role.equals("offset")?1:role.equals("timeOffset")&&chain==1?2:0;
+        for(int i=0;i<n.getChildCount()&&!invalid;i++)walk(n.getChild(i),parent,depth+1,window,next);
     }
 
     static Picking pick(UiAutomation ui) {
@@ -83,7 +126,7 @@ final class OffsetUi {
             var box=new Rect();w.getBoundsInScreen(box);
             if(Rect.intersects(area,box))return null;
         }
-        var p=new OffsetUi();p.walk(root,0,0,id);
+        var p=new OffsetUi();p.walk(root,0,0,id,0);
         if(p.invalid||p.used==0)return null;
         return new Picking(id,root,p.rows.toString());
     }
