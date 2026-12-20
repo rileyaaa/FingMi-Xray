@@ -22,6 +22,7 @@ LOGGING_COORD = "com/squareup/okhttp3/logging-interceptor/5.5.1/logging-intercep
 OKIO_COORD = "com/squareup/okio/okio-jvm/3.18.1/okio-jvm-3.18.1.jar"
 KOTLIN_COORD = "org/jetbrains/kotlin/kotlin-stdlib/2.1.21/kotlin-stdlib-2.1.21.jar"
 COMMONS_IO_COORD = "commons-io/commons-io/2.16.1/commons-io-2.16.1.jar"
+GUAVA_COORD = "com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.jar"
 MAVEN_ONLY = {
     "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.pom":
         ("slf4j-api-2.0.18.pom", 2826, "6c2c7f2c02774cc2b7b619fbd2df7873cdad29718926e44754b87f70d1eb43cb"),
@@ -31,6 +32,8 @@ MAVEN_ONLY = {
         ("slf4j-bom-2.0.18.pom", 7874, "9219aab601575126c4e66e1331eb2b0c6c17a330ac4d5a07e3cd11d580a0c12d"),
 }
 CHECKOUT = {
+    GUAVA_COORD: ("guava-33.4.0-jre.jar", 3080298,
+                  "b918c98a7e44dbe94ebd9fe3e40cddaadb5a93e6a78eb6008b42df237241e538"),
     COMMONS_IO_COORD: ("commons-io-2.16.1.jar", 508826,
                        "f41f7baacd716896447ace9758621f62c1c6b0a91d89acee488da26fc477c84f"),
     KOTLIN_COORD: ("kotlin-stdlib-2.1.21.jar", 1724058,
@@ -88,6 +91,12 @@ KOTLIN_RIGHTS = {
     "LICENSE.txt": (11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
     "NOTICE.txt": (482, "0b09a83d3ef7795c7dec65e815866597c066c53898f2852a76599b8f5552941a"),
     "THIRD-PARTY.md": (649, '54f2fe6a6b2d42fa5fac1e69b7535719036b5ab311c57a3164a031b1f065b54a'),
+}
+
+
+GUAVA_RIGHTS = {
+    "LICENSE.txt": (11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
+    "THIRD-PARTY.md": (658, "726d1f36fee705a1f75407952970d369e483f8bd960778386715073f86adc419"),
 }
 
 
@@ -190,6 +199,8 @@ def read_checkout(root, pin, size=None, *, coordinate=COORD):
             verify_notices(path.parent, OKIO_RIGHTS, "OKIO_CHECKOUT_NOTICE_REFUSED")
         if coordinate == KOTLIN_COORD:
             verify_notices(path.parent, KOTLIN_RIGHTS, "KOTLIN_CHECKOUT_NOTICE_REFUSED")
+        if coordinate == GUAVA_COORD:
+            verify_notices(path.parent, GUAVA_RIGHTS, "GUAVA_CHECKOUT_NOTICE_REFUSED")
         if coordinate == COMMONS_IO_COORD:
             commons_io_notices(path.parent,data)
         return data

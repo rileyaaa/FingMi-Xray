@@ -20,6 +20,7 @@ PLAN, _, _ = D["load_plan"]()
 MAVEN = M["parse"](M["read"](S / "assemble-maven.lock", M["LOCK"]))
 COMPILER = P["plan"]()
 RIGHTS = {
+    V["GUAVA_COORD"]: (V["GUAVA_RIGHTS"], "GUAVA_CHECKOUT_NOTICE_REFUSED"),
     V["OKHTTP_COORD"]: (V["OKHTTP_RIGHTS"], "OKHTTP_CHECKOUT_NOTICE_REFUSED"),
     V["DOH_COORD"]: (V["DOH_RIGHTS"], "DOH_CHECKOUT_NOTICE_REFUSED"),
 }

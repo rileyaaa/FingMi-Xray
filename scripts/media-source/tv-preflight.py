@@ -97,6 +97,8 @@ def stage(dest):
                 (work / name).write_bytes(body)
                 if coord == JUPNP["OKHTTP_COORD"]:
                     print("OKHTTP_PINNED_CHECKOUT COMPILER", len(body), pin, flush=True)
+                if coord == JUPNP["GUAVA_COORD"]:
+                    print("GUAVA_PINNED_CHECKOUT COMPILER", len(body), pin, flush=True)
                 continue
             try:
                 with fetch(url, timeout=90) as response:
