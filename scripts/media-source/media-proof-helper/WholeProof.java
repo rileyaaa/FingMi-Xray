@@ -19,7 +19,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","OFFSET_READ_ONLY",
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","A04_DETAIL_NORTH","A04_DETAIL_SOUTH","OFFSET_READ_ONLY",
         "V10_OP_OFF","V10_OP_ONE","V10_OP_AUTO","V10_ED_OFF","V10_ED_ONE","V10_ED_AUTO","REPEAT_ARM",RedrawRows.MODE,
         "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","P10_OPEN_ENGINE","P10_CLOCK","LG_PLAYER","LG_LIST","LG_ROWS","LG_MIDNIGHT_ROWS","LG_SECOND_LIST","LG_SECOND_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
@@ -624,6 +624,10 @@ public final class WholeProof extends Instrumentation {
     }
 
     private static VodRead vodDetail(UiAutomation ui) {
+        return vodDetail(ui,A04VodFixture.exact("VOD_DETAIL"));
+    }
+
+    private static VodRead vodDetail(UiAutomation ui,A04VodFixture.Spec fixture) {
         var root=ui.getRootInActiveWindow();
         if(!own(root)||root.getWindowId()<=0)return null;
         int window=root.getWindowId();
@@ -653,7 +657,7 @@ public final class WholeProof extends Instrumentation {
         var vod=vodArea(layout,window,viewport);
         if(vod==null||!ids(layout,"control").isEmpty()||!ids(layout,"error").isEmpty())return null;
         AccessibilityNodeInfo title=null;
-        for(var node:ids(layout,"name"))if(vodText(node,"Atlas Series 593")){
+        for(var node:ids(layout,"name"))if(vodText(node,fixture.title())){
             if(title!=null)return null;
             title=node;
         }
@@ -740,13 +744,13 @@ public final class WholeProof extends Instrumentation {
         return new VodRead(root,layout,title,List.copyOf(rows.values()),List.copyOf(items),sort,direction,focus,viewport,wire);
     }
 
-    private boolean readVodDetail(UiAutomation ui) throws InterruptedException {
+    private boolean readVodDetail(UiAutomation ui,A04VodFixture.Spec fixture) throws InterruptedException {
         VodRead first=null;
         for(int tries=0;tries<8;tries++){
             Thread.sleep(125);
-            var current=vodDetail(ui);
+            var current=vodDetail(ui,fixture);
             if(first!=null){
-                if(first.equals(current)){mark(current.wire());return true;}
+                if(first.equals(current)){mark(fixture.prefix()+current.wire());return true;}
                 mark("VOD_DETAIL_CHANGED");return false;
             }
             first=current;
@@ -1603,7 +1607,8 @@ public final class WholeProof extends Instrumentation {
         boolean liveExit="LIVE_EXIT_READY".equals(mode);
         boolean lineRemote="LIVE_LINE_SELECT_REMOTE".equals(mode)||"LIVE_LINE_READ_REMOTE".equals(mode);
         boolean ownedFullscreen="OWNED_FULLSCREEN".equals(mode);
-        boolean vodDetail="VOD_DETAIL".equals(mode);
+        A04VodFixture.Spec fixture=A04VodFixture.exact(mode);
+        boolean vodDetail=fixture!=null;
         boolean redrawRows=RedrawRows.MODE.equals(mode);
         boolean engine=mode!=null&&EngineRemote.MODES.contains(mode);
         boolean p10Engine="P10_OPEN_ENGINE".equals(mode);
@@ -1642,7 +1647,7 @@ public final class WholeProof extends Instrumentation {
                 mark(signal);
                 done=signal.equals(ManualV10Mode.expected(mode));
             }
-            else if(vodDetail)done=readVodDetail(ui);
+            else if(vodDetail)done=readVodDetail(ui,fixture);
             else if(redrawRows){
                 var signal=RedrawRows.read(ui);
                 mark(signal);

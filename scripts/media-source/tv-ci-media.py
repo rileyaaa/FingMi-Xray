@@ -532,7 +532,7 @@ V10_MANUAL_REFUSALS={"SCOPE","INITIAL_NOT_STABLE","INITIAL_OWNER_UNAVAILABLE","I
                     "POST_MENU_VIEW_UNWITNESSED","POST_FOCUS_MOVE_VIEW_UNWITNESSED","POST_VALUE_VIEW_UNWITNESSED",
                     "FINAL_OWNER_UNAVAILABLE","FINAL_VIEW_CHANGED"}
 
-MODES = (*V10_MANUAL_MODES,"REPEAT_ARM","V10_REDRAW_ROWS","FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","OFFSET_READ_ONLY","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ",*GUIDE_MODES,*KEEP_MODES,*ENGINE_MODES,P10_ENGINE_MODE,P10_CLOCK_MODE)
+MODES = (*V10_MANUAL_MODES,"REPEAT_ARM","V10_REDRAW_ROWS","FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","A04_DETAIL_NORTH","A04_DETAIL_SOUTH","OFFSET_READ_ONLY","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ",*GUIDE_MODES,*KEEP_MODES,*ENGINE_MODES,P10_ENGINE_MODE,P10_CLOCK_MODE)
 SUBTITLE_PRESELECTED = "TRACK_SUBTITLE_PRESELECTED"
 CLOSE_WITNESS = "TRACK_CLOSE_WITNESSED"
 CLOSE_REFUSALS = frozenset({"TRACK_CLOSE_WRONG_SURFACE", "TRACK_CLOSE_CHANGED", "TRACK_CLOSE_KEY_REFUSED",
@@ -609,6 +609,7 @@ class DetailControlEvidence(NamedTuple):
         return self.verified
 
 
+DETAIL_VIEW_PREFIX = {"VOD_DETAIL":"","A04_DETAIL_NORTH":"A04_N:","A04_DETAIL_SOUTH":"A04_S:"}
 DETAIL_ROWS = ("flag","quality","episode","array","part","quick")
 DETAIL_EPISODES = ("Atlas Episode One","Atlas Episode Two","Atlas Episode Three")
 DETAIL_DIRECTIONS = {"L":"←","R":"→"}
@@ -669,7 +670,9 @@ def detail_snapshot(probe):
     return DetailSnapshot(int(window),order,DETAIL_DIRECTIONS[arrow],focus,shape)
 
 
-def parse_detail_control_output(result):
+def parse_detail_control_output(result, *, mode="VOD_DETAIL"):
+    if mode not in DETAIL_VIEW_PREFIX:
+        return DetailControlEvidence(False,"PROTOCOL")
     if result.returncode != 0:
         return DetailControlEvidence(False,"COMMAND_FAILED")
     raw=result.stdout
@@ -684,7 +687,9 @@ def parse_detail_control_output(result):
         return DetailControlEvidence(False,probe)
     if lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
         try:
-            return DetailControlEvidence(True,"VERIFIED",detail_snapshot(probe))
+            marker=DETAIL_VIEW_PREFIX[mode]
+            if probe.startswith(marker):
+                return DetailControlEvidence(True,"VERIFIED",detail_snapshot(probe[len(marker):]))
         except ValueError:
             pass
     return DetailControlEvidence(False,"PROTOCOL")
@@ -898,8 +903,8 @@ def parse_control_output(mode, result):
         return pager_packet(result)
     if mode=="OFFSET_READ_ONLY":
         return runpy.run_path(str(Path(__file__).resolve().with_name("p08-offset")/"offset-wire.py"))["parse"](result)
-    if mode=="VOD_DETAIL":
-        return parse_detail_control_output(result)
+    if mode in DETAIL_VIEW_PREFIX:
+        return parse_detail_control_output(result,mode=mode)
     if mode not in MODES:
         return ControlEvidence(False,"PROTOCOL")
     if result.returncode != 0:
