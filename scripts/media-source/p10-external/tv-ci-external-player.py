@@ -66,6 +66,7 @@ CH_INPUT_NO_ANCHOR="P10_CHOOSER_NO_INPUT_ANCHOR"
 CH_INPUT_NONCANONICAL="P10_CHOOSER_NONCANONICAL_INPUT_FOCUS"
 CH_INPUT_RECOVERY="P10_CHOOSER_TAB_TO_OWNED_CELL_UNWITNESSED"
 FOCUS_GAP="@system-chooser-unfocused"
+GRID_FOCUS="@system-chooser-recycler"
 CH_WINDOW_CHANGED="P10_CHOOSER_WINDOW_CHANGED_DURING_READ"
 CH_TITLE_MOVE="P10_CHOOSER_TITLE_TO_TARGET_UNWITNESSED"
 HEADER_FOCUS="@system-chooser-header"
@@ -154,6 +155,7 @@ class Panel:
     rail: tuple=()
     back_only: bool=False
     focus_only: bool=False
+    exclusive_cells: bool=False
 
 def box(node):
     m=RECT.fullmatch(node.get("bounds",""))
@@ -372,7 +374,8 @@ def chooser_panel(xml,win,*,back_only=False,focus_probe=False,recover_missing_fo
     rail=chooser_rail(nodes,decor,owned,parents,cells,require_solo=not focus_probe)
     picked=next((x.name for x in actions if x.focus),"")
     if picked:
-        return Panel("CHOOSER",win,tuple(actions),picked,rail=rail),CH_CHANGED
+        strict=bool(rail and chooser_rail(nodes,decor,owned,parents,cells,require_solo=True))
+        return Panel("CHOOSER",win,tuple(actions),picked,rail=rail,exclusive_cells=strict),CH_CHANGED
     if active is None:
         if not (recover_missing_focus and focus_probe and not back_only):
             return None,CH_INPUT_FOCUS
@@ -384,6 +387,19 @@ def chooser_panel(xml,win,*,back_only=False,focus_probe=False,recover_missing_fo
         stable=chooser_rail(nodes,decor,owned,parents,cells,require_solo=True)
         if not stable:return None,CH_INPUT_NO_ANCHOR
         return Panel("CHOOSER",win,tuple(actions),FOCUS_GAP,rail=stable,focus_only=True),CH_CHANGED
+
+    # API30's resolver_list is an actual focusable-in-touch-mode
+    # RecyclerView. If it owns the only input focus, an exact two-target
+    # drawer permits navigation only, never selecting the list/container.
+    if recover_missing_focus and focus_probe and not back_only and active.get("resource-id")=="android:id/resolver_list":
+        canonical=(active.get("class")=="com.android.internal.widget.RecyclerView"
+                   and active.get("focusable")=="true" and active.get("clickable")=="false"
+                   and one(n for n in owned if n.get("resource-id")=="android:id/resolver_list") is active
+                   and all(c in active.iter("node") for c in cells))
+        if not canonical:return None,CH_INPUT_NONCANONICAL
+        stable=chooser_rail(nodes,decor,owned,parents,cells,require_solo=True)
+        if not stable:return None,CH_INPUT_NO_ANCHOR
+        return Panel("CHOOSER",win,tuple(actions),GRID_FOCUS,rail=stable,focus_only=True),CH_CHANGED
 
     # API30 ChooserActivity deliberately gives input focus to R.id.title in
     # the no-tabs layout. Only that exact, non-clickable header may enter the
@@ -526,7 +542,7 @@ class Remote:
         allow_keep=kind=="HELPER" and key=="DPAD_CENTER" and self.owned_chooser and before.focus==BACK_MARKS[0]
         require(not before.back_only or allow_back,"P10_CHOOSER_BACK_ONLY")
         allow_tab=(self.recover_missing_focus and self.focus_probe and self.owned_chooser and kind=="CHOOSER"
-                   and before.focus_only and before.focus==FOCUS_GAP and key=="TAB" and not timed and before_return is None)
+                   and before.focus_only and before.focus in (FOCUS_GAP,GRID_FOCUS) and key=="TAB" and not timed and before_return is None)
         require(key!="TAB" or allow_tab,"P10_CHOOSER_TAB_SCOPE")
         require(not before.focus_only or allow_tab or
                 (self.focus_probe and kind=="CHOOSER" and before.focus==HEADER_FOCUS and key=="DPAD_DOWN" and not timed),
@@ -594,20 +610,23 @@ class Remote:
         chooser=self.stable("CHOOSER",lambda x:x.win!=full and x.win!=eng.win,back_only=mode=="CANCEL")
         if mode=="CANCEL":
             return self.key("CHOOSER",chooser,"BACK",timed=True,before_return=before_return)
-        if chooser.focus in (HEADER_FOCUS,FOCUS_GAP):
+        if chooser.focus in (HEADER_FOCUS,FOCUS_GAP,GRID_FOCUS):
             # Exactly one normal navigation event, never activation of a
             # header or of a drawer with no input focus. No second recovery
             # if the focus lands on a header, leaves the window, or stays null.
             before=chooser
             cells=tuple((x.name,x.box) for x in before.buttons)
-            gap=before.focus==FOCUS_GAP
-            self.key("CHOOSER",before,"TAB" if gap else "DPAD_DOWN")
+            grid=before.focus==GRID_FOCUS
+            tab=before.focus in (FOCUS_GAP,GRID_FOCUS)
+            self.key("CHOOSER",before,"TAB" if tab else "DPAD_DOWN")
+            if grid:print("P10_CHOOSER_RESOLVER_LIST_ONE_TAB",flush=True)
             try:
                 chooser=self.stable("CHOOSER",lambda x:x.focus in (TARGET,DECOY) and
-                                    x.rail==before.rail and tuple((b.name,b.box) for b in x.buttons)==cells,
+                                    x.rail==before.rail and (not grid or x.exclusive_cells) and
+                                    tuple((b.name,b.box) for b in x.buttons)==cells,
                                     locked_chooser=before.win)
             except Rejected as fail:
-                if str(fail)==CH_CHANGED:raise Rejected(CH_INPUT_RECOVERY if gap else CH_TITLE_MOVE) from None
+                if str(fail)==CH_CHANGED:raise Rejected(CH_INPUT_RECOVERY if tab else CH_TITLE_MOVE) from None
                 raise
         elif not chooser.focus:
             # Explicit legacy adapter only; verified system chooser

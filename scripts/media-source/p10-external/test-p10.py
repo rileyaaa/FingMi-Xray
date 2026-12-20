@@ -514,6 +514,32 @@ class MissingChooserFocus(OpticalFake,LandscapeFake):
         return ET.tostring(root,encoding="unicode")
 
 
+class GridChooserFocus(MissingChooserFocus):
+    """Exact platform RecyclerView's accessibility class/role, not arbitrary focus."""
+    def __init__(self,variant="normal"):
+        super().__init__(variant if variant in ("stuck","header","changed") else "normal",all_choices=True)
+        self.variant=variant
+
+    def tree(self):
+        raw=super().tree()
+        if self.state!="CHOOSER":return raw
+        root=ET.fromstring(raw)
+        active=next(n for n in root.iter("node") if n.get("resource-id")=="android:id/resolver_list")
+        active.set("class","com.android.internal.widget.RecyclerView")
+        if self.focus=="not-visible":
+            active.set("focused","true")
+            active.set("focusable","true")
+            if self.variant=="unknown_class":active.set("class","android.widget.TextView")
+            if self.variant=="actionable":active.set("clickable","true")
+            if self.variant=="unknown_id":active.set("resource-id","android:id/other_list")
+        if self.variant=="other_action" or (self.variant=="post_action" and self.tab_count):
+            host=next(root.iter("node"))
+            ET.SubElement(host,"node",{"package":"android","resource-id":"android:id/synthetic_extra",
+                "class":"android.widget.Button","bounds":"[330,430][510,480]","text":"",
+                "enabled":"true","focused":"false","focusable":"true","clickable":"true"})
+        return ET.tostring(root,encoding="unicode")
+
+
 class P10(unittest.TestCase):
     def test_contract(self):test_projection()
     def test_naturally_playing_real_owner_not_sent_extra_episode_key(self):
@@ -729,6 +755,29 @@ class P10(unittest.TestCase):
         self.assertIsNone(r.read("CHOOSER",back_only=True))
         with self.assertRaisesRegex(s["Rejected"],"^P10_REMOTE_SCOPE$"):
             r.press("TAB")
+
+    def test_verified_recycler_list_navigates_without_activating_structural_focus(self):
+        d=GridChooserFocus();out=[];phases=[]
+        d.execute(out.append,phases.append,optical=True,recover=True,returns_only=True)
+        self.assertEqual(phases,list(s["PHASES"][:2]+s["PHASES"][3:]))
+        self.assertEqual(d.tab_count,3)
+        self.assertEqual([k for p,f,k in d.trace if p=="CHOOSER" and f=="not-visible"],["TAB"]*3)
+        self.assertEqual([f for p,f,k in d.trace if p=="CHOOSER" and k=="DPAD_CENTER"],[s["TARGET"]]*3)
+        self.assertTrue(out);self.assertFalse(d.pk or d.route or d.xml)
+
+    def test_recycler_tab_requires_exact_focused_nonactionable_ancestor_and_exclusive_cell_landing(self):
+        cases=(("unknown_class","CH_INPUT_NONCANONICAL",[]),("unknown_id","CH_INPUT_NONCANONICAL",[]),
+               ("actionable","CH_INPUT_NONCANONICAL",[]),("other_action","CH_INPUT_NO_ANCHOR",[]),
+               ("post_action","CH_INPUT_RECOVERY",["TAB"]),("stuck","CH_INPUT_RECOVERY",["TAB"]),
+               ("header","CH_INPUT_RECOVERY",["TAB"]),("changed","CH_NO_TRANSITION",["TAB"]))
+        for mode,reason,keys in cases:
+            with self.subTest(mode=mode):
+                d=GridChooserFocus(mode);out=[];phases=[]
+                with self.assertRaisesRegex(s["Rejected"],"^"+s[reason]+"$"):
+                    d.execute(out.append,phases.append,optical=True,recover=True,returns_only=True)
+                self.assertEqual(phases,list(s["PHASES"][:2]))
+                self.assertEqual([k for p,_,k in d.trace if p=="CHOOSER"],keys)
+                self.assertFalse(out or d.pk or d.route or d.xml)
 
     def test_actual_cancel_is_independent_of_choice_navigation(self):
         d=LandscapeFake("extra");final=[];phases=[]
