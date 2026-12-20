@@ -13,6 +13,7 @@ import time
 HERE=Path(__file__).resolve().parent
 J=runpy.run_path(str(HERE/"journey.py"))
 STAGE=runpy.run_path(str(HERE.parent/"tv-ci-local-sources-stage.py"))
+INSTALL=runpy.run_path(str(HERE.parent/"tv-ci-streamed-install.py"))
 FIX=J["FIX"]
 PKG=J["PKG"]
 HELPER="org.fingmi593.l05proof"
@@ -188,9 +189,11 @@ def batch(ci,runner,report,apk,abi,expected,inputs,deadline,*,clock=time.monoton
         need(not installed(short["shell"],HELPER),"L05_PREEXISTING_HELPER")
         helper_attempt=True
         h=short["adb"]("install","-t","--streaming","--no-incremental",str(inputs.helper),timeout=31,check=False)
-        need(h.returncode==0 and h.stdout.splitlines()==["Success"],"L05_HELPER_INSTALL_UNWITNESSED")
+        outcome=INSTALL["status"](h)
+        need(outcome==INSTALL["READY"],"L05_HELPER_INSTALL_"+outcome)
         need(installed_sha(short["shell"],HELPER)==inputs.helper_sha,"L05_HELPER_INSTALLED_HASH")
         helper_instrumentation(short["shell"])
+        print(ABI,"L05_SYNTHETIC_HELPER_INSTALL_VERIFIED",flush=True)
         active=min(deadline-RESERVE,clock()+CASE_MAX+22)
         tv={**runner,"shell":clipped(sh,active,clock),"adb":clipped(adb,active,clock)}
         def start():

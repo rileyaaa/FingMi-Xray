@@ -145,7 +145,14 @@ class FakePackage:
             self.pkgs[HELPER]=HP if self.case!="wrong_hash" else "b"*64
             self.calls.append("HELPER_INSTALL")
             if self.case=="late_install":raise Stop("ADB_INSTALL_TIMEOUT")
-            return NS(returncode=0,stdout="Success\n")
+            if self.case=="streamed_platform_reject":
+                self.pkgs.pop(HELPER)
+                return NS(returncode=1,stdout="Performing Streamed Install\nadb: failed to install /fixture/private/media-helper.apk: Failure [INSTALL_FAILED_TEST_ONLY]\n")
+            if self.case=="vague_success":
+                return NS(returncode=0,stdout="Performing Streamed Install\n/fixture/private/raw diagnostic\nSuccess\n")
+            if self.case=="simple_success":
+                return NS(returncode=0,stdout="Success\n")
+            return NS(returncode=0,stdout="Performing Streamed Install\nSuccess\n")
         if p[0]=="uninstall":
             self.calls.append("UNINSTALL_"+p[-1])
             if self.case=="uninstall_fail" and p[-1]==HELPER:
@@ -168,7 +175,8 @@ def batch(tmp,inp):
         rc=preflight(tmp/("trial-"+name),ID if name!="attempt2" else {**ID,"attempt":"2"})
         return rc,f
     for name,seen,status,exit_count in [
-        ("positive",8,"VERIFIED",2),("partial",4,"ASSERTION_NOT_MET",2),
+        ("positive",8,"VERIFIED",2),("simple_success",8,"VERIFIED",2),("partial",4,"ASSERTION_NOT_MET",2),
+        ("streamed_platform_reject",0,"NOT_RUN",1),("vague_success",0,"NOT_RUN",2),
         ("expired",0,None,0),("late_install",0,"NOT_RUN",2),
         ("duplicate_probe",0,"NOT_RUN",2),("wrong_hash",0,"ASSERTION_NOT_MET",1),
         ("uninstall_fail",8,"ASSERTION_NOT_MET",2),("preexisting",0,None,0),("attempt2",0,None,0)
@@ -186,21 +194,21 @@ def batch(tmp,inp):
             if name in ("attempt2","preexisting"):
                 fail(target,"L05_HOSTED_SCOPE" if name=="attempt2" else "L05_PREEXISTING_PACKAGE")
             else:
-                answer=target();assert answer==([] if name=="positive" else [CASE])
+                answer=target();assert answer==([] if name in ("positive","simple_success") else [CASE])
         row=rc.load()["tests"][ABI]
         assert row["cases"].get(CASE)==status and tuple(row["proof"].get(CASE,()))==STEPS[:seen],(name,row)
         assert len([c for c in f.calls if c.startswith("UNINSTALL")])==exit_count,(name,f.calls)
         if name not in ("preexisting","uninstall_fail","wrong_hash"):assert not f.pkgs
         if name in ("expired","preexisting","attempt2"):assert not f.calls
         rc.finish()
-        final=rc.export(tmp/("export-"+name),"success" if name=="positive" else "failure")
+        final=rc.export(tmp/("export-"+name),"success" if name in ("positive","simple_success") else "failure")
         assert len(CI["encode"](final))<=8192
-        if name=="positive":
+        if name in ("positive","simple_success"):
             assert final["final"]=="VERIFIED_TV_ARM64_LIVE_CHANNEL_JOURNEY"
-            downgraded=rc.export(tmp/"export-late-job-error","failure")
+            downgraded=rc.export(tmp/("export-late-job-error-"+name),"failure")
             assert downgraded["final"]=="INCOMPLETE" and downgraded["cause"]=="PRIOR_STEP_FAILED"
         else:assert final["final"]!="VERIFIED_TV_ARM64_LIVE_CHANNEL_JOURNEY"
-    print("L05_REAL_BATCH_RECEIPT 9/9 with fake ADB, positive and partial/probe+SHA/late cleanup/budget refusals")
+    print("L05_REAL_BATCH_RECEIPT 12/12 with fake ADB, positive and partial/probe+SHA/late cleanup/budget refusals")
 
 
 XML_URI="http://schemas.android.com/apk/res/android"
@@ -223,6 +231,23 @@ MANIFEST=f"""N: android={XML_URI} (line=1)
 DEX=b"dex\n035\0Lorg/fingmi593/l05proof/L05Probe; L05_LONG_DISPATCHED L05_UNWITNESSED"
 TREE=["AndroidManifest.xml","classes.dex"]
 def helper(tmp):
+    stream=H["INSTALL"]
+    cases=[(0,"Performing Streamed Install\\nSuccess\\n","STREAM_ACKNOWLEDGED"),
+           (0,"Performing Streamed Install\\r\\nSuccess\\r\\n","STREAM_ACKNOWLEDGED"),
+           (0,"Success\\n","STREAM_ACKNOWLEDGED"),
+           (0,"Performing Push Install\\nSuccess\\n","ACK_UNRECOGNIZED"),
+           (0,"Performing Streamed Install\\nSuccess maybe","ACK_UNRECOGNIZED"),
+           (0,"Performing Streamed Install\\nSuccess\\nSuccess\\n","ACK_UNRECOGNIZED"),
+           (0,"Performing Streamed Install\\nFailure [INSTALL_FAILED_TEST_ONLY]\\nSuccess\\n","ACK_UNRECOGNIZED"),
+           (1,"Performing Streamed Install\\nSuccess\\n","ADB_REJECTED"),
+           (1,"private/paths [INSTALL_FAILED_TEST_ONLY]","INSTALL_FAILED_TEST_ONLY"),
+           (1,"private/paths [INSTALL_FAILED_WITH_PRIVATE_TOKEN]","ADB_REJECTED"),
+           (1,"[INSTALL_FAILED_INVALID_APK] [INSTALL_FAILED_TEST_ONLY]","ADB_REJECTED"),
+           (0,"Performing Streamed Install\vSuccess","ACK_UNRECOGNIZED"),
+           (0," "*8193,"RESPONSE_INVALID")]
+    for rc,stdout,answer in cases:
+        assert stream["status"](NS(returncode=rc,stdout=stdout.replace("\\n","\n").replace("\\r","\r")))==answer
+    print("L05_EXACT_STREAM_ACK 13/13 including real protocol banner, errors and no private stdout")
     K["verify"](MANIFEST,TREE)
     for bad in (MANIFEST.replace(".L05Probe",".WholeProof"),MANIFEST.replace("testOnly(0x01010272)=true","testOnly(0x01010272)=false"),
                 MANIFEST.replace("targetPackage(0x01010021)=\"org.fingmi593.l05proof\"",
