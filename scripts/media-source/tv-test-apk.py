@@ -212,7 +212,7 @@ def catvod_alignment(project):
 
 
 def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False, xray_probe=False,
-              p10_test_companion=False, stock_only=False, l05_helper=False):
+              p10_test_companion=False, stock_only=False, l05_helper=False, l05_unsigned=None):
     require(not stock_only or (media and not hls_only and not xray_probe and not p10_test_companion),
             "L04_SIGN_SCOPE")
     if l05_helper:
@@ -238,13 +238,15 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
         helper_name="bridge-call-helper"
         helper_tool=runpy.run_path(str(HERE.parent / "xray-android-repro/call-probe/probe-apk.py"))
         helper_unsigned=helper_tool["build"](gate,sdk,work)
-    if not xray_probe and not hls_only and not stock_only:
+    if l05_helper:
+        require(l05_unsigned == work/"l05-helper"/"aligned.apk" and l05_unsigned.is_file(),
+                "L05_SIGN_HELPER_UNAVAILABLE")
+        helper_unsigned=l05_unsigned
+    if not xray_probe and not hls_only and not stock_only and not l05_helper:
         try:
             helper_unsigned = helper_tool["build"](gate, sdk, work)
         except (OSError, ValueError, subprocess.SubprocessError):
             print("TV_SYNTHETIC_UI_HELPER NOT_RUN")
-    if l05_helper:
-        require(helper_unsigned is not None,"L05_SIGN_HELPER_UNAVAILABLE")
     if p10_test_companion:
         require(helper_unsigned is not None, "P10_UI_HELPER_UNAVAILABLE")
     with TemporaryDirectory(dir=work) as keys:
@@ -355,6 +357,18 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
         scratch=companion["scratch"](module("ci-receipt"),tmp,who)
     with TemporaryDirectory(dir=scratch) as folder:
         work = Path(folder)
+        l05_unsigned=None
+        if l05_helper:
+            require(who["attempt"]=="1", "L05_SIGN_SCOPE")
+            try:
+                l05_unsigned=runpy.run_path(str(HERE/"l05-channel/build_helper.py"))["build"](gate,sdk,work)
+            except (OSError,ValueError,subprocess.SubprocessError) as exc:
+                code=str(exc)
+                # Keep diagnostics finite and local; no raw compiler/paths.
+                if not re.fullmatch(r"L05_HELPER_[A-Z0-9_]{1,44}",code):
+                    code="L05_HELPER_BUILD_UNCLASSIFIED"
+                raise SystemExit(code) from None
+            print("L05_HELPER_UNSIGNED_VERIFIED",flush=True)
         project = work / "proof"
         names, pins, stock = O["materialize"](tmp / "open-media", tmp / "fingmi593-owned/bridge.aar",
                                                project, sdk / "ndk/30.0.16248370", pin)
@@ -398,7 +412,7 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                   **({"xray_probe": True} if xray_probe else {}),
                   **({"p10_test_companion": True} if p10_test_companion else {}),
                   **({"stock_only": True} if live_import else {}),
-                  **({"l05_helper": True} if l05_helper else {}))
+                  **({"l05_helper": True, "l05_unsigned": l05_unsigned} if l05_helper else {}))
         if local_sources or live_import:
             _,staged_pin=module("ci-local-sources-stage")["verify"](ci,scratch/"pair",who,stock_only=live_import)
             if l05_helper:

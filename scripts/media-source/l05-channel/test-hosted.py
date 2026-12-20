@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import runpy
 import shutil
+import subprocess
+import zipfile
 from tempfile import TemporaryDirectory
 import time
 from types import SimpleNamespace as NS
@@ -88,11 +90,11 @@ def receipt(tmp):
 def stage(tmp):
     t=tmp/"pack";t.mkdir()
     work=ST["scratch"](CI,t,ID)
-    pair=work/"pair";pair.mkdir()
-    (pair/"arm64-v8a.apk").write_bytes(STOCK)
-    (pair/"media-helper.apk").write_bytes(TESTER)
-    (pair/"signed-pair.json").write_bytes(CI["canonical"](dict(identity=ID,sha256={ABI:GOOD})))
-    (pair/"media-helper.json").write_bytes(CI["canonical"](dict(identity=ID,size=len(TESTER),sha256=HP)))
+    pair=work/"pair";pair.mkdir(mode=0o700)
+    for name,payload in {"arm64-v8a.apk":STOCK,"media-helper.apk":TESTER,
+                         "signed-pair.json":CI["canonical"](dict(identity=ID,sha256={ABI:GOOD})),
+                         "media-helper.json":CI["canonical"](dict(identity=ID,size=len(TESTER),sha256=HP))}.items():
+        with os.fdopen(os.open(pair/name,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"wb") as f:f.write(payload)
     H["stage_assets"](CI,work,ID,GOOD) # real fixed FFmpeg, real on-disk manifest, no SDK/keys
     item=H["staged"](CI,pair,ID,GOOD)
     assert item.stock_sha==GOOD and item.helper_sha==HP and set(item.clips)==set(H["CLIPS"])
@@ -201,16 +203,22 @@ def batch(tmp,inp):
     print("L05_REAL_BATCH_RECEIPT 9/9 with fake ADB, positive and partial/probe+SHA/late cleanup/budget refusals")
 
 
-MANIFEST="""E: manifest
- A: package="org.fingmi593.l05proof"
- E: uses-sdk
- E: application
-  A: android:testOnly(0x01010272)=true
-  A: android:allowBackup(0x01010280)=false
-  A: android:usesCleartextTraffic(0x010104ec)=false
- E: instrumentation
-  A: android:name(0x01010003)=".L05Probe"
-  A: android:targetPackage(0x01010021)="org.fingmi593.l05proof"
+XML_URI="http://schemas.android.com/apk/res/android"
+# Android 17 XmlPrinter emits element line numbers, full attribute namespace
+# and optional raw values. This is an offline projection, not a tool receipt.
+MANIFEST=f"""N: android={XML_URI} (line=1)
+  E: manifest (line=1)
+    A: package="org.fingmi593.l05proof" (Raw: "org.fingmi593.l05proof")
+      E: uses-sdk (line=2)
+        A: {XML_URI}:minSdkVersion(0x0101020c)=30
+        A: {XML_URI}:targetSdkVersion(0x01010270)=30
+      E: application (line=3)
+        A: {XML_URI}:testOnly(0x01010272)=true
+        A: {XML_URI}:allowBackup(0x01010280)=false
+        A: {XML_URI}:usesCleartextTraffic(0x010104ec)=false
+      E: instrumentation (line=4)
+        A: {XML_URI}:name(0x01010003)=".L05Probe" (Raw: ".L05Probe")
+        A: {XML_URI}:targetPackage(0x01010021)="org.fingmi593.l05proof" (Raw: "org.fingmi593.l05proof")
 """
 DEX=b"dex\n035\0Lorg/fingmi593/l05proof/L05Probe; L05_LONG_DISPATCHED L05_UNWITNESSED"
 TREE=["AndroidManifest.xml","classes.dex"]
@@ -221,11 +229,57 @@ def helper(tmp):
                                  "targetPackage(0x01010021)=\"com.fongmi.android.tv\""),MANIFEST+" E: uses-permission\n",
                 MANIFEST+" E: instrumentation\n",MANIFEST.replace("allowBackup","useEmbeddedDex")):
         fail(lambda:K["verify"](bad,TREE),"L05_HELPER_MANIFEST_SCOPE")
+    missing,wrong_slot=MANIFEST.split("      E: instrumentation",1)
+    testflag=next(line for line in missing.splitlines(keepends=True) if ":testOnly(" in line)
+    for bad in (MANIFEST.replace(XML_URI+":", "android:"),
+                MANIFEST.replace(XML_URI+":name", "https://wrong.invalid:name"),
+                MANIFEST.replace('(Raw: ".L05Probe")','(Raw: ".Other")'),
+                MANIFEST.replace("targetSdkVersion(0x01010270)=30","targetSdkVersion(0x01010270)=29"),
+                MANIFEST.replace(testflag,testflag*2),
+                missing.replace(testflag,"")+"      E: instrumentation"+wrong_slot+testflag,
+                MANIFEST+"      E: abc:activity (line=5)\n"):
+        fail(lambda:K["verify"](bad,TREE),"L05_HELPER_MANIFEST_SCOPE")
     fail(lambda:K["verify"](MANIFEST,TREE+["classes.dex"]),"L05_HELPER_MANIFEST_SCOPE")
     fail(lambda:K["verify"](MANIFEST,TREE+["lib/arm64-v8a/out.so"]),"L05_HELPER_MANIFEST_SCOPE")
     fail(lambda:K["verify_code"](DEX+b" ACTION_SET_TEXT",DEX+b" ACTION_SET_TEXT"),"L05_HELPER_DEX_SCOPE")
     K["verify_code"](DEX,DEX)
-    print("L05_HELPER_MANIFEST_DALVIK_POLICY 10/10, compiler and signer are not simulated as real")
+    print("L05_HELPER_MANIFEST_DALVIK_POLICY 17/17, official format projection; no compiler or signer pass claimed")
+
+
+def exact_helper_pipeline(tmp):
+    prefix=tmp/"fake-sdk37"
+    gate=NS(java=prefix/"jbr/bin/java",tools=prefix/"build-tools/37.0.0")
+    private=b"HIDDEN_COMPILER_OUTPUT_MUST_NOT_ESCAPE"
+    Ksp=K["build"].__globals__["sp"]
+    order=("JAVAC","JAR","D8","MANIFEST_LINK","ALIGN","MANIFEST_DUMP")
+    for number,fault in enumerate((None,)+order):
+        work=tmp/f"pack-proof-{number}"
+        work.mkdir()
+        visited=[]
+        def subprocess_fixture(args,*,check,timeout,stdout,stderr,env):
+            assert check and timeout==40 and stdout==stderr==subprocess.PIPE
+            at=len(visited)
+            name=order[at]
+            binary=Path(args[0])
+            assert binary.name=={"JAVAC":"javac","JAR":"jar","D8":"d8","MANIFEST_LINK":"aapt2","ALIGN":"zipalign","MANIFEST_DUMP":"aapt2"}[name]
+            visited.append(name)
+            if name==fault:
+                raise subprocess.CalledProcessError(2,[binary.name],output=private,stderr=private)
+            if name=="D8":(Path(args[args.index("--output")+1])/"classes.dex").write_bytes(DEX)
+            if name=="MANIFEST_LINK":
+                with zipfile.ZipFile(args[args.index("-o")+1],"w") as z:z.writestr("AndroidManifest.xml","fixture-only")
+            if name=="ALIGN":shutil.copyfile(args[-2],args[-1])
+            return NS(stdout=MANIFEST.encode() if name=="MANIFEST_DUMP" else b"")
+        with patch.object(Ksp,"run",subprocess_fixture):
+            if fault is None:
+                output=K["build"](gate,prefix,work)
+                assert output==work/"l05-helper"/"aligned.apk"
+                assert visited==list(order)
+                with zipfile.ZipFile(output) as z:assert z.read("classes.dex")==DEX
+            else:
+                fail(lambda:K["build"](gate,prefix,work),"L05_HELPER_"+fault)
+                assert visited==list(order[:number])
+    print("L05_HELPER_PIPELINE 7/7 fake tools; exact failed stage stops, no raw details or real signing")
 
 
 def signing_guard(tmp):
@@ -291,5 +345,6 @@ with TemporaryDirectory(prefix="l05-host-contract-") as directory:
     material=stage(tmp)
     batch(tmp,material)
     helper(tmp)
+    exact_helper_pipeline(tmp)
     signing_guard(tmp)
     modal()

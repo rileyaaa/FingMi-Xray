@@ -14,18 +14,31 @@ def need(ok,why):
 
 
 def verify(tree, members):
-    elements=re.findall(r"(?m)^\s*E: ([a-zA-Z0-9_-]+)\b",tree)
-    manifest=re.findall(r'\bA: package="([^"\r\n]+)"',tree)
-    target=re.findall(r'\bA: android:targetPackage(?:\(0x[0-9a-f]+\))?="([^"\r\n]+)"',tree)
-    instrumentation=re.findall(r'\bA: android:name(?:\(0x[0-9a-f]+\))?="([^"\r\n]+)"',tree)
-    need(manifest==[PKG] and target==[PKG] and instrumentation in ([PKG+".L05Probe"],[".L05Probe"]) and
-         elements==["manifest","uses-sdk","application","instrumentation"] and
-         re.search(r":testOnly\(0x[0-9a-f]+\)=true\b",tree) and
-         re.search(r":allowBackup\(0x[0-9a-f]+\)=false\b",tree) and
-         re.search(r":usesCleartextTraffic\(0x[0-9a-f]+\)=false\b",tree) and
-         re.search(r":useEmbeddedDex\b",tree) is None and
+    # Build Tools 37 uses XmlPrinter's full namespace URI, not the
+    # source file's arbitrary XML prefix. Bind the facts to their element.
+    need(type(tree) is str and 0<len(tree)<=32768, "L05_HELPER_MANIFEST_SCOPE")
+    headers=list(re.finditer(r"(?m)^[ \t]*E: ([A-Za-z0-9_-]+)(?: \(line=\d+\))?[ \t]*$",tree))
+    need([m[1] for m in headers]==["manifest","uses-sdk","application","instrumentation"] and
+         len(re.findall(r"(?m)^[ \t]*E:",tree))==4, "L05_HELPER_MANIFEST_SCOPE")
+    blocks=[tree[m.end():(headers[i+1].start() if i+1<len(headers) else len(tree))]
+            for i,m in enumerate(headers)]
+    ns="http://schemas.android.com/apk/res/android:"
+    def exact(block, name, acceptable, *, quoted=False):
+        rows=re.findall(r"(?m)^[ \t]*A: "+re.escape(name)+r"(?:\(0x[\da-f]{8}\))?=(.*)$",block)
+        if len(rows)!=1:return False
+        result=re.fullmatch(r'([^\r\n]*?)(?: \(Raw: "([^"\r\n]*)"\))?',rows[0])
+        forms={f'"{value}"' if quoted else value for value in acceptable}
+        return bool(result and result[1] in forms and (result[2] is None or result[2] in acceptable))
+    scope="L05_HELPER_MANIFEST_SCOPE"
+    need(exact(blocks[0],"package",{PKG},quoted=True) and
+         exact(blocks[1],ns+"minSdkVersion",{"30"}) and exact(blocks[1],ns+"targetSdkVersion",{"30"}) and
+         exact(blocks[2],ns+"testOnly",{"true"}) and exact(blocks[2],ns+"allowBackup",{"false"}) and
+         exact(blocks[2],ns+"usesCleartextTraffic",{"false"}) and
+         exact(blocks[3],ns+"name",{PKG+".L05Probe",".L05Probe"},quoted=True) and
+         exact(blocks[3],ns+"targetPackage",{PKG},quoted=True) and
+         re.search(r"(?m)^[ \t]*A: [^=\r\n]*:useEmbeddedDex\b",tree) is None and
          len(members)==len(set(members)) and set(members)<={"AndroidManifest.xml","classes.dex","resources.arsc"} and
-         {"AndroidManifest.xml","classes.dex"}<=set(members),"L05_HELPER_MANIFEST_SCOPE")
+         {"AndroidManifest.xml","classes.dex"}<=set(members),scope)
 
 
 def verify_code(code,expected):
@@ -41,25 +54,36 @@ def build(gate,sdk,work):
     jar=sdk/"platforms/android-37.0/android.jar"
     java, tools = gate.java, gate.tools
     clean={"PATH":str(java.parent)+":/usr/bin:/bin","JAVA_HOME":str(java.parents[1])}
-    def run(*cmd):
-        return sp.run(cmd,check=True,timeout=40,stdout=sp.PIPE,stderr=sp.PIPE,env=clean)
+    def run(stage,*cmd):
+        try:
+            return sp.run(cmd,check=True,timeout=40,stdout=sp.PIPE,stderr=sp.PIPE,env=clean)
+        except (OSError,sp.SubprocessError):
+            # The command output stays private, and cannot suppress the failed stage.
+            raise ValueError("L05_HELPER_"+stage) from None
     obj=scratch/"classes";obj.mkdir()
     dex=scratch/"dex";dex.mkdir()
     raw=scratch/"unsigned.apk"
     aligned=scratch/"aligned.apk"
-    run(java.with_name("javac"),"--release","17","-encoding","UTF-8","-proc:none","-cp",jar,
+    run("JAVAC",java.with_name("javac"),"--release","17","-encoding","UTF-8","-proc:none","-cp",jar,
         "-d",obj,BASE/"L05Facts.java",BASE/"L05Probe.java")
-    run(java.with_name("jar"),"--create","--file",scratch/"l05.jar","-C",obj,".")
-    run(tools/"d8","--release","--min-api","30","--lib",jar,"--output",dex,scratch/"l05.jar")
-    run(tools/"aapt2","link","-I",jar,"-o",raw,"--manifest",BASE/"AndroidManifest.xml")
-    with zipfile.ZipFile(raw,"a") as z:
-        names=z.namelist()
-        need(len(set(names))==len(names) and "classes.dex" not in names,"L05_HELPER_ARCHIVE_SCOPE")
-        z.write(dex/"classes.dex","classes.dex",compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
-    run(tools/"zipalign","-P","16","4",raw,aligned)
-    tree=run(tools/"aapt2","dump","xmltree",aligned,"--file","AndroidManifest.xml").stdout.decode("utf-8")
-    with zipfile.ZipFile(aligned) as z:
-        verify(tree,z.namelist())
-        verify_code(z.read("classes.dex"),(dex/"classes.dex").read_bytes())
+    run("JAR",java.with_name("jar"),"--create","--file",scratch/"l05.jar","-C",obj,".")
+    run("D8",tools/"d8","--release","--min-api","30","--lib",jar,"--output",dex,scratch/"l05.jar")
+    run("MANIFEST_LINK",tools/"aapt2","link","-I",jar,"-o",raw,"--manifest",BASE/"AndroidManifest.xml")
+    try:
+        with zipfile.ZipFile(raw,"a") as z:
+            names=z.namelist()
+            need(len(set(names))==len(names) and "classes.dex" not in names,"L05_HELPER_ARCHIVE_SCOPE")
+            z.write(dex/"classes.dex","classes.dex",compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
+    except (OSError,zipfile.BadZipFile):
+        raise ValueError("L05_HELPER_ARCHIVE_ASSEMBLY") from None
+    run("ALIGN",tools/"zipalign","-P","16","4",raw,aligned)
+    output=run("MANIFEST_DUMP",tools/"aapt2","dump","xmltree",aligned,"--file","AndroidManifest.xml").stdout
+    try:
+        tree=output.decode("utf-8")
+        with zipfile.ZipFile(aligned) as z:
+            verify(tree,z.namelist())
+            verify_code(z.read("classes.dex"),(dex/"classes.dex").read_bytes())
+    except (OSError,UnicodeError,zipfile.BadZipFile):
+        raise ValueError("L05_HELPER_ARCHIVE_READBACK") from None
     need(0<aligned.stat().st_size<=112*1024,"L05_UNSIGNED_HELPER_CAP")
     return aligned
