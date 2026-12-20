@@ -590,6 +590,21 @@ def module_health(src):
                "module.isRestartRequired()")
 
 
+def secondary_caption_canvas(src):
+    before = '''    private void applySecondarySubtitleStyle(SubtitleView subtitleView) {
+        SubtitleSetting.applyStyle(subtitleView);
+        subtitleView.setBottomPosition(SubtitleSetting.getBottomPosition(true));
+    }'''
+    after = '''    private void applySecondarySubtitleStyle(SubtitleView subtitleView) {
+        SubtitleSetting.applyStyle(subtitleView);
+        // This lane already uses an absolute top position via the bottom shift.
+        // Do not count the default bottom padding twice for unpositioned text.
+        subtitleView.setBottomPaddingFraction(0f);
+        subtitleView.setBottomPosition(SubtitleSetting.getBottomPosition(true));
+    }'''
+    return one(src, before, after)
+
+
 def subtitle_offset_panel(src):
     return one(src, """    private Runnable observeSubtitleOffsets() {
         return null;
@@ -638,6 +653,7 @@ def stage(dest):
                EXO.parent / "engine/PlayerEngineFactory.java": player_engine,
                EXO.parent / "media/MediaItemFactory.java": media_item,
                EXO / "ExoCommand.java": command,
+               EXO / "ExoSubtitleController.java": secondary_caption_canvas,
                app / "ui/activity/PlaybackActivity.java": comments,
                app / "ui/custom/LiveSubtitleOverlay.java": overlay,
                app / "setting/PlayerSetting.java": mpv_selector,
