@@ -199,6 +199,9 @@ def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,late_o
     session=script(media_source,"v06-profile/session-release.py")
     warm=None if late_only else runpy.run_path(str(HERE/"guide-cold-cache.py"))
     late=runpy.run_path(str(HERE/"guide-late-live.py"))
+    # On timed-only stock reports, normal Home release needs the same live
+    # display reading, not a fresh global dump that may contain a stale focus.
+    live_vod={**catalog,"current_window":late["live_scoped_window"]} if late_only else catalog
     # The older lifetime/cold profile retains the original fixture. The
     # narrow late profile alone makes the new B media distinct and compact.
     try:
@@ -233,7 +236,7 @@ def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,late_o
                     seen.append(phase);print(abi,case,phase,"VERIFIED")
                 with stock["line_gateway"](runner,owned_helper,apk.parent/"media-helper.apk",lambda:action,end,clock) as timed:
                     tv={**timed,"l06_stock_sha":expected}
-                    release=release_reader(tv,catalog,session,clock=clock)
+                    release=release_reader(tv,live_vod,session,clock=clock)
                     with media["helper"](timed,apk.parent,report.who) as controls:
                         need(callable(controls),"GUIDE_HELPER_UNAVAILABLE")
                         witness=(ABI,30,True,True)
@@ -242,7 +245,7 @@ def drive(ci,media,runner,report,apk,abi,expected,media_source,deadline,*,late_o
                             ok=warm["run"](tv,catalog,live,cross,clip,controls,boot,release,proof,
                                           stock=witness,deadline=action)
                         else:
-                            ok=late["run"](tv,catalog,live,clip,controls,release,proof,stock=witness,deadline=action,timed_witness=late_only,**({"sample_b":sample_b} if late_only else {}))
+                            ok=late["run"](tv,live_vod,live,clip,controls,release,proof,stock=witness,deadline=action,timed_witness=late_only,**({"sample_b":sample_b} if late_only else {}))
                 if (ok is True and tuple(seen)==STEPS[case] and
                         stock["clean_handoff"](runner,owned_helper,min(ensure_end,clock()+HANDOFF),clock)):
                     status="VERIFIED";why="GUIDE_OWNED_COMPLETE"

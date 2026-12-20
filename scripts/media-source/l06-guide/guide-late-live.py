@@ -16,6 +16,8 @@ PKG="com.fongmi.android.tv"
 BUDGET=245
 HOLD=55
 IDS=("atlas-593-one","atlas-593-two")
+FOCUS=runpy.run_path(str(ROOT/"late-live-focus.py"))
+live_scoped_window=FOCUS["window"]
 
 
 def fixtures(base,evidence,origin,epoch,offset,sample,*,sample_b=None):
@@ -180,16 +182,34 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_w
                 print("GUIDE_LATE_NONCREDIT",status,flush=True)
         tv["select_playlist"](origin,server)
         tv["d07_initial"]("arm64-v8a",server)
-        owner=base["live_owner"](tv);req(owner is not None,"GUIDE_LATE_LIVE_OWNER")
-        def owned():
-            req(base["live_owner"](tv)==owner and deadline-time.monotonic()>=13,"GUIDE_LATE_WINDOW_TIME")
+        if timed_witness:
+            owner,reason=FOCUS["live"](tv)
+            if owner is None:print("GUIDE_LATE_NONCREDIT_OWNER_STOP","INITIAL_OWNER",flush=True)
+            req(owner is not None,reason or "GUIDE_LATE_LIVE_OWNER")
+        else:
+            owner=base["live_owner"](tv);req(owner is not None,"GUIDE_LATE_LIVE_OWNER")
+        def owned(where="SAME_STATION_SAMPLE"):
+            if not timed_witness:
+                req(base["live_owner"](tv)==owner and deadline-time.monotonic()>=13,"GUIDE_LATE_WINDOW_TIME")
+                return
+            if deadline-time.monotonic()<13:
+                print("GUIDE_LATE_NONCREDIT_OWNER_STOP",where,flush=True)
+                req(False,"GUIDE_LATE_WINDOW_BUDGET")
+            actual,reason=FOCUS["live"](tv)
+            if actual is not None and actual[0]!=owner[0]:reason="GUIDE_LATE_DISPLAY_PROCESS_CHANGED"
+            elif actual is not None and actual[1]!=owner[1]:reason="GUIDE_LATE_DISPLAY_TOKEN_CHANGED"
+            if reason is None and deadline-time.monotonic()<13:reason="GUIDE_LATE_WINDOW_BUDGET"
+            if reason is not None:print("GUIDE_LATE_NONCREDIT_OWNER_STOP",where,flush=True)
+            req(reason is None,reason)
         def read_control(name,seconds=8):
-            owned();ok=controls(name,timeout=seconds);owned()
+            owned("BEFORE_"+name)
+            ok=controls(name,timeout=seconds)
+            owned("AFTER_"+name)
             return ok
         def control(name):
             req(read_control(name),"GUIDE_LATE_"+name+"_UNWITNESSED")
         def press(key):
-            owned();vod["dpad_key"](tv,key,"GUIDE_LATE_KEY_REFUSED")
+            owned("BEFORE_KEY_"+key);vod["dpad_key"](tv,key,"GUIDE_LATE_KEY_REFUSED")
         def current(station):
             owned()
             value=tv["d07_session"]();now=time.monotonic()

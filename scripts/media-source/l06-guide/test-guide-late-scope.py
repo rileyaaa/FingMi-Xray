@@ -92,7 +92,7 @@ class Scope(W["Wire"]):
             return stock if name=="tv-ci-local-sources.py" else {}
         def run(path):
             self.assertEqual(Path(path).name,"guide-late-live.py")
-            return {"run":late}
+            return {"run":late,"live_scoped_window":lambda tv,act:None}
         inject={"script":scripts,"drive":lambda *a,**k:d(*a,**k,clock=lambda:1000.,sleep=lambda _:None)}
         with patch.dict(ns,inject),patch.object(ns["socket"],"if_nameindex",lambda:[(1,"lo")]),patch.object(ns["runpy"],"run_path",side_effect=run),redirect_stdout(io.StringIO()):
             report=C(CI,{"PACKAGE":"synthetic-ui","helper":helper},{"shell":shell,"adb":adb,"package_info":install,"Stop":Stop},

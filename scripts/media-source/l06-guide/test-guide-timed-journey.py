@@ -24,6 +24,23 @@ class LateFake(Fake):
         super().__init__(variant)
         self.station=0;self.hold=None;self.future=None;self.refetched=False
         self.pool=ThreadPoolExecutor(1); self.probes=[];self.drawer_at=None
+        self.transition=None;self.focus_calls=[];self.public_focus_changed=False
+    def shell(self,*args,**kw):
+        if args==("dumpsys","window","displays"):
+            self.focus_calls.append(args)
+            line=super().shell("dumpsys","window")
+            if self.transition=="null":line="  mCurrentFocus=null"
+            if self.transition=="other":line=line.replace("com.fongmi.android.tv/.ui.activity.LiveActivity","com.test.other/.Activity")
+            if self.transition=="token":line=line.replace("{a1 ","{f4 ")
+            return late["FOCUS"]["HEADER"]+"\n  Display: mDisplayId=0 stacks=1\n"+line
+        if args==("dumpsys","window") and self.public_focus_changed and self.variant=="anr_history":
+            line=super().shell(*args)
+            # API30 default dump outputs 'Last ANR' before the current display.
+            return ("Last ANR continued\nWINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)\n"+
+                    "  Display: mDisplayId=0 stacks=1\n  mCurrentFocus=Window{dead u0 com.old.tv/.NoLongerCurrent}\n"+
+                    "WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)\n"+
+                    "  Display: mDisplayId=0 stacks=1\n"+line)
+        return super().shell(*args)
     def read(self):
         v=super().read()
         return (str(self.station),v[1],v[2]) if v else None
@@ -42,6 +59,10 @@ class LateFake(Fake):
         raise Stop(label)
     def controls(self,mode,timeout):
         self.probes.append((mode,timeout))
+        if mode=="LNAV" and self.station==0 and not self.public_focus_changed:
+            self.public_focus_changed=True
+            if self.variant in {"null","other","token"}:self.transition=self.variant
+            if self.variant=="pid_changed":self.pid+=1
         if mode=="LG_PLAYER" and timeout==4:
             if (self.variant!="b_stuck_open" and self.drawer_at is not None and self.state=="GUIDE"
                     and time.monotonic()>=self.drawer_at+5):self.state="LIVE"
@@ -149,6 +170,33 @@ class LateJourney(TestCase):
         finally:
             target.extend(l.removeprefix("GUIDE_LATE_NONCREDIT ") for l in log.getvalue().splitlines()
                           if l.startswith("GUIDE_LATE_NONCREDIT "))
+
+    def test_real_localhost_scoped_display_ignores_r1_legacy_anr_focus(self):
+        f=LateFake("anr_history")
+        self.assertTrue(f.run_late())
+        self.assertTrue(f.focus_calls)
+        self.assertEqual(f.phases,["OLD_BODY_FINISHED_B_RETAINED"])
+        self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
+
+    def test_first_owned_navigation_never_presses_or_retries_on_an_actual_contradiction(self):
+        for variant,code in (("null","GUIDE_LATE_DISPLAY_FOCUS_NULL"),("other","GUIDE_LATE_DISPLAY_OTHER_WINDOW"),
+                             ("token","GUIDE_LATE_DISPLAY_TOKEN_CHANGED"),("pid_changed","GUIDE_LATE_DISPLAY_PROCESS_CHANGED")):
+            with self.subTest(variant=variant):
+                f=LateFake(variant)
+                with self.assertRaisesRegex(Stop,"^"+code+"$"):f.run_late()
+                self.assertFalse(f.keys)
+                self.assertFalse(f.phases)
+                self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
+
+    def test_only_current_single_default_display_has_a_live_witness(self):
+        w=late["FOCUS"];decode=w["decode"];h=w["HEADER"]+"\n"
+        body="  Display: mDisplayId=0 stacks=2\n  mCurrentFocus=Window{a1 u0 com.fongmi.android.tv/.ui.activity.LiveActivity}\n"
+        self.assertEqual(decode(h+body,"LiveActivity"),("a1",None))
+        self.assertEqual(decode(h+body.replace("LiveActivity","HomeActivity"),"HomeActivity"),("a1",None))
+        for bad in ("x"+h+body,h+body+h+body,h+body+body,h+body.replace("Id=0","Id=2"),
+                    h+body+"  mCurrentFocus=null\n",h+"  mCurrentFocus=null\n"+body,h+body.replace(" u0 "," u10 "),
+                    h+body.replace("{a1","{malformed"), h+body.replace("LiveActivity","LiveActivity EXITING")):
+            self.assertIsNone(decode(bad,"LiveActivity")[0])
 
     def test_actual_loopback_switch_then_only_old_reply_release(self):
         f=LateFake();actual=[]
