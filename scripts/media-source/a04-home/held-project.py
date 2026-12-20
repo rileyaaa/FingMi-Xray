@@ -9,7 +9,7 @@ SCOPE="tv-home-history-view"
 BUILDER="7a03f8211a63cfff26ed95b9afef4d86c3e35ddc"
 WHOLE="070502d4030200f7f6add02f8f051cb281542d4a"
 LEAVES=['A04VodFixture.java','AndroidManifest.xml','Av1Advertised.java','BgClock.java','ChipStrip.java','CommentTint.java','CuePixels.java','EngineRemote.java','ForegroundWindow.java','FrameGrid.java','GridDiagnostic.java','GuideRows.java','LiveLineFacts.java','LiveLineNav.java','ManualV10Mode.java','MpvDecoderPanel.java','NumericRemote.java','OffsetUi.java','PagerSurface.java','RedrawRows.java','RepeatAction.java','RepeatAndroid.java','ReplayGuide.java','SkipControlAction.java','SkipControlsRead.java','SkipRemoteAndroid.java','StorageHint.java','VisiblePalette.java','WholeProof.java']
-TREE='693439f660044cebff894fba35debb59012f0f2649d625dc4fb0f9da00e8cc39'
+TREE='9fa91e67b0d3bc96ea954a4c8996524fa38917fbd3d3fbe442e6555ee79dc2bd'
 ADDED=("A04HeldGesture.java","A04OwnedHistoryHold.java")
 
 def need(ok,code):
@@ -79,8 +79,26 @@ def build(gate,sdk,work,*,builder,source,scope):
     return local["build"](gate,sdk,work)
 
 MODE="A04_HISTORY_HELD_OK"
-def packet(out):
+ACK="EDITING_AND_RELEASE"
+REFUSALS=frozenset(("PRECHECK_UNWITNESSED","PRECHECK_NOT_STABLE","PRECHECK_LATE",
+    "HOLD_UNWITNESSED","HOLD_OWNER_NOT_WITNESSED","DOWN_UNWITNESSED","RELEASE_UNWITNESSED"))
+
+def outcome(out):
     raw=getattr(out,"stdout",None)
-    return getattr(out,"returncode",None)==0 and type(raw) is str and 0<len(raw)<=300 and raw.splitlines()==[
-        "INSTRUMENTATION_STATUS: probe=A04_HELD_EDITING_AND_RELEASE",
-        "INSTRUMENTATION_STATUS_CODE: 1","INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]
+    if getattr(out,"returncode",None)!=0:
+        return "INSTRUMENT_UNSUCCESSFUL"
+    if type(raw) is not str or not 0<len(raw)<=300:
+        return "INSTRUMENT_PACKET_REFUSED"
+    lines=raw.splitlines()
+    tag="INSTRUMENTATION_STATUS: probe=A04_HELD_"
+    if len(lines)!=4 or not lines[0].startswith(tag) or lines[1]!="INSTRUMENTATION_STATUS_CODE: 1":
+        return "INSTRUMENT_PACKET_REFUSED"
+    code=lines[0][len(tag):]
+    if code==ACK and lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
+        return ACK
+    if code in REFUSALS and lines[2:]==["INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"]:
+        return code
+    return "INSTRUMENT_PACKET_REFUSED"
+
+def packet(out):
+    return outcome(out)==ACK

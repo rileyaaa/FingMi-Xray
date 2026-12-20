@@ -71,7 +71,9 @@ def drive(ci,media,runner,report,apk,abi,sha,source,deadline,*,clock=time.monoto
                         need(0<timeout<=6,"A04_HELD_CALL_SCOPE")
                         out=approved["shell"]("am","instrument","-w","-r","-e","mode",mode,
                             media["PACKAGE"]+"/.WholeProof",timeout=timeout,check=False)
-                        return held["packet"](out)
+                        code=held["outcome"](out)
+                        print("A04_HOME_HELD_OUTCOME",code,flush=True)
+                        return code==held["ACK"]
                     ok=scope["run"](approved,mods,control,phase,scope=(CASE,ABI,30,"1",sha),
                                     deadline=stage,nonce=secrets.token_hex(8),
                                     fixture_root=Path(source)/"fixtures",clock=clock)

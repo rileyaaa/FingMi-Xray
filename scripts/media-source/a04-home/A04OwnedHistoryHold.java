@@ -57,13 +57,19 @@ final class A04OwnedHistoryHold {
         var grid=WholeProof.id(root,"recycler");
         if(!belongs(grid,id))return null;
         var a=card(grid,NORTH,id); var b=card(grid,SOUTH,id);
-        if(a==null||b==null||a.view().equals(b.view())||!a.row().equals(b.row())||a.badge()!=b.badge()
-           ||WholeProof.ids(grid,"delete").size()!=(a.badge()?2:0))return null;
+        if(a==null||b==null||a.view().equals(b.view())||!a.row().equals(b.row()))return null;
+        int badgeCount=(a.badge()?1:0)+(b.badge()?1:0);
+        if(WholeProof.ids(grid,"delete").size()!=badgeCount)return null;
         var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         if(!belongs(focus,id)||!focus.isFocused()||!focus.equals(a.view())&&!focus.equals(b.view()))return null;
         if(!root.equals(ui.getRootInActiveWindow()))return null;
         return new A04HeldGesture.View<>(new Owner(id,root,a.row(),a.view(),b.view(),focus.equals(a.view())),
-               a.badge()?A04HeldGesture.Stage.EDITING:A04HeldGesture.Stage.NORMAL);
+               switch(badgeCount){
+                   case 0->A04HeldGesture.Stage.NORMAL;
+                   case 1->A04HeldGesture.Stage.PARTIAL_EDIT;
+                   case 2->A04HeldGesture.Stage.EDITING;
+                   default->A04HeldGesture.Stage.UNWITNESSED;
+               });
     }
     static String run(UiAutomation ui) {
         return A04HeldGesture.run(new A04HeldGesture.Device<Owner>() {

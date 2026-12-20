@@ -51,4 +51,28 @@ class Scope(unittest.TestCase):
                     (OK.replace("-1","0"),0),(OK,1),(OK.encode(),0),(OK.replace("WITNESSED","NO_MATCH"),0)):
             self.assertFalse(P["packet"](SimpleNamespace(returncode=c,stdout=s)))
 
+    def test_each_finite_failure_is_read_only_and_never_an_ack(self):
+        for code in sorted(P["REFUSALS"]):
+            raw=(OK.replace("EDITING_AND_RELEASE",code).replace("signal=WITNESSED","signal=NO_MATCH")
+                   .replace("INSTRUMENTATION_CODE: -1","INSTRUMENTATION_CODE: 0"))
+            fixture=SimpleNamespace(returncode=0,stdout=raw)
+            self.assertEqual(P["outcome"](fixture),code)
+            self.assertFalse(P["packet"](fixture))
+            for wrong in (raw.replace(code,"UNRECOGNIZED"),raw+raw,raw.replace("NO_MATCH","WITNESSED"),
+                          raw.replace("CODE: 0","CODE: -1")):
+                self.assertEqual(P["outcome"](SimpleNamespace(returncode=0,stdout=wrong)),
+                                 "INSTRUMENT_PACKET_REFUSED")
+        self.assertEqual(P["outcome"](SimpleNamespace(returncode=124,stdout=OK)),
+                         "INSTRUMENT_UNSUCCESSFUL")
+
+    def test_shared_offset_leaf_stays_exact_and_rejects_impostors(self):
+        with TemporaryDirectory() as folder:
+            p=Path(folder); clone=p/"clone"; shutil.copytree(SOURCE,clone)
+            selected=clone/"OffsetUi.java"
+            self.assertEqual(P["git"](selected.read_bytes()),"b608722250ef87fce7e299c5cf2c40b9e7a8aa5a")
+            selected.write_bytes(selected.read_bytes()+b" // changed")
+            with self.assertRaisesRegex(ValueError,"^A04_HELD_SOURCE_TREE$"):
+                P["stage"](clone,p/"refused")
+            self.assertFalse((p/"refused").exists())
+
 if __name__=="__main__":unittest.main(verbosity=2)
