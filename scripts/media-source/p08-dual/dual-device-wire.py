@@ -58,9 +58,11 @@ def in_phase(before, after, start, edge):
     high = before.position + edge+10-before.updated+750
     return START_CUE_MS <= low <= high <= STOP_CUE_MS
 
-OPTICAL={"OWNERSHIP","CLOCK","CAPTURE","GLYPH"}
+OWNER_REASONS=frozenset({"OWNER_ENTRY_MISSING","OWNER_ENTRY_CHANGED","OWNER_ENTRY_GEOMETRY",
+                         "OWNER_BEFORE_SHUTTER","OWNER_AFTER_SHUTTER"})
+OPTICAL=frozenset({"OWNERSHIP","CLOCK","CAPTURE","GLYPH"})|OWNER_REASONS
 REASONS=frozenset({"OPTICAL_OWNER","OPTICAL_CLOCK","OPTICAL_CAPTURE","OPTICAL_GLYPH","OPTICAL_WIRE",
-                   "CLOCK_SHAPE","CLOCK_OWNER","CLOCK_ORDER","CLOCK_BRACKET","CLOCK_CUE_WINDOW","CLOCK_PUBLICATION"})
+                   "CLOCK_SHAPE","CLOCK_OWNER","CLOCK_ORDER","CLOCK_BRACKET","CLOCK_CUE_WINDOW","CLOCK_PUBLICATION"})|frozenset("OPTICAL_"+r for r in OWNER_REASONS)
 
 def optical_reluctance(result):
     raw=getattr(result,"stdout",None)

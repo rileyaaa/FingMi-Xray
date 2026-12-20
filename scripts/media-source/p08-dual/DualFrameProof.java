@@ -5,7 +5,8 @@ import java.util.Objects;
 final class DualFrameProof {
     static final long MAX_PAIR=4600,MIN_GAP=3070,MAX_GAP=3450,MAX_ONE=900;
     static final int MIN_CROP_W=640,MIN_CROP_H=360,MAX_VIEW=4096;
-    enum Error { OWNERSHIP, CLOCK, CAPTURE, GLYPH }
+    static final long OWNER_ENTRY_LIMIT=1050,OWNER_POLL=135;
+    enum Error { OWNER_ENTRY_MISSING, OWNER_ENTRY_GEOMETRY, OWNER_ENTRY_CHANGED, OWNER_BEFORE_SHUTTER, OWNER_AFTER_SHUTTER, CLOCK, CAPTURE, GLYPH }
     record Still(DualPicture.Result kind,long lo,long hi) {}
     record Anchor(Object privateRoot,int x,int y,int right,int bottom) {
         boolean sound(){
@@ -36,22 +37,49 @@ final class DualFrameProof {
         return DualGlyphSeparation.attest((x,y)->screen.get(l+x,t+y),w,h);
     }
     private static Result fail(Error code){return new Result(null,null,code);}
+    private record Entry(Anchor anchor,Error stop) {}
+    private static Entry acquire(Source source,LongSupplier clock)throws InterruptedException {
+        long start=clock.getAsLong();
+        if(start<=0||start>Long.MAX_VALUE-OWNER_ENTRY_LIMIT)return new Entry(null,Error.CLOCK);
+        long deadline=start+OWNER_ENTRY_LIMIT;
+        Anchor first=null;
+        long prior=start;
+        for(int i=0;i<7;i++){
+            long before=clock.getAsLong();
+            if(before<prior||before>=deadline)return new Entry(null,before<prior?Error.CLOCK:Error.OWNER_ENTRY_MISSING);
+            var current=source.census();
+            long after=clock.getAsLong();
+            if(after<before||after>=deadline)return new Entry(null,after<before?Error.CLOCK:Error.OWNER_ENTRY_MISSING);
+            if(current!=null&&!current.sound())return new Entry(null,Error.OWNER_ENTRY_GEOMETRY);
+            if(first!=null){
+                if(!first.equals(current))return new Entry(null,Error.OWNER_ENTRY_CHANGED);
+                return new Entry(first,null);
+            }
+            // No capture/input while the new read-only accessibility actor has
+            // not obtained any owned window. Once observed, disallow rebind.
+            first=current;
+            prior=after;
+            source.pause(Math.min(OWNER_POLL,deadline-after));
+        }
+        return new Entry(null,Error.OWNER_ENTRY_MISSING);
+    }
     static Result sample(Source source,LongSupplier clock,DualPicture.Result want)throws InterruptedException {
         if(want!=DualPicture.Result.BOTH&&want!=DualPicture.Result.LOWER_ONLY)return fail(Error.GLYPH);
+        var entry=acquire(source,clock);
+        if(entry.stop()!=null)return fail(entry.stop());
         final long start=clock.getAsLong();
         if(start<=0||start>Long.MAX_VALUE-MAX_PAIR)return fail(Error.CLOCK);
         final long deadline=start+MAX_PAIR;
-        final Anchor owner=source.census();
-        if(owner==null||!owner.sound())return fail(Error.OWNERSHIP);
+        final Anchor owner=entry.anchor();
         Still first=null;
         long last=start;
         for(int n=0;n<7;n++){
             final long at=clock.getAsLong();
             if(at<last)return fail(Error.CLOCK);
             if(at>=deadline)break;
-            if(!owner.equals(source.census()))return fail(Error.OWNERSHIP);
+            if(!owner.equals(source.census()))return fail(Error.OWNER_BEFORE_SHUTTER);
             var now=source.read(owner);
-            if(!owner.equals(source.census()))return fail(Error.OWNERSHIP);
+            if(!owner.equals(source.census()))return fail(Error.OWNER_AFTER_SHUTTER);
             long checked=clock.getAsLong();
             if(checked<at)return fail(Error.CLOCK);
             if(now==null)return fail(Error.CAPTURE);

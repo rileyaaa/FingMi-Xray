@@ -42,3 +42,12 @@ for tag,expect in (("OWNERSHIP","OPTICAL_OWNER"),("GLYPH","OPTICAL_GLYPH"),("CAP
     assert W["optical_reluctance"](N(returncode=0,stdout=raw+"unexpected data"))=="OPTICAL_WIRE"
 print(f"P08_MEDIA3_3S_HOST_PHASE_AB {old.count(None)}/300 → {new.count(None)}/300 exact possible publication phases; no Android")
 print("P08_DISTINCT_OPTICAL_OR_CLOCK_REASON 14 finite refusal checks; no raw output authorized")
+
+
+# No raw window IDs, screenshot data or non-whitelisted status can appear.
+for stage in W["OWNER_REASONS"]:
+    raw="INSTRUMENTATION_STATUS: probe=P08_DUAL_OPTICAL_"+stage+"_UNWITNESSED\n"
+    raw+="INSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_RESULT: signal=NO_MATCH\nINSTRUMENTATION_CODE: 0\n"
+    assert W["optical_reluctance"](N(returncode=0,stdout=raw))=="OPTICAL_"+stage
+    assert W["optical_reluctance"](N(returncode=0,stdout=raw.replace(stage,stage+"_SECRET")))=="OPTICAL_WIRE"
+print("P08_OWNERSHIP_FINITE_A11_REPLY 10/10; test output cannot expose unknown fields")
