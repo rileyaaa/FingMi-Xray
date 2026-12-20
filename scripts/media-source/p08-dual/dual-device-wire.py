@@ -58,33 +58,55 @@ def in_phase(before, after, start, edge):
     high = before.position + edge+10-before.updated+750
     return START_CUE_MS <= low <= high <= STOP_CUE_MS
 
-def correlate(mode, pair, series, *, codec, base, pid, uid, cutoff_ms):
+OPTICAL={"OWNERSHIP","CLOCK","CAPTURE","GLYPH"}
+REASONS=frozenset({"OPTICAL_OWNER","OPTICAL_CLOCK","OPTICAL_CAPTURE","OPTICAL_GLYPH","OPTICAL_WIRE",
+                   "CLOCK_SHAPE","CLOCK_OWNER","CLOCK_ORDER","CLOCK_BRACKET","CLOCK_CUE_WINDOW","CLOCK_PUBLICATION"})
+
+def optical_reluctance(result):
+    raw=getattr(result,"stdout",None)
+    if getattr(result,"returncode",None)!=0 or type(raw) is not str or not raw.isascii() or len(raw)>256:
+        return "OPTICAL_WIRE"
+    for reason in OPTICAL:
+        if raw.splitlines()==["INSTRUMENTATION_STATUS: probe=P08_DUAL_OPTICAL_"+reason+"_UNWITNESSED",
+                              "INSTRUMENTATION_STATUS_CODE: 1","INSTRUMENTATION_RESULT: signal=NO_MATCH",
+                              "INSTRUMENTATION_CODE: 0"]:
+            return "OPTICAL_OWNER" if reason=="OWNERSHIP" else "OPTICAL_"+reason
+    return "OPTICAL_WIRE"
+
+def correlation_reason(mode, pair, series, *, codec, base, pid, uid, cutoff_ms):
     if (type(mode) is not str or mode not in MODES or type(pair) is not Pair or MODES[mode] != pair.kind or
         type(series) is not tuple or not 4 <= len(series) <= 24 or
         type(pid) is not int or pid <= 0 or type(uid) is not int or not 10000 <= uid <= 19999 or
         type(cutoff_ms) is not int or not 0 < pair.start <= pair.first_end < pair.second_start <= pair.end < cutoff_ms or
         not (pair.first_end-pair.start <= MAX_SHUTTER_MS and MIN_PAIR_GAP <= pair.second_start-pair.first_end <= MAX_PAIR_GAP
              and pair.end-pair.second_start <= MAX_SHUTTER_MS and pair.end-pair.start < MAX_RUN_MS)):
-        return False
+        return "CLOCK_SHAPE"
     if not codec["scope"](base,pid) or base.owner != (pid,uid,0):
-        return False
+        return "CLOCK_OWNER"
     for x in series:
         if (type(x) is not Sample or type(x.host) is not float or not math.isfinite(x.host) or x.host < 0 or
             type(x.lower) is not int or type(x.upper) is not int or
             not 0 <= x.lower <= x.upper < cutoff_ms or x.upper-x.lower > 1200 or
             not codec["scope"](x.media,pid) or x.media.owner != (pid,uid,0) or not codec["same"](base,x.media)):
-            return False
+            return "CLOCK_OWNER"
     if any(a.upper>b.lower or a.host>=b.host or a.media.updated>b.media.updated or a.media.position>b.media.position
            for a,b in zip(series,series[1:])):
-        return False
+        return "CLOCK_ORDER"
     ranks=[]
     for a,b in ((pair.start,pair.first_end),(pair.second_start,pair.end)):
         left=next((x for x in reversed(series) if x.upper<=a),None)
         right=next((x for x in series if x.lower>=b),None)
         if left is None or right is None or not (0<=a-left.upper<=1600 and 0<=right.lower-b<=1600):
-            return False
+            return "CLOCK_BRACKET"
         if not in_phase(left.media,right.media,a,right.upper):
-            return False
+            return "CLOCK_CUE_WINDOW"
         ranks.append((left,right))
     early,late=ranks[0][1],ranks[1][1]
-    return codec["distinct_clock"](early.media,late.media,late.host-early.host,max_elapsed=5.)
+    return None if codec["distinct_clock"](early.media,late.media,late.host-early.host,max_elapsed=5.) else "CLOCK_PUBLICATION"
+
+def correlate(mode, pair, series, **kw):
+    return correlation_reason(mode,pair,series,**kw) is None
+
+def proof_reason(mode,result,series,**kw):
+    parsed=parse(result,mode)
+    return optical_reluctance(result) if parsed is None else correlation_reason(mode,parsed,series,**kw)

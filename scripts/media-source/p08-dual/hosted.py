@@ -80,7 +80,8 @@ REFUSALS=frozenset((
     "DUAL_GUEST_CLOCK","DUAL_PAIR_RETURN_OWNER","DUAL_FRESH_HOME_UNWITNESSED","DUAL_STOCK_INSTALLED_PIN",
     "DUAL_HELPER_INSTALL_PIN","DUAL_HELPER_INSTALL_ACK","DUAL_HELPER_SELF_TARGET","DUAL_DETAIL_UNWITNESSED",
     "DUAL_EXIT_SURFACE","DUAL_PLAYER_PROCESS_CHANGED","DUAL_EPISODE_OWNER_CHANGED","DUAL_WORK_CUT",
-))|frozenset("DUAL_"+stage+"_"+mode+"_UNWITNESSED" for stage in ("REMOTE","COMPOSED_CLOCK") for mode in D["MODES"])
+))|frozenset("DUAL_"+stage+"_"+mode+"_UNWITNESSED" for stage in ("REMOTE","COMPOSED_CLOCK") for mode in D["MODES"])|frozenset("DUAL_"+mode+"_"+reason+"_UNWITNESSED"
+    for mode in D["MODES"] for reason in D["CUES"]["REASONS"])
 
 def batch(ci,media,runner,report,apk,abi,expected,data,deadline,*,media_root=ROOT,
           clock=time.monotonic,run=R["run"],isolated=D["loopback"]):

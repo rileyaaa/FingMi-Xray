@@ -3,7 +3,7 @@ import java.util.Objects;
 
 /** Fixed synthetic clip, finite result; a pair shares one visibly owned root and frame crop. */
 final class DualFrameProof {
-    static final long MAX_PAIR=4600,MIN_GAP=280,MAX_GAP=3450,MAX_ONE=900;
+    static final long MAX_PAIR=4600,MIN_GAP=3070,MAX_GAP=3450,MAX_ONE=900;
     static final int MIN_CROP_W=640,MIN_CROP_H=360,MAX_VIEW=4096;
     enum Error { OWNERSHIP, CLOCK, CAPTURE, GLYPH }
     record Still(DualPicture.Result kind,long lo,long hi) {}
@@ -63,7 +63,13 @@ final class DualFrameProof {
                 if(gap<0||gap>MAX_GAP)return fail(Error.CLOCK);
             }else first=now;
             last=checked;
-            source.pause(Math.min(440,deadline-checked));
+            // Sample on opposite sides of one normal 3-second Media3
+            // legacy publication, without extending the existing frame budget.
+            // The host must still prove two different advancing publications.
+            long next=first.hi()+MIN_GAP;
+            long wait=Math.max(1,next-checked);
+            if(wait>=deadline-checked)break;
+            source.pause(wait);
         }
         return fail(Error.CLOCK);
     }

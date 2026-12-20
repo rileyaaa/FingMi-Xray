@@ -80,9 +80,11 @@ def journey(io, report, *, cut, uid, pid, codec, origin,census,run_clock=time.mo
         need(io.close_settings(dialog,census),"DUAL_NORMAL_SETTINGS_BACK_UNWITNESSED")
         need(io.current_window()==census and io.same_playing(active),"DUAL_FULLSCREEN_WINDOW_CHANGED")
         raw,samples,final_guest_cut=io.capture(optical,mode,cut)
-        value=CUES["parse"](raw,mode)
-        need(value is not None and CUES["correlate"](mode,value,samples,codec=codec,base=active,
-              pid=pid,uid=uid,cutoff_ms=final_guest_cut),"DUAL_COMPOSED_CLOCK_"+mode+"_UNWITNESSED")
+        flaw=CUES["proof_reason"](mode,raw,samples,codec=codec,base=active,pid=pid,uid=uid,
+                                  cutoff_ms=final_guest_cut)
+        if flaw is not None:
+            need(flaw in CUES["REASONS"],"DUAL_PROOF_REFUSED")
+            raise Stop("DUAL_"+mode+"_"+flaw+"_UNWITNESSED")
         need(io.current_window()==census and io.same_playing(active) and run_clock()<cut,"DUAL_AFTER_CAPTURE_OWNER_CHANGED")
         before_any=(samples[-1].media.updated,samples[-1].media.position)
         report(key)
