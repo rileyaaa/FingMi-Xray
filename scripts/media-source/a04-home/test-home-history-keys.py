@@ -17,7 +17,7 @@ def node(parent,id=None,text="",box="[0,0][1000,600]",**kw):
     return ET.SubElement(parent,"node",values)
 
 def screen(mode,*,unrelated=False,third=False,duplicate=False,misowned=False,wrong_site=False,
-           one_delete=False,extra_delete=False,two_focus=False,moved_top=False):
+           one_delete=False,extra_delete=False,two_focus=False,moved_top=False,side=0,zoom=1.,move_focus=False,foreign_focused=False):
     hidden=mode in ("card","delete")
     outer=ET.Element("hierarchy")
     if not hidden:
@@ -38,13 +38,23 @@ def screen(mode,*,unrelated=False,third=False,duplicate=False,misowned=False,wro
         for i,label in enumerate(N+(("Atlas Unexpected Third",) if third else ())):
             x=45+i*215
             h=node(hist,box=f"[{x},{y+4}][{x+180},{y+116}]",focusable="true",clickable="true",
-                   focused="true" if hidden and (i==0 or two_focus) else "false")
+                   focused="true" if hidden and (i==side or two_focus) else "false")
             node(h,"name",label,f"[{x+10},{y+75}][{x+170},{y+92}]")
             node(h,"site",("Other source" if wrong_site and i==1 else SITE),
                  f"[{x+10},{y+95}][{x+170},{y+110}]")
             if mode=="delete" and (not one_delete or i==0):
                 node(h,"delete",box=f"[{x+140},{y+14}][{x+162},{y+50}]")
             if duplicate and i==1:node(h,"name",label,f"[{x+8},{y+8}][{x+50},{y+35}]")
+            if hidden and i==side:
+                if foreign_focused:h.set("package","org.example.fixture")
+                # Accessibility screen boxes after Leanback's ordinary
+                # centered view scale, including each label's parent matrix.
+                cx,cy=x+90,y+60
+                for desc in h.iter("node"):
+                    left,top,right,bottom=VOD["bounds"](desc)
+                    off=12 if move_focus else 0
+                    desc.set("bounds",f"[{round(cx+(left-cx)*zoom)+off},{round(cy+(top-cy)*zoom)}]"
+                        f"[{round(cx+(right-cx)*zoom)+off},{round(cy+(bottom-cy)*zoom)}]")
         if misowned:
             a=list(hist);hist.remove(a[1]);a[0].append(a[1])
         if extra_delete:node(grid,"delete",box="[50,395][80,420]")
@@ -72,7 +82,10 @@ class Device:
             one_delete=self.fault=="asymmetric",
             extra_delete=self.fault=="unowned_delete" and self.mode=="delete",
             wrong_site=self.fault=="wrong_source",
-            moved_top=self.fault=="offscreen_on_top" and len(self.keys)==4)
+            moved_top=self.fault=="offscreen_on_top" and len(self.keys)==4,
+            side=(1 if self.fault=="south" or (self.fault=="changed_card" and self.mode=="delete") else 0),
+            zoom={"zoom":1.10,"overscale":1.25,"moved_zoom":1.10,"foreign_zoom":1.10}.get(self.fault,1.),
+            move_focus=self.fault=="moved_zoom",foreign_focused=self.fault=="foreign_zoom")
     def press(self,a):
         self.keys.append(a)
         if a=="DPAD_DOWN" and self.mode=="top":
@@ -118,7 +131,7 @@ class Checks(unittest.TestCase):
           ("third","A04_HOME_HISTORY_SEEDED",0,0),
           ("unexpected_owner","A04_HOME_HISTORY_SEEDED",0,0),
           ("wrong_source","A04_HOME_HISTORY_SEEDED",0,0),
-          ("stuck_down","A04_HOME_HIST_CARD_FOCUS",1,0),
+          ("stuck_down","A04_HOME_HIST_FUNCTION_RAIL_RETAINED",1,0),
           ("unacked","A04_HOME_LONG_OK_NOT_ACKNOWLEDGED",2,1),
           ("asymmetric","A04_HOME_DELETE_MODE_NOT_OWNED",2,1),
           ("unowned_delete","A04_HOME_DELETE_MODE_NOT_OWNED",2,1),
@@ -132,6 +145,23 @@ class Checks(unittest.TestCase):
                 with self.assertRaisesRegex(Rejected,error):d.run()
                 self.assertEqual(len(d.keys),keys)
                 self.assertEqual(d.phases,list(PH[:phases]))
+    def test_naturally_focused_owned_card_and_small_zoom(self):
+        for mode in ("south","zoom"):
+            with self.subTest(mode=mode):
+                d=Device(mode);self.assertTrue(d.run());self.assertEqual(d.phases,list(PH))
+                self.assertEqual(d.keys,["DPAD_DOWN","HELD_OK","BACK","BACK"])
+    def test_focused_visible_but_foreign_or_unbounded_shapes_are_not_keys(self):
+        for mode,reason in (("overscale","A04_HOME_HIST_CARD_STRUCTURE"),
+                            ("moved_zoom","A04_HOME_HIST_LAYOUT_UNWITNESSED"),
+                            ("foreign_zoom","A04_HOME_HIST_CARD_STRUCTURE")):
+            with self.subTest(mode=mode):
+                d=Device(mode)
+                with self.assertRaisesRegex(Rejected,"^"+reason+"$"):d.run()
+                self.assertEqual(d.keys,["DPAD_DOWN"]);self.assertEqual(d.phases,[])
+    def test_second_focus_during_delete_is_not_the_selected_card(self):
+        d=Device("changed_card")
+        with self.assertRaisesRegex(Rejected,"^A04_HOME_DELETE_MODE_NOT_OWNED$"):d.run()
+        self.assertEqual(d.keys,["DPAD_DOWN","HELD_OK"]);self.assertEqual(d.phases,list(PH[:1]))
     def test_low_budget_never_touches_device(self):
         for t in (42.,float("inf"),True):
             d=Device();self.assertFalse(d.run(t));self.assertEqual(d.snaps,0);self.assertEqual(d.keys,[])
