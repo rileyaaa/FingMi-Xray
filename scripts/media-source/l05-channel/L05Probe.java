@@ -18,6 +18,9 @@ import java.util.List;
 public final class L05Probe extends Instrumentation {
     private Bundle args;
     record Sample(AccessibilityNodeInfo root,int window,L05Facts.Observation seen) {}
+    record Capture(Sample value,String refusal) {}
+    private static final String EARLY_EMPTY="L05_ACTIVATION_WINDOWS_EMPTY";
+    private static Capture refused(String why){return new Capture(null,why);}
     @Override public void onCreate(Bundle b){super.onCreate(b);args=b;start();}
     private static boolean own(AccessibilityNodeInfo n){
         return n!=null&&L05Facts.PKG.contentEquals(n.getPackageName()==null?"":n.getPackageName());
@@ -58,24 +61,29 @@ public final class L05Probe extends Instrumentation {
         for(int i=0;i<n.getChildCount();i++)if(!fill(n.getChild(i),row,win,out,screen,deep+1))return false;
         return true;
     }
-    private static Sample sample(UiAutomation ui){
+    private static Capture capture(UiAutomation ui){
         AccessibilityWindowInfo chosen=null;
         List<AccessibilityWindowInfo> windows=ui.getWindows();
-        if(windows==null||windows.isEmpty()||windows.size()>20)return null;
+        if(windows==null||windows.size()>20)return refused("L05_ACTIVATION_WINDOW_LIST_REFUSED");
+        if(windows.isEmpty())return refused(EARLY_EMPTY);
         for(var item:windows)if(item.isActive()||item.isFocused()){
             if(chosen!=null||item.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION
-                    ||!item.isActive()||!item.isFocused())return null;
+                    ||!item.isActive()||!item.isFocused())return refused("L05_ACTIVATION_WINDOW_CONFLICT");
             chosen=item;
         }
-        if(chosen==null)return null;
+        if(chosen==null)return refused("L05_ACTIVATION_WINDOW_NOT_FOCUSED");
         var root=chosen.getRoot();
-        if(!own(root)||!root.isVisibleToUser()||root.getWindowId()!=chosen.getId())return null;
+        if(root==null)return refused("L05_ACTIVATION_WINDOW_ROOT_ABSENT");
+        if(!own(root)||!root.isVisibleToUser()||root.getWindowId()!=chosen.getId())
+            return refused("L05_ACTIVATION_WINDOW_ROOT_SCOPE");
         var screen=new Rect();chosen.getBoundsInScreen(screen);
         var all=new ArrayList<L05Facts.Node>();
-        if(screen.isEmpty()||!fill(root,-1,chosen.getId(),all,screen,0))return null;
+        if(screen.isEmpty())return refused("L05_ACTIVATION_WINDOW_BAD_BOUNDS");
+        if(!fill(root,-1,chosen.getId(),all,screen,0))return refused("L05_ACTIVATION_WINDOW_TREE_REFUSED");
         var seen=L05Facts.observe(new L05Facts.Frame(chosen.getId(),all));
-        return new Sample(root,chosen.getId(),seen); // root may be owned before all row facts are available
+        return new Capture(new Sample(root,chosen.getId(),seen),null);
     }
+    private static Sample sample(UiAutomation ui){return capture(ui).value();}
     private static boolean sameRoot(Sample a,Sample b){
         return a!=null&&b!=null&&a.window()==b.window()&&a.root().equals(b.root());
     }
@@ -108,8 +116,16 @@ public final class L05Probe extends Instrumentation {
     }
     private static String settledAction(UiAutomation ui,String wanted,boolean held){
         long until=SystemClock.uptimeMillis()+850L;
-        Sample root=sample(ui),prev=null,next=root;
-        if(root==null)return "L05_ACTIVATION_WINDOW_UNWITNESSED";
+        // API30 may initially have no windows after enabling retrieval.
+        // Only a genuinely empty list before *any* owner has been observed
+        // can settle here. A conflicting/foreign/absent root is never retried.
+        var first=capture(ui);
+        for(int i=0;i<2&&EARLY_EMPTY.equals(first.refusal());i++){
+            if(SystemClock.uptimeMillis()+125L>=until)return "L05_ACTIVATION_SETTLE_DEADLINE";
+            SystemClock.sleep(125);first=capture(ui);
+        }
+        Sample root=first.value(),prev=null,next=root;
+        if(root==null)return first.refusal();
         // No key to refresh the drawer. At most a few reads on its identical
         // active root; only an incomplete row projection can settle, never a
         // different observed target, root, focus owner or an unwitnessed window.
@@ -123,7 +139,13 @@ public final class L05Probe extends Instrumentation {
                 if(prev!=null)return activate(ui,next,wanted,held,until);
                 prev=next;
             }else prev=null;
-            if(count<4){SystemClock.sleep(120);next=sample(ui);}
+            if(count<4){
+                SystemClock.sleep(120);
+                var later=capture(ui);
+                if(later.value()==null)return EARLY_EMPTY.equals(later.refusal())?
+                    "L05_ACTIVATION_WINDOW_LOST":later.refusal();
+                next=later.value();
+            }
         }
         return "L05_ACTIVATION_SHAPE_INCOMPLETE";
     }

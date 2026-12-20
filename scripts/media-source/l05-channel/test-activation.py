@@ -131,12 +131,17 @@ final class Activation {
     List<AccessibilityWindowInfo> getWindows(){
        int i=++captures;
        if(fault.equals("unavailable")&&i==3)return List.of();
+       if(fault.equals("warm-one")&&i==1||fault.equals("warm-two")&&i<=2||fault.equals("too-many-empty")&&i<=3||
+          fault.equals("foreign-after-empty")&&i==1||fault.equals("carried-owner-lost")&&i==2)return List.of();
+       if(fault.equals("no-enumeration"))return null;
+       if(fault.equals("no-focus"))return List.of(new AccessibilityWindowInfo(good,false));
+       if(fault.equals("tree-cross-owner"))good.children.add(new AccessibilityNodeInfo(9,16,"","","org.example.foreign"));
        if(fault.equals("duplicate"))return List.of(new AccessibilityWindowInfo(good,true),new AccessibilityWindowInfo(northA,true));
        AccessibilityNodeInfo o=good;
        if(fault.equals("other-pane")&&i==3)o=northA;
        if(fault.equals("stale-root")&&i==3)o=tree(4,false,false);
        if(fault.equals("other-window")&&i==3)o=tree(5,false,false);
-       if(fault.equals("foreign-app"))o=tree(4,false,true);
+       if(fault.equals("foreign-app")||fault.equals("foreign-after-empty"))o=tree(4,false,true);
        if(fault.equals("drawer-expired")&&SystemClock.now>4150)return List.of();
        if(fault.equals("late-read")&&i==2)SystemClock.now+=870;
        if(fault.equals("pair-root-changed")&&i==2)o=tree(4,false,false);
@@ -180,7 +185,7 @@ final class Activation {
     if(keys==2){
        var d=a.keys.get(0);var u=a.keys.get(1);
        if(d.action()!=0||u.action()!=1||d.down()!=u.down()||u.now()-d.now()!=(held?585:0)
-          ||((u.flags()&32)!=0)!=canceled||a.captures!=(fault.equals("pending-layout")?4:3))
+          ||((u.flags()&32)!=0)!=canceled||a.captures!=(fault.equals("warm-two")?5:fault.equals("warm-one")||fault.equals("pending-layout")?4:3))
           throw new AssertionError("pair/authentication");
     }
     tested++;
@@ -190,8 +195,19 @@ final class Activation {
     check("SELECT",row,"","L05_SHORT_DISPATCHED",2,false,false);
     check("LONG",row,"","L05_LONG_DISPATCHED",2,true,false);
     check("READ",row,"","L05_1;"+row,0,false,false);
-    for(String fault:List.of("other-pane","stale-root","other-window","drawer-expired","unavailable","duplicate","foreign-app"))
-        check("SELECT",row,fault,fault.equals("duplicate")||fault.equals("foreign-app")||fault.equals("drawer-expired")?"L05_ACTIVATION_WINDOW_UNWITNESSED":"L05_ACTIVATION_LAST_FRAME_CHANGED",0,false,false);
+    for(String fault:List.of("other-pane","stale-root","other-window","unavailable"))
+        check("SELECT",row,fault,"L05_ACTIVATION_LAST_FRAME_CHANGED",0,false,false);
+    check("LONG",row,"warm-one","L05_LONG_DISPATCHED",2,true,false);
+    check("LONG",row,"warm-two","L05_LONG_DISPATCHED",2,true,false);
+    for(String fault:List.of("drawer-expired","carried-owner-lost"))
+        check("SELECT",row,fault,"L05_ACTIVATION_WINDOW_LOST",0,false,false);
+    check("SELECT",row,"too-many-empty","L05_ACTIVATION_WINDOWS_EMPTY",0,false,false);
+    check("SELECT",row,"foreign-after-empty","L05_ACTIVATION_WINDOW_ROOT_SCOPE",0,false,false);
+    check("SELECT",row,"foreign-app","L05_ACTIVATION_WINDOW_ROOT_SCOPE",0,false,false);
+    check("SELECT",row,"duplicate","L05_ACTIVATION_WINDOW_CONFLICT",0,false,false);
+    check("SELECT",row,"no-focus","L05_ACTIVATION_WINDOW_NOT_FOCUSED",0,false,false);
+    check("SELECT",row,"no-enumeration","L05_ACTIVATION_WINDOW_LIST_REFUSED",0,false,false);
+    check("SELECT",row,"tree-cross-owner","L05_ACTIVATION_WINDOW_TREE_REFUSED",0,false,false);
     check("LONG",row,"pending-layout","L05_LONG_DISPATCHED",2,true,false);
     check("LONG",row,"incomplete-layout","L05_ACTIVATION_SHAPE_INCOMPLETE",0,false,false);
     check("LONG",row,"pair-root-changed","L05_ACTIVATION_ROOT_CHANGED",0,false,false);
