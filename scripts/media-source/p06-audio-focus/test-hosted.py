@@ -381,7 +381,7 @@ def end_to_end(root,pair,data):
     print("P06_HOSTED_END_TO_END 20/20; HTTP and media are real, Android NOT_RUN")
 
 def reverse_rows(clip):
-    def run(allow, present="", cleanup=None,ack=0,reason=None):
+    def run(allow, present="", cleanup=None,ack=0,reason=None,*,body_fail=False,remove_fail=False):
         calls=[]; port=None
         def dispatch(final,*a,timeout,check=False):
             nonlocal port
@@ -395,6 +395,7 @@ def reverse_rows(clip):
                 if ack==0:port=a[2]
                 return proc(ack)
             assert a==("reverse","--remove",port) and final
+            if remove_fail:return proc(1)
             port=None
             return proc()
         def adb(*a,**k):return dispatch(False,*a,**k)
@@ -403,26 +404,36 @@ def reverse_rows(clip):
         def exercise():
             with FX["serve"](adb,retire,clip,time.monotonic) as (origin,_):
                 assert origin.startswith("http://127.0.0.1:");yielded.append(True)
+                if body_fail:raise ValueError("P06_ORIGINAL_PLAY_GATE")
         if reason is None:exercise()
         else:refusal(exercise,reason)
         return calls,yielded
     canonical="(reverse) {port} {port}\n"
     old="host {port} {port}\n"
-    for row in (canonical,old):
+    two="{port} {port}\n"
+    for row in (canonical,old,two,"local-transport {port} {port}\n"):
         calls,y=run(row)
         assert y==[True] and calls.count((True,"--remove"))==1
-    for row in ("other {port} {port}\n","(reverse) {port} tcp:27\n",
-                "(reverse) {port} {port}\n(reverse) tcp:26 tcp:26\n",
-                "{port} {port}\n"):
-        calls,y=run(row,reason="P06_REVERSE_OWNER_CHANGED")
-        assert not y and (True,"--remove") not in calls
-    calls,y=run(canonical,cleanup=old,reason="P06_REVERSE_OWNER_CHANGED")
+    for row,reason in (("","EMPTY"),("host extra {port} {port}\n","ARITY"),
+                       ("untrusted! {port} {port}\n","PREFIX"),
+                       ("(reverse) {port} /not-a-port\n","ENDPOINT_FORMAT"),
+                       ("(reverse) {port} tcp:27\n","ENDPOINT_MISMATCH"),
+                       ("(reverse) {port} {port}\n(reverse) tcp:26 tcp:26\n","MULTIPLE")):
+        calls,y=run(row,cleanup=canonical,reason="P06_REVERSE_FIRST_"+reason)
+        assert not y and all(not final for final,_ in calls)
+    calls,y=run(canonical,cleanup=old,reason="P06_REVERSE_RETIRE_CHANGED")
+    assert y==[True] and (True,"--remove") not in calls
+    calls,y=run(canonical,cleanup="",reason=None)
+    assert y==[True] and (True,"--remove") not in calls
+    calls,y=run(canonical,remove_fail=True,reason="P06_REVERSE_NOT_RETIRED")
+    assert y==[True] and calls.count((True,"--remove"))==1
+    calls,y=run(canonical,cleanup=old,body_fail=True,reason="P06_ORIGINAL_PLAY_GATE")
     assert y==[True] and (True,"--remove") not in calls
     calls,y=run(canonical,ack=1,reason="P06_REVERSE_ATTACH")
     assert not y and all(not final for final,_ in calls)
     calls,y=run(canonical,present="(reverse) tcp:27 tcp:27\n",reason="P06_REVERSE_NOT_PRISTINE")
     assert not y and calls==[(False,"--list")]
-    print("P06_ANDROID11_ADBD_REVERSE_OWNERSHIP 9/9; raw API30 shape, Android NOT_RUN")
+    print("P06_REVERSE_DESCRIPTOR_AND_RETIRE 16/16; exact Runner scope, Android NOT_RUN")
 
 
 def sign_scope(root):

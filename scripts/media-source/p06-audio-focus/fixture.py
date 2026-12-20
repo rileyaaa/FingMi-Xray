@@ -8,6 +8,7 @@ import re
 import runpy
 import socket
 import subprocess
+import sys
 import threading
 from urllib.parse import parse_qsl,urlsplit
 
@@ -114,6 +115,22 @@ class Journal(V["Journal"]):
 def isolated(network=Path("/sys/class/net")):
     return {x.name for x in network.iterdir()}=={"lo"}
 
+def reverse_shape(rows, target):
+    # The runner already uses an exact ADB -s selector and a disposable
+    # localhost-only transport. As in the real L05 fixture, identify the
+    # entry by its two endpoints, not by an adbd presentation label.
+    if len(rows)==0:return "EMPTY"
+    if len(rows)!=1:return "MULTIPLE"
+    row=rows[0]
+    if len(row) not in (2,3):return "ARITY"
+    if len(row)==3 and not re.fullmatch(r"[A-Za-z0-9_.()/:-]{1,64}",row[0]):
+        return "PREFIX"
+    if any(not re.fullmatch(r"tcp:[1-9][0-9]{0,4}",value) for value in row[-2:]):
+        return "ENDPOINT_FORMAT"
+    if row[-2:]!=(target,target):return "ENDPOINT_MISMATCH"
+    return "PAIR_TWO" if len(row)==2 else "PAIR_THREE"
+
+
 @contextmanager
 def serve(adb,cleanup,clip,clock,*,bind=http.server.ThreadingHTTPServer):
     with bind(("127.0.0.1",0),V["Handler"]) as server:
@@ -121,7 +138,7 @@ def serve(adb,cleanup,clip,clock,*,bind=http.server.ThreadingHTTPServer):
         origin="http://127.0.0.1:"+str(server.server_port)
         server.fixture=Catalog(origin,clip)
         journal=server.journal=Journal(clock=clock)
-        mine=False; thread=None; observed=()
+        registered=False; thread=None; owned=None
         def current(call):
             raw=call("reverse","--list",check=False,timeout=4)
             need(raw.returncode==0 and type(raw.stdout) is str and len(raw.stdout)<=4000,"P06_REVERSE_LIST")
@@ -130,27 +147,35 @@ def serve(adb,cleanup,clip,clock,*,bind=http.server.ThreadingHTTPServer):
             need(not current(adb),"P06_REVERSE_NOT_PRISTINE")
             got=adb("reverse","--no-rebind",port,port,check=False,timeout=6)
             # Record verified command completion before subsequent deadline/read.
-            mine=got.returncode==0 and got.stdout.strip() in ("",port[4:])
-            need(mine,"P06_REVERSE_ATTACH")
-            def pair(rows):
-                # Android 11 adbd writes "(reverse)" if the device-side
-                # transport has no serial. It is not the host -s selector.
-                return (len(rows)==1 and len(rows[0])==3 and
-                        rows[0][0] in ("(reverse)","host","emulator-5554","UsbFfs","usb")
-                        and rows[0][1:]==(port,port))
+            registered=got.returncode==0 and got.stdout.strip() in ("",port[4:])
+            need(registered,"P06_REVERSE_ATTACH")
             observed=current(adb)
-            need(pair(observed),"P06_REVERSE_NOT_OWNED")
+            status=reverse_shape(observed,port)
+            need(status in ("PAIR_TWO","PAIR_THREE"),"P06_REVERSE_FIRST_"+status)
+            owned=observed
+            print("P06_REVERSE_SHAPE_"+status,flush=True)
             thread=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.08},daemon=True)
             thread.start()
             yield origin,journal
         finally:
-            if thread is not None:
-                server.shutdown()
-                thread.join(2)
-                need(not thread.is_alive(),"P06_HTTP_NOT_RETIRED")
-            if mine:
-                rows=current(cleanup)
-                if rows:
-                    need(pair(rows) and (not pair(observed) or rows==observed),"P06_REVERSE_OWNER_CHANGED")
-                    got=cleanup("reverse","--remove",port,check=False,timeout=5)
-                    need(got.returncode==0 and not current(cleanup),"P06_REVERSE_NOT_RETIRED")
+            primary_failure=sys.exc_info()[0] is not None
+            try:
+                if thread is not None:
+                    server.shutdown()
+                    thread.join(2)
+                    need(not thread.is_alive(),"P06_HTTP_NOT_RETIRED")
+                if registered and owned is None:
+                    # No admitted row; leave it to the disposable emulator
+                    # teardown. Never delete an entry we could not own.
+                    print("P06_REVERSE_CLEANUP_NOT_CLAIMED",flush=True)
+                if owned is not None:
+                    rows=current(cleanup)
+                    if rows:
+                        need(rows==owned,"P06_REVERSE_RETIRE_CHANGED")
+                        got=cleanup("reverse","--remove",port,check=False,timeout=5)
+                        need(got.returncode==0 and not current(cleanup),"P06_REVERSE_NOT_RETIRED")
+            except Exception:
+                if not primary_failure:raise
+                # Keep the exact primary closed-gate reason without ever
+                # emitting actual reverse output, endpoints, or exceptions.
+                print("P06_REVERSE_CLEANUP_AFTER_PRIMARY_NOT_WITNESSED",flush=True)
