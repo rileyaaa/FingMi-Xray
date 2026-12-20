@@ -29,7 +29,9 @@ FINISHED=("GROUPS_SAME_NAME_BOTH_PLAY","MERGED_FAVORITE_ENTRY_PLAY",
 KEYS=frozenset(("DPAD_LEFT","DPAD_RIGHT","DPAD_UP","DPAD_DOWN","DPAD_CENTER","MENU","BACK"))
 ACTIVATION_REFUSALS=frozenset((
     "L05_ACTIVATION_TARGET_CHANGED","L05_ACTIVATION_ROLE_REFUSED","L05_ACTIVATION_LAST_FRAME_CHANGED",
-    "L05_ACTIVATION_LONG_TIMEOUT_RANGE","L05_ACTIVATION_KEY_NOT_ACKNOWLEDGED","L05_ACTIVATION_SURFACE_NOT_STABLE"))
+    "L05_ACTIVATION_LONG_TIMEOUT_RANGE","L05_ACTIVATION_KEY_NOT_ACKNOWLEDGED","L05_ACTIVATION_SURFACE_NOT_STABLE",
+    "L05_ACTIVATION_WINDOW_UNWITNESSED","L05_ACTIVATION_ROOT_CHANGED","L05_ACTIVATION_SETTLE_DEADLINE",
+    "L05_ACTIVATION_SHAPE_INCOMPLETE"))
 WINDOW=re.compile(r"(?m)^[ \t]*mCurrentFocus=Window\{([a-fA-F0-9]{1,16}) u0 "+
                   re.escape(PKG)+r"/(?:(?:"+re.escape(PKG)+r")?\.ui\.activity\.)(HomeActivity|LiveActivity|SettingActivity)\}[ \t]*$")
 PID=re.compile(r"[1-9][0-9]{0,9}")
@@ -382,7 +384,7 @@ class Driver:
         owner=self.wait(lambda:self.own("LiveActivity"),"L05_LIVE_NOT_OPEN",16)
         self.req(owner[0]==home[0] and owner!=home,"L05_ENTRY_RESTARTED_APP")
         return owner,edge
-    def run(self,origin,book,*,tail):
+    def run(self,origin,book,*,tail,keep_only):
         initial=self.ops["configure_live"](origin+"/catalog.json",book,self.deadline)
         self.req(type(initial) is tuple and self.own("HomeActivity")==initial,"L05_CONFIG_DID_NOT_RETURN_HOME")
         owner,edge=self.enter(initial)
@@ -398,7 +400,7 @@ class Driver:
             self.toggle(owner,"S","T21")
         else:
             p=self.group_and_favorite(owner,p)
-        return self.finish_tail(owner,p,tail=tail)
+        return self.finish_tail(owner,p,tail=tail,keep_only=keep_only)
 
     def group_and_favorite(self,owner,p):
         # Take a fresh warm sample before panel navigation, not the start-of-play sample.
@@ -420,7 +422,7 @@ class Driver:
         self.record(FINISHED[1])
         return self.tune(owner,"S","T21","S",p)
 
-    def finish_tail(self,owner,p,*,tail):
+    def finish_tail(self,owner,p,*,tail,keep_only):
         self.req(p.owner is not None and p.owner[0]==owner[0] and p.status=="PLAYING",
                  "L05_TAIL_SEED_NOT_PLAYING")
         if tail:print("L05_TAIL_SEED_READY_UNSCORED",flush=True)
@@ -428,7 +430,7 @@ class Driver:
         owner,edge=self.enter(home)
         p=self.playback(owner,"S",edge)
         self.selected(owner,"S","T21",close=True)
-        self.record(FINISHED[2])
+        if not keep_only:self.record(FINISHED[2])
 
         home=self.exit_live(owner)
         new=self.ops["cold_stock_home"](home,self.deadline)
@@ -438,7 +440,8 @@ class Driver:
         self.selected(owner,"S","T21",close=False)
         keep=self.group(owner,"K")
         self.req(keep.rows==3,"L05_COLD_KEEP_NOT_RESTORED")
-        self.record(FINISHED[3])
+        if keep_only:print("L05_KEEP_SEED_READY_UNSCORED",flush=True)
+        else:self.record(FINISHED[3])
         self.toggle(owner,"K","T11")
         keep=self.group(owner,"K")
         self.req(keep.rows==ROW["A12"],"L05_KEEP_CANCEL_REMOVED_OTHER_STATION")
@@ -473,9 +476,9 @@ def isolated_loopback():
         return False
 
 
-def run(tv,ops,clips,report,*,abi,verified,deadline,cleanup_deadline,tail=False):
+def run(tv,ops,clips,report,*,abi,verified,deadline,cleanup_deadline,tail=False,keep_only=False):
     req=tv["require"]
-    req(type(tail) is bool and abi=="arm64-v8a" and verified is True and type(deadline) in (int,float)
+    req(type(tail) is bool and type(keep_only) is bool and (tail or not keep_only) and abi=="arm64-v8a" and verified is True and type(deadline) in (int,float)
         and type(cleanup_deadline) in (int,float) and math.isfinite(cleanup_deadline)
         and ACTIVE<=deadline-time.monotonic()<=930 and RESERVE<=cleanup_deadline-deadline<=135,
         "L05_DISPOSABLE_SCOPE_OR_BUDGET")
@@ -483,7 +486,7 @@ def run(tv,ops,clips,report,*,abi,verified,deadline,cleanup_deadline,tail=False)
     req(frozenset(ops)=={"configure_live","enter_live","cold_stock_home","mirror"},"L05_STOCK_ADAPTER_UNVERIFIED")
     req(tv["shell"]("getprop","ro.kernel.qemu",timeout=4)=="1" and
         tv["shell"]("getprop","ro.build.version.sdk",timeout=4)=="30","L05_API30_SCOPE")
-    expected=FINISHED[2:] if tail else FINISHED
+    expected=FINISHED[4:] if keep_only else FINISHED[2:] if tail else FINISHED
     stages=[]
     def record(code):
         req(time.monotonic()<deadline and tuple(stages)==expected[:len(stages)] and
@@ -491,7 +494,7 @@ def run(tv,ops,clips,report,*,abi,verified,deadline,cleanup_deadline,tail=False)
         stages.append(code)
         if code!=FINISHED[-1]:report(code)
     with FIX["serve"](clips,ops["mirror"]) as (origin,book):
-        Driver(tv,ops,book,deadline,record).run(origin,book,tail=tail)
+        Driver(tv,ops,book,deadline,record).run(origin,book,tail=tail,keep_only=keep_only)
     req(time.monotonic()<cleanup_deadline and tuple(stages)==expected,"L05_CLEANUP_OR_EVIDENCE_UNWITNESSED")
     report(FINISHED[-1])
     return True
@@ -607,6 +610,6 @@ def stock_ops(tv,start_home,*,cleanup_adb=None,recheck_stock=None):
 
 
 def run_stock(tv,clips,report,*,start_home,abi,verified,deadline,cleanup_deadline,
-              cleanup_adb=None,recheck_stock=None,tail=False):
+              cleanup_adb=None,recheck_stock=None,tail=False,keep_only=False):
     return run(tv,stock_ops(tv,start_home,cleanup_adb=cleanup_adb,recheck_stock=recheck_stock),clips,report,abi=abi,verified=verified,
-               deadline=deadline,cleanup_deadline=cleanup_deadline,tail=tail)
+               deadline=deadline,cleanup_deadline=cleanup_deadline,tail=tail,keep_only=keep_only)

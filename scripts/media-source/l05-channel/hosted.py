@@ -21,6 +21,7 @@ ABI="arm64-v8a"
 CASE="L05_CHANNEL_JOURNEY"
 STEPS=J["FINISHED"]
 TAIL_STEPS=STEPS[2:]
+KEEP_STEPS=STEPS[4:]
 SHA=re.compile(r"[0-9a-f]{64}")
 HOME=re.compile(re.escape(PKG)+r"/(?:com[.]fongmi[.]android[.]tv)?[.]ui[.]activity[.]HomeActivity")
 MEDIA_CAP=1024*1024
@@ -155,12 +156,12 @@ def uninstall(sh,adb,pkg,expected):
              "L05_UNINSTALL_UNCONFIRMED")
 
 
-def batch(ci,runner,report,apk,abi,expected,inputs,deadline,*,clock=time.monotonic,tail=False):
+def batch(ci,runner,report,apk,abi,expected,inputs,deadline,*,clock=time.monotonic,tail=False,keep_only=False):
     body=report.load()
-    need(type(tail) is bool,"L05_HOSTED_SCOPE")
-    steps=TAIL_STEPS if tail else STEPS
-    version=ci.get("L05_CHANNEL_TAIL_VERSION") if tail else ci["L05_CHANNEL_VERSION"]
-    declared=ci.get("L05_CHANNEL_TAIL_STEPS") if tail else ci["L05_CHANNEL_STEPS"]
+    need(type(tail) is bool and type(keep_only) is bool and (tail or not keep_only),"L05_HOSTED_SCOPE")
+    steps=KEEP_STEPS if keep_only else TAIL_STEPS if tail else STEPS
+    version=ci.get("L05_CHANNEL_KEEP_VERSION") if keep_only else ci.get("L05_CHANNEL_TAIL_VERSION") if tail else ci["L05_CHANNEL_VERSION"]
+    declared=ci.get("L05_CHANNEL_KEEP_STEPS") if keep_only else ci.get("L05_CHANNEL_TAIL_STEPS") if tail else ci["L05_CHANNEL_STEPS"]
     need(type(version) is int and (not tail or version!=ci["L05_CHANNEL_VERSION"]),"L05_HOSTED_SCOPE")
     need(body["identity"]==report.who and report.who["attempt"]=="1" and body["phase"]=="ANDROID_READY"
          and body["v"]==version and abi==ABI and set(body["tests"])=={ABI}
@@ -219,7 +220,7 @@ def batch(ci,runner,report,apk,abi,expected,inputs,deadline,*,clock=time.monoton
         ok=J["run_stock"](protected,inputs.clips,on_phase,start_home=lambda:home_start(protected,runner["HOME"]),
                           abi=ABI,verified=True,deadline=cut,cleanup_deadline=retire_deadline,
                           cleanup_adb=cleanup_adb,recheck_stock=lambda:installed_sha(protected["shell"],PKG)==expected,
-                          **({"tail":True} if tail else {}))
+                          **({"tail":True,"keep_only":True} if keep_only else {"tail":True} if tail else {}))
         if ok is True and tuple(seen)==steps:
             status="VERIFIED"
             code="L05_CASE_COMPLETE"

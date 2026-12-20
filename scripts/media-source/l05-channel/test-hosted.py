@@ -276,7 +276,7 @@ MANIFEST=f"""N: android={XML_URI} (line=1)
         A: {XML_URI}:name(0x01010003)=".L05Probe" (Raw: ".L05Probe")
         A: {XML_URI}:targetPackage(0x01010021)="org.fingmi593.l05proof" (Raw: "org.fingmi593.l05proof")
 """
-DEX=b"dex\n035\0Lorg/fingmi593/l05proof/L05Probe; L05_LONG_DISPATCHED L05_SHORT_DISPATCHED L05_UNWITNESSED"
+DEX=b"dex\n035\0Lorg/fingmi593/l05proof/L05Probe; L05_LONG_DISPATCHED L05_SHORT_DISPATCHED L05_UNWITNESSED L05_ACTIVATION_SHAPE_INCOMPLETE"
 TREE=["AndroidManifest.xml","classes.dex"]
 
 def current_tail_receipt(tmp,material):
@@ -311,6 +311,48 @@ def current_tail_receipt(tmp,material):
     both=CI["Receipt"](tmp/"tail-cannot-claim-prior",ID)
     fail(lambda:both.start(regression=True,l05_channel_tail=True,l05_channel=True),"RECEIPT_LANE_MISMATCH")
     print("L05_V63_ACTUAL_RECEIPT_LANE 9/9; tail six only, old proof refused and no warm evidence if release sticks")
+
+def current_keep_receipt(tmp,material):
+    path=tmp/"keep-mode";path.mkdir()
+    mark(path,MODE.replace(b"live-channel-journey",b"live-channel-keep"))
+    assert LANE["select_mode"](path)=="full" and LANE["tv_live_channel_keep"](path)
+    assert LANE["tv_stock_with_helper_pack"](path) and not LANE["tv_live_channel_tail"](path)
+    assert not LANE["xray_probe"](path) and not LANE["tv_p05_owned_visual"](path)
+    steps=H["KEEP_STEPS"]; v=CI["L05_CHANNEL_KEEP_VERSION"]
+    assert v==65 and CI["L05_CHANNEL_KEEP_STEPS"]=={CASE:STEPS[4:]} and steps==STEPS[4:]
+    assert CI["case_order"](v)==(CASE,) and CI["expected_abis"](v)==(ABI,)
+    cfg=dict(CI)
+    for kind in ("complete","old-proof","seed-failure","wrong-schema","scope-off"):
+        r=CI["Receipt"](tmp/("real-keep-"+kind),ID)
+        r.start(regression=True,l05_channel_tail=kind=="wrong-schema",l05_channel_keep=kind!="wrong-schema")
+        for k in ("RUNNER_READY","AVD_READY","ANDROID_READY"):r.advance(k)
+        p=FakePackage("positive")
+        def drive(_tv,clips,report,**kwargs):
+            assert kwargs["tail"] is True and kwargs["keep_only"] is True and clips==material.clips
+            assert kwargs["recheck_stock"]()
+            if kind=="old-proof":report(STEPS[2])
+            if kind=="seed-failure":raise Stop("L05_COLD_KEEP_NOT_RESTORED")
+            for step in steps:report(step)
+            return True
+        with patch.dict(J,isolated_loopback=lambda:True,run_stock=drive):
+            call=lambda:H["batch"](cfg,p.runner(),r,Path("/fake/arm64-v8a.apk"),ABI,GOOD,material,
+                                    time.monotonic()+1080.,tail=kind!="scope-off",keep_only=True)
+            if kind in ("wrong-schema","scope-off"):
+                fail(call,"L05_HOSTED_SCOPE")
+                assert not p.calls and not p.pkgs
+                continue
+            done=call()
+        assert not p.pkgs and len([c for c in p.calls if c.startswith("UNINSTALL")])==2
+        r.finish()
+        exported=r.export(tmp/("keep-export-"+kind),"success" if kind=="complete" else "failure")
+        proofs=exported["tests"][ABI]["proof"].get(CASE,[])
+        passed=exported["final"]=="VERIFIED_TV_ARM64_LIVE_CHANNEL_KEEP_TAIL"
+        assert passed==(kind=="complete")
+        assert proofs==(list(steps) if passed else []) and done==([] if passed else [CASE])
+    for other in ("l05_channel","l05_channel_tail","p05_owned_visual"):
+        receipt=CI["Receipt"](tmp/"keep-refuse-double",ID)
+        fail(lambda:receipt.start(regression=True,l05_channel_keep=True,**{other:True}),"RECEIPT_LANE_MISMATCH")
+    print("L05_V65_ACTUAL_KEEP_RECEIPT 8/8; new four phases, refuse legacy credit or second scope")
 
 def helper(tmp):
     stream=H["INSTALL"]
@@ -400,15 +442,17 @@ def signing_guard(tmp):
     def no_source(*a,**k):
         raise ValueError("L05_SYNTHETIC_BUILDER_BOUNDARY")
     a={"apks":no_source,"ROOT":tmp}
-    g=dict(require=require,A=a,os=os,module=lambda _:{"tv_live_channel_journey":LANE["tv_live_channel_journey"], "tv_live_channel_tail":LANE["tv_live_channel_tail"]})
+    g=dict(require=require,A=a,os=os,module=lambda _:{name:LANE[name] for name in
+           ("tv_live_channel_journey","tv_live_channel_tail","tv_live_channel_keep")})
     exec(compile(ast.Module(body=[func],type_ignores=[]),str(p),"exec"),g)
     mark(tmp,MODE)
     env={"GITHUB_ACTIONS":"true","GITHUB_RUN_ATTEMPT":"1","GITHUB_JOB":"android-test"}
     with patch.dict(os.environ,env,clear=True):
         invoke=lambda **opts:g["sign_pair"](None,None,None,None,None,**opts)
         fail(lambda:invoke(media=True,l05_helper=True),"L05_SYNTHETIC_BUILDER_BOUNDARY")
-        mark(tmp,MODE.replace(b"live-channel-journey",b"live-channel-tail"))
-        fail(lambda:invoke(media=True,l05_helper=True),"L05_SYNTHETIC_BUILDER_BOUNDARY")
+        for scope in (b"live-channel-tail",b"live-channel-keep"):
+            mark(tmp,MODE.replace(b"live-channel-journey",scope))
+            fail(lambda:invoke(media=True,l05_helper=True),"L05_SYNTHETIC_BUILDER_BOUNDARY")
         mark(tmp,MODE)
         for options in ({},{ "media":True,"xray_probe":True},{"media":True,"hls_only":True},
                         {"media":True,"p10_test_companion":True}):
@@ -422,7 +466,7 @@ def signing_guard(tmp):
     source=ast.get_source_segment(text,func)
     assert source.count('openssl("req"')==1 and 'k / "key.pk8"' in source and 'k/"key.pk8"' in source
     assert 'archive"](blob)==O["archive"](read(helper_unsigned))' in source
-    print("L05_EXISTING_SIGN_ENTRY 8/8 scoped guard; one temporary signer in exact code; signing NOT_RUN")
+    print("L05_EXISTING_SIGN_ENTRY 9/9 scoped guard; one temporary signer in exact code; signing NOT_RUN")
 
 
 def modal():
@@ -458,6 +502,7 @@ with TemporaryDirectory(prefix="l05-host-contract-") as directory:
     batch(tmp,material)
     tail_batch(material)
     current_tail_receipt(tmp,material)
+    current_keep_receipt(tmp,material)
     helper(tmp)
     exact_helper_pipeline(tmp)
     signing_guard(tmp)

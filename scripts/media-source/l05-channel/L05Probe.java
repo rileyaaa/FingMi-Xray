@@ -74,22 +74,26 @@ public final class L05Probe extends Instrumentation {
         var all=new ArrayList<L05Facts.Node>();
         if(screen.isEmpty()||!fill(root,-1,chosen.getId(),all,screen,0))return null;
         var seen=L05Facts.observe(new L05Facts.Frame(chosen.getId(),all));
-        return seen==null?null:new Sample(root,chosen.getId(),seen);
+        return new Sample(root,chosen.getId(),seen); // root may be owned before all row facts are available
+    }
+    private static boolean sameRoot(Sample a,Sample b){
+        return a!=null&&b!=null&&a.window()==b.window()&&a.root().equals(b.root());
     }
     private static boolean same(Sample a,Sample b){
-        return a!=null&&b!=null&&a.window()==b.window()&&a.root().equals(b.root())&&a.seen().equals(b.seen());
+        return sameRoot(a,b)&&a.seen()!=null&&a.seen().equals(b.seen());
     }
     private static boolean key(UiAutomation ui,long down,int kind,int flags){
         return ui.injectInputEvent(new KeyEvent(down,SystemClock.uptimeMillis(),kind,KeyEvent.KEYCODE_DPAD_CENTER,
             0,0,-1,0,flags,InputDevice.SOURCE_DPAD),true);
     }
-    private static String activate(UiAutomation ui,Sample before,String wanted,boolean longPress){
+    private static String activate(UiAutomation ui,Sample before,String wanted,boolean longPress,long until){
         String focus=before.seen().focus();
         if(!before.seen().state().equals("DRAWER")||!before.seen().wire().equals(wanted))return "L05_ACTIVATION_TARGET_CHANGED";
         if(longPress){
             if(!(focus.startsWith("T")||focus.equals("A12")))return "L05_ACTIVATION_ROLE_REFUSED";
         }else if(!List.of("T11","A12","T21","S22","T31","B32").contains(focus))return "L05_ACTIVATION_ROLE_REFUSED";
         if(!same(before,sample(ui)))return "L05_ACTIVATION_LAST_FRAME_CHANGED";
+        if(SystemClock.uptimeMillis()>=until)return "L05_ACTIVATION_SETTLE_DEADLINE";
         long timeout=longPress?ViewConfiguration.getLongPressTimeout():0,down=SystemClock.uptimeMillis();
         if(longPress&&(timeout<250||timeout>1000))return "L05_ACTIVATION_LONG_TIMEOUT_RANGE";
         boolean accepted=false, released=false;
@@ -101,6 +105,27 @@ public final class L05Probe extends Instrumentation {
         }
         if(!accepted||!released)return "L05_ACTIVATION_KEY_NOT_ACKNOWLEDGED";
         return longPress?"L05_LONG_DISPATCHED":"L05_SHORT_DISPATCHED";
+    }
+    private static String settledAction(UiAutomation ui,String wanted,boolean held){
+        long until=SystemClock.uptimeMillis()+850L;
+        Sample root=sample(ui),prev=null,next=root;
+        if(root==null)return "L05_ACTIVATION_WINDOW_UNWITNESSED";
+        // No key to refresh the drawer. At most a few reads on its identical
+        // active root; only an incomplete row projection can settle, never a
+        // different observed target, root, focus owner or an unwitnessed window.
+        for(int count=0;count<5;count++){
+            if(next==null)return "L05_ACTIVATION_WINDOW_UNWITNESSED";
+            if(!sameRoot(root,next))return "L05_ACTIVATION_ROOT_CHANGED";
+            if(SystemClock.uptimeMillis()>=until)return "L05_ACTIVATION_SETTLE_DEADLINE";
+            if(next.seen()!=null){
+                if(!next.seen().state().equals("DRAWER")||!next.seen().wire().equals(wanted))
+                    return "L05_ACTIVATION_TARGET_CHANGED";
+                if(prev!=null)return activate(ui,next,wanted,held,until);
+                prev=next;
+            }else prev=null;
+            if(count<4){SystemClock.sleep(120);next=sample(ui);}
+        }
+        return "L05_ACTIVATION_SHAPE_INCOMPLETE";
     }
     @Override public void onStart(){
         String wire=null;
@@ -114,13 +139,12 @@ public final class L05Probe extends Instrumentation {
                 if(svc!=null){
                     svc.flags|=AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS|AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
                     ui.setServiceInfo(svc);
-                    Sample a=sample(ui);
-                    SystemClock.sleep(120);
-                    Sample b=sample(ui);
-                    if(same(a,b)){
-                        if(mode.equals("READ"))wire="L05_1;"+b.seen().wire();
-                        else wire=activate(ui,b,args.getString("expect",""),mode.equals("LONG"));
-                    }else if(!mode.equals("READ"))wire="L05_ACTIVATION_SURFACE_NOT_STABLE";
+                    if(mode.equals("READ")){
+                        Sample a=sample(ui);
+                        SystemClock.sleep(120);
+                        Sample b=sample(ui);
+                        if(same(a,b))wire="L05_1;"+b.seen().wire();
+                    }else wire=settledAction(ui,args.getString("expect",""),mode.equals("LONG"));
                 }
             }
         }catch(RuntimeException e){wire=null;} // no raw framework exception or accessibility tree

@@ -39,7 +39,7 @@ def xray_probe_marker(raw):
 
 
 def tv_regression_marker(raw):
-    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search(?:-tail)?|tv-external-recent|tv-external-player|tv-external-returns|tv-settings-prefs|tv-category-filters|tv-vod-profiles|tv-vod-skip-auto|tv-vod-skip-manual|tv-vod-playback-tail|tv-vod-manual-redraw|tv-local-sources|tv-local-lines|tv-live-import|tv-live-guide-lifetime|tv-live-guide-late|tv-live-replay-edges|tv-home-history-view|tv-live-channel-journey|tv-live-channel-tail|tv-exo-audio-focus|tv-p05-mpv-visual)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search(?:-tail)?|tv-external-recent|tv-external-player|tv-external-returns|tv-settings-prefs|tv-category-filters|tv-vod-profiles|tv-vod-skip-auto|tv-vod-skip-manual|tv-vod-playback-tail|tv-vod-manual-redraw|tv-local-sources|tv-local-lines|tv-live-import|tv-live-guide-lifetime|tv-live-guide-late|tv-live-replay-edges|tv-home-history-view|tv-live-channel-journey|tv-live-channel-tail|tv-live-channel-keep|tv-exo-audio-focus|tv-p05-mpv-visual)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
     if match is None:
         return False
     try:
@@ -217,6 +217,14 @@ def tv_live_channel_tail(folder):
         return False
 
 
+def tv_live_channel_keep(folder):
+    try:
+        raw=marker_bytes(folder)
+        return tv_regression_marker(raw) and raw.startswith(b"mode=full\nscope=tv-live-channel-keep\n")
+    except ValueError:
+        return False
+
+
 def tv_p05_owned_visual(folder):
     try:
         raw=marker_bytes(folder)
@@ -341,7 +349,7 @@ def tv_vod_manual_redraw(folder):
 
 
 def tv_stock_with_helper_pack(folder):
-    return tv_local_sources(folder) or tv_local_lines(folder) or tv_vod_profiles(folder) or tv_vod_skip_auto(folder) or tv_vod_skip_manual(folder) or tv_vod_playback_tail(folder) or tv_vod_manual_redraw(folder) or tv_live_guide_lifetime(folder) or tv_live_guide_late(folder) or tv_live_replay_edges(folder) or tv_home_history_view(folder) or tv_live_channel_journey(folder) or tv_live_channel_tail(folder) or tv_exo_audio_focus(folder) or tv_p05_owned_visual(folder)
+    return tv_local_sources(folder) or tv_local_lines(folder) or tv_vod_profiles(folder) or tv_vod_skip_auto(folder) or tv_vod_skip_manual(folder) or tv_vod_playback_tail(folder) or tv_vod_manual_redraw(folder) or tv_live_guide_lifetime(folder) or tv_live_guide_late(folder) or tv_live_replay_edges(folder) or tv_home_history_view(folder) or tv_live_channel_journey(folder) or tv_live_channel_tail(folder) or tv_live_channel_keep(folder) or tv_exo_audio_focus(folder) or tv_p05_owned_visual(folder)
 
 
 def tv_stock_only_pack(folder):
@@ -464,6 +472,8 @@ def select_mode(folder, *, record=False):
                 name="TV_TEST_ARM64_H264_MPV_OWNED_VISUAL"
             elif raw.startswith(b"mode=full\nscope=tv-exo-audio-focus\n"):
                 name="TV_TEST_ARM64_EXO_AUDIO_FOCUS"
+            elif raw.startswith(b"mode=full\nscope=tv-live-channel-keep\n"):
+                name="TV_TEST_ARM64_LIVE_CHANNEL_KEEP_TAIL"
             elif raw.startswith(b"mode=full\nscope=tv-live-channel-tail\n"):
                 name="TV_TEST_ARM64_LIVE_CHANNEL_TAIL"
             elif raw.startswith(b"mode=full\nscope=tv-live-channel-journey\n"):

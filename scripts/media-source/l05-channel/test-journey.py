@@ -251,16 +251,16 @@ class Fake:
                           "enter_live":self.enter,"cold_stock_home":self.cold}
 
 
-def run(clip,kind,fail,prior,frozen=None,*,tail=False):
+def run(clip,kind,fail,prior,frozen=None,*,tail=False,keep_only=False):
     f=Fake(kind,clip)
     try:
         send=time.monotonic()+J["ACTIVE"]+10
         assert J["run"](f.tv(),f.ops(),clip,f.result.append,abi="arm64-v8a",
-                        verified=True,deadline=send,cleanup_deadline=send+J["RESERVE"]+2,tail=tail)
+                        verified=True,deadline=send,cleanup_deadline=send+J["RESERVE"]+2,tail=tail,keep_only=keep_only)
         assert fail is None
     except Stop as error:
         assert str(error)==fail,(kind,str(error),fail,f.keys,f.result)
-    assert not f.link and tuple(f.result)==(F[2:2+prior] if tail else F[:prior]),(kind,f.result)
+    assert not f.link and tuple(f.result)==(F[4:4+prior] if keep_only else F[2:2+prior] if tail else F[:prior]),(kind,f.result)
     if frozen is not None:assert f.keys[-1]==frozen, (kind,f.keys)
     if fail is None:
         assert set(f.ledger)>=set(("/north.mp4","/south.mp4","/anchor.mp4","/other.mp4","/provider-a.json","/provider-b.json"))
@@ -299,6 +299,14 @@ with TemporaryDirectory(prefix="l05-media-") as temp:
         verdict=None if err is None else err if err.startswith("L05_") else "L05_EXIT_"+err
         run(bodies,kind,verdict,6 if not err else 0,"BACK" if err else None,tail=True)
     print("L05_TAIL_TRUE_HTTP_FAKE_ANDROID 8/8; tail 6 only, mismatched release never enters warm path")
+    for name,error,score,last in (
+        ("normal",None,4,None),
+        ("wrong_cold","L05_FRESH_MEDIA_AND_CLOCK_UNWITNESSED",0,"OWNED_LIVE_CARD"),
+        ("retained_pid","L05_COLD_PID_NOT_NEW",0,"BACK"),
+        ("delete_unrelated","L05_KEEP_CANCEL_REMOVED_OTHER_STATION",0,"LONG_T11"),
+        ("ambiguous_provider","L05_SOURCE_UNWITNESSED",1,"DPAD_CENTER")):
+        run(bodies,name,error,score,last,tail=True,keep_only=True)
+    print("L05_KEEP_TRUE_HTTP_FAKE_ANDROID 5/5; only four unverified stages, prior warm/cold replay unscored")
     f=Fake("radio",bodies)
     with MK["serve"](bodies,f.mirror) as (origin,book):
         start=time.monotonic()

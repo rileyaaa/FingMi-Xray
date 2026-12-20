@@ -67,7 +67,7 @@ for route in J["ACTIVATION_REFUSALS"]:
     assert J["packet"](result(route),"SELECT") is None
     assert J["packet"](result(route,code=0)) is None
 assert J["packet"](result("L05_OTHER_DATA",code=0),"LONG") is None
-print("L05_REAL_DRIVER_MATCHED_ONE_HELPER 6/6 + 19 finite result guards; no Android")
+print(f"L05_REAL_DRIVER_MATCHED_ONE_HELPER 6/6 + {3*len(J['ACTIVATION_REFUSALS'])+1} finite result guards; no Android")
 
 src=(HERE/"L05Probe.java").read_text()
 start=src.index("public final class L05Probe extends Instrumentation")
@@ -124,8 +124,8 @@ final class Activation {
  }
  static final class UiAutomation {
     final String fault;final List<KeyEvent> keys=new ArrayList<>();
-    final AccessibilityNodeInfo good,northA; int captures;
-    UiAutomation(String fault){this.fault=fault;good=tree(4,false,false);northA=tree(4,true,false);}
+    final AccessibilityNodeInfo good,northA; final List<AccessibilityNodeInfo> steady; int captures;
+    UiAutomation(String fault){this.fault=fault;good=tree(4,false,false);northA=tree(4,true,false);steady=List.copyOf(good.children);}
     AccessibilityServiceInfo getServiceInfo(){return new AccessibilityServiceInfo();}
     void setServiceInfo(AccessibilityServiceInfo x){if((x.flags&80)!=80)throw new AssertionError("flags");}
     List<AccessibilityWindowInfo> getWindows(){
@@ -138,6 +138,13 @@ final class Activation {
        if(fault.equals("other-window")&&i==3)o=tree(5,false,false);
        if(fault.equals("foreign-app"))o=tree(4,false,true);
        if(fault.equals("drawer-expired")&&SystemClock.now>4150)return List.of();
+       if(fault.equals("late-read")&&i==2)SystemClock.now+=870;
+       if(fault.equals("pair-root-changed")&&i==2)o=tree(4,false,false);
+       if(fault.equals("pair-target-changed")&&i==2){good.children.clear();good.children.addAll(northA.children);}
+       if(fault.equals("pending-layout")||fault.equals("incomplete-layout")){
+          good.children.clear();
+          if(fault.equals("pending-layout")&&i>1)good.children.addAll(steady);
+       }
        return List.of(new AccessibilityWindowInfo(o,true));
     }
     boolean injectInputEvent(KeyEvent k,boolean sync){
@@ -173,7 +180,7 @@ final class Activation {
     if(keys==2){
        var d=a.keys.get(0);var u=a.keys.get(1);
        if(d.action()!=0||u.action()!=1||d.down()!=u.down()||u.now()-d.now()!=(held?585:0)
-          ||((u.flags()&32)!=0)!=canceled||a.captures!=3)
+          ||((u.flags()&32)!=0)!=canceled||a.captures!=(fault.equals("pending-layout")?4:3))
           throw new AssertionError("pair/authentication");
     }
     tested++;
@@ -184,7 +191,12 @@ final class Activation {
     check("LONG",row,"","L05_LONG_DISPATCHED",2,true,false);
     check("READ",row,"","L05_1;"+row,0,false,false);
     for(String fault:List.of("other-pane","stale-root","other-window","drawer-expired","unavailable","duplicate","foreign-app"))
-        check("SELECT",row,fault,fault.equals("duplicate")||fault.equals("foreign-app")||fault.equals("drawer-expired")?"L05_ACTIVATION_SURFACE_NOT_STABLE":"L05_ACTIVATION_LAST_FRAME_CHANGED",0,false,false);
+        check("SELECT",row,fault,fault.equals("duplicate")||fault.equals("foreign-app")||fault.equals("drawer-expired")?"L05_ACTIVATION_WINDOW_UNWITNESSED":"L05_ACTIVATION_LAST_FRAME_CHANGED",0,false,false);
+    check("LONG",row,"pending-layout","L05_LONG_DISPATCHED",2,true,false);
+    check("LONG",row,"incomplete-layout","L05_ACTIVATION_SHAPE_INCOMPLETE",0,false,false);
+    check("LONG",row,"pair-root-changed","L05_ACTIVATION_ROOT_CHANGED",0,false,false);
+    check("LONG",row,"pair-target-changed","L05_ACTIVATION_TARGET_CHANGED",0,false,false);
+    check("LONG",row,"late-read","L05_ACTIVATION_SETTLE_DEADLINE",0,false,false);
     check("LONG",row,"timeout-policy","L05_ACTIVATION_LONG_TIMEOUT_RANGE",0,false,false);
     check("SELECT","DRAWER,A12,N,7,3,1","","L05_ACTIVATION_TARGET_CHANGED",0,false,false);
     check("REPEAT",row,"",no,0,false,false);
