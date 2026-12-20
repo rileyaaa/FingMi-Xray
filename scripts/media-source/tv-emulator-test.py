@@ -299,8 +299,26 @@ def prepare(root, sdk, *, mode="full"):
     for tool, flags in ((avdman, ["list", "avd", "-c"]), (emulator, ["-list-avds"])):
         require(AVD in call("LIST_AVD", tool, *flags).splitlines(), "AVD_PATH_MISMATCH")
     config = root / "avd" / (AVD + ".avd") / "config.ini"
-    body = re.sub(r"(?m)^hw\.keyboard\s*=.*$", "", config.read_text())
-    config.write_text(body + "\nhw.keyboard=yes\n")
+    if regression_version(mode) == CI["P08_DUAL_TRACKS_VERSION"]:
+        display = runpy.run_path(str(Path(__file__).resolve().parent / "p08-dual/display-preflight.py"))
+        try:
+            owned, original = display["read_owned"](root, AVD)
+            require(owned == config, "DUAL_DISPLAY_CONFIG_REFUSED")
+            def defaults():
+                stock = sdk / "emulator/lib/hardware-properties.ini"
+                if not stock.is_file() or stock.stat().st_size > 262144:
+                    raise ValueError("DUAL_DISPLAY_DEFAULT_REFUSED")
+                return stock.read_text(encoding="utf-8")
+            updated, dims = display["configure"](original, defaults)
+            body = re.sub(r"(?m)^hw\.keyboard\s*=.*$", "", updated)
+            config.write_text(body + "\nhw.keyboard=yes\n")
+        except (OSError, ValueError) as exc:
+            label = str(exc)
+            raise Stop(label if label in display["NAMES"] else "DUAL_DISPLAY_CONFIG_REFUSED") from None
+        print("DUAL_DISPLAY_PLAN", *dims)
+    else:
+        body = re.sub(r"(?m)^hw\.keyboard\s*=.*$", "", config.read_text())
+        config.write_text(body + "\nhw.keyboard=yes\n")
     require(shutil.disk_usage(root).free >= 5 * GIB, "AVD_DISK_AFTER_SDK")
     print("PASS AVD preflight API30 Google APIs x86_64 revision", rev[1])
 
@@ -2358,6 +2376,16 @@ def isolated(root, sdk, pair, *, mode="full"):
         require("x86_64" in abis and shell("getprop", "ro.dalvik.vm.native.bridge") ==
                 "libndk_translation.so", "OFFICIAL_NATIVE_BRIDGE_REQUIRED")
         print("PASS API 30 boot_completed=1 ADB device x86_64 libndk_translation; NOT physical TV")
+        if p08_dual:
+            display = runpy.run_path(str(dual_root/"p08-dual/display-preflight.py"))
+            try:
+                _, intended = display["read_owned"](root, AVD)
+                physical = display["verify"](intended, shell("wm", "size", timeout=6),
+                                            shell("wm", "density", timeout=6))
+            except (OSError, ValueError) as exc:
+                label = str(exc)
+                raise Stop(label if label in display["NAMES"] else "DUAL_DISPLAY_CONFIG_REFUSED") from None
+            print("DUAL_DISPLAY_PHYSICAL", *physical)
         if REPORT is not None:
             REPORT.advance("ANDROID_READY")
         shell("wm", "dismiss-keyguard")
