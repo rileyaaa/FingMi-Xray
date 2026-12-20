@@ -10,6 +10,10 @@ FOCUS="P07_TIMEBAR_FOCUS"
 CANCEL_MODE="P07_CANCEL_FOCUSED_PREVIEW"
 COMMIT_MODE="P07_COMMIT_FOCUSED_PREVIEW"
 
+FOCUS_FAILURES=frozenset(("STRUCTURE_OR_NEIGHBOR","SNAPSHOT_CHANGED","UP_DISPATCH","UP_NOT_OBSERVED"))
+FOCUS_HOLD_REASONS=frozenset(f"P07_{gate}_{reason}_UNWITNESSED" for gate in ("ENTRY","REOPEN")
+    for reason in (*FOCUS_FAILURES,"MENU","WINDOW"))
+
 class Refused(ValueError):pass
 def need(yes,code):
     if not yes:raise Refused(code)
@@ -20,6 +24,21 @@ def ack(raw,expected):
                                  "INSTRUMENTATION_STATUS_CODE: 1",
                                  "INSTRUMENTATION_RESULT: signal=WITNESSED",
                                  "INSTRUMENTATION_CODE: -1"]
+
+def focused(io,owner,gate):
+    need(gate in ("ENTRY","REOPEN"),"P07_FOCUS_TEST_SCOPE")
+    need(io.open_overlay(owner),f"P07_{gate}_MENU_UNWITNESSED")
+    need(io.window()==owner,f"P07_{gate}_WINDOW_UNWITNESSED")
+    raw=io.probe(FOCUS,owner)
+    if ack(raw,"P07_FOCUSED_BAR_WITNESSED"):return
+    payload=getattr(raw,"stdout",None)
+    if getattr(raw,"returncode",None)==0 and type(payload) is str and payload.isascii() and 0<len(payload)<=240:
+        for reason in FOCUS_FAILURES:
+            marker="P07_FOCUS_"+reason+"_UNWITNESSED"
+            if payload.splitlines()==["INSTRUMENTATION_STATUS: probe="+marker,"INSTRUMENTATION_STATUS_CODE: 1",
+                                     "INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"]:
+                raise Refused(f"P07_{gate}_{reason}_UNWITNESSED")
+    raise Refused("P07_FOCUSED_BAR_UNWITNESSED" if gate=="ENTRY" else "P07_REOPEN_FOCUSED_BAR_UNWITNESSED")
 
 def scoped_pause(proof,seen,prior,owner,session):
     return (type(seen) is C["Sample"] and C["owned"](prior,seen,session) and seen.read.status=="PAUSED" and
@@ -38,8 +57,7 @@ def run(io,proof,report,*,cut,clock=time.monotonic):
     a,b=paused
     need(a.window==b.window==owner and C["owned"](a,a,a.read) and scoped_pause(proof,b,a,owner,a.read) and
          proof["paused_hold"](a.read,b.read,b.clock-a.clock),"P07_SAME_PAUSED_POSITION_UNWITNESSED")
-    need(io.open_overlay(owner) and io.window()==owner and
-         ack(io.probe(FOCUS,owner),"P07_FOCUSED_BAR_WITNESSED"),"P07_FOCUSED_BAR_UNWITNESSED")
+    focused(io,owner,"ENTRY")
     base=io.sample()
     need(scoped_pause(proof,base,b,owner,a.read),"P07_FOCUSED_PAUSED_POINT_CHANGED")
     report(STEPS[0])
@@ -54,8 +72,7 @@ def run(io,proof,report,*,cut,clock=time.monotonic):
          1.24<=hold_a.clock-cancelled.clock<=4.5 and proof["paused_hold"](hold_a.read,hold_b.read,hold_b.clock-hold_a.clock),
          "P07_CANCEL_DID_NOT_HOLD_POINT")
     report(STEPS[1])
-    need(io.open_overlay(owner) and io.window()==owner and
-         ack(io.probe(FOCUS,owner),"P07_FOCUSED_BAR_WITNESSED"),"P07_REOPEN_FOCUSED_BAR_UNWITNESSED")
+    focused(io,owner,"REOPEN")
     before_commit=io.sample()
     need(scoped_pause(proof,before_commit,hold_b,owner,a.read),"P07_REOPEN_PAUSED_POINT_CHANGED")
     result=io.probe(COMMIT_MODE,owner)

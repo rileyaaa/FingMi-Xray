@@ -37,8 +37,9 @@ def edit(raw,whole):
     gate(s.count(a)==s.count(b)==1,"P07_STOCK_CONTEXT")
     s=s.replace(a,",".join('"'+x+'"' for x in MODES)+","+a)
     s=s.replace(b,'''            if("P07_TIMEBAR_FOCUS".equals(mode)) {
-                done=SeekPreviewAndroid.focus(ui);
-                mark(done?"P07_FOCUSED_BAR_WITNESSED":"P07_FOCUSED_BAR_UNWITNESSED");
+                var focus=SeekPreviewAndroid.focus(ui);
+                done=focus==SeekPreviewAndroid.FocusResult.FOCUSED;
+                mark(done?"P07_FOCUSED_BAR_WITNESSED":"P07_FOCUS_"+focus.name()+"_UNWITNESSED");
             }
             else if("P07_CANCEL_FOCUSED_PREVIEW".equals(mode)||"P07_COMMIT_FOCUSED_PREVIEW".equals(mode)) {
                 boolean cancel="P07_CANCEL_FOCUSED_PREVIEW".equals(mode);

@@ -65,3 +65,24 @@ for fail,count,last in (("early",0,None),("foreign",0,None),("pause",0,"PAUSE"),
     k,o,s=play(fail)
     assert s is not True and len(o)==count and (k.events[-1] if k.events else None)==last,(fail,o,s)
 print("P07_NORMAL_PREVIEW_CASE 1 full / 12 exact partial/refusal paths; fake device and real stock ledger only")
+
+class FocusObservation(Rig):
+    def __init__(self,marker):super().__init__(None);self.marker=marker
+    def probe(self,mode,owner):
+        if mode!=M["FOCUS"]:return super().probe(mode,owner)
+        return NS(returncode=0,stdout=self.marker)
+def refusal(marker):
+    return f"INSTRUMENTATION_STATUS: probe={marker}\nINSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_RESULT: signal=NO_MATCH\nINSTRUMENTATION_CODE: 0\n"
+for gate in ("ENTRY","REOPEN"):
+    for hint in sorted(M["FOCUS_FAILURES"]):
+        x=FocusObservation(refusal(f"P07_FOCUS_{hint}_UNWITNESSED"))
+        try:M["focused"](x,WIN,gate)
+        except ValueError as error:assert str(error)==f"P07_{gate}_{hint}_UNWITNESSED"
+        else:raise AssertionError("refused readiness was accepted")
+        assert x.events==["MENU"]
+for unknown in (refusal("P07_FOCUS_UNKNOWN_UNWITNESSED"),refusal("P07_FOCUS_UP_DISPATCH_UNWITNESSED")+"EXTRA"):
+    x=FocusObservation(unknown)
+    try:M["focused"](x,WIN,"ENTRY")
+    except ValueError as error:assert str(error)=="P07_FOCUSED_BAR_UNWITNESSED"
+    else:raise AssertionError("invalid finite reply")
+print("P07_FOCUS_FINITE_NO_RAW_REPLY 10/10; no keys after failed focus")
