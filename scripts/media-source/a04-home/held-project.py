@@ -35,7 +35,7 @@ def edit(raw):
     return s.replace(b,'''            else if(A04OwnedHistoryHold.MODE.equals(mode)){
                 String result=A04OwnedHistoryHold.run(ui);
                 mark("A04_HELD_"+result);
-                done="EDITING_AND_RELEASE".equals(result);
+                done="EDITING_AND_RELEASE".equals(result)||"EDITING_AFTER_CANCELED_RELEASE".equals(result);
             }
 '''+b,1).encode("utf-8")
 
@@ -80,8 +80,13 @@ def build(gate,sdk,work,*,builder,source,scope):
 
 MODE="A04_HISTORY_HELD_OK"
 ACK="EDITING_AND_RELEASE"
+ACKS=frozenset((ACK,"EDITING_AFTER_CANCELED_RELEASE"))
 REFUSALS=frozenset(("PRECHECK_UNWITNESSED","PRECHECK_NOT_STABLE","PRECHECK_LATE",
-    "HOLD_UNWITNESSED","HOLD_OWNER_NOT_WITNESSED","DOWN_UNWITNESSED","RELEASE_UNWITNESSED"))
+    "HOLD_UNWITNESSED","HOLD_OWNER_NOT_WITNESSED","DOWN_UNWITNESSED","RELEASE_UNWITNESSED",
+    "HOLD_FOREGROUND_NOT_WITNESSED","HOLD_TOOLBAR_RETURNED","HOLD_GRID_NOT_WITNESSED",
+    "HOLD_CARD_ROLES_NOT_WITNESSED","HOLD_BADGES_NOT_WITNESSED",
+    "HOLD_INPUT_FOCUS_NOT_WITNESSED","HOLD_ROOT_CHANGED","HOLD_WINDOW_CHANGED",
+    "HOLD_ROW_CHANGED","HOLD_CARD_INSTANCES_CHANGED","HOLD_CARD_FOCUS_CHANGED"))
 
 def outcome(out):
     raw=getattr(out,"stdout",None)
@@ -94,11 +99,11 @@ def outcome(out):
     if len(lines)!=4 or not lines[0].startswith(tag) or lines[1]!="INSTRUMENTATION_STATUS_CODE: 1":
         return "INSTRUMENT_PACKET_REFUSED"
     code=lines[0][len(tag):]
-    if code==ACK and lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
-        return ACK
+    if code in ACKS and lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
+        return code
     if code in REFUSALS and lines[2:]==["INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"]:
         return code
     return "INSTRUMENT_PACKET_REFUSED"
 
 def packet(out):
-    return outcome(out)==ACK
+    return outcome(out) in ACKS

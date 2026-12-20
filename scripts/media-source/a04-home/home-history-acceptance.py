@@ -73,7 +73,7 @@ def drive(ci,media,runner,report,apk,abi,sha,source,deadline,*,clock=time.monoto
                             media["PACKAGE"]+"/.WholeProof",timeout=timeout,check=False)
                         code=held["outcome"](out)
                         print("A04_HOME_HELD_OUTCOME",code,flush=True)
-                        return code==held["ACK"]
+                        return code in held["ACKS"]
                     ok=scope["run"](approved,mods,control,phase,scope=(CASE,ABI,30,"1",sha),
                                     deadline=stage,nonce=secrets.token_hex(8),
                                     fixture_root=Path(source)/"fixtures",clock=clock)

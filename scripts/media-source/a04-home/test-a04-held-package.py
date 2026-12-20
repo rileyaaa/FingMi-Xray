@@ -47,6 +47,11 @@ class Scope(unittest.TestCase):
             self.assertFalse((p/"a04-held-copy").exists())
     def test_finite_ack_does_not_accept_any_other_action_or_raw_data(self):
         self.assertTrue(P["packet"](SimpleNamespace(returncode=0,stdout=OK)))
+        late=OK.replace("EDITING_AND_RELEASE","EDITING_AFTER_CANCELED_RELEASE")
+        self.assertEqual(P["outcome"](SimpleNamespace(returncode=0,stdout=late)),
+                         "EDITING_AFTER_CANCELED_RELEASE")
+        self.assertTrue(P["packet"](SimpleNamespace(returncode=0,stdout=late)))
+        self.assertFalse(P["packet"](SimpleNamespace(returncode=0,stdout=late.replace("WITNESSED","NO_MATCH"))))
         for s,c in ((OK+"raw",0),(OK.replace("EDITING_AND_RELEASE","HOLD_UNWITNESSED"),0),
                     (OK.replace("-1","0"),0),(OK,1),(OK.encode(),0),(OK.replace("WITNESSED","NO_MATCH"),0)):
             self.assertFalse(P["packet"](SimpleNamespace(returncode=c,stdout=s)))

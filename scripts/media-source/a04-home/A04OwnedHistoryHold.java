@@ -10,6 +10,7 @@ import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.ArrayList;
 import java.util.List;
+import static org.fingmi593.wholeproof.A04HeldGesture.Loss.*;
 
 /** Exact seeded TV Home cards only; never a tap, another activity or a second press. */
 final class A04OwnedHistoryHold {
@@ -48,34 +49,55 @@ final class A04OwnedHistoryHold {
         if(marked.size()>1||!marked.isEmpty()&&(!belongs(marked.get(0),window)||!contains(view,marked.get(0))))return null;
         return new Card(view,row,!marked.isEmpty());
     }
-    private static A04HeldGesture.View<Owner> read(UiAutomation ui) {
+    private record Observation(A04HeldGesture.View<Owner> view,A04HeldGesture.Loss loss) {}
+    private static Observation unavailable(A04HeldGesture.Loss loss){return new Observation(null,loss);}
+    private static Observation observe(UiAutomation ui) {
         var front=WholeProof.foreground(ui);
         var root=front.root();
         int id=front.id();
-        if(!"ACTIVE_TARGET".equals(front.status())||id<0||!belongs(root,id)
-            ||!WholeProof.ids(root,"toolbar").isEmpty())return null;
+        if(!"ACTIVE_TARGET".equals(front.status())||id<0||!belongs(root,id))
+            return unavailable(HOLD_FOREGROUND_NOT_WITNESSED);
+        if(!WholeProof.ids(root,"toolbar").isEmpty())return unavailable(HOLD_TOOLBAR_RETURNED);
         var grid=WholeProof.id(root,"recycler");
-        if(!belongs(grid,id))return null;
+        if(!belongs(grid,id))return unavailable(HOLD_GRID_NOT_WITNESSED);
         var a=card(grid,NORTH,id); var b=card(grid,SOUTH,id);
-        if(a==null||b==null||a.view().equals(b.view())||!a.row().equals(b.row()))return null;
+        if(a==null||b==null||a.view().equals(b.view())||!a.row().equals(b.row()))
+            return unavailable(HOLD_CARD_ROLES_NOT_WITNESSED);
         int badgeCount=(a.badge()?1:0)+(b.badge()?1:0);
-        if(WholeProof.ids(grid,"delete").size()!=badgeCount)return null;
+        if(WholeProof.ids(grid,"delete").size()!=badgeCount)return unavailable(HOLD_BADGES_NOT_WITNESSED);
         var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        if(!belongs(focus,id)||!focus.isFocused()||!focus.equals(a.view())&&!focus.equals(b.view()))return null;
-        if(!root.equals(ui.getRootInActiveWindow()))return null;
-        return new A04HeldGesture.View<>(new Owner(id,root,a.row(),a.view(),b.view(),focus.equals(a.view())),
+        if(!belongs(focus,id)||!focus.isFocused()||!focus.equals(a.view())&&!focus.equals(b.view()))
+            return unavailable(HOLD_INPUT_FOCUS_NOT_WITNESSED);
+        if(!root.equals(ui.getRootInActiveWindow()))return unavailable(HOLD_ROOT_CHANGED);
+        var sight=new A04HeldGesture.View<>(new Owner(id,root,a.row(),a.view(),b.view(),focus.equals(a.view())),
                switch(badgeCount){
                    case 0->A04HeldGesture.Stage.NORMAL;
                    case 1->A04HeldGesture.Stage.PARTIAL_EDIT;
                    case 2->A04HeldGesture.Stage.EDITING;
                    default->A04HeldGesture.Stage.UNWITNESSED;
                });
+        return new Observation(sight,null);
+    }
+    private static A04HeldGesture.View<Owner> read(UiAutomation ui){return observe(ui).view();}
+    private static A04HeldGesture.Loss ownerLoss(Owner before,Owner after){
+        if(before.window()!=after.window())return HOLD_WINDOW_CHANGED;
+        if(!before.root().equals(after.root()))return HOLD_ROOT_CHANGED;
+        if(!before.row().equals(after.row()))return HOLD_ROW_CHANGED;
+        if(!before.north().equals(after.north())||!before.south().equals(after.south()))return HOLD_CARD_INSTANCES_CHANGED;
+        if(before.northFocused()!=after.northFocused())return HOLD_CARD_FOCUS_CHANGED;
+        return HOLD_OWNER_NOT_WITNESSED;
     }
     static String run(UiAutomation ui) {
         return A04HeldGesture.run(new A04HeldGesture.Device<Owner>() {
             public long now(){return SystemClock.uptimeMillis();}
             public long longPressTimeout(){return ViewConfiguration.getLongPressTimeout();}
-            public A04HeldGesture.View<Owner> read(){return A04OwnedHistoryHold.read(ui);}
+            private Observation last;
+            public A04HeldGesture.View<Owner> read(){last=observe(ui);return last.view();}
+            public A04HeldGesture.Loss explainLoss(A04HeldGesture.View<Owner> before,A04HeldGesture.View<Owner> after){
+                if(after==null) return last==null?HOLD_OWNER_NOT_WITNESSED:last.loss();
+                if(after.owner()==null) return HOLD_OWNER_NOT_WITNESSED;
+                return ownerLoss(before.owner(),after.owner());
+            }
             private boolean event(long start,int action,int flags){
                 var event=new KeyEvent(start,now(),action,KeyEvent.KEYCODE_DPAD_CENTER,0,0,
                     KeyCharacterMap.VIRTUAL_KEYBOARD,0,flags,InputDevice.SOURCE_DPAD);
