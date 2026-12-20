@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.fingmi593.l05proof" android:versionCode="1" android:versionName="1">
+  <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="30" />
+  <application android:allowBackup="false" android:usesCleartextTraffic="false" android:testOnly="true" android:label="593 L05 local synthetic fixture" />
+  <instrumentation android:name=".L05Probe" android:targetPackage="org.fingmi593.l05proof" android:functionalTest="true" />
+</manifest>

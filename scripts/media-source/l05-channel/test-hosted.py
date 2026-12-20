@@ -1,0 +1,295 @@
+"""Hosted scope + signing route + install/receipt contracts; no real key/ADB/Actions/Android."""
+from contextlib import redirect_stdout,redirect_stderr
+import ast
+from hashlib import sha256
+import io
+import os
+from pathlib import Path
+import runpy
+import shutil
+from tempfile import TemporaryDirectory
+import time
+from types import SimpleNamespace as NS
+from unittest.mock import patch
+
+D=Path(__file__).resolve().parent
+CI=runpy.run_path(str(D.parent/"tv-ci-receipt.py"))
+LANE=runpy.run_path(str(D.parent/"tv-ci-lane.py"))
+H=runpy.run_path(str(D/"hosted.py"))
+ST=H["STAGE"]
+J=H["J"]
+K=runpy.run_path(str(D/"build_helper.py"))
+ABI=H["ABI"]
+PKG=H["PKG"]
+HELPER=H["HELPER"]
+CASE=H["CASE"]
+ID={"run":"1234","attempt":"1","source":"a"*40,"job":"android-test"}
+MODE=b"mode=full\nscope=tv-live-channel-journey\nrun=20261220t011911z-01\n"
+STEPS=H["STEPS"]
+STOCK=b"PK\x03\x04L05 synthetic host APK surrogate"
+TESTER=b"PK\x03\x04L05 synthetic host helper surrogate"
+GOOD=sha256(STOCK).hexdigest()
+HP=sha256(TESTER).hexdigest()
+
+
+class Stop(Exception):pass
+def fail(fn,why):
+    try:fn()
+    except (Stop,ValueError,OSError) as err:
+        assert str(err)==why,(why,str(err))
+    else:raise AssertionError("expected guarded refusal "+why)
+def mark(p,data):
+    (p/".ac").mkdir(exist_ok=True)
+    (p/".ac/fingmi593-tv-test").write_bytes(data)
+
+
+def markers(tmp):
+    p=tmp/"mode";p.mkdir();mark(p,MODE)
+    assert LANE["select_mode"](p)=="full"
+    assert LANE["tv_live_channel_journey"](p) and LANE["tv_stock_with_helper_pack"](p)
+    assert not LANE["tv_stock_only_pack"](p) and not LANE["xray_probe"](p)
+    for bad in [MODE.replace(b"scope=tv-",b"scope= tv-"),MODE.replace(b"20261220",b"20260231"),
+                MODE.replace(b"z-01",b"z-00"),MODE+b"mode=full\n",MODE.replace(b"\n",b"\r\n"),
+                MODE.replace(b"mode=full",b"mode=synthetic-media")]:
+        mark(p,bad);assert not LANE["tv_live_channel_journey"](p)
+        fail(lambda:LANE["select_mode"](p),"TV_TEST_MODE_REQUIRED")
+    for name in ("tv-home-history-view","tv-live-guide-late","tv-live-replay-edges","tv-local-lines","tv-vod-profiles"):
+        mark(p,MODE.replace(b"tv-live-channel-journey",name.encode()))
+        assert LANE["tv_stock_with_helper_pack"](p) and not LANE["tv_live_channel_journey"](p)
+    mark(p,b"mode=full\n")
+    assert LANE["select_mode"](p)=="full" and not LANE["tv_live_channel_journey"](p)
+    print("L05_MARKER exact date/single-lane and existing lanes 13/13, no native lane")
+
+
+def preflight(root,who=ID):
+    r=CI["Receipt"](root,who)
+    r.start(regression=True,l05_channel=True)
+    for phase in ("RUNNER_READY","AVD_READY","ANDROID_READY"):r.advance(phase)
+    return r
+
+
+def receipt(tmp):
+    r=preflight(tmp/"receipt-plain")
+    assert r.load()["v"]==60 and CI["expected_abis"](60)==(ABI,) and CI["case_order"](60)==(CASE,)
+    r.install(ABI,"STARTED");r.install(ABI,"VERIFIED",apk_sha256=GOOD);r.case(ABI,CASE,"STARTED")
+    fail(lambda:r.local_phase(ABI,CASE,STEPS[1]),"LOCAL_REPLAY_PROOF_ORDER")
+    fail(lambda:r.local_phase(ABI,CASE,"not-a-public-phase"),"LOCAL_REPLAY_PROOF_ORDER")
+    r.local_phase(ABI,CASE,STEPS[0])
+    fail(lambda:r.case(ABI,CASE,"VERIFIED"),"LOCAL_REPLAY_PROOF_ORDER")
+    r.case(ABI,CASE,"ASSERTION_NOT_MET");r.finish()
+    out=r.export(tmp/"receipt-partial","failure")
+    assert out["final"]=="INCOMPLETE" and out["tests"][ABI]["proof"]=={CASE:[STEPS[0]]}
+    assert len(CI["encode"](out))<=8192
+    legacy=CI["Receipt"](tmp/"legacy",ID);legacy.start(regression=True,home_history_view=True)
+    assert legacy.load()["v"]==58 and "L05_CHANNEL_JOURNEY" not in CI["case_order"](58)
+    print("L05_RECEIPT_CHAIN partial retained, false and foreign passes rejected, old v58 unchanged")
+
+
+def stage(tmp):
+    t=tmp/"pack";t.mkdir()
+    work=ST["scratch"](CI,t,ID)
+    pair=work/"pair";pair.mkdir()
+    (pair/"arm64-v8a.apk").write_bytes(STOCK)
+    (pair/"media-helper.apk").write_bytes(TESTER)
+    (pair/"signed-pair.json").write_bytes(CI["canonical"](dict(identity=ID,sha256={ABI:GOOD})))
+    (pair/"media-helper.json").write_bytes(CI["canonical"](dict(identity=ID,size=len(TESTER),sha256=HP)))
+    H["stage_assets"](CI,work,ID,GOOD) # real fixed FFmpeg, real on-disk manifest, no SDK/keys
+    item=H["staged"](CI,pair,ID,GOOD)
+    assert item.stock_sha==GOOD and item.helper_sha==HP and set(item.clips)==set(H["CLIPS"])
+    f=work/"l05-media/N.mp4"
+    saved=f.read_bytes()
+    f.write_bytes(saved[:-1]+bytes((saved[-1]^1,)))
+    fail(lambda:H["staged"](CI,pair,ID,GOOD),"L05_ASSET_DIGEST")
+    f.write_bytes(saved)
+    f.rename(f.with_name("early.mp4"));f.symlink_to(f.with_name("early.mp4"))
+    fail(lambda:H["staged"](CI,pair,ID,GOOD),"L05_ASSET_LEAVES")
+    f.unlink();f.with_name("early.mp4").rename(f)
+    fp=pair/"media-helper.apk"
+    fp.write_bytes(TESTER+b"x")
+    fail(lambda:H["staged"](CI,pair,ID,GOOD),"RECEIPT_FILE")
+    fp.write_bytes(TESTER)
+    first=H["staged"](CI,pair,ID,GOOD)
+    fail(lambda:H["staged"](CI,pair,ID,"b"*64),"L05_STAGE_STOCK_PIN")
+    other=tmp/"other-work";other.mkdir();(other/"untouched").write_text("sibling")
+    ST["cleanup"](CI,t,ID)
+    assert not work.exists() and (other/"untouched").read_text()=="sibling"
+    print("L05_STAGE real H264 six-file owner envelope, wrong SHA/helper/stale leaves refused, sibling preserved")
+    return first
+
+
+class FakePackage:
+    def __init__(self,case):
+        self.case=case;self.calls=[];self.pkgs={}
+        self.exit=[];self.home=PKG+"/.ui.activity.HomeActivity"
+        if case=="preexisting":self.pkgs[HELPER]=HP
+    def sh(self,*p,**kw):
+        if p[:3]==("pm","list","packages"):
+            pkg=p[3];return "package:"+pkg if pkg in self.pkgs else ""
+        if p[:2]==("pm","path"):
+            return f"package:/data/app/{p[2]}/base.apk"
+        if p[0]=="sha256sum":
+            pkg=p[1].split("/")[3]
+            return self.pkgs[pkg]+"  "+p[1]
+        if p[:3]==("pm","list","instrumentation"):
+            wire=f"instrumentation:{HELPER}/.L05Probe (target={HELPER})"
+            return wire+(f"\ninstrumentation:{HELPER}/.Else (target={HELPER})" if self.case=="duplicate_probe" else "")
+        if p[:2]==("am","start"):
+            assert p[-1]==self.home
+            self.calls.append("HOME");return "Status: ok"
+        raise AssertionError(p)
+    def adb(self,*p,**kw):
+        if p[0]=="install":
+            assert p[1:4]==("-t","--streaming","--no-incremental") and p[-1].endswith("/media-helper.apk")
+            self.pkgs[HELPER]=HP if self.case!="wrong_hash" else "b"*64
+            self.calls.append("HELPER_INSTALL")
+            if self.case=="late_install":raise Stop("ADB_INSTALL_TIMEOUT")
+            return NS(returncode=0,stdout="Success\n")
+        if p[0]=="uninstall":
+            self.calls.append("UNINSTALL_"+p[-1])
+            if self.case=="uninstall_fail" and p[-1]==HELPER:
+                return NS(returncode=1,stdout="not verified")
+            assert p[-1] in self.pkgs
+            self.pkgs.pop(p[-1])
+            return NS(returncode=0,stdout="Success\n")
+        raise AssertionError(p)
+    def package_info(self,abi,apk,expected,*,install_timeout):
+        assert abi==ABI and expected==GOOD and install_timeout==54
+        self.pkgs[PKG]=expected;self.calls.append("STOCK_INSTALL")
+    def runner(self):
+        return {"shell":self.sh,"adb":self.adb,"package_info":self.package_info,"Stop":Stop,"HOME":self.home}
+
+
+def batch(tmp,inp):
+    labs=J
+    def no_guest(name):
+        f=FakePackage(name)
+        rc=preflight(tmp/("trial-"+name),ID if name!="attempt2" else {**ID,"attempt":"2"})
+        return rc,f
+    for name,seen,status,exit_count in [
+        ("positive",8,"VERIFIED",2),("partial",4,"ASSERTION_NOT_MET",2),
+        ("expired",0,None,0),("late_install",0,"NOT_RUN",2),
+        ("duplicate_probe",0,"NOT_RUN",2),("wrong_hash",0,"ASSERTION_NOT_MET",1),
+        ("uninstall_fail",8,"ASSERTION_NOT_MET",2),("preexisting",0,None,0),("attempt2",0,None,0)
+    ]:
+        rc,f=no_guest(name)
+        def drive(tv,clips,report,**args):
+            assert args["abi"]==ABI and args["verified"] is True and 124.999<=args["cleanup_deadline"]-args["deadline"]<=125.001
+            assert args["recheck_stock"]() and callable(args["cleanup_adb"]) and clips==inp.clips
+            for step in STEPS[:4 if name=="partial" else 8]:report(step)
+            if name=="partial":raise Stop("L05_COLD_PID_NOT_NEW")
+            return True
+        with patch.dict(labs,isolated_loopback=lambda:True,run_stock=drive):
+            end=time.monotonic()+(800 if name=="expired" else 1080)
+            target=lambda:H["batch"](CI,f.runner(),rc,Path("/fake/arm64-v8a.apk"),ABI,GOOD,inp,end)
+            if name in ("attempt2","preexisting"):
+                fail(target,"L05_HOSTED_SCOPE" if name=="attempt2" else "L05_PREEXISTING_PACKAGE")
+            else:
+                answer=target();assert answer==([] if name=="positive" else [CASE])
+        row=rc.load()["tests"][ABI]
+        assert row["cases"].get(CASE)==status and tuple(row["proof"].get(CASE,()))==STEPS[:seen],(name,row)
+        assert len([c for c in f.calls if c.startswith("UNINSTALL")])==exit_count,(name,f.calls)
+        if name not in ("preexisting","uninstall_fail","wrong_hash"):assert not f.pkgs
+        if name in ("expired","preexisting","attempt2"):assert not f.calls
+        rc.finish()
+        final=rc.export(tmp/("export-"+name),"success" if name=="positive" else "failure")
+        assert len(CI["encode"](final))<=8192
+        if name=="positive":
+            assert final["final"]=="VERIFIED_TV_ARM64_LIVE_CHANNEL_JOURNEY"
+            downgraded=rc.export(tmp/"export-late-job-error","failure")
+            assert downgraded["final"]=="INCOMPLETE" and downgraded["cause"]=="PRIOR_STEP_FAILED"
+        else:assert final["final"]!="VERIFIED_TV_ARM64_LIVE_CHANNEL_JOURNEY"
+    print("L05_REAL_BATCH_RECEIPT 9/9 with fake ADB, positive and partial/probe+SHA/late cleanup/budget refusals")
+
+
+MANIFEST="""E: manifest
+ A: package="org.fingmi593.l05proof"
+ E: uses-sdk
+ E: application
+  A: android:testOnly(0x01010272)=true
+  A: android:allowBackup(0x01010280)=false
+  A: android:usesCleartextTraffic(0x010104ec)=false
+ E: instrumentation
+  A: android:name(0x01010003)=".L05Probe"
+  A: android:targetPackage(0x01010021)="org.fingmi593.l05proof"
+"""
+DEX=b"dex\n035\0Lorg/fingmi593/l05proof/L05Probe; L05_LONG_DISPATCHED L05_UNWITNESSED"
+TREE=["AndroidManifest.xml","classes.dex"]
+def helper(tmp):
+    K["verify"](MANIFEST,TREE)
+    for bad in (MANIFEST.replace(".L05Probe",".WholeProof"),MANIFEST.replace("testOnly(0x01010272)=true","testOnly(0x01010272)=false"),
+                MANIFEST.replace("targetPackage(0x01010021)=\"org.fingmi593.l05proof\"",
+                                 "targetPackage(0x01010021)=\"com.fongmi.android.tv\""),MANIFEST+" E: uses-permission\n",
+                MANIFEST+" E: instrumentation\n",MANIFEST.replace("allowBackup","useEmbeddedDex")):
+        fail(lambda:K["verify"](bad,TREE),"L05_HELPER_MANIFEST_SCOPE")
+    fail(lambda:K["verify"](MANIFEST,TREE+["classes.dex"]),"L05_HELPER_MANIFEST_SCOPE")
+    fail(lambda:K["verify"](MANIFEST,TREE+["lib/arm64-v8a/out.so"]),"L05_HELPER_MANIFEST_SCOPE")
+    fail(lambda:K["verify_code"](DEX+b" ACTION_SET_TEXT",DEX+b" ACTION_SET_TEXT"),"L05_HELPER_DEX_SCOPE")
+    K["verify_code"](DEX,DEX)
+    print("L05_HELPER_MANIFEST_DALVIK_POLICY 10/10, compiler and signer are not simulated as real")
+
+
+def signing_guard(tmp):
+    p=D.parent/"tv-test-apk.py"
+    module=ast.parse(p.read_text())
+    func=next(x for x in module.body if isinstance(x,ast.FunctionDef) and x.name=="sign_pair")
+    def require(cond,why):
+        if not cond:raise ValueError(why)
+    def no_source(*a,**k):
+        raise ValueError("L05_SYNTHETIC_BUILDER_BOUNDARY")
+    a={"apks":no_source,"ROOT":tmp}
+    g=dict(require=require,A=a,os=os,module=lambda _:{"tv_live_channel_journey":LANE["tv_live_channel_journey"]})
+    exec(compile(ast.Module(body=[func],type_ignores=[]),str(p),"exec"),g)
+    mark(tmp,MODE)
+    env={"GITHUB_ACTIONS":"true","GITHUB_RUN_ATTEMPT":"1","GITHUB_JOB":"android-test"}
+    with patch.dict(os.environ,env,clear=True):
+        invoke=lambda **opts:g["sign_pair"](None,None,None,None,None,**opts)
+        fail(lambda:invoke(media=True,l05_helper=True),"L05_SYNTHETIC_BUILDER_BOUNDARY")
+        for options in ({},{ "media":True,"xray_probe":True},{"media":True,"hls_only":True},
+                        {"media":True,"p10_test_companion":True}):
+            fail(lambda:invoke(l05_helper=True,**options),"L05_SIGN_SCOPE")
+        mark(tmp,MODE.replace(b"live-channel-journey",b"home-history-view"))
+        fail(lambda:invoke(media=True,l05_helper=True),"L05_SIGN_SCOPE")
+        mark(tmp,MODE)
+        with patch.dict(os.environ,{"GITHUB_RUN_ATTEMPT":"2"}):
+            fail(lambda:invoke(media=True,l05_helper=True),"L05_SIGN_SCOPE")
+    text=p.read_text()
+    source=ast.get_source_segment(text,func)
+    assert source.count('openssl("req"')==1 and 'k / "key.pk8"' in source and 'k/"key.pk8"' in source
+    assert 'archive"](blob)==O["archive"](read(helper_unsigned))' in source
+    print("L05_EXISTING_SIGN_ENTRY 7/7 scoped guard; one temporary signer in exact code; signing NOT_RUN")
+
+
+def modal():
+    pkg=J["PKG"];comp=pkg+"/.ui.activity.LiveActivity"
+    ms=lambda token,label,rec,uid=10142,package=pkg,display=0:(
+        f"  Window #0 Window{{{token} u0 {label}}}:\n"
+        f"    mDisplayId={display} task=44\n"
+        f"    mOwnerUid={uid} showForAllUsers=false package={package} appop=NONE\n"
+        f"    mActivityRecord=ActivityRecord{{{rec} u0 {comp} t20}}\n")
+    labels=J["modal_token"].__globals__
+    w=labels["WMS_WINDOWS"]
+    def dump(tag):
+        return (labels["WMS_DISPLAYS"]+f"\n  mCurrentFocus=Window{{b1 u0 {tag}}}\n"+labels["WMS_TOKENS"]+"\n"+w+
+                "\n"+ms("b1",tag,"dd")+ms("a1",comp,"dd")+"  mTopFocusedDisplayId=0\n")
+    for tag in ("Live Source title not canonical","this is not a TV activity name"):
+        raw=dump(tag)
+        assert J["modal_token"](raw,"a1")=="b1"
+    raw=dump("Source")
+    for bad in (raw.replace("package="+pkg,"package=android",1),raw.replace("Record{dd","Record{ee",1),
+                raw.replace("mOwnerUid=10142","mOwnerUid=110142",1),raw.replace("mDisplayId=0","mDisplayId=1",1),
+                raw.replace("mTopFocusedDisplayId=0","mTopFocusedDisplayId=1"),raw.replace("Window #0 Window{a1","Window #0 Window{b1"),
+                raw.replace(w,w+"\n"+w)):
+        assert J["modal_token"](bad,"a1") is None
+    assert J["modal_token"](raw,"b1") is None
+    print("L05_WMS_SOURCE 10/10 same live ActivityRecord/task/UID/display, not dialog title")
+
+
+with TemporaryDirectory(prefix="l05-host-contract-") as directory:
+    tmp=Path(directory)
+    markers(tmp)
+    receipt(tmp)
+    material=stage(tmp)
+    batch(tmp,material)
+    helper(tmp)
+    signing_guard(tmp)
+    modal()

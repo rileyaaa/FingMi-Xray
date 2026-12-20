@@ -212,9 +212,14 @@ def catvod_alignment(project):
 
 
 def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False, xray_probe=False,
-              p10_test_companion=False, stock_only=False):
+              p10_test_companion=False, stock_only=False, l05_helper=False):
     require(not stock_only or (media and not hls_only and not xray_probe and not p10_test_companion),
             "L04_SIGN_SCOPE")
+    if l05_helper:
+        require(media and not (hls_only or xray_probe or p10_test_companion or stock_only)
+                and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
+                and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
+                and module("ci-lane")["tv_live_channel_journey"](A["ROOT"]), "L05_SIGN_SCOPE")
     if p10_test_companion:
         require(not media and not hls_only and not xray_probe and os.environ.get("GITHUB_ACTIONS")=="true"
                 and os.environ.get("GITHUB_RUN_ATTEMPT")=="1", "P10_SYNTHETIC_PACKAGE_SCOPE")
@@ -224,7 +229,8 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
     stage.mkdir(mode=0o700)
     signed = {}
     sdk = gate.tools.parents[1]
-    helper_tool = None if stock_only else module("ci-media-helper")
+    helper_tool = (runpy.run_path(str(HERE/"l05-channel/build_helper.py")) if l05_helper else
+                   None if stock_only else module("ci-media-helper"))
     helper_unsigned = None
     helper_name="media-helper"
     require(not xray_probe or (not media and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"),"XRAY_CALL_PROBE_SCOPE")
@@ -237,6 +243,8 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
             helper_unsigned = helper_tool["build"](gate, sdk, work)
         except (OSError, ValueError, subprocess.SubprocessError):
             print("TV_SYNTHETIC_UI_HELPER NOT_RUN")
+    if l05_helper:
+        require(helper_unsigned is not None,"L05_SIGN_HELPER_UNAVAILABLE")
     if p10_test_companion:
         require(helper_unsigned is not None, "P10_UI_HELPER_UNAVAILABLE")
     with TemporaryDirectory(dir=work) as keys:
@@ -323,6 +331,7 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
     scratch = tmp
     require(not hls_only or media, "HLS requires the media signing lane")
     require(not (local_sources and live_import), "L04_SIGN_SCOPE")
+    l05_helper=local_sources and module("ci-lane")["tv_live_channel_journey"](A["ROOT"])
     if local_sources or live_import:
         require(media and not hls_only and not xray_probe and not p10_test_companion
                 and os.environ.get("GITHUB_ACTIONS")=="true"
@@ -388,9 +397,13 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                   (scratch/"pair" if local_sources or live_import else tmp/("media-pair" if media else "test-pair")), media=media, hls_only=hls_only,
                   **({"xray_probe": True} if xray_probe else {}),
                   **({"p10_test_companion": True} if p10_test_companion else {}),
-                  **({"stock_only": True} if live_import else {}))
+                  **({"stock_only": True} if live_import else {}),
+                  **({"l05_helper": True} if l05_helper else {}))
         if local_sources or live_import:
-            module("ci-local-sources-stage")["verify"](ci,scratch/"pair",who,stock_only=live_import)
+            _,staged_pin=module("ci-local-sources-stage")["verify"](ci,scratch/"pair",who,stock_only=live_import)
+            if l05_helper:
+                channel=runpy.run_path(str(HERE/"l05-channel/hosted.py"))
+                channel["stage_assets"](ci,scratch,who,staged_pin)
 
 
 if __name__ == "__main__":

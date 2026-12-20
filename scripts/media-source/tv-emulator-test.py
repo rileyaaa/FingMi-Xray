@@ -95,6 +95,8 @@ def regression_version(mode):
         return CI["A06_SETTINGS_VERSION"]
     if LANES["tv_local_lines"](project):
         return CI["LOCAL_LINES_VERSION"]
+    if LANES["tv_live_channel_journey"](project):
+        return CI["L05_CHANNEL_VERSION"]
     if LANES["tv_home_history_view"](project):
         return CI["HOME_HISTORY_VIEW_VERSION"]
     if LANES["tv_live_replay_edges"](project):
@@ -321,13 +323,14 @@ def booted(proc):
     return not status.returncode and status.stdout.strip() == "1"
 
 
-def package_info(abi, apk, expected=None):
+def package_info(abi, apk, expected=None, *, install_timeout=240):
     inventory = shell("pm", "list", "packages", PKG)
     require("package:" + PKG not in inventory.splitlines(), "EXISTING_INSTALL_REFUSED")
     with apk.open("rb") as stream:
         sig = hashlib.file_digest(stream, "sha256").hexdigest()
     require(expected is None or sig == expected, "APK_INPUT_REFUSED")
-    result = adb("install", "--streaming", "--no-incremental", str(apk), timeout=240, check=False)
+    require(type(install_timeout) is int and 15<=install_timeout<=240,"INSTALL_BUDGET_INVALID")
+    result = adb("install", "--streaming", "--no-incremental", str(apk), timeout=install_timeout, check=False)
     error = re.search(r"\bINSTALL_(?:PARSE_)?FAILED_[A-Z0-9_]+", result.stdout)
     require(not result.returncode and "Success" in result.stdout.splitlines(),
             error[0] if error else "INSTALL_NO_RECEIPT")
@@ -2237,7 +2240,8 @@ def isolated(root, sdk, pair, *, mode="full"):
     guide_lifetime=profile==CI["GUIDE_LIFETIME_VERSION"]
     replay_edges=profile==CI["REPLAY_EDGES_VERSION"]
     home_history_view=profile==CI["HOME_HISTORY_VIEW_VERSION"]
-    local_sources=home_history_view or guide_late_only or guide_lifetime or replay_edges or profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+    l05_channel=profile==CI["L05_CHANNEL_VERSION"]
+    local_sources=l05_channel or home_history_view or guide_late_only or guide_lifetime or replay_edges or profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
     _,work_seconds=hosted_limits("isolated",mode,profile)
     deadline = time.monotonic() + work_seconds
     probe()
@@ -2282,6 +2286,13 @@ def isolated(root, sdk, pair, *, mode="full"):
     emulator = sdk / "emulator/emulator"
     call("KVM_ACCEL", emulator, "-accel-check")
     acceptance = profile in CI["ARM64_TV_VERSIONS"]
+    if l05_channel:
+        media_source=Path(__file__).resolve().parent
+        channel=runpy.run_path(str(media_source/"l05-channel/hosted.py"))
+        try:
+            channel_input=channel["staged"](CI,pair,REPORT.who,local_pin)
+        except (OSError,ValueError):
+            raise Stop("APK_INPUT_REFUSED") from None
     if live_import or prefs_only or filters_only:
         # Import owns its synthetic clip; preferences do not need any media.
         pass
@@ -2329,6 +2340,9 @@ def isolated(root, sdk, pair, *, mode="full"):
                                                       local_apk,abi,local_pin,root,deadline))
             elif prefs_only or filters_only or profiles_only:
                 failures.extend(batch(abi,local_apk,root,local_pin,regression=(None,deadline)))
+            elif l05_channel:
+                failures.extend(channel["batch"](CI,dict(globals()),REPORT,local_apk,abi,local_pin,
+                                                 channel_input,deadline))
             elif home_history_view:
                 media_source=Path(__file__).resolve().parent
                 home_batch=runpy.run_path(str(media_source/"a04-home/home-history-acceptance.py"))
@@ -2450,7 +2464,8 @@ def main():
                          guide_late_only=profile==CI["GUIDE_LATE_ONLY_VERSION"],
                          guide_lifetime=profile==CI["GUIDE_LIFETIME_VERSION"],
                          replay_edges=profile==CI["REPLAY_EDGES_VERSION"],
-                         home_history_view=profile==CI["HOME_HISTORY_VIEW_VERSION"])
+                         home_history_view=profile==CI["HOME_HISTORY_VIEW_VERSION"],
+                         l05_channel=profile==CI["L05_CHANNEL_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return
@@ -2471,7 +2486,7 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        local_sources=regression_version(opt.mode) in (CI["HOME_HISTORY_VIEW_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+        local_sources=regression_version(opt.mode) in (CI["L05_CHANNEL_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
         pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")

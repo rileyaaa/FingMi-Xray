@@ -1,0 +1,127 @@
+package org.fingmi593.l05proof;
+
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.Instrumentation;
+import android.app.UiAutomation;
+import android.graphics.Rect;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.ViewConfiguration;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Test-only sandbox; no App API, saved bytes, raw accessibility output or network calls. */
+public final class L05Probe extends Instrumentation {
+    private Bundle args;
+    record Sample(AccessibilityNodeInfo root,int window,L05Facts.Observation seen) {}
+    @Override public void onCreate(Bundle b){super.onCreate(b);args=b;start();}
+    private static boolean own(AccessibilityNodeInfo n){
+        return n!=null&&L05Facts.PKG.contentEquals(n.getPackageName()==null?"":n.getPackageName());
+    }
+    private static int ancestor(ArrayList<L05Facts.Node> out,int from,String id){
+        for(int i=from,lim=0;i>=0&&i<out.size()&&lim++<24;i=out.get(i).row()){
+            if(out.get(i).id().equals(id))return i;
+            if(out.get(i).row()>=i)return -1;
+        }
+        return -1;
+    }
+    private static boolean fill(AccessibilityNodeInfo n,int parent,int win,ArrayList<L05Facts.Node> out,Rect screen,int deep){
+        if(n==null||!n.isVisibleToUser())return true;
+        if(!own(n)||n.getWindowId()!=win||out.size()>=240||deep>24)return false;
+        var r=new Rect();n.getBoundsInScreen(r);
+        if(r.isEmpty()||!Rect.intersects(screen,r))return true;
+        int row=out.size();
+        String id=L05Facts.finiteId(n.getViewIdResourceName());
+        if(id.equals("video")){
+            boolean fills=r.width()*100>=screen.width()*96&&r.height()*100>=screen.height()*96;
+            int actions=ancestor(out,parent,"action");
+            int controls=actions<0?-1:ancestor(out,out.get(actions).row(),"control");
+            int picture=controls<0?-1:ancestor(out,out.get(controls).row(),"video");
+            if(fills){
+                if(ancestor(out,parent,"control")!=-1)return false;
+            }else{
+                // The real LiveActivity's video track chip repeats the frame's
+                // resource ID, but is under this exact small action rail.
+                if(picture<0||!n.isClickable()||!n.isFocusable()||!n.isEnabled())return false;
+                id="track_video";
+            }
+        }
+        String text=List.of("name","number","text").contains(id)&&n.getText()!=null?
+                L05Facts.label(n.getText().toString()):"";
+        int bits=(n.isClickable()?1:0)|(n.isFocused()?2:0)|(n.isFocusable()?4:0)|
+                 (n.isSelected()?8:0)|(n.isEnabled()?16:0)|(n.isLongClickable()?32:0);
+        out.add(new L05Facts.Node(id,text,parent,win,bits));
+        for(int i=0;i<n.getChildCount();i++)if(!fill(n.getChild(i),row,win,out,screen,deep+1))return false;
+        return true;
+    }
+    private static Sample sample(UiAutomation ui){
+        AccessibilityWindowInfo chosen=null;
+        List<AccessibilityWindowInfo> windows=ui.getWindows();
+        if(windows==null||windows.isEmpty()||windows.size()>20)return null;
+        for(var item:windows)if(item.isActive()||item.isFocused()){
+            if(chosen!=null||item.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION
+                    ||!item.isActive()||!item.isFocused())return null;
+            chosen=item;
+        }
+        if(chosen==null)return null;
+        var root=chosen.getRoot();
+        if(!own(root)||!root.isVisibleToUser()||root.getWindowId()!=chosen.getId())return null;
+        var screen=new Rect();chosen.getBoundsInScreen(screen);
+        var all=new ArrayList<L05Facts.Node>();
+        if(screen.isEmpty()||!fill(root,-1,chosen.getId(),all,screen,0))return null;
+        var seen=L05Facts.observe(new L05Facts.Frame(chosen.getId(),all));
+        return seen==null?null:new Sample(root,chosen.getId(),seen);
+    }
+    private static boolean same(Sample a,Sample b){
+        return a!=null&&b!=null&&a.window()==b.window()&&a.root().equals(b.root())&&a.seen().equals(b.seen());
+    }
+    private static boolean key(UiAutomation ui,long down,int kind,int flags){
+        return ui.injectInputEvent(new KeyEvent(down,SystemClock.uptimeMillis(),kind,KeyEvent.KEYCODE_DPAD_CENTER,
+            0,0,-1,0,flags,InputDevice.SOURCE_DPAD),true);
+    }
+    private static boolean hold(UiAutomation ui,Sample before,String wanted){
+        if(!before.seen().state().equals("DRAWER")||!before.seen().wire().equals(wanted)
+            ||!(before.seen().focus().startsWith("T")||before.seen().focus().equals("A12")))return false;
+        if(!same(before,sample(ui)))return false;
+        long timeout=ViewConfiguration.getLongPressTimeout(),down=SystemClock.uptimeMillis();
+        if(timeout<250||timeout>1000)return false;
+        boolean accepted=false, released=false;
+        try{
+            accepted=key(ui,down,KeyEvent.ACTION_DOWN,0);
+            if(accepted)SystemClock.sleep(timeout+85);
+        }finally{
+            released=key(ui,down,KeyEvent.ACTION_UP,accepted?0:KeyEvent.FLAG_CANCELED);
+        }
+        return accepted&&released;
+    }
+    @Override public void onStart(){
+        String wire=null;
+        try{
+            if(args==null){finish(0,new Bundle());return;}
+            String mode=args.getString("mode","");
+            if(!mode.equals("READ")&&!mode.equals("LONG")){finish(0,new Bundle());return;}
+            UiAutomation ui=getUiAutomation();
+            if(ui!=null){
+                var svc=ui.getServiceInfo();
+                if(svc!=null){
+                    svc.flags|=AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS|AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+                    ui.setServiceInfo(svc);
+                    Sample a=sample(ui);
+                    SystemClock.sleep(120);
+                    Sample b=sample(ui);
+                    if(same(a,b)){
+                        if(mode.equals("READ"))wire="L05_1;"+b.seen().wire();
+                        else if(hold(ui,b,args.getString("expect","")))wire="L05_LONG_DISPATCHED";
+                    }
+                }
+            }
+        }catch(RuntimeException e){wire=null;} // no raw framework exception or accessibility tree
+        Bundle b=new Bundle();
+        b.putString("l05",wire==null?"L05_UNWITNESSED":wire);
+        finish(wire==null?0:-1,b);
+    }
+}
