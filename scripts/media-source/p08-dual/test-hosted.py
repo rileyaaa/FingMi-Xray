@@ -145,3 +145,138 @@ with TemporaryDirectory(prefix="tv593-dual-scope-") as f:
     marker.write_bytes(valid.replace(b"tv-dual-subtitles",b"tv-subtitle-offset"))
     assert L["select_mode"](t)=="full" and not L["tv_dual_subtitles"](t)
 print("P08_DUAL_STAGED_AND_MARKER 9 exact source/scope checks; old offset separate")
+
+# This is the real stock entry (not the substituted journey above). Run its
+# independent admission, exact pinned server, real detail/MediaSession parsers
+# and focus progression through a fake Android. Stop before subtitle controls.
+from contextlib import closing
+import http.client
+import socket
+from urllib.parse import urlsplit
+from unittest.mock import patch
+
+M=runpy.run_path(str(ROOT/"tv-ci-media.py"))
+V=runpy.run_path(str(K["tv-ci-vod.py"]))
+STOCK=H["R"]["run"]
+PID="3141"
+BOX=("10,10,1100,220/20,410,1200,510/20,520,1200,575/"
+     "80,525,200,560/210,525,330,560/30,430,210,490/"
+     "220,430,400,490/410,430,590,490")
+FOCUS=("video,O,20,40,900,300","flag,O,30,350,350,390",
+       "episode,E1,30,430,210,490","episode,E2,220,430,400,490")
+KEYS=("DPAD_DOWN","DPAD_DOWN","DPAD_RIGHT","DPAD_CENTER","DPAD_CENTER")
+END="DUAL_DIALOG_OWNER_UNWITNESSED"
+VLOCK=(ROOT/"p08-dual"/"dual-distinct-glyphs.mkv").read_bytes()
+
+def packet(probe):
+    return NS(returncode=0,stdout=f"INSTRUMENTATION_STATUS: probe={probe}\n"
+              "INSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_RESULT: signal=WITNESSED\n"
+              "INSTRUMENTATION_CODE: -1\n")
+
+class EntryDevice(Device):
+    def __init__(self,case):
+        super().__init__(case)
+        self.owns=0
+        self.keys=[]
+        self.guest_started=False
+        self.body=None
+        self.fixture_port=None
+        self.reached_remote=False
+    def read(self,path):
+        assert self.fixture_port is not None and len(self.rev)==1
+        with closing(http.client.HTTPConnection("127.0.0.1",self.fixture_port,timeout=2)) as conn:
+            conn.request("GET",path)
+            r=conn.getresponse()
+            raw=r.read(32770)
+            assert r.status==200 and int(r.getheader("Content-Length"))==len(raw)
+            return raw
+    def adb(self,*a,timeout=20,check=True):
+        if a[:2]==("reverse","--no-rebind"):
+            assert self.rev==[] and a[2]==a[3] and a[2].startswith("tcp:")
+            self.rev=[(a[2],a[3])]
+            return NS(returncode=0,stdout=a[2].split(":")[1]+"\n")
+        if a[:2]==("reverse","--remove"):
+            assert self.rev==[(a[2],a[2])]
+            self.rev.clear()
+            return NS(returncode=0,stdout="")
+        return super().adb(*a,timeout=timeout,check=check)
+    def shell(self,*a,timeout=20,check=True):
+        self.now+=.002
+        if a[0]=="sha256sum" and APP in a[1]:
+            self.owns+=1
+            if self.case=="entry_pin" and self.owns==3:return "3"*64+"  "+a[1]
+        if a[0]=="getprop":
+            self.guest_started=True
+            assert a[1] in ("ro.build.version.sdk","ro.kernel.qemu")
+            return ("28" if self.case=="entry_api28" else "30") if a[1].endswith(".sdk") else "1"
+        if a==("pidof",APP):return PID
+        if a==("dumpsys","window"):
+            return f"mCurrentFocus=Window{{12ea u0 {APP}/.ui.activity.VideoActivity}}"
+        if a==("dumpsys","media_session"):
+            label=V["EPISODES"][0 if self.case=="entry_other_title" else 1]
+            return (f"MEDIA SESSION SERVICE (dumpsys media_session)\nUser Records:\n"
+                    f"    AtlasOwned {APP}/AtlasOwned (userId=0)\n"
+                    f"      ownerPid={PID}, ownerUid={PKG[APP]}, userId=0\n"
+                    f"      package={APP}\n      active=true\n"
+                    f"      state=PlaybackState {{state=PLAYING(3), position=24000, speed=1.0, updated=92401}}\n"
+                    f"      metadata: description={V['SHOW']}, {label}, null\n")
+        if a[:3]==("input","dpad","keyevent"):
+            name=a[3].removeprefix("KEYCODE_")
+            assert name==KEYS[len(self.keys)] and check is False
+            self.keys.append(name)
+            if len(self.keys)==4:self.body=self.read(V["MEDIA"][1])
+            return NS(returncode=0,stdout="")
+        if a[:5]==("am","instrument","-w","-r","-e"):
+            assert a[5]=="mode" and a[7]==O["INSTRUMENT"] and check is False
+            mode=a[6]
+            if mode=="VOD_DETAIL":
+                return packet(f"VOD_DETAIL_READY;79;123;R;{FOCUS[min(3,len(self.keys))]};{BOX}")
+            if mode=="OWNED_FULLSCREEN":
+                assert tuple(self.keys)==KEYS
+                return packet("OWNED_FULLSCREEN_READY")
+            if mode=="ENGINE_CHECK_EXO":
+                return NS(returncode=1,stdout="") if self.case=="entry_wrong_exo" else packet("ENGINE_REMOTE_WITNESSED")
+        return super().shell(*a,timeout=timeout,check=check)
+    def catalog_entry(self,tv,origin,journal,report):
+        assert urlsplit(origin).hostname=="127.0.0.1"
+        self.fixture_port=urlsplit(origin).port
+        for path in (V["CONFIG"],V["API"],V["API"]+"?ac=detail&ids=atlas-series"):
+            assert self.read(path)
+        return V["DetailOwner"](PID,"12ea")
+    def remote(self,*args,**kwargs):
+        assert self.body==VLOCK and kwargs["popup_playing"]() is True
+        self.reached_remote=True
+        raise ValueError(END)
+
+def real_entry(case,expected,keys,remote=False,legacy=False):
+    with TemporaryDirectory(prefix="tv593-dual-real-entry-") as f:
+        t=Path(f).resolve(); pair=stage(t); q=opened(t); device=EntryDevice(case)
+        data=H["staged"](C,pair,WHO,SHA[APP],ROOT)
+        runner=R|{"shell":device.shell,"adb":device.adb}
+        def probe(tv,vod,proof,codec,controls,scope,base,report,**kw):
+            if legacy: # Old double runpy: equal fields, different nominal type.
+                old_scope=runpy.run_path(str(ROOT/"p08-dual"/"dual-case.py"))["Scope"]
+                scope=old_scope(**vars(scope))
+            return STOCK(tv,vod|{"show_catalog":device.catalog_entry},proof,codec,controls,scope,base,report,
+                         **(kw|{"remote_ctor":device.remote,
+                                "sleep":lambda s:setattr(device,"now",device.now+max(.1,s))}))
+        out=io.StringIO()
+        ifaces=[(1,"lo"),(2,"eth0")] if case=="entry_outside" else [(1,"lo")]
+        with patch.object(socket,"if_nameindex",return_value=ifaces),redirect_stdout(out):
+            result=H["batch"](C,M,runner,q,data.apk,ABI,SHA[APP],data,2100.,media_root=ROOT,clock=device.clock,
+                              run=probe,isolated=lambda:True)
+        assert result==[CASE] and not device.live and not device.rev
+        assert expected in out.getvalue().split(),(case,out.getvalue())
+        assert tuple(device.keys)==keys and device.reached_remote==remote
+        assert not q.load()["tests"][ABI]["proof"]
+        assert (device.body==VLOCK)==("DPAD_CENTER" in keys)
+        if case in ("entry_outside","entry_pin") or legacy:assert not device.guest_started
+
+real_entry("entry_valid",END,KEYS,True)
+real_entry("entry_legacy","DUAL_STOCK_SCOPE_NOT_RUN",(),legacy=True)
+real_entry("entry_outside","DUAL_STOCK_SCOPE_NOT_RUN",())
+real_entry("entry_pin","DUAL_STOCK_RUNTIME_PIN",())
+real_entry("entry_api28","DUAL_ANDROID11_NOT_RUN",())
+real_entry("entry_other_title","DUAL_COMPLETE_NEW_H264_EPISODE_UNWITNESSED",KEYS[:4])
+real_entry("entry_wrong_exo","DUAL_ACTUAL_EXO_NOT_WITNESSED",KEYS)
+print("P08_DUAL_ACTUAL_ENTRY 7/7: real admission, MKV HTTP, stock parsers; fake Android only, zero subtitle passes")

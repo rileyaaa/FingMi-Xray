@@ -11,8 +11,9 @@ import time
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent
-D=runpy.run_path(str(HERE/"dual-case.py"))
 R=runpy.run_path(str(HERE/"stock-dual-run.py"))
+# Scope is nominal. Build it from the very module that consumes it.
+D=R["D"]
 ABI="arm64-v8a"
 CASE="P08_DUAL_TRACKS"
 STEPS=D["STEPS"]
@@ -70,7 +71,7 @@ def staged(ci,pair,who,digest,media_root=ROOT):
 
 # Immutable allowlist: unfamiliar exception contents stay private.
 REFUSALS=frozenset((
-    "DUAL_STOCK_SCOPE_NOT_RUN","DUAL_ANDROID11_NOT_RUN","DUAL_BEFORE_MODE_OWNER_OR_CLOCK",
+    "DUAL_STOCK_SCOPE_NOT_RUN","DUAL_STOCK_RUNTIME_PIN","DUAL_ANDROID11_NOT_RUN","DUAL_BEFORE_MODE_OWNER_OR_CLOCK",
     "DUAL_DIALOG_OWNER_UNWITNESSED","DUAL_DIALOG_STATE_CHANGED","DUAL_NORMAL_SETTINGS_BACK_UNWITNESSED",
     "DUAL_FULLSCREEN_WINDOW_CHANGED","DUAL_AFTER_CAPTURE_OWNER_CHANGED","DUAL_SCOPED_REVERSE_RESTORE_FAILED",
     "DUAL_NORMAL_RELEASE_UNWITNESSED","DUAL_PAIR_HELPER_TIMEOUT","DUAL_PAIR_AFTER_CUTOFF",

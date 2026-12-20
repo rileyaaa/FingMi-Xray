@@ -107,8 +107,8 @@ class Actual:
 def run(tv,vod,proof,codec,controls,scope,known_mp4,report,*,deadline,remote_ctor,release,
         identity, clock=time.monotonic,sleep=time.sleep):
     """identity(scope) must attest exact same-job verified stock/helper, not compare claimed strings."""
-    need(D["admits"](scope,deadline,now=clock(),only_loopback=D["loopback"]) and identity(scope) is True,
-         "DUAL_STOCK_SCOPE_NOT_RUN")
+    need(D["admits"](scope,deadline,now=clock(),only_loopback=D["loopback"]),"DUAL_STOCK_SCOPE_NOT_RUN")
+    need(identity(scope) is True,"DUAL_STOCK_RUNTIME_PIN")
     sh=tv["shell"]
     need(sh("getprop","ro.build.version.sdk",timeout=3)=="30" and
          sh("getprop","ro.kernel.qemu",timeout=3)=="1","DUAL_ANDROID11_NOT_RUN")
