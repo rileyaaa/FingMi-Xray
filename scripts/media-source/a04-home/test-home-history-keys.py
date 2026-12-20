@@ -38,6 +38,7 @@ def screen(mode,*,unrelated=False,third=False,duplicate=False,misowned=False,wro
         for i,label in enumerate(N+(("Atlas Unexpected Third",) if third else ())):
             x=45+i*215
             h=node(hist,box=f"[{x},{y+4}][{x+180},{y+116}]",focusable="true",clickable="true",
+                   **{"long-clickable":"true"},
                    focused="true" if hidden and (i==side or two_focus) else "false")
             node(h,"name",label,f"[{x+10},{y+75}][{x+170},{y+92}]")
             node(h,"site",("Other source" if wrong_site and i==1 else SITE),
@@ -152,7 +153,7 @@ class Checks(unittest.TestCase):
                 self.assertEqual(d.keys,["DPAD_DOWN","HELD_OK","BACK","BACK"])
     def test_focused_visible_but_foreign_or_unbounded_shapes_are_not_keys(self):
         for mode,reason in (("overscale","A04_HOME_HIST_CARD_STRUCTURE"),
-                            ("moved_zoom","A04_HOME_HIST_LAYOUT_UNWITNESSED"),
+                            ("moved_zoom","A04_HOME_HIST_LAYOUT_CARD_TRANSFORM"),
                             ("foreign_zoom","A04_HOME_HIST_CARD_STRUCTURE")):
             with self.subTest(mode=mode):
                 d=Device(mode)
@@ -162,6 +163,14 @@ class Checks(unittest.TestCase):
         d=Device("changed_card")
         with self.assertRaisesRegex(Rejected,"^A04_HOME_DELETE_MODE_NOT_OWNED$"):d.run()
         self.assertEqual(d.keys,["DPAD_DOWN","HELD_OK"]);self.assertEqual(d.phases,list(PH[:1]))
+    def test_aosp_aligned_history_reveal_runs_home_journey(self):
+        # Workflow always runs this file. The checked-in coordinates are from
+        # the exact-source offline Java projection, not a stored emulator dump.
+        candidate=runpy.run_path(str(ROOT/"test-a04-layout-projection.py"))["Projected"]()
+        self.assertTrue(candidate.run())
+        self.assertEqual(candidate.phases,list(PH))
+        self.assertEqual(candidate.keys,["DPAD_DOWN","HELD_OK","BACK","BACK"])
+
     def test_low_budget_never_touches_device(self):
         for t in (42.,float("inf"),True):
             d=Device();self.assertFalse(d.run(t));self.assertEqual(d.snaps,0);self.assertEqual(d.keys,[])

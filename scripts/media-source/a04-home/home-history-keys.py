@@ -52,8 +52,11 @@ def history_pick(vod,grid,row,name,selected):
 
 def read(vod,nodes):
     grid=vod["resource"](nodes,"recycler")
-    title=vod["resource"](nodes,"title")
-    toolbar=vod["resource"](nodes,"toolbar")
+    titles=[n for n in nodes if vod["belongs"](n,"title") and vod["visible"](n)]
+    bars=[n for n in nodes if vod["belongs"](n,"toolbar") and vod["visible"](n)]
+    if len(titles)>1 or len(bars)>1:return None
+    title=titles[0] if titles else None
+    toolbar=bars[0] if bars else None
     if grid is None or not (vod["bounds"](grid) and grid.get("class") and grid.get("resource-id")):return None
     if bool(toolbar is not None)!=bool(title is not None):return None
     bar=vod["bounds"](toolbar) if toolbar is not None else None
@@ -71,16 +74,18 @@ def read(vod,nodes):
     row=rows[0]
     if not vod["in_rect"](vod["bounds"](grid),vod["bounds"](row)):return None
     branches=[n for n in row if n.tag=="node" and vod["visible"](n)]
-    if len(branches)!=len(NAMES):return None
+    if len(branches)!=len(NAMES) or any(n.get("package")!=vod["PKG"] for n in branches):return None
     cells=[]; picked=[]; delete_markers=[]; owners=[];overhang=False
     for name in NAMES:
         found,relaxed=history_pick(vod,grid,row,name,selected)
         if found is None:return None
         owner=found.owner
-        if owner.get("focusable")!="true" or owner.get("enabled")!="true" or owner.get("clickable")!="true":return None
+        # Android 11's UI dumper reports the actual View long-click flag.
+        # HistoryPresenter binds it on that same focusable card, not on a label.
+        if any(owner.get(flag)!="true" for flag in ("focusable","enabled","clickable","long-clickable")):return None
         expected=vod["exact_text"](owner.iter("node"),"site",{SITE})
         if expected is None or not vod["in_rect"](vod["bounds"](owner),vod["bounds"](expected)):return None
-        footprint=found.shape
+        footprint=(*found.shape,vod["bounds"](expected))
         branch=next((n for n in branches if owner in set(n.iter("node"))),None)
         if (branch is None or branch in owners or footprint in cells or owner in picked or
                 not (bounded_overhang(vod,vod["bounds"](branch),vod["bounds"](owner)) if relaxed
@@ -111,32 +116,91 @@ def centered_growth(before,after,a_row,b_row):
     vertical=abs((after[1]+after[3]-2*b_row[1])-(before[1]+before[3]-2*a_row[1]))
     return horizontal<=6 and vertical<=6 and abs(bw/aw-bh/ah)<=.035
 
+def shift(rect,dx=0,dy=0):
+    return (rect[0]+dx,rect[1]+dy,rect[2]+dx,rect[3]+dy)
+
+def clip(rect,viewport):
+    a,b,c,d=max(rect[0],viewport[0]),max(rect[1],viewport[1]),min(rect[2],viewport[2]),min(rect[3],viewport[3])
+    return (a,b,c,d) if a<c and b<d else None
+
+def close(a,b,pixels):
+    return a is not None and b is not None and all(abs(x-y)<=pixels for x,y in zip(a,b,strict=True))
+
 def focus_transition(a,b):
-    # Unfocused card stays with the same translated row. Only the actual
-    # focused card can scale, at its original center within rounding.
+    # For a fully visible row, require an unchanged nonfocused card relative
+    # to the translated row, including title + site text bounds. The selected
+    # card may use the existing centered small focus zoom.
     if b.focus not in NAMES:return False
     ix=NAMES.index(b.focus)
     ox,oy=b.row[0]-a.row[0],b.row[1]-a.row[1]
     unused=1-ix
-    old=a.cells[unused][2]; new=b.cells[unused][2]
-    if tuple(v+off for v,off in zip(old,(ox,oy,ox,oy),strict=True))!=new:return False
+    for old,new in zip(a.cells[unused][2:],b.cells[unused][2:],strict=True):
+        if shift(old,ox,oy)!=new:return False
     return centered_growth(a.cells[ix][2],b.cells[ix][2],a.row,b.row)
 
-def view_eq(a,b,*,cross_toolbar=False):
-    if (a is None or b is None or (a.grid_id,a.grid_kind)!=(b.grid_id,b.grid_kind) or
-        tuple(c[0] for c in a.cells)!=tuple(c[0] for c in b.cells)):return False
+def one_bottom_reveal(a,b):
+    # Android 11 maps accessibility bounds through each parent's scroll,
+    # matrix and clip; the dumper clips again at the display. A row partially
+    # below the old recycler bottom can acquire a greater *visible* height
+    # after the ordinary toolbar collapse + aligned scroll. Require a fully
+    # revealed row, not an unconstrained row-height or location change.
+    dy=b.row[1]-a.row[1]
+    if not (dy<0 and a.row[3]==a.bounds[3] and
+            a.bounds[1]<a.row[1] and b.bounds[1]<b.row[1]<b.row[3]<b.bounds[3] and
+            b.row[3]-b.row[1]>a.row[3]-a.row[1] and
+            clip(shift(b.row,dy=-dy),a.bounds)==a.row):
+        return False
+    ix=NAMES.index(b.focus)
+    un=1-ix
+    body=b.cells[un][2:]
+    old_un=a.cells[un][2]
+    old_f=a.cells[ix][2]
+    dx=old_f[0]-old_un[0]
+    # HistoryPresenter's two cards have the same dimensions; adapter_vod's
+    # name is aligned to the image and the site string is the same exact fixture.
+    # Derive the entire unscaled focused card from the unchanged sibling;
+    # both old cards and both text anchors must match the actual old clip.
+    sibling=tuple(clip(shift(r,dy=-dy),a.row) for r in body)
+    if sibling!=a.cells[un][2:]:return False
+    estimated=tuple(shift(r,dx=dx) for r in body)
+    before=tuple(clip(shift(r,dy=-dy),a.row) for r in estimated)
+    if before!=a.cells[ix][2:]:return False
+    base=estimated[0]
+    cx,cy=(base[0]+base[2])/2,(base[1]+base[3])/2
+    def scaled(rect,scale):
+        return tuple(math.floor(c+(x-c)*scale+.5)
+                     for c,x in zip((cx,cy,cx,cy),rect,strict=True))
+    # Exact upstream SMALL is 110%; accept also unscaled geometry, not a
+    # guessed enlargement. Android rounds each accessibility edge independently.
+    return any(all(close(clip(scaled(r,scale),b.row),actual,2)
+                       for r,actual in zip(estimated,b.cells[ix][2:],strict=True))
+               for scale in (1.,1.10))
+
+def down_layout(a,b):
+    if (a is None or b is None or (a.grid_id,a.grid_kind)!=(b.grid_id,b.grid_kind)
+            or tuple(c[0] for c in a.cells)!=tuple(c[0] for c in b.cells)):
+        return "ROW_IDENTITY"
+    if b.focus not in NAMES or a.bar is None or b.bar is not None:
+        return "TOOLBAR_TRANSITION"
     if a.bounds==b.bounds:
-        if a.row!=b.row:return False
-        return a.cells==b.cells or (cross_toolbar and focus_transition(a,b))
-    # The exact existing V06 HomeActivity toolbar collapse may expand
-    # the same recycler when a history row is selected. No arbitrary XY shift
-    # may fake that (or a move to another history card).
-    return (cross_toolbar and a.bar is not None and b.bar is None and b.focus in NAMES and
-            (a.bounds[0],a.bounds[2],a.bounds[3])==(b.bounds[0],b.bounds[2],b.bounds[3]) and
-            (a.row[0],a.row[2],a.row[3]-a.row[1])==(b.row[0],b.row[2],b.row[3]-b.row[1]) and
-            (a.bar[0],a.bar[2],a.bar[3])==(a.bounds[0],a.bounds[2],a.bounds[1]) and
-            a.bar[1]==b.bounds[1]<a.bounds[1] and
-            (not b.focus_overhang or focus_transition(a,b)))
+        if a.row!=b.row:return "ROW_MOVED_WITHOUT_VIEWPORT"
+        return None if a.cells==b.cells or focus_transition(a,b) else "CARD_TRANSFORM"
+    # The exact product layout places the toolbar directly before this
+    # recycler. Its GONE state opens only the previous toolbar rectangle.
+    horizontal=lambda box:(box[0],box[2])
+    if not (horizontal(a.bounds)==horizontal(b.bounds)==horizontal(a.bar)
+            and a.bounds[3]==b.bounds[3] and a.bar[3]==a.bounds[1]
+            and a.bar[1]==b.bounds[1]<a.bounds[1]):
+        return "VIEWPORT_EDGE"
+    if horizontal(a.row)!=horizontal(b.row):return "ROW_HORIZONTAL"
+    if a.row[3]-a.row[1]==b.row[3]-b.row[1]:
+        return None if focus_transition(a,b) else "CARD_TRANSFORM"
+    return None if one_bottom_reveal(a,b) else "BOTTOM_REVEAL"
+
+def view_eq(a,b,*,cross_toolbar=False):
+    if cross_toolbar:return down_layout(a,b) is None
+    return (a is not None and b is not None and
+            (a.grid_id,a.grid_kind,a.bounds,a.row,a.cells)==(b.grid_id,b.grid_kind,b.bounds,b.row,b.cells))
 
 def run(vod,snapshot,key,press_hold,report,*,deadline,wait,need,clock=time.monotonic):
     if type(deadline) is not float or not math.isfinite(deadline) or deadline-clock()<43:return False
@@ -165,7 +229,9 @@ def run(vod,snapshot,key,press_hold,report,*,deadline,wait,need,clock=time.monot
             old=result;return None
         return wait(pair,label,6)
     owner,initial,stock=stable(first,"A04_HOME_HISTORY_SEEDED")
-    need(vod["home_state"](same(owner),source=TITLE)==initial,"A04_HOME_INITIAL_MOVED")
+    initial_nodes=same(owner)
+    need(vod["home_state"](initial_nodes,source=TITLE)==initial and read(vod,initial_nodes)==stock,
+         "A04_HOME_INITIAL_MOVED")
     key("DPAD_DOWN")
     recent=[]
     def focused():
@@ -180,10 +246,12 @@ def run(vod,snapshot,key,press_hold,report,*,deadline,wait,need,clock=time.monot
             fault="FUNCTION_RAIL_RETAINED" if menu is not None and menu.focus in menu.roles else "TOOLBAR_RETAINED"
         elif h.focus not in NAMES:fault="FOCUS_NOT_OWNED"
         elif h.remove:fault="UNEXPECTED_EDIT_MODE"
-        elif not view_eq(stock,h,cross_toolbar=True):fault="LAYOUT_UNWITNESSED"
         else:
-            recent.clear()
-            return h
+            layout=down_layout(stock,h)
+            if layout is None:
+                recent.clear()
+                return h
+            fault="LAYOUT_"+layout
         recent.append(fault);del recent[:-2]
         return None
     try:
@@ -216,7 +284,9 @@ def run(vod,snapshot,key,press_hold,report,*,deadline,wait,need,clock=time.monot
         nodes=same(owner); menu=vod["home_state"](nodes,source=TITLE)
         h=read(vod,nodes)
         stale_delete=any(vod["belongs"](n,"delete") and vod["visible"](n) for n in nodes)
-        history_clear=(h is None or (not h.remove and h.focus is None and h.bar==stock.bar and view_eq(stock,h)))
+        seen_history=any(vod["belongs"](n,"name") and vod["visible"](n) and n.get("text") in NAMES for n in nodes)
+        history_clear=((h is None and not seen_history) or
+                       (h is not None and not h.remove and h.focus is None and h.bar==stock.bar and view_eq(stock,h)))
         return (menu,h) if (menu is not None and menu.focus in menu.roles and menu.roles==initial.roles and
                 menu.surface==initial.surface and not stale_delete and history_clear) else None
     restored=stable(top,"A04_HOME_TOP_FUNCTION_FOCUS_UNWITNESSED")

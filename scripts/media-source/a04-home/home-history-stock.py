@@ -234,6 +234,8 @@ class Normal:
         for i,title in enumerate(reversed(MOVIES)):
             catalog,video,inspect=self.play(ready,journal,title,first=i==0)
             self.exit(ready,catalog,video,inspect)
+        check(self.own(ready.home,"HomeActivity"),"HOME_SEEDED_OWNER")
+        print("A04_HOME_SEEDS_PLAY_AND_RELEASE_WITNESSED")
         self.menu(ready.home,SITE,"vod",activate=False)
         def home():
             s=self.snap(ready.home,"HomeActivity")
