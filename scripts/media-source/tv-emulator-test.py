@@ -99,6 +99,8 @@ def regression_version(mode):
         return CI["L05_CHANNEL_TAIL_VERSION"]
     if LANES["tv_live_channel_journey"](project):
         return CI["L05_CHANNEL_VERSION"]
+    if LANES["tv_p05_owned_visual"](project):
+        return CI["P05_OWNED_VISUAL_VERSION"]
     if LANES["tv_exo_audio_focus"](project):
         return CI["P06_AUDIO_FOCUS_VERSION"]
     if LANES["tv_home_history_view"](project):
@@ -2245,9 +2247,10 @@ def isolated(root, sdk, pair, *, mode="full"):
     replay_edges=profile==CI["REPLAY_EDGES_VERSION"]
     home_history_view=profile==CI["HOME_HISTORY_VIEW_VERSION"]
     p06_audio_focus=profile==CI["P06_AUDIO_FOCUS_VERSION"]
+    p05_visual=profile==CI["P05_OWNED_VISUAL_VERSION"]
     l05_tail=profile==CI["L05_CHANNEL_TAIL_VERSION"]
     l05_channel=l05_tail or profile==CI["L05_CHANNEL_VERSION"]
-    local_sources=l05_channel or p06_audio_focus or home_history_view or guide_late_only or guide_lifetime or replay_edges or profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+    local_sources=l05_channel or p06_audio_focus or p05_visual or home_history_view or guide_late_only or guide_lifetime or replay_edges or profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
     _,work_seconds=hosted_limits("isolated",mode,profile)
     deadline = time.monotonic() + work_seconds
     probe()
@@ -2292,6 +2295,14 @@ def isolated(root, sdk, pair, *, mode="full"):
     emulator = sdk / "emulator/emulator"
     call("KVM_ACCEL", emulator, "-accel-check")
     acceptance = profile in CI["ARM64_TV_VERSIONS"]
+    if p05_visual:
+        media_source=Path(__file__).resolve().parent
+        visual=runpy.run_path(str(media_source/"p05-visual/hosted.py"))
+        try:
+            visual_input=visual["staged"](CI,pair,REPORT.who,local_pin,media_source)
+        except (OSError,ValueError,sp.SubprocessError) as exc:
+            code=str(exc)
+            raise Stop(code if re.fullmatch(r"P05_[A-Z0-9_]{1,72}",code) else "P05_STAGE_REFUSED") from None
     if l05_channel or p06_audio_focus:
         media_source=Path(__file__).resolve().parent
         lane_folder="l05-channel" if l05_channel else "p06-audio-focus"
@@ -2347,6 +2358,9 @@ def isolated(root, sdk, pair, *, mode="full"):
                                                       local_apk,abi,local_pin,root,deadline))
             elif prefs_only or filters_only or profiles_only:
                 failures.extend(batch(abi,local_apk,root,local_pin,regression=(None,deadline)))
+            elif p05_visual:
+                failures.extend(visual["batch"](CI,MEDIA,dict(globals()),REPORT,local_apk,abi,local_pin,
+                                                 visual_input,media_source,deadline))
             elif l05_channel or p06_audio_focus:
                 failures.extend(channel["batch"](CI,dict(globals()),REPORT,local_apk,abi,local_pin,
                                                  channel_input,deadline,**({"tail":True} if l05_tail else {})))
@@ -2474,7 +2488,8 @@ def main():
                          home_history_view=profile==CI["HOME_HISTORY_VIEW_VERSION"],
                          l05_channel=profile==CI["L05_CHANNEL_VERSION"],
                          p06_audio_focus=profile==CI["P06_AUDIO_FOCUS_VERSION"],
-                         l05_channel_tail=profile==CI["L05_CHANNEL_TAIL_VERSION"])
+                         l05_channel_tail=profile==CI["L05_CHANNEL_TAIL_VERSION"],
+                         p05_owned_visual=profile==CI["P05_OWNED_VISUAL_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return
@@ -2495,7 +2510,7 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        local_sources=regression_version(opt.mode) in (CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+        local_sources=regression_version(opt.mode) in (CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
         pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")

@@ -213,8 +213,8 @@ def catvod_alignment(project):
 
 def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False, xray_probe=False,
               p10_test_companion=False, stock_only=False, l05_helper=False, p06_helper=False,
-              l05_unsigned=None,p06_unsigned=None):
-    require(not (l05_helper and p06_helper),"TEST_HELPER_SELECTION_CONFLICT")
+              l05_unsigned=None,p06_unsigned=None,p05_helper=False,p05_unsigned=None):
+    require(sum((bool(l05_helper),bool(p06_helper),bool(p05_helper)))<=1,"TEST_HELPER_SELECTION_CONFLICT")
     require(not stock_only or (media and not hls_only and not xray_probe and not p10_test_companion),
             "L04_SIGN_SCOPE")
     if l05_helper:
@@ -228,6 +228,11 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
                 and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
                 and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
                 and module("ci-lane")["tv_exo_audio_focus"](A["ROOT"]), "P06_SIGN_SCOPE")
+    if p05_helper:
+        require(media and not (hls_only or xray_probe or p10_test_companion or stock_only)
+                and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
+                and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
+                and module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]), "P05_SIGN_SCOPE")
     if p10_test_companion:
         require(not media and not hls_only and not xray_probe and os.environ.get("GITHUB_ACTIONS")=="true"
                 and os.environ.get("GITHUB_RUN_ATTEMPT")=="1", "P10_SYNTHETIC_PACKAGE_SCOPE")
@@ -255,7 +260,11 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
         require(p06_unsigned == work/"p06-helper"/"aligned.apk" and p06_unsigned.is_file(),
                 "P06_SIGN_HELPER_UNAVAILABLE")
         helper_unsigned=p06_unsigned
-    if not xray_probe and not hls_only and not stock_only and not (l05_helper or p06_helper):
+    if p05_helper:
+        require(p05_unsigned == work/"helper"/"aligned.apk" and p05_unsigned.is_file() and not p05_unsigned.is_symlink(),
+                "P05_SIGN_HELPER_UNAVAILABLE")
+        helper_unsigned=p05_unsigned
+    if not xray_probe and not hls_only and not stock_only and not (l05_helper or p06_helper or p05_helper):
         try:
             helper_unsigned = helper_tool["build"](gate, sdk, work)
         except (OSError, ValueError, subprocess.SubprocessError):
@@ -349,7 +358,8 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
     l05_helper=local_sources and (module("ci-lane")["tv_live_channel_journey"](A["ROOT"])
                                   or module("ci-lane")["tv_live_channel_tail"](A["ROOT"]))
     p06_helper=local_sources and module("ci-lane")["tv_exo_audio_focus"](A["ROOT"])
-    require(not (l05_helper and p06_helper),"TEST_HELPER_SELECTION_CONFLICT")
+    p05_helper=local_sources and module("ci-lane")["tv_p05_owned_visual"](A["ROOT"])
+    require(sum((bool(l05_helper),bool(p06_helper),bool(p05_helper)))<=1,"TEST_HELPER_SELECTION_CONFLICT")
     if local_sources or live_import:
         require(media and not hls_only and not xray_probe and not p10_test_companion
                 and os.environ.get("GITHUB_ACTIONS")=="true"
@@ -397,6 +407,19 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                     code="P06_HELPER_BUILD_UNCLASSIFIED"
                 raise SystemExit(code) from None
             print("P06_HELPER_UNSIGNED_VERIFIED",flush=True)
+        p05_unsigned=None
+        if p05_helper:
+            require(who["attempt"]=="1", "P05_SIGN_SCOPE")
+            try:
+                p05=runpy.run_path(str(HERE/"p05-visual/project.py"))
+                p05_unsigned=p05["build"](gate,sdk,work,builder=HERE/"tv-ci-media-helper.py",
+                                         source=HERE/"media-proof-helper",scope=p05["SCOPE"])
+            except (OSError,ValueError,subprocess.SubprocessError) as exc:
+                code=str(exc)
+                if not re.fullmatch(r"P05_[A-Z0-9_]{1,68}",code):
+                    code="P05_HELPER_BUILD_UNCLASSIFIED"
+                raise SystemExit(code) from None
+            print("P05_HELPER_UNSIGNED_VERIFIED",flush=True)
         project = work / "proof"
         names, pins, stock = O["materialize"](tmp / "open-media", tmp / "fingmi593-owned/bridge.aar",
                                                project, sdk / "ndk/30.0.16248370", pin)
@@ -441,7 +464,8 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                   **({"p10_test_companion": True} if p10_test_companion else {}),
                   **({"stock_only": True} if live_import else {}),
                   **({"l05_helper": True, "l05_unsigned": l05_unsigned} if l05_helper else {}),
-                  **({"p06_helper": True, "p06_unsigned": p06_unsigned} if p06_helper else {}))
+                  **({"p06_helper": True, "p06_unsigned": p06_unsigned} if p06_helper else {}),
+                  **({"p05_helper": True, "p05_unsigned": p05_unsigned} if p05_helper else {}))
         if local_sources or live_import:
             _,staged_pin=module("ci-local-sources-stage")["verify"](ci,scratch/"pair",who,stock_only=live_import)
             if l05_helper or p06_helper:
