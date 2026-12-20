@@ -48,7 +48,13 @@ def current(raw,app_uid,probe_uid):
         m=ROW.fullmatch(lines[j]);j+=1
         if m is None or len(entries)==2:return None
         key={PKG:app_uid,PULSE:probe_uid}.get(m['pkg'])
-        if key!=int(m['uid']) or m['flags']:return None
+        # Media3 1.11.1's normal EXO USAGE_MEDIA request allows delayed
+        # focus (Android 11 dumps DELAY_OK). The ordinary transient tester
+        # explicitly disallows it. Neither may claim LOCK, pause-on-duck
+        # or any other flags. This is a request bit, not a granted-focus
+        # proof: the phase must still observe the correct live stack.
+        expected_flags={PKG:'DELAY_OK',PULSE:''}.get(m['pkg'])
+        if key!=int(m['uid']) or m['flags']!=expected_flags:return None
         entries.append(Focus(m['pkg'],key,m['gain'],m['loss'],m['binder'],m['client']))
     j2=j
     while j2<len(lines) and not lines[j2].strip() and j2-j<5:j2+=1

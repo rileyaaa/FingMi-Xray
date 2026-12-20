@@ -8,7 +8,7 @@ CLOCKS=(10.,11.2,14.,15.,21.3,22.5)
 
 
 def line(pkg,uid,gain,loss='none',client='AudioManager@abcFocus@001',token='android.os.BinderProxy@1234'):
-    return (f'  source:{token} -- pack: {pkg} -- client: {client} -- gain: {gain} -- flags:  -- loss: {loss}'
+    return (f'  source:{token} -- pack: {pkg} -- client: {client} -- gain: {gain} -- flags: {"DELAY_OK" if pkg==APP else ""} -- loss: {loss}'
             f' -- notified: true -- uid: {uid} -- attr: AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MUSIC'
             ' flags=0x0 tags= bundle=null -- sdk:36')
 
@@ -51,7 +51,10 @@ class Transcript(unittest.TestCase):
                    dump(line(APP,A,'GAIN'),policy='External focus policy: x, focus owners:'),
                    dump(line(APP,A,'GAIN'),call='true'),dump(line(APP,A,'GAIN'),line(APP,A,'GAIN')),
                    dump(line(APP,A,'GAIN')).split('Audio routes:')[0].split('No external focus policy')[0],
-                   dump(line(APP,A,'GAIN').replace(' -- flags:  ',' -- flags: DELAY_OK ')))
+                   dump(line(APP,A,'GAIN').replace('-- flags: DELAY_OK ', '-- flags:  ')),
+                   dump(line(APP,A,'GAIN').replace('DELAY_OK','DELAY_OK|LOCK')),
+                   dump(line(APP,A,'GAIN').replace('DELAY_OK','DELAY_OK|PAUSES_ON_DUCKABLE_LOSS')),
+                   dump(line(APP,A,'GAIN'),line(HELPER,H,'GAIN_TRANSIENT').replace('-- flags:  ','-- flags: DELAY_OK ')))
         for invalid in negatives:self.assertIsNone(f['current'](invalid,A,H))
 
     def test_changed_player_same_title_forged_focus_or_seek_never_passes(self):
