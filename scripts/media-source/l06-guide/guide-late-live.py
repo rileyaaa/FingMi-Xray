@@ -228,7 +228,23 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_w
             press("DPAD_RIGHT")
             ack=time.monotonic()
             if not second:
-                control("LG_ROWS")
+                if timing is None:
+                    control("LG_ROWS")
+                    return None
+                window=timing["Drawer"].checked(started,ack)
+                req(window is not None,"GUIDE_LATE_A_DRAWER_KEY_TIMING")
+                budget=window.read_time(time.monotonic())
+                req(budget is not None,"GUIDE_LATE_A_PRE_PANEL_BUDGET")
+                if read_control("LG_ROWS",budget):
+                    req(time.monotonic()<window.earlier_expiry(),"GUIDE_LATE_A_PRE_PANEL_BUDGET")
+                    return window
+                # Only classify the surface. Never resend Right or activate a
+                # different channel when the first rows were not witnessed.
+                if read_control("LG_LIST",6):
+                    req(False,"GUIDE_LATE_A_CHANNEL_LIST_RETAINED")
+                if read_control("LG_PLAYER",6):
+                    req(False,"GUIDE_LATE_A_FULLSCREEN_WITHOUT_GUIDE")
+                req(False,"GUIDE_LATE_A_PROGRAMME_PANE_OR_ROWS_UNWITNESSED")
             else:
                 if timing is None:
                     seen=read_control("LG_SECOND_ROWS")
@@ -259,9 +275,25 @@ def run(tv,vod,base,sample,controls,released_app,report,*,stock,deadline,timed_w
                 req(False,"GUIDE_LATE_B_PROGRAMME_PANE_OR_ROWS_UNWITNESSED")
         wait(entered.is_set,"GUIDE_LATE_OLD_HTTP_NEVER_STARTED",8)
         warm_cut=time.monotonic()
-        open_rows(False);a=pair(0,warm_cut)
-        control("LG_ROWS");press("BACK");control("LG_PLAYER");control("LNAV")
-        owned();req(current(0) is not None,"GUIDE_LATE_OLD_TITLE_CHANGED")
+        if timing is None:
+            open_rows(False);a=pair(0,warm_cut)
+            control("LG_ROWS");press("BACK");control("LG_PLAYER")
+        else:
+            # Today's complete A response and its independent playing
+            # position pair belong before the ordinary five-second drawer.
+            # The held A previous-day result is still gated until B appears.
+            wait(lambda:any(x.path=="/day/atlas-593-one/today" and x.outcome=="COMPLETE" for x in seen()),
+                 "GUIDE_LATE_A_CURRENT_BODY_UNWITNESSED",7)
+            a=pair(0,warm_cut)
+            first=open_rows(False)
+            req(first is not None and a[-1].at<first.started,"GUIDE_LATE_A_PANEL_CLOCK_ORDER")
+            # Do not issue Back when the drawer may be expiring: in
+            # fullscreen the same key would exit the still-playing A.
+            wait(lambda:time.monotonic()>=first.guaranteed_expiry() and
+                 read_control("LG_PLAYER",4) and current(0) is not None,"GUIDE_LATE_A_EXIT_PLAYER_UNWITNESSED",11)
+        control("LNAV")
+        owned();known_a=current(0)
+        req(known_a is not None and (timing is None or known_a.pos>=a[-1].pos),"GUIDE_LATE_OLD_TITLE_CHANGED")
         fact("A_PROGRAMME_AND_PLAYING_BEFORE_SWITCH")
         # The guide journey can exceed D07’s short fresh-launch window.
         # Verify no backup request already exists; A is witnessed separately.

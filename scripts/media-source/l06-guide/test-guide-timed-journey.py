@@ -24,7 +24,7 @@ class LateFake(Fake):
         super().__init__(variant)
         self.station=0;self.hold=None;self.future=None;self.refetched=False
         self.pool=ThreadPoolExecutor(1); self.probes=[];self.drawer_at=None
-        self.transition=None;self.focus_calls=[];self.public_focus_changed=False
+        self.transition=None;self.focus_calls=[];self.public_focus_changed=False;self.a_guide_reads=0
     def shell(self,*args,**kw):
         if args==("dumpsys","window","displays"):
             self.focus_calls.append(args)
@@ -42,15 +42,25 @@ class LateFake(Fake):
                     "  Display: mDisplayId=0 stacks=1\n"+line)
         return super().shell(*args)
     def read(self):
+        if getattr(self,"variant",None)=="slow_a_picture" and self.station==0 and self.state=="GUIDE":
+            time.sleep(.75)
         v=super().read()
         return (str(self.station),v[1],v[2]) if v else None
+    def request(self,path,head=False):
+        # This preceding-day TCP response is deliberately withheld until
+        # the second station is proven. Unrelated synthetic calls stay short.
+        if head or path!="/day/atlas-593-one/2026-12-18":
+            return super().request(path,head)
+        self.log.append((self.epoch,"GET",path))
+        with wire["urlopen"](Request(self.origin+path),timeout=2 if self.variant=="old_cancel_local" else 22) as reply:
+            return reply.read()
     def select(self,origin,server):
         self.origin=origin;self.state="LIVE"
         self.request("/live.m3u");self.request(base["CLIPS"][0])
         self.request("/day/atlas-593-one/2026-12-19")
         self.future=self.pool.submit(self.request,"/day/atlas-593-one/2026-12-18")
     def wait(self,p,label,budget):
-        if label!="GUIDE_LATE_B_EXIT_PLAYER_UNWITNESSED":return super().wait(p,label,budget)
+        if label not in {"GUIDE_LATE_A_EXIT_PLAYER_UNWITNESSED","GUIDE_LATE_B_EXIT_PLAYER_UNWITNESSED"}:return super().wait(p,label,budget)
         end=time.monotonic()+min(7,budget)
         while time.monotonic()<end:
             got=p()
@@ -64,11 +74,17 @@ class LateFake(Fake):
             if self.variant in {"null","other","token"}:self.transition=self.variant
             if self.variant=="pid_changed":self.pid+=1
         if mode=="LG_PLAYER" and timeout==4:
-            if (self.variant!="b_stuck_open" and self.drawer_at is not None and self.state=="GUIDE"
-                    and time.monotonic()>=self.drawer_at+5):self.state="LIVE"
-            return self.station==1 and self.state=="LIVE"
-        if mode=="LG_PLAYER" and timeout==6:return self.station==1 and self.state=="LIVE"
-        if mode=="LG_ROWS":return self.station==0 and self.state=="GUIDE"
+            stuck=self.variant==("b_stuck_open" if self.station else "a_stuck_open")
+            if not stuck and self.drawer_at is not None and self.state=="GUIDE" and time.monotonic()>=self.drawer_at+5:
+                self.state="LIVE"
+            return self.state=="LIVE"
+        if mode=="LG_PLAYER" and timeout==6:return self.state=="LIVE"
+        if mode=="LG_LIST" and timeout==6:return self.state=="LIST"
+        if mode=="LG_ROWS":
+            self.a_guide_reads+=1
+            if self.variant=="slow_a_picture" and self.a_guide_reads==1:time.sleep(3.75)
+            if self.drawer_at is not None and time.monotonic()>=self.drawer_at+5:self.state="LIVE"
+            return self.station==0 and self.state=="GUIDE"
         if mode=="LG_SECOND_LIST":return self.station==1 and self.state=="LIST"
         if mode=="LG_SECOND_ROWS":
             expected=1.0<=timeout<=4.0
@@ -85,6 +101,12 @@ class LateFake(Fake):
             return self.station==1 and self.state=="GUIDE"
         return super().controls(mode,timeout)
     def key(self,tv,key,code):
+        if self.station==0 and key=="DPAD_RIGHT" and self.variant in {"a_retained","a_fullscreen","a_no_rows"}:
+            self.require(self.state=="LIST","MOCK_A_GUIDE_OWNER")
+            self.keys.append((self.epoch,self.state,key))
+            self.drawer_at=time.monotonic()
+            self.state={"a_retained":"LIST","a_fullscreen":"LIVE","a_no_rows":"UNKNOWN_A_PANE"}[self.variant]
+            return
         if self.station==1 and key=="DPAD_RIGHT" and self.variant in {"b_retained","b_fullscreen","b_no_rows","b_time","b_unknown_reason"}:
             self.require(self.state=="LIST","MOCK_B_GUIDE_OWNER")
             self.keys.append((self.epoch,self.state,key))
@@ -92,7 +114,7 @@ class LateFake(Fake):
             return
         if key!="DPAD_DOWN":
             ans=super().key(tv,key,code)
-            if self.station==1 and key=="DPAD_RIGHT":self.drawer_at=time.monotonic()
+            if key=="DPAD_RIGHT":self.drawer_at=time.monotonic()
             return ans
         self.require(self.state=="LIVE" and self.station==0,"MOCK_SWITCH_SURFACE")
         self.keys.append((self.epoch,self.state,key))
@@ -206,8 +228,49 @@ class LateJourney(TestCase):
             "B_VISIBLE_PROGRAMME_AFTER_A_RELEASE","B_RETAINED_WITHOUT_REFETCH_AND_ADVANCING",
             "B_NORMAL_BACK_RELEASE_WITNESSED"])
         self.assertEqual(f.phases,["OLD_BODY_FINISHED_B_RETAINED"])
-        self.assertEqual([k for _,_,k in f.keys],["DPAD_CENTER","DPAD_RIGHT","BACK","DPAD_DOWN",
+        self.assertEqual([k for _,_,k in f.keys],["DPAD_CENTER","DPAD_RIGHT","DPAD_DOWN",
                                                   "DPAD_CENTER","DPAD_RIGHT","BACK"])
+        self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
+
+    def test_slow_a_snapshot_preserves_current_playing_before_only_one_guide_read(self):
+        f=LateFake("slow_a_picture")
+        self.assertTrue(f.run_late())
+        self.assertEqual(f.a_guide_reads,1)
+        self.assertEqual(f.phases,["OLD_BODY_FINISHED_B_RETAINED"])
+        self.assertEqual([k for _,_,k in f.keys],["DPAD_CENTER","DPAD_RIGHT","DPAD_DOWN",
+                                                  "DPAD_CENTER","DPAD_RIGHT","BACK"])
+        self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
+
+    def test_existing_socket_close_observation_cannot_report_completed_old_body(self):
+        f=LateFake("old_cancel_local")
+        actual=[]
+        self.assertTrue(self.capture_fact(actual,f.run_late))
+        self.assertEqual(f.phases,["OLD_CONNECTION_CLOSED_B_RETAINED"])
+        self.assertIn("A_DELAYED_TRANSPORT_DISCONNECTED",actual)
+        self.assertNotIn("A_DELAYED_BODY_FINISHED",actual)
+        accept=runpy.run_path(str(ROOT/"guide-acceptance.py"))
+        with self.assertRaisesRegex(ValueError,"^GUIDE_LATE_BODY_NOT_DELIVERED$"):
+            accept["late_phase"](f.phases[0])
+        self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
+
+    def test_first_drawer_classifies_refusal_without_another_key(self):
+        for variant,reason in (("a_retained","A_CHANNEL_LIST_RETAINED"),
+                               ("a_fullscreen","A_FULLSCREEN_WITHOUT_GUIDE"),
+                               ("a_no_rows","A_PROGRAMME_PANE_OR_ROWS_UNWITNESSED")):
+            with self.subTest(variant=variant):
+                f=LateFake(variant)
+                with self.assertRaisesRegex(Stop,"^GUIDE_LATE_"+reason+"$"):
+                    f.run_late()
+                self.assertEqual([k for _,_,k in f.keys],["DPAD_CENTER","DPAD_RIGHT"])
+                self.assertEqual(f.a_guide_reads,1)
+                self.assertFalse(f.phases)
+                self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
+
+    def test_a_close_without_stable_fullscreen_never_sends_b_key(self):
+        f=LateFake("a_stuck_open")
+        with self.assertRaisesRegex(Stop,"^GUIDE_LATE_A_EXIT_PLAYER_UNWITNESSED$"):f.run_late()
+        self.assertEqual([k for _,_,k in f.keys],["DPAD_CENTER","DPAD_RIGHT"])
+        self.assertFalse(f.phases)
         self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
 
     def test_compact_fixture_full_first_range_without_relaxing_coverage(self):
@@ -221,7 +284,7 @@ class LateJourney(TestCase):
                 if witness:
                     self.assertTrue(f.run_late(asset))
                     self.assertEqual(f.phases,["OLD_BODY_FINISHED_B_RETAINED"])
-                    self.assertEqual([k for _,_,k in f.keys].count("BACK"),2)
+                    self.assertEqual([k for _,_,k in f.keys].count("BACK"),1)
                 else:
                     actual=[]
                     with self.assertRaisesRegex(Stop,"^GUIDE_LATE_B_MEDIA_COVERAGE_MISSING$"):
@@ -235,7 +298,7 @@ class LateJourney(TestCase):
         f=LateFake("ranged")
         self.assertTrue(f.run_late())
         self.assertEqual(f.phases,["OLD_BODY_FINISHED_B_RETAINED"])
-        self.assertEqual([k for _,_,k in f.keys].count("BACK"),2)
+        self.assertEqual([k for _,_,k in f.keys].count("BACK"),1)
         self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
 
     def test_no_gap_head_only_or_duplicate_full_body_credit(self):
@@ -255,7 +318,7 @@ class LateJourney(TestCase):
                 f=LateFake(variant)
                 with self.assertRaisesRegex(Stop,"^GUIDE_LATE_"+why+"$"):f.run_late()
                 self.assertEqual(f.phases,[])
-                self.assertEqual([k for _,_,k in f.keys],["DPAD_CENTER","DPAD_RIGHT","BACK","DPAD_DOWN",
+                self.assertEqual([k for _,_,k in f.keys],["DPAD_CENTER","DPAD_RIGHT","DPAD_DOWN",
                                                           "DPAD_CENTER","DPAD_RIGHT"])
                 self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
 
@@ -267,7 +330,7 @@ class LateJourney(TestCase):
                 f=LateFake(variant)
                 with self.assertRaisesRegex(Stop,"^GUIDE_LATE_"+reason+"$"):f.run_late()
                 self.assertEqual(f.phases,[])
-                self.assertEqual(len(f.keys),6)
+                self.assertEqual(len(f.keys),5)
                 self.assertEqual([i for i in f.probes if i[1]==6],extra)
                 self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
 
@@ -289,7 +352,7 @@ class LateJourney(TestCase):
                 self.assertEqual(f.adb_log[-1][:2],("reverse","--remove"))
                 self.assertEqual([k for _,_,k in f.keys].count("DPAD_DOWN"),1)
                 if variant in ("b_after_wrong","b_stuck_open"):
-                    self.assertEqual([k for _,_,k in f.keys].count("BACK"),1)
+                    self.assertEqual([k for _,_,k in f.keys].count("BACK"),0)
 
 
 if __name__=="__main__":main(verbosity=2)
