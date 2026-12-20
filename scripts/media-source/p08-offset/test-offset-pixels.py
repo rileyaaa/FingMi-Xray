@@ -11,9 +11,9 @@ from hashlib import sha256
 HERE=Path(__file__).resolve().parent
 EXACT=Path(sys.argv[1]).resolve()
 S=runpy.run_path(str(HERE/"offset-case.py"))
-PINS={"VideoActivity.java":"1b2ad7c5157bfc743d38417270a93191ad7e0cfd",
+PINS={"VideoActivity.java":"cbb0454d0f48e786a6de28084fa22a7b0a01fa3d",
       "activity_video.xml":"8cf90b7d03702ccde182a5218c150dda3d9c9bb8",
-      "WholeProof.java":"681dbcd7442d7869ce6abec5ff971ca10048c63b",
+      "WholeProof.java":"070502d4030200f7f6add02f8f051cb281542d4a",
       "AssFrames.java":"4312320da13bdaa2b857465646f9df2e4dc009a4",
       "LibassPlaybackSession.java":"6c6641f7e324dc513f16a49ea4f114f9346f6da8",
       "SubtitleOffsets.java":"e7b4ea88c7732921fdea1f4570d4f4f3c56d5023",
@@ -21,14 +21,14 @@ PINS={"VideoActivity.java":"1b2ad7c5157bfc743d38417270a93191ad7e0cfd",
       "CuePixels.java":"3f6f11bade9ccbd20a9937ede897a4ae3fe578d2",
       "ExoPlayerEngine.java":"f66083b1703ca8ab56214f63ace9e04edbd9b705",
       "ExoPlayerSession.java":"28966caff416b7a0b119fd44be33c42799f6c9d0",
-      "tv-source.py":"5c072379f73daf64b3f732b00f21be3b7c1e5706"}
+      "tv-source.py":"326a2be7fe4d7b180ef1c4ed3fd71454abb1f221"}
 def command(*argv,cwd=None):
     return sp.check_output(tuple(map(str,argv)),cwd=cwd,timeout=35,stdin=sp.DEVNULL)
 for file,pin in PINS.items():
     if command("git","hash-object",EXACT/file.strip()).decode().strip()!=pin:
         raise AssertionError("wrong source")
-for file,pin in {"BaseSlider-excerpt.java":"05c1006b4b6667a2fb90ed03d56f3c05cffd2b3508403101f2292de8f0b82bec",
-                 "Input-excerpt.java":"675a049dfc13d59b34d85704d7e0d60665c054d3e0a997943dfab2b524d3a8da"}.items():
+for file,pin in {"Slider.excerpt":"c55288a17f7de847a0e04ee515fa67af427c77a075a8218ac3b6d779f266f167",
+                 "Input.excerpt":"01f34233aa1e76783015bf80ce5f4c55b4f1a76d322cbba343653544f7e28fb0"}.items():
     if sha256((EXACT/file).read_bytes()).hexdigest()!=pin:raise AssertionError("wrong tool excerpt")
 def src(name):return (EXACT/name).read_text()
 def only(p,s):
@@ -41,9 +41,9 @@ def compile_java(files,tmp):
 
 native=only(r"first\.render\(request\.primary, request, (time - request\.firstDelay), request\.firstBottom\)",src("AssFrames.java"))
 timed=only(r"private long time\(long input\) \{\s*(return [^;]+;)",src("LibassPlaybackSession.java"))
-slider=only(r"(?s)(private float calculateStepIncrement\(\) \{.*?\n  \})",src("BaseSlider-excerpt.java"))
-slider_fast=only(r"(?s)(private float calculateStepIncrement\(int stepFactor\) \{.*?\n  \})",src("BaseSlider-excerpt.java"))
-if not all(x in src("Input-excerpt.java") for x in ("KeyEvent.ACTION_DOWN","KeyEvent.FLAG_LONG_PRESS","KeyEvent.ACTION_UP")):
+slider=only(r"(?s)(private float calculateStepIncrement\(\) \{.*?\n  \})",src("Slider.excerpt"))
+slider_fast=only(r"(?s)(private float calculateStepIncrement\(int stepFactor\) \{.*?\n  \})",src("Slider.excerpt"))
+if not all(x in src("Input.excerpt") for x in ("KeyEvent.ACTION_DOWN","KeyEvent.FLAG_LONG_PRESS","KeyEvent.ACTION_UP")):
     raise AssertionError("normal Android long key shape changed")
 if not all(x in src("LibassPlaybackSession.java") for x in ("delay = SubtitleOffsets.ZERO","delay = value;")):
     raise AssertionError("owned delay changed")

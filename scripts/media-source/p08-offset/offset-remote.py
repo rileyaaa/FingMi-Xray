@@ -11,6 +11,11 @@ OFFSET=frozenset(("Subtitle offset","字幕偏移"))
 RAIL=("next","prev","parse","player","fingmiXray","decoder","reset","replay","repeat","speed","scale","text",
       "audio","video","danmaku","edition","chapter","disc_menu","opening","ending")
 TABS=("tabAppearance","tabAdjust","tabOffset","tabAdvanced")
+# Stock Leanback PlaybackDialogTab has 1.5 dp strokes. MaterialButtonGroup
+# offsets adjacent strokes, so their accessibility rectangles legitimately
+# intersect. Bound the exception to this single known row and <= 6 px
+# (1.5 dp at up to 4x density); do not infer taps from these rectangles.
+TAB_STROKE_MAX=6
 TRACK_HEADER=frozenset(("content","translate","search","choose","setting"))
 NO_DRAWERS=frozenset(("recycler","channel","scroll","episode","error"))
 NO_HIDDEN_OVERLAY=NO_DRAWERS|{"control","action"}
@@ -47,7 +52,20 @@ def one(xs):
     v=tuple(xs)
     return v[0] if len(v)==1 else None
 
-def read(nodes,owner,kind):
+def tab_order(options):
+    seen=tuple(k for k in TABS if k in options)
+    if len(seen) not in (3,4) or seen[:3]!=TABS[:3]:return ()
+    boxes=tuple(options[k] for k in seen)
+    if any(b[2]-b[0]<24 or b[3]-b[1]<20 or (b[1],b[3])!=(boxes[0][1],boxes[0][3]) for b in boxes):
+        return ()
+    if any(not (a[0]<b[0] and a[2]<b[2] and a[2]-b[0]<=TAB_STROKE_MAX and
+                max(0,a[2]-b[0])*4<min(a[2]-a[0],b[2]-b[0]))
+           for a,b in zip(boxes,boxes[1:])):
+        return ()
+    if any(a[2]>b[0] for a,b in zip(boxes,boxes[2:])):return ()
+    return seen
+
+def read(nodes,owner,kind,*,refuse=lambda _:None):
     if not 0<len(nodes)<=1200:return None
     visible=lambda n:n.get("package")==PKG and n.get("visible-to-user","true")=="true" and rect(n) is not None
     allowed=tuple(n for n in nodes if visible(n))
@@ -55,7 +73,9 @@ def read(nodes,owner,kind):
         return one(n for n in allowed if ident(n)==name and
                    (sub is None or n in sub.iter("node")) and n.get("enabled")=="true")
     focus=one(n for n in allowed if n.get("focused")=="true" and n.get("enabled")=="true" and n.get("focusable")=="true")
-    if focus is None:return None
+    if focus is None:
+        refuse("INPUT_FOCUS")
+        return None
     def entry(n,role):
         if n is None or n.get("enabled")!="true" or n.get("focusable")!="true":return None
         return role,rect(n)
@@ -100,7 +120,7 @@ def read(nodes,owner,kind):
         return shape(owner,kind,focus,rows,entry)
     if kind=="SETTINGS":
         tabs=named("tabGroup")
-        if tabs is None or not any(n.get("text") in SETTINGS for n in allowed):return None
+        if tabs is None or len([n for n in allowed if n.get("text") in SETTINGS])!=1:return None
         # Stock hides Advanced after selecting the only subtitle track.
         # The three primary tabs must still be uniquely observable. A
         # visible, ambiguous optional tab must not lend keyboard ownership.
@@ -110,8 +130,23 @@ def read(nodes,owner,kind):
         if advanced:
             if len(advanced)!=1 or named(TABS[3],tabs) is not advanced[0]:return None
             rows.append((advanced[0],TABS[3]))
+        # Only the exact visible clickable tabs can authorize adjacent keys.
+        # Hide/show of the optional Advanced tab is permitted; a rearranged,
+        # staggered or overly overlapping primary row is ambiguous.
+        if not all(n.get("focusable")=="true" and n.get("clickable")=="true" and
+                   inside(rect(tabs),rect(n)) for n,_ in rows) or not tab_order({k:rect(n) for n,k in rows}):
+            refuse("TAB_GEOMETRY")
+            return None
         active=named("offset")
         value=None
+        if active is None and focus.get("focused")=="true" and ident(focus)=="reset":
+            # The only ordinary Appearance header reset is wired Down to
+            # its checked tab by SubtitleSettingPanel.updateFixedResetViews.
+            reset=named("reset")
+            if (reset is not focus or reset.get("clickable")!="true" or rect(reset)[3]>rect(tabs)[1]
+                    or any(ident(n) in ("subtitleResetAdjust","subtitleResetOffset","subtitleResetAdvanced") for n in allowed)):
+                return None
+            rows.append((reset,"reset"))
         if active is not None:
             # No accessible second-track/link or reset from the wrong tab.
             if any(ident(n) in ("secondaryOffset","linkOffsetsRow","linkOffsets","reset",
@@ -172,6 +207,17 @@ def route(current,want):
         # The first visible track row can legitimately land on any named
         # header tool. Read the actual stable focus before deciding a peer.
         return "DPAD_UP",frozenset(ordered)
+    if current.kind=="SETTINGS" and want=="tabOffset":
+        order=tab_order(options)
+        if not order:return None
+        if current.focus=="reset" and current.value is None:
+            return "DPAD_DOWN","tabAppearance"
+        if current.focus in order:
+            i,j=order.index(current.focus),order.index(want)
+            if i==j:return None
+            side=1 if i<j else -1
+            return ("DPAD_RIGHT" if side>0 else "DPAD_LEFT"),order[i+side]
+        return None
     if current.kind=="SETTINGS" and current.value is not None and want=="slider":
         if current.focus=="subtitleResetOffset" and "tabOffset" in options:return "DPAD_DOWN","tabOffset"
         if current.focus=="tabOffset" and h[3]<=g[1]:return "DPAD_DOWN","slider"
@@ -245,8 +291,9 @@ def snapshot(view):
 
 
 class OffsetRemote:
-    def __init__(self,tv,controls,owner,sample,codec,wait,budget):
+    def __init__(self,tv,controls,owner,sample,codec,wait,budget,*,popup_playing):
         self.tv,self.controls,self.owner,self.sample,self.codec,self.wait,self.budget=tv,controls,owner,sample,codec,wait,budget
+        self.popup_playing=popup_playing
         self.pid=int(owner.pid)
     def tick(self):return self.codec["guest_tick"](self.tv["shell"])
     def view(self,mode,timeout):return self.controls(mode,timeout=timeout)
@@ -321,9 +368,13 @@ class OffsetRemote:
         if not nodes:
             self.popup_rejection="PROJECTION"
             return None
-        candidate=read(nodes,first,kind)
-        if first!=self.window():return None
-        self.popup_rejection="STRUCTURE_OR_FOCUS" if candidate is None else "UNSTABLE"
+        self.popup_rejection="STRUCTURE_OR_FOCUS"
+        def refuse(code):self.popup_rejection=code if kind=="SETTINGS" else "STRUCTURE_OR_FOCUS"
+        candidate=read(nodes,first,kind,refuse=refuse)
+        if first!=self.window():
+            self.popup_rejection="OWNER"
+            return None
+        if candidate is not None:self.popup_rejection="UNSTABLE"
         return candidate
     def stable(self,kind,expect=lambda _:True,*,phase=None):
         need(phase in ("ENTER","NAVIGATE","OPEN","RESET","ADJUST") if kind=="SETTINGS" else phase is None,
@@ -352,6 +403,9 @@ class OffsetRemote:
                               "KEYCODE_"+key,timeout=4,check=False)
         need(call.returncode==0 and not call.stdout.strip(),"OFFSET_KEY_NOT_ACKNOWLEDGED")
     def key(self,row,key,*,long=False):
+        if row.kind in ("TRACK","SETTINGS"):
+            need(self.popup_playing() is True and self.window()==row.owner,"OFFSET_POPUP_SESSION_CHANGED")
+        # Read input focus last; a session census is not current focus.
         need(self.inspect(row.kind)==row,"OFFSET_FOCUS_CHANGED_BEFORE_KEY")
         self.send(key,long=long)
     def target(self,kind,start,want):
@@ -393,8 +447,11 @@ class OffsetRemote:
         stage=self.stable("SETTINGS",lambda x:x.owner!=panel.owner,phase="ENTER")
         stage=self.target("SETTINGS",stage,"tabOffset")
         if stage.value is None:
-            self.key(stage,"DPAD_CENTER")
-            stage=self.stable("SETTINGS",lambda x:x.owner==stage.owner and x.value is not None,phase="OPEN")
+            # Leanback's bindTabs selects on input focus, not on a Center
+            # activation. No speculative Center if the readback has not
+            # arrived: wait for its offset panel on exactly the same tab.
+            stage=self.stable("SETTINGS",lambda x:x.owner==stage.owner and x.focus=="tabOffset" and
+                              x.value is not None,phase="OPEN")
         need(stage.value==prior,"OFFSET_INITIAL_VALUE_NOT_WITNESSED")
         for op in commands:
             if op=="RESET":

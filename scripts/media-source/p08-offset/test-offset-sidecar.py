@@ -1,6 +1,7 @@
 """Local ownership, key/slider, and timestamp controls; device facade only."""
 from dataclasses import replace
 from pathlib import Path
+import inspect
 import runpy
 import sys
 from types import SimpleNamespace as N
@@ -48,7 +49,15 @@ def shellshape(mode,focus,value=None,*,wrong=False,tabs_case=""):
         tabs=node(root,"tabGroup","[810,60][1210,112]")
         tab_ids=R["TABS"] if tabs_case!="single_primary" else R["TABS"][:3]
         if tabs_case=="missing_required":tab_ids=tuple(x for x in tab_ids if x!="tabAdjust")
-        for i,role in enumerate(tab_ids):node(tabs,role,f"[{810+100*i},60][{900+100*i},112]")
+        for i,role in enumerate(tab_ids):
+            width=100 if tabs_case in ("stock_overlap","wrong_geometry","header_reset","tab_unapplied",
+                                       "popup_session","popup_switched","misdirected") else 90
+            gap=2 if width==100 else 0
+            left=810+(100-gap)*i
+            if tabs_case=="wrong_geometry" and i==1:left-=14
+            node(tabs,role,f"[{left},60][{left+width},112]")
+        if tabs_case=="header_reset" and value is None:
+            node(root,"reset","[1150,10][1210,55]")
         if tabs_case=="duplicate_advanced":node(tabs,"tabAdvanced","[1105,60][1195,112]")
         if value is not None:
             node(root,"subtitleResetOffset","[1150,10][1210,55]")
@@ -65,8 +74,16 @@ class Device:
         self.snapshots=0;self.hidden_reads=0
         self.chart={"STRIP":"a1","TRACK":"a2","SETTINGS":"a3","FULL":"a1"}
         self.owner=N(window="a1",pid="42")
-        self.io=R["OffsetRemote"]({"shell":self.shell,"ui":self.ui},self.controls,self.owner,
-                                    lambda:sample(15000,5002),V,self.wait,lambda _extra=0:None)
+        c=R["OffsetRemote"]
+        options={"popup_playing":self.popup_playing} if "popup_playing" in inspect.signature(c).parameters else {}
+        self.io=c({"shell":self.shell,"ui":self.ui},self.controls,self.owner,
+                    lambda:sample(15000,5002),V,self.wait,lambda _extra=0:None,**options)
+    def popup_playing(self):
+        if self.state!="SETTINGS":return True
+        if self.fail=="popup_switched":
+            self.chart["SETTINGS"]="b7"
+            return True
+        return self.fail!="popup_session"
     def wait(self,check,code,seconds):
         for _ in range(10):
             if (v:=check()):return v
@@ -169,6 +186,9 @@ class Device:
                 req(not flag,"WRONG_LONG_PRESS")
                 idx=R["TABS"].index(self.focus)
                 self.focus=R["TABS"][idx+(1 if key=="DPAD_RIGHT" else -1)]
+                if self.fail=="misdirected":self.focus="tabAdvanced"
+                if self.fail!="tab_unapplied":
+                    self.visible=self.value if self.focus=="tabOffset" else None
         elif key=="DPAD_UP" and self.state=="TRACK" and self.focus=="row":
             self.focus="content"
         elif key in ("DPAD_LEFT","DPAD_RIGHT") and self.state=="TRACK":
@@ -178,6 +198,8 @@ class Device:
             self.focus="slider"
         elif key=="DPAD_DOWN" and self.focus=="subtitleResetOffset":
             self.focus="tabOffset"
+        elif key=="DPAD_DOWN" and self.focus=="reset":
+            self.focus="tabAppearance"
         elif key=="DPAD_UP" and self.focus=="tabOffset":
             self.focus="subtitleResetOffset"
         elif key=="DPAD_CENTER":
@@ -187,7 +209,7 @@ class Device:
             elif self.state=="STRIP" and self.focus=="replay":
                 self.state="FULL";self.focus=""
             elif self.state=="TRACK" and self.focus=="setting":
-                self.state="SETTINGS";self.visible=None;self.focus="tabAppearance"
+                self.state="SETTINGS";self.visible=None;self.focus="reset" if self.fail=="header_reset" else "tabAppearance"
             elif self.state=="SETTINGS" and self.focus=="tabOffset":
                 self.visible=self.value
             elif self.state=="SETTINGS" and self.focus=="subtitleResetOffset":
@@ -272,9 +294,44 @@ class Test(unittest.TestCase):
     def test_new_fixed_reasons_preserve_receipt_runner_grammar(self):
         import re
         for phase in ("ENTER","NAVIGATE","OPEN","RESET","ADJUST"):
-            for reason in ("PROJECTION","STRUCTURE_OR_FOCUS","OWNER","UNSTABLE","EXPECTED_READBACK"):
+            for reason in ("PROJECTION","STRUCTURE_OR_FOCUS","OWNER","UNSTABLE","EXPECTED_READBACK","TAB_GEOMETRY","INPUT_FOCUS"):
                 self.assertIsNotNone(re.fullmatch(r"OFFSET_[A-Z_]{3,59}",
                     f"OFFSET_SETTINGS_{phase}_{reason}_NOT_WITNESSED"))
+    def test_stock_overlapping_tabs_adjacent_keys_and_no_tab_center(self):
+        d=Device("stock_overlap")
+        for prev,ops,target in ((0,(),0),(0,("RIGHT_LONG",),30100),(30100,("RESET","LEFT_LONG"),-30100),
+                                (-30100,("RESET",),0)):
+            d.io.setting(prev,ops,target)
+        actions=[(f,k) for area,f,k,long in d.keys if area=="SETTINGS" and not long]
+        self.assertEqual(actions.count(("tabAppearance","DPAD_RIGHT")),4)
+        self.assertEqual(actions.count(("tabAdjust","DPAD_RIGHT")),4)
+        self.assertFalse(any(f in R["TABS"] and k=="DPAD_CENTER" for f,k in actions))
+        self.assertEqual(d.state,"FULL")
+
+    def test_appearance_reset_uses_ordinary_down_not_activation(self):
+        d=Device("header_reset")
+        d.io.setting(0,(),0)
+        setup=[(f,k) for area,f,k,_ in d.keys if area=="SETTINGS"]
+        self.assertEqual(setup,[("reset","DPAD_DOWN"),("tabAppearance","DPAD_RIGHT"),
+                                ("tabAdjust","DPAD_RIGHT"),("tabOffset","BACK")])
+
+    def test_untrusted_tab_geometry_or_popup_owner_never_delivers_key(self):
+        for reason in ("wrong_geometry","popup_session","popup_switched"):
+            with self.subTest(reason=reason):
+                d=Device(reason)
+                expected="OFFSET_SETTINGS_ENTER_TAB_GEOMETRY_NOT_WITNESSED" if reason=="wrong_geometry" else "OFFSET_POPUP_SESSION_CHANGED"
+                with self.assertRaisesRegex(ValueError,"^"+expected+"$"):d.io.setting(0,(),0)
+                self.assertFalse(any(area=="SETTINGS" for area,*_ in d.keys))
+
+    def test_unconfirmed_tab_switch_has_no_speculative_activation(self):
+        for reason in ("tab_unapplied","misdirected"):
+            with self.subTest(reason=reason):
+                d=Device(reason)
+                expected="OFFSET_SETTINGS_OPEN_EXPECTED_READBACK_NOT_WITNESSED" if reason=="tab_unapplied" else "OFFSET_SETTINGS_NAVIGATE_EXPECTED_READBACK_NOT_WITNESSED"
+                with self.assertRaisesRegex(ValueError,"^"+expected+"$"):d.io.setting(0,(),0)
+                self.assertEqual([k for area,_,k,_ in d.keys if area=="SETTINGS"],
+                                 ["DPAD_RIGHT","DPAD_RIGHT"] if reason=="tab_unapplied" else ["DPAD_RIGHT"])
+
     def test_track_pinned_header_neighbours_never_activate_wrong_action(self):
         for initial in ("header_focus","row_first"):
             d=Device(initial)
@@ -329,7 +386,7 @@ class Test(unittest.TestCase):
     def test_ignored_long_key_or_visible_secondary_never_gets_repeated(self):
         for reason in ("ignored_long","secondary"):
             d=Device(reason)
-            stage=("ADJUST_EXPECTED_READBACK" if reason=="ignored_long" else "OPEN_STRUCTURE_OR_FOCUS")
+            stage=("ADJUST_EXPECTED_READBACK" if reason=="ignored_long" else "NAVIGATE_STRUCTURE_OR_FOCUS")
             with self.assertRaisesRegex(ValueError,"^OFFSET_SETTINGS_"+stage+"_NOT_WITNESSED$"):
                 d.io.setting(0,("RIGHT_LONG",),30100)
             self.assertEqual(sum(a[3] for a in d.keys),int(reason=="ignored_long"))
@@ -420,7 +477,8 @@ class Test(unittest.TestCase):
         def key(k):
             events.append(k)
         class Ui:
-            def __init__(self,*_):pass
+            def __init__(self,*_,popup_playing):
+                self.popup_playing=popup_playing
             def setting(self,old,commands,new):
                 events.append((old,commands,new));state.mode="SET"
             def replay(self):state.mode="REPLAY";events.append("replay")

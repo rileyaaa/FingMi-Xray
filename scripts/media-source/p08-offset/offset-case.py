@@ -128,7 +128,18 @@ def run(tv,vod,proof,codec,controls,scope,known_mp4,report,*,deadline):
             budget(15)
             take(bool(controls("OWNED_FULLSCREEN",timeout=5)) and bool(controls("ENGINE_CHECK_EXO",timeout=10)),
                  "OFFSET_EXO_FULLSCREEN_UNWITNESSED")
-            io=remote(tv,controls,owner,sample,codec,wait,budget)
+            def popup_playing():
+                # The side sheet has its own WMS token, so the detail
+                # owner's token cannot be required while it is foreground.
+                # Still prove the same app PID, title and MediaSession around
+                # the proposed popup key. OffsetRemote separately rechecks
+                # the exact popup token and projected input focus.
+                budget(11)
+                if tv["shell"]("pidof",PKG,timeout=3)!=owner.pid:return False
+                current=vod["observed_episode"](raw(),label,proof)
+                return (codec["scope"](current,pid) and codec["same"](start,current) and
+                        tv["shell"]("pidof",PKG,timeout=3)==owner.pid)
+            io=remote(tv,controls,owner,sample,codec,wait,budget,popup_playing=popup_playing)
             for index,phase in enumerate(SLICES):
                 # Baseline is observed, not set silently. Change through normal UI only.
                 prev=(0,0,STEP,-STEP)[index]

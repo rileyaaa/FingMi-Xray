@@ -2,14 +2,16 @@
 
 This is a test-only sidecar used only by its explicit receipt scope. It does not
 start an emulator, does not sign anything and does not change the app. The
-review baseline is TV app tree `7ce31abc74ce25e86a0a600a53f4617243e6700a` at
-`23489b38eab2161faaad1a438497a63f2c253476`. Never count a local result as Android.
+current review baseline is TV app tree `6888c6ce74a1a692ed91acc353e5cbf82d45bf43` at
+`b1a7bdf356d1757474a6d9bc9b769ca9789989a7`. Never count a local result as Android.
 
 ## One opt-in Android trial
 
-After the existing ARM64 API 30 same-job stock APK identity and install are
-verified on a disposable emulator, wire only this case and the existing
-read-only `WholeProof` modes into a caller. Load `offset-case.py` with
+The existing explicit `tv-subtitle-offset` scope uses receipt schema 36.
+It runs only this case, with the existing ARM64 API 30 same-job stock APK,
+single temporary test signature, matching installed SHA, and read-only
+`WholeProof` modes on the disposable emulator. No marker or other scope changes
+ship with this sidecar. Load `offset-case.py` with
 `runpy.run_path` and call
 `run(tv, vod, proof, codec, controls, scope, known_mp4, report, deadline=deadline)`.
 The first five arguments use the existing driver env, `tv-ci-vod.py`,
@@ -28,17 +30,25 @@ bound. The actual four observation spans total up to 257.3 seconds of video.
 The rest is for ordinary source/catalogue navigation, four settings/replay
 sequences and cleanup, including a 24-second sidecar reserve. The caller keeps
 its existing outer timeout and uninstall/reverse cleanup. No new permissions:
-use the existing normal remote input and bounded UiAutomator read on the
-disposable guest, with only a temporary per-read guest file and the same
-isolated loopback catalogue. Do not reuse a prior job's device or newer/older
+use normal remote input and the existing bounded projected accessibility
+packet on the disposable guest, not a shell UI dump. Only the same isolated
+loopback catalogue is available. Do not reuse a prior job's device or newer/older
 APK, loosen isolation, add another ABI, or rerun P08 selection/external SRT.
 
 An already visible, stable player strip is navigated directly, without MENU.
 Only two matching clean hidden-surface reads, the existing no-overlay
 fullscreen helper and a last same-window read authorize one MENU. A visible
 but incomplete/duplicate strip, stale focus or a foreign window never means
-hidden. The remote then witnesses the active single-track offset panel, focus
-and exact amount, sends one normal long key per sign, and does not guess.
+hidden. After the normal subtitle gear, the TV side sheet's three known tabs may
+overlap by their 1.5 dp outlines. Read their ordered, same-row bounds and
+real input focus; accept at most a 6 px adjacent overlap and never skip a tab.
+The stock Leanback focus listener selects each tab, so a missing Offset body
+never authorizes a speculative Center. The scoped player PID, episode and
+MediaSession must still match at each popup key. If the uniquely witnessed
+Appearance reset button has focus, its normal Down target is Appearance; it
+is never activated in this test. The remote then witnesses the active
+single-track offset panel, focus and exact amount, sends one normal long key
+per sign, and does not guess.
 At 1×, the same playing title/PID/session and bounded guest-time interval must
 prove **empty → glyph → empty** for each phase. Cue times are 40–54 s unchanged,
 70.100–84.100 s delayed, 9.900–23.900 s advanced, and 40–54 s after reset. The
@@ -46,7 +56,9 @@ timing margins and late clock/pixel rejection are in `SLICES`. End using normal
 Back and record exit only after release and reverse-map readback. Emit only
 the five fixed stage codes; do not print UI snapshots, pixels or device logs.
 If controls or UiAutomator focus are not witnessed, report that Android gate
-as not witnessed, not as a product defect or a passed phase.
+as not witnessed, not as a product defect or a passed phase. Finite
+failures distinguish popup owner, input focus, tab geometry, projection and
+expected readback; only actual pulse and pixel proofs advance the receipt.
 
 Source-only lifetime observation: same Exo session media preparation does not
 zero subtitle delay; a newly allocated libass session defaults to zero. This
@@ -56,8 +68,17 @@ selection/cue/sidecar behaviours are separate.
 
 ## Offline checks
 
-Run `test-offset-sidecar.py EXACT_DIR` and `test-offset-pixels.py EXACT_DIR`
-with isolated Python. `EXACT_DIR` is the scratch projection of the pinned Java /
+From the project root, run:
+
+```sh
+python3 -I -B scripts/media-source/p08-offset/test-offset-sidecar.py scripts/media-source
+python3 -I -B scripts/media-source/p08-offset/test-offset-loopback.py
+python3 -I -B scripts/media-source/test-tv-ci-offset-plan.py
+python3 -I -B scripts/media-source/p08-offset/test-native-tab-mechanics.py EXACT_DIR OLD_OFFSET_REMOTE
+python3 -I -B scripts/media-source/p08-offset/test-offset-pixels.py EXACT_DIR
+```
+
+`OLD_OFFSET_REMOTE` is the unmodified controller from this review baseline. `EXACT_DIR` is the scratch projection of the pinned Java /
 Python inputs, AOSP API 30 Input and Material 1.14.0 excerpts named by the
 tests. The sidecar driver double does not emulate Android; the pixel test
 actually renders the synthetic movie in FFmpeg/libass and reads those frames
