@@ -32,6 +32,7 @@ class Normal:
     def __init__(self,tv,vod,category,progress,history,proof,release,service,driver,controls,*,cut,clock=time.monotonic):
         self.tv,self.v,self.cat,self.prog,self.hist,self.p,self.release,self.service=tv,vod,category,progress,history,proof,release,service
         self.driver,self.controls,self.cut,self.clock=driver,controls,cut,clock
+        self.snapshot_note="READ_UNCLASSIFIED"
         check(type(cut) is float and math.isfinite(cut) and 360.<=cut-clock()<=1120.,"DEADLINE")
         self.pid=tv["shell"]("pidof",PKG,timeout=3)
         check(type(self.pid) is str and re.fullmatch(r"[1-9][0-9]{0,9}",self.pid) is not None
@@ -53,9 +54,18 @@ class Normal:
 
     def snap(self,owner,kind):
         self.left(12.)
+        self.snapshot_note="OWNER_BEFORE_UNWITNESSED"
         if not self.own(owner,kind):return None
         shot=self.driver.snapshot(PKG,kind)
-        return shot if shot is not None and shot.owner==owner and self.own(owner,kind) else None
+        if shot is None:
+            self.snapshot_note=getattr(self.driver,"latest_observation","READ_UNCLASSIFIED")
+            return None
+        self.snapshot_note="OWNER_CAPTURE_REPLACED"
+        if shot.owner!=owner:return None
+        self.snapshot_note="OWNER_AFTER_UNWITNESSED"
+        if not self.own(owner,kind):return None
+        self.snapshot_note="CURRENT"
+        return shot
 
     def stable(self,reader,code,seconds=12.):
         self.left(seconds)
@@ -243,7 +253,14 @@ class Normal:
         def long_ok():
             self.left(6.)
             check(self.own(ready.home,"HomeActivity"),"LONG_OK_OWNER")
-            send=self.tv["shell"]("input","dpad","keyevent","--longpress","KEYCODE_DPAD_CENTER",timeout=4,check=False)
-            return send.returncode==0 and not send.stdout.strip()
+            sent=self.controls("A04_HISTORY_HELD_OK",timeout=5)
+            check(self.own(ready.home,"HomeActivity"),"HOLD_RETURN_OWNER")
+            return sent is True
+        def observation(stage,code):
+            if stage=="KEY" and code in self.hist["KEY_ACKS"]:
+                print("A04_HOME_DISPATCH_ONLY",code,flush=True)
+            elif stage in self.hist["SNAPSHOT_STAGES"] and code in self.hist["READ_REFUSALS"]:
+                print("A04_HOME_READ_REFUSAL",stage,code,flush=True)
         return self.hist["run"](self.v,home,lambda key:self.key(ready.home,key,"HomeActivity"),long_ok,report,
-                  deadline=self.cut,wait=self.tv["wait"],need=must,clock=self.clock)
+                  deadline=self.cut,wait=self.tv["wait"],need=must,clock=self.clock,
+                  observe=observation,read_failure=lambda:self.snapshot_note)

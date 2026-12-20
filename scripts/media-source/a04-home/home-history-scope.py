@@ -111,6 +111,7 @@ def wrappers(tv,storage,cut,hard,nonce,pid,clock):
         def snapshot(self,pkg=PKG,cls=None):
             self.check()
             must(pkg==PKG and cls in ("HomeActivity","SettingActivity","VodActivity"),"A04_CASE_UI_SCOPE")
+            self.latest_observation="OWNER_DRIVER_BEFORE_UNWITNESSED"
             owner=self.owns(pkg,cls)
             if owner is None:return None
             must(cut-clock()>19.,"A04_CASE_UI_BUDGET")
@@ -120,18 +121,27 @@ def wrappers(tv,storage,cut,hard,nonce,pid,clock):
                 known=shell("test",flag,tmp,timeout=2,check=False)
                 must(known.returncode==1 and not known.stdout.strip(),"A04_CASE_UI_PREEXISTING")
             try:
+                self.latest_observation="DUMP_NO_ACK"
                 r=shell("uiautomator","dump",tmp,timeout=12,check=False)
                 if r.returncode or r.stdout.strip()!="UI hierchary dumped to: "+tmp:return None
+                self.latest_observation="XML_READ"
                 raw=shell("cat",tmp,timeout=3,check=False)
                 if raw.returncode or type(raw.stdout) is not str or not 0<len(raw.stdout)<=180000 or "<!" in raw.stdout:
                     return None
+                self.latest_observation="XML_MALFORMED"
                 try:tree=ET.fromstring(raw.stdout)
                 except ET.ParseError:return None
+                self.latest_observation="XML_FOCUS_SCOPE"
                 if (tree.tag!="hierarchy" or len(tree)!=1 or tree[0].get("package")!=PKG or
                     any(n.get("focused")=="true" and n.get("package")!=PKG for n in tree.iter("node"))):
                     return None
+                self.latest_observation="XML_EMPTY"
                 nodes=storage["clean_nodes"](raw.stdout,PKG)
-                return storage["Surface"](owner,nodes) if nodes and self.owns(pkg,cls)==owner else None
+                if not nodes:return None
+                self.latest_observation="OWNER_DRIVER_AFTER_UNWITNESSED"
+                if self.owns(pkg,cls)!=owner:return None
+                self.latest_observation="CURRENT"
+                return storage["Surface"](owner,nodes)
             finally:
                 clean=cleanup_shell("rm","-f",tmp,timeout=4,check=False)
                 must(clean.returncode==0 and not clean.stdout.strip(),"A04_CASE_UI_CLEANUP")

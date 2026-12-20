@@ -266,9 +266,19 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
                 "P05_SIGN_HELPER_UNAVAILABLE")
         helper_unsigned=p05_unsigned
     if not xray_probe and not hls_only and not stock_only and not (l05_helper or p06_helper or p05_helper):
+        held=media and module("ci-lane")["tv_home_history_view"](A["ROOT"])
         try:
-            helper_unsigned = helper_tool["build"](gate, sdk, work)
+            if held:
+                require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
+                        and os.environ.get("GITHUB_RUN_ATTEMPT")=="1","A04_HELD_BUILD_SCOPE")
+                selected=runpy.run_path(str(HERE/"a04-home/held-project.py"))
+                helper_unsigned=selected["build"](gate,sdk,work,builder=HERE/"tv-ci-media-helper.py",
+                    source=HERE/"media-proof-helper",scope=selected["SCOPE"])
+                print("A04_HELD_UNSIGNED_VERIFIED",flush=True)
+            else:
+                helper_unsigned = helper_tool["build"](gate, sdk, work)
         except (OSError, ValueError, subprocess.SubprocessError):
+            if held:raise SystemExit("A04_HELD_HELPER_BUILD_UNAVAILABLE") from None
             print("TV_SYNTHETIC_UI_HELPER NOT_RUN")
     if p10_test_companion:
         require(helper_unsigned is not None, "P10_UI_HELPER_UNAVAILABLE")

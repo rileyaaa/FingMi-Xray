@@ -181,6 +181,11 @@ class Fake:
                        "    app=ProcessRecord{abc}\n    created=-12s started=true connections=1\n"))
         raise AssertionError(("SHELL",args))
     def controls(self,mode,*,timeout):
+        if mode=="A04_HISTORY_HELD_OK":
+            assert self.typ=="HomeActivity" and self.history=="card" and self.long_n==0
+            self.actions.append(("HomeActivity","DPAD_CENTER",True))
+            self.long_n+=1;self.history="delete"
+            return True
         if mode=="OWNED_FULLSCREEN":return self.typ=="VideoActivity" and self.full
         title=next((n for n in N if seed["MODE"][n]==mode),None)
         assert title is not None and self.typ=="VideoActivity"

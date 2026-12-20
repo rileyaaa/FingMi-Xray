@@ -202,14 +202,25 @@ def view_eq(a,b,*,cross_toolbar=False):
     return (a is not None and b is not None and
             (a.grid_id,a.grid_kind,a.bounds,a.row,a.cells)==(b.grid_id,b.grid_kind,b.bounds,b.row,b.cells))
 
-def run(vod,snapshot,key,press_hold,report,*,deadline,wait,need,clock=time.monotonic):
+SNAPSHOT_STAGES=frozenset(("VERIFY_TOP","AFTER_DOWN","AFTER_HOLD","AFTER_CANCEL","AFTER_BACK"))
+READ_REFUSALS=frozenset(("OWNER_BEFORE_UNWITNESSED","OWNER_CAPTURE_REPLACED","OWNER_AFTER_UNWITNESSED",
+    "OWNER_DRIVER_BEFORE_UNWITNESSED","OWNER_DRIVER_AFTER_UNWITNESSED",
+    "DUMP_NO_ACK","XML_READ","XML_MALFORMED","XML_FOCUS_SCOPE","XML_EMPTY","READ_UNCLASSIFIED"))
+KEY_ACKS=frozenset(("DOWN_ACK","OK_DISPATCH_ACK","CANCEL_BACK_ACK","TOP_BACK_ACK"))
+
+def run(vod,snapshot,key,press_hold,report,*,deadline,wait,need,clock=time.monotonic,
+        observe=lambda *a:None,read_failure=lambda:"READ_UNCLASSIFIED"):
     if type(deadline) is not float or not math.isfinite(deadline) or deadline-clock()<43:return False
 
-    def same(owner):
+    def same(owner,stage):
         need(clock()+4<deadline,"A04_HOME_SCROLL_DEADLINE")
         shot=snapshot()
         need(clock()<deadline,"A04_HOME_SCROLL_DEADLINE")
-        need(shot is not None and shot[0]==owner,"A04_HOME_WINDOW_CHANGED")
+        if shot is None or shot[0]!=owner:
+            reason=read_failure() if shot is None else "OWNER_CAPTURE_REPLACED"
+            code=reason if type(reason) is str and reason in READ_REFUSALS else "READ_UNCLASSIFIED"
+            if stage in SNAPSHOT_STAGES:observe(stage,code)
+            need(False,"A04_HOME_WINDOW_CHANGED")
         return shot[1]
     def first():
         need(clock()+4<deadline,"A04_HOME_SCROLL_DEADLINE")
@@ -229,13 +240,14 @@ def run(vod,snapshot,key,press_hold,report,*,deadline,wait,need,clock=time.monot
             old=result;return None
         return wait(pair,label,6)
     owner,initial,stock=stable(first,"A04_HOME_HISTORY_SEEDED")
-    initial_nodes=same(owner)
+    initial_nodes=same(owner,"VERIFY_TOP")
     need(vod["home_state"](initial_nodes,source=TITLE)==initial and read(vod,initial_nodes)==stock,
          "A04_HOME_INITIAL_MOVED")
     key("DPAD_DOWN")
+    observe("KEY","DOWN_ACK")
     recent=[]
     def focused():
-        nodes=same(owner)
+        nodes=same(owner,"AFTER_DOWN")
         h=read(vod,nodes)
         if h is None:
             raw=tuple(n.get("text") for n in nodes
@@ -266,22 +278,25 @@ def run(vod,snapshot,key,press_hold,report,*,deadline,wait,need,clock=time.monot
     # Exactly one deliberate physically held OK. A first gesture must never
     # clear a history list, and the second gesture in the case is normal Back.
     need(press_hold(),"A04_HOME_LONG_OK_NOT_ACKNOWLEDGED")
+    observe("KEY","OK_DISPATCH_ACK")  # Dispatch alone never proves that a hold occurred.
     def deleting():
-        h=read(vod,same(owner))
+        h=read(vod,same(owner,"AFTER_HOLD"))
         return h if view_eq(selected,h) and h.focus==selected.focus and h.remove else None
     pending=stable(deleting,"A04_HOME_DELETE_MODE_NOT_OWNED")
     need(deleting()==pending,"A04_HOME_DELETE_CHANGED_BEFORE_BACK")
     report(PHASES[1]);key("BACK")
+    observe("KEY","CANCEL_BACK_ACK")
 
     def cancelled():
-        h=read(vod,same(owner))
+        h=read(vod,same(owner,"AFTER_CANCEL"))
         return h if h==selected and not h.remove else None
     recovered=stable(cancelled,"A04_HOME_BACK_DID_NOT_CANCEL_ON_SAME_CARD")
     need(cancelled()==recovered,"A04_HOME_CARD_CHANGED_AFTER_CANCEL")
     report(PHASES[2]);key("BACK")
+    observe("KEY","TOP_BACK_ACK")
 
     def top():
-        nodes=same(owner); menu=vod["home_state"](nodes,source=TITLE)
+        nodes=same(owner,"AFTER_BACK"); menu=vod["home_state"](nodes,source=TITLE)
         h=read(vod,nodes)
         stale_delete=any(vod["belongs"](n,"delete") and vod["visible"](n) for n in nodes)
         seen_history=any(vod["belongs"](n,"name") and vod["visible"](n) and n.get("text") in NAMES for n in nodes)

@@ -65,7 +65,14 @@ def drive(ci,media,runner,report,apk,abi,sha,source,deadline,*,clock=time.monoto
                                        lambda:stage,end,clock) as approved:
                 with media["helper"](approved,apk.parent,report.who) as controls:
                     need(callable(controls),"A04_BATCH_HELPER")
-                    ok=scope["run"](approved,mods,controls,phase,scope=(CASE,ABI,30,"1",sha),
+                    held=read(source,"a04-home/held-project.py")
+                    def control(mode,*,timeout=8):
+                        if mode!=held["MODE"]:return controls(mode,timeout=timeout)
+                        need(0<timeout<=6,"A04_HELD_CALL_SCOPE")
+                        out=approved["shell"]("am","instrument","-w","-r","-e","mode",mode,
+                            media["PACKAGE"]+"/.WholeProof",timeout=timeout,check=False)
+                        return held["packet"](out)
+                    ok=scope["run"](approved,mods,control,phase,scope=(CASE,ABI,30,"1",sha),
                                     deadline=stage,nonce=secrets.token_hex(8),
                                     fixture_root=Path(source)/"fixtures",clock=clock)
             if (ok is True and tuple(seen)==PHASES and
