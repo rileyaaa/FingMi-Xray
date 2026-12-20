@@ -25,7 +25,7 @@ HELPER_TREE={
     "ManualV10Mode.java":"665cdaf3573a1c503b4010388c5351dfb707d51d",
     "MpvDecoderPanel.java":"8e15c62b3dec165b10582ba1956fde34f42e1306",
     "NumericRemote.java":"91a76625a778340c6a6a352102dcb70e0fd6c6c3",
-    "OffsetUi.java":"0944a722261fe94e59a0aa509689415e9d3e7fdc",
+    "OffsetUi.java":"b608722250ef87fce7e299c5cf2c40b9e7a8aa5a",
     "PagerSurface.java":"84abfa0964af8b0b127157290ea7f0962828ab37",
     "RedrawRows.java":"1c54bd4ff9e05f7f3793682099ed8b9ba1752125",
     "RepeatAction.java":"c60c1a60b13e114d862c554ca930e223594e491b",
