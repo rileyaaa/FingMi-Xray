@@ -13,6 +13,15 @@ codec=O["load"](ref/"tv-ci-vod-codec.py",O["CODEC"])
 assert O["CASE"] in O["load"](ref/"tv-ci-format-pair.py",O["FORMAT"])["EXPERIMENTS"]
 asset=run_path(str(ref/"tv-ci-format-pin.py"))["load"](ref,"H264")
 assert len(asset)==16654
+extended=O["tail"]()
+assert O["pinned_asset"](asset,O["SOURCE_PIN"]) and O["pinned_asset"](extended,O["TAIL_PIN"])
+assert O["tail_catalog"](lambda tv,vod,mp4,video,guard:video)(None,None,None,asset,None)==extended
+try:
+    O["tail_catalog"](lambda *_:None)(None,None,None,extended,None)
+except ValueError as wrong:assert str(wrong)=="P05_INFO_ORIGINAL_FORMAT_PIN"
+else:raise AssertionError("allowed same long asset injection again")
+assert len(extended)<32768
+print("P05_LONG_TAIL_SCOPE 4/4 original source verified, only named visual lane uses long tail")
 
 def wire(body="P05_PAIR_PRIVATE;12600,12710,29400,29540",signal="WITNESSED",code=-1,rc=0):
     return NS(returncode=rc,stdout=f"INSTRUMENTATION_STATUS: probe={body}\nINSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_RESULT: signal={signal}\nINSTRUMENTATION_CODE: {code}\n")
@@ -25,7 +34,20 @@ wires=[wire(rc=1),wire("P05_PAIR_PRIVATE;0,100,300,400"),wire("P05_PAIR_PRIVATE;
        NS(returncode=0,stdout=""),NS(returncode=0,stdout="x"*351)]
 assert all(type(O["packet"](w)) is str for w in wires)
 assert O["packet"](wires[8])=="P05_PAIR_EARLY_UNWITNESSED"
-print("P05_FINITE_WIRE 14/14; partial/late/malformed never accepts")
+for value in ("P05_PAIR_LATE_PATTERN_BEFORE_FIRST","P05_PAIR_PRE_FIRST_DARK_GRID_SAMPLES",
+              "P05_PAIR_PRE_FIRST_OTHER_GRID_SAMPLES","P05_PAIR_PRE_FIRST_MIXED_GRID_SAMPLES"):
+    assert O["packet"](wire(value,"NO_MATCH",0))==value
+    assert O["packet"](wire(value))=="P05_PAIR_WIRE_UNWITNESSED"
+print("P05_FINITE_WIRE 22/22; negative classes cannot be success")
+for tag in O["INFO_RESULTS"]:
+    assert O["public_info_wire"](wire(tag))==tag
+    assert O["public_info_wire"](wire(tag,"NO_MATCH",0))==O["INFO_UNKNOWN"]
+    assert O["public_info_wire"](wire(tag,rc=1))==O["INFO_UNKNOWN"]
+for tag in O["INFO_FAIL"]:
+    assert O["public_info_wire"](wire(tag,"NO_MATCH",0))==tag
+    assert O["public_info_wire"](wire(tag))==O["INFO_UNKNOWN"]
+assert O["public_info_wire"](wire("not-approved"))==O["INFO_UNKNOWN"]
+print("P05_ORDINARY_INFO_WIRE 11/11 bounded labelled evidence, no raw output")
 pid=401
 def media(ms,at,**kw):
     base=dict(owner=(pid,10142,0),record_tag="fixture",active=True,status="PLAYING",
@@ -67,6 +89,19 @@ guest_shift=[replace(s,lower=s.lower+delta,upper=s.upper+delta,
                      item=NS(**(vars(s.item)|{"updated":s.item.updated+delta}))) for s in series]
 assert O["match"](q,guest_shift,pid,codec)
 print("P05_PHASE_BOOT_AND_HOST_CLOCK 21/21; both independent epoch shifts, late/wrong owner rejected")
+pre=O["pre_capture_clock"]
+x=series[0]
+assert pre(x,pid,codec,10142)=="FIRST_WINDOW_AT_PRE_READ"
+assert pre(x,pid,codec,10143)=="UNWITNESSED"
+assert pre(x,pid+1,codec,10142)=="UNWITNESSED"
+assert pre(replace(x,item=media(15500,12100)),pid,codec,10142)=="BETWEEN_WINDOWS"
+assert pre(replace(x,item=media(19600,12100)),pid,codec,10142)=="SECOND_WINDOW_AT_PRE_READ"
+assert pre(replace(x,item=media(34999,12100)),pid,codec,10142)=="AFTER_BOTH_WINDOWS"
+assert pre(replace(x,item=media(697,12100)),pid,codec,10142)=="BOUNDARY_UNWITNESSED"
+assert pre(replace(x,item=media(0,12100)),pid,codec,10142)=="BEFORE_FIRST_WINDOW"
+assert pre(replace(x,item=media(6000,1000)),pid,codec,10142)=="UNWITNESSED"
+assert pre(replace(x,item=media(6800,12100,status="PAUSED")),pid,codec,10142)=="UNWITNESSED"
+print("P05_PRE_CAPTURE_CLOCK 10/10 finite current episode fit only; does not certify raster timing")
 with TemporaryDirectory(prefix="p05-stage-test-") as tmp:
     root=Path(tmp)
     src=root/"ref";src.mkdir()
@@ -74,12 +109,12 @@ with TemporaryDirectory(prefix="p05-stage-test-") as tmp:
     for n,b in inputs.items():(src/n).write_bytes(b)
     dest=root/"out"
     (src/"UnusedLegacy.java").write_text("Not a P05 input")
-    assert P["stage"](src,dest,scope=P["SCOPE"])==tuple(sorted(set(inputs)|{"P05Optical.java","P05Pair.java"}))
+    assert P["stage"](src,dest,scope=P["SCOPE"])==tuple(sorted(set(inputs)|set(P["EXTRA"])))
     assert all((src/n).read_bytes()==b for n,b in inputs.items())
     assert (dest/"FrameGrid.java").read_bytes()==inputs["FrameGrid.java"]
     assert (dest/"AndroidManifest.xml").read_bytes()==inputs["AndroidManifest.xml"]
     m=(dest/"WholeProof.java").read_text()
-    assert m.count("P05Pair.MODE")==2 and "ownedVod(ui)" in m and "P05Optical.sample" in m and "window.getRoot()" in m
+    assert m.count("P05Pair.MODE")==2 and m.count(P["INFO_MODE"])==3 and "ownedVod(ui)" in m and "P05Optical.sample" in m and "window.getRoot()" in m
     for n,symlink,scope in (("wrong",False,"full"),("wrong-digest",False,P["SCOPE"]),("link",True,P["SCOPE"])):
         f=src/"FrameGrid.java"
         f.unlink()
@@ -97,11 +132,11 @@ with TemporaryDirectory(prefix="p05-stage-test-") as tmp:
 print("P05_ISOLATED_PROJECTION 5/5; pinned source, generic selection/symlink/digest/overwrite refused")
 old=(ref/"tv-ci-media-helper.py").read_bytes()
 new=P["builder_source"](old)
-assert new.replace(',"P05Pair.java","P05Optical.java"','').encode()==old and 'MAX_HELPER=128*1024' in new
+assert new.replace(","+",".join('"'+n+'"' for n in P["EXTRA"]),"").encode()==old and "MAX_HELPER=128*1024" in new
 try:P["builder_source"](old+b" ")
 except ValueError as e:assert str(e)=="P05_HELPER_BUILDER_PIN"
 else:raise AssertionError("unsigned builder source pin")
-print("P05_BUILD_RECIPE 2/2; private two-source extension only, preserves original manifest/cap/DEX/alignment recipe")
+print("P05_BUILD_RECIPE 2/2; private bounded-source extension only, preserves original manifest/cap/DEX/alignment recipe")
 
 
 relay=O["load"](ref/"session-release.py",O["SESSION"])
@@ -141,7 +176,8 @@ def route(variant):
             reverse[args[2]]=args[3];return ""
         if args[:2]==("reverse","--remove"):del reverse[args[2]];return ""
         raise AssertionError(args)
-    with fmt["catalog"]({"require":O["need"],"adb":adb},vod,(ref/"P05-alternate.mp4").read_bytes(),asset,obs) as (origin,journal):
+    run_catalog=O["tail_catalog"](fmt["catalog"]) if variant=="tail" else fmt["catalog"]
+    with run_catalog({"require":O["need"],"adb":adb},vod,(ref/"P05-alternate.mp4").read_bytes(),asset,obs) as (origin,journal):
         port=urlsplit(origin).port
         def get(head=False,portion=None):
             c=HTTPConnection("127.0.0.1",port,timeout=3)
@@ -161,16 +197,19 @@ def route(variant):
                 __import__("time").sleep(.005)
             else:raise AssertionError("partial body unobserved")
             assert get(portion=f"bytes={n}-")==asset[n:]
+        elif variant=="tail":
+            payload=get(portion="bytes=0-32767")
+            assert payload==extended and tx[-1][0]==206
         else:assert get()==asset
         target={"early":"FORMAT_WRONG_REQUEST_SCOPE","head":"FORMAT_NO_MEDIA_GET",
-                "split":"FORMAT_ALL_AUTHORED_BYTES","fresh":"FORMAT_ALL_AUTHORED_BYTES"}[variant]
+                "split":"FORMAT_ALL_AUTHORED_BYTES","fresh":"FORMAT_ALL_AUTHORED_BYTES","tail":"FORMAT_ALL_AUTHORED_BYTES"}[variant]
         for _ in range(100):
             if journal.asset.phase()==target:break
             __import__("time").sleep(.005)
         else:raise AssertionError((variant,journal.asset.phase()))
     assert not reverse
-for mode in ("fresh","head","early","split"):route(mode)
-print("P05_REAL_LOOPBACK_AUTHORED_BYTES 4/4 pinned H.264 HTTP full/range vs HEAD/early; fake adb only")
+for mode in ("fresh","head","early","split","tail"):route(mode)
+print("P05_REAL_LOOPBACK_AUTHORED_BYTES 5/5 pinned H.264 HTTP full/range vs HEAD/early; fake adb only")
 
 from unittest.mock import patch
 def staged_run(mode):
@@ -209,7 +248,7 @@ def staged_run(mode):
         __globals__=fmty
         def __call__(self,*args,**kwargs):return inner(*args,**kwargs)
     def load(path,pin):
-        return {"tv-ci-format-pair.py":{"run":Clone()},"session-release.py":relay,
+        return {"tv-ci-format-pair.py":{"run":Clone(),"catalog":lambda *_:None},"session-release.py":relay,
                 "tv-ci-vod-codec.py":codec,"tv-ci-av1-engine-ab.py":{"active":check_engine}}[path.name]
     def verify(pin,kind):
         return (helperpin if mode!="wrong-helper" else "d"*64) if kind==O["HELPER"] else fakepin
@@ -280,3 +319,34 @@ for mode,want in (("paired",True),("late_cut","P05_CAPTURE_LATE_OR_IDENTITY_CHAN
     except ValueError as exc:observed=str(exc)
     assert observed==want and acts==([] if mode=="admission" else ["P05_SELF_TARGET_ONLY"]),(mode,observed,acts)
 print("P05_ONE_PRIVATE_CAPTURE_ACTOR 6/6 actual host launcher with fake ADB/session; no second instrumentation or late credit")
+
+# Exact opt-in normal Info route: never reaches the device with a stale
+# identity, low budget, an out-of-range clip state or wrong PID.
+def info_case(kind):
+    local_t=[100.]
+    calls=[];shots=[]
+    winner=next(x for x in O["INFO_RESULTS"] if "TEXTURE_REPORTED" in x)
+    def f():
+        i=len(shots);shots.append(i)
+        if kind=="before_shell_refused":raise FakeStop("ADB_DISPLAY_READ_TIMEOUT")
+        item=(media(56000,18000) if i==0 else media(57440,19440))
+        if kind=="too_late" and i==0:item.position=65600
+        if kind=="different_after" and i==1:item.title="TITLE_OTHER"
+        return item
+    def sh(*args,**opts):
+        assert args==("am","instrument","-w","-r","-e","mode",O["INFO_MODE"],O["INSTRUMENT"])
+        assert opts=={"timeout":28,"check":False}
+        calls.append(args)
+        if kind=="held":local_t[0]+=49.
+        if kind=="shell_refused":raise FakeStop("ADB_SHELL_TIMEOUT")
+        return wire(winner)
+    io=NS(deadline=local_t[0]+(30. if kind=="too_short" else 50.),now=lambda:local_t[0],
+          pid=401,sample=f,Stop=FakeStop)
+    x=O["info_after_visual_refusal"](io,sh,codec,lambda:kind!="wrong_pid",10142)
+    return x,len(calls),winner
+for kind,expected_calls,wanted in (("verified",1,"winner"),("too_short",0,None),("wrong_pid",0,None),
+                                   ("too_late",0,None),("held",1,"unknown"),("shell_refused",1,"unknown"),
+                                   ("different_after",1,"unknown"),("before_shell_refused",0,"unknown")):
+    x,n,winner=info_case(kind)
+    assert (x,n)==(winner if wanted=="winner" else O["INFO_UNKNOWN"] if wanted=="unknown" else None,expected_calls)
+print("P05_OPTIONAL_INFO_AFTER_MISS 8/8 same owned playback, finite output, closed budget")

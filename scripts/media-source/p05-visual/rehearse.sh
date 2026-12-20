@@ -10,10 +10,12 @@ test "$(sha256sum "$ref/P05-input.mkv" | cut -d' ' -f1)" = 76c8677936fb2065b6894
 python3 -I -B "$here/test-observe.py" "$ref"
 cls=$(mktemp -d "${TMPDIR:-/tmp}/p05-class.XXXXXXXX")
 trap 'rm -rf -- "$cls"' EXIT
-python3 -I -B -c 'import sys,runpy; p=runpy.run_path(sys.argv[1]); result=p["stage"](sys.argv[2],sys.argv[3],scope=p["SCOPE"]); print("P05_EXACT_HELPER_SOURCE_TREE",len(result),"only WholeProof changed + two P05 sources; original manifest same")'   "$here/project.py" "$ref/helper" "$cls/projected"
+python3 -I -B -c 'import sys,runpy; p=runpy.run_path(sys.argv[1]); result=p["stage"](sys.argv[2],sys.argv[3],scope=p["SCOPE"]); print("P05_EXACT_HELPER_SOURCE_TREE",len(result),"only WholeProof changed + exact P05 sources; original manifest same")'   "$here/project.py" "$ref/helper" "$cls/projected"
 java -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -Xlint:all,-classfile,-options,-serial -Werror -cp "$sdk" -d "$cls" \
- "$cls/projected/"*.java "$here/P05Checks.java"
+ "$cls/projected/"*.java "$here/P05Checks.java" "$here/PublicInfoJourneyHost.java" "$here/VisiblePlayerInfoHost.java"
 java -cp "$cls:$sdk" org.fingmi593.wholeproof.P05Checks model
+java -cp "$cls:$sdk" org.fingmi593.wholeproof.PublicInfoJourneyHost
+java -cp "$cls:$sdk" org.fingmi593.wholeproof.VisiblePlayerInfoHost
 /usr/bin/ffmpeg -hide_banner -loglevel error -threads 1 -i "$ref/P05-input.mkv" -an -f rawvideo -pix_fmt rgb24 - \
  | java -cp "$cls:$sdk" org.fingmi593.wholeproof.P05Checks h264
 printf '%s\n' 'P05_ANDROID_REFERENCE API34 compiled public calls, API30 ART/build-tools/sign/install NOT_RUN'

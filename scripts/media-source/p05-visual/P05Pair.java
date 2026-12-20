@@ -10,6 +10,12 @@ final class P05Pair {
     static final String CLOCK="P05_PAIR_CAPTURE_CLOCK_UNWITNESSED";
     static final String CAPTURE="P05_PAIR_CAPTURE_UNAVAILABLE";
     static final String EARLY="P05_PAIR_EARLY_UNWITNESSED";
+    static final String BEFORE_FIRST="P05_PAIR_LATE_PATTERN_BEFORE_FIRST";
+    static final String DARK="P05_PAIR_PRE_FIRST_DARK_GRID_SAMPLES";
+    static final String OTHER="P05_PAIR_PRE_FIRST_OTHER_GRID_SAMPLES";
+    static final String MIXED="P05_PAIR_PRE_FIRST_MIXED_GRID_SAMPLES";
+    static final String RAW_DARK="P05_FRAME_FIXED_GRID_DARK";
+    static final String RAW_OTHER="P05_FRAME_FIXED_GRID_OTHER";
     static final String LATE="P05_PAIR_LATE_UNWITNESSED";
     static final long LIMIT=25_000L, MAX_SHUTTER=1200L;
     private P05Pair() {}
@@ -28,6 +34,7 @@ final class P05Pair {
         if(owner==null) return OWNER;
         Frame early=null;
         boolean usable=false;
+        int dark=0,other=0;
         long prior=opened;
         for(int attempt=0; attempt<43; attempt++){
             long t=time.getAsLong();
@@ -44,9 +51,13 @@ final class P05Pair {
                 if(candidate.start()<t || candidate.end()>observed || candidate.end()<candidate.start() ||
                    candidate.end()-candidate.start()>MAX_SHUTTER)return CLOCK;
                 if(!CAPTURE.equals(candidate.type()))usable=true;
+                if(early==null){
+                    if(RAW_DARK.equals(candidate.type()))dark++;
+                    if(RAW_OTHER.equals(candidate.type()))other++;
+                }
                 if(early==null && FrameGrid.FIRST.equals(candidate.type()))early=candidate;
                 else if(FrameGrid.SECOND.equals(candidate.type())){
-                    if(early==null)return EARLY;
+                    if(early==null)return BEFORE_FIRST;
                     if(candidate.start()<=early.end()||candidate.end()-early.start()>LIMIT)return CLOCK;
                     return PREFIX+early.start()+","+early.end()+","+candidate.start()+","+candidate.end();
                 }
@@ -54,6 +65,11 @@ final class P05Pair {
             prior=observed;
             view.pause(Math.min(625L,Math.max(0,finish-observed)));
         }
-        return !usable?CAPTURE:early==null?EARLY:LATE;
+        if(!usable)return CAPTURE;
+        if(early!=null)return LATE;
+        if(dark>=2 && other==0)return DARK;
+        if(other>=2 && dark==0)return OTHER;
+        if(dark>0 && other>0)return MIXED;
+        return EARLY;
     }
 }

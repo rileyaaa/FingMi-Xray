@@ -11,15 +11,36 @@ final class P05Optical {
     private P05Optical() {}
     record Region(Object root,Rect player) {}
 
-    static String phase(IntBinaryOperator pixels,int screenW,int screenH,int x,int y,int right,int bottom){
+    private static IntBinaryOperator crop(IntBinaryOperator pixels,int screenW,int screenH,int x,int y,int right,int bottom){
         if(pixels==null || screenW<160 || screenH<90 || screenW>4096 || screenH>4096 ||
            x<0 || y<0 || right>screenW || bottom>screenH || right-x<160 || bottom-y<90)
-            return FrameGrid.NONE;
+            return null;
         int ow=right-x,oh=bottom-y;
         int w=Math.min(ow,oh*16/9),h=Math.min(oh,ow*9/16);
-        if(w<160||h<90)return FrameGrid.NONE;
+        if(w<160||h<90)return null;
         int l=x+(ow-w)/2,t=y+(oh-h)/2;
-        return FrameGrid.phase((px,py)->pixels.applyAsInt(l+px*w/160,t+py*h/90),160,90);
+        return (px,py)->pixels.applyAsInt(l+px*w/160,t+py*h/90);
+    }
+
+    static String phase(IntBinaryOperator pixels,int screenW,int screenH,int x,int y,int right,int bottom){
+        var p=crop(pixels,screenW,screenH,x,y,right,bottom);
+        return p==null?FrameGrid.NONE:FrameGrid.phase(p,160,90);
+    }
+
+    static String sampleClass(IntBinaryOperator pixels,int screenW,int screenH,int x,int y,int right,int bottom){
+        var p=crop(pixels,screenW,screenH,x,y,right,bottom);
+        if(p==null)return P05Pair.CAPTURE;
+        String value=FrameGrid.phase(p,160,90);
+        if(!FrameGrid.NONE.equals(value))return value;
+        // Same fixed 4x4 grid coordinates as the stock verifier. This
+        // diagnoses *samples* only, not full viewport blackness or cause.
+        for(int gy=0;gy<4;gy++)for(int gx=0;gx<4;gx++)
+            for(int dy:new int[]{-3,0,3})for(int dx:new int[]{-4,0,4}){
+                int pixel=p.applyAsInt((2*gx+1)*160/8+dx,(2*gy+1)*90/8+dy);
+                if((pixel>>>24)!=255 || Math.max((pixel>>>16)&255,Math.max((pixel>>>8)&255,pixel&255))>48)
+                    return P05Pair.RAW_OTHER;
+            }
+        return P05Pair.RAW_DARK;
     }
 
     static String sample(UiAutomation ui,Supplier<Region> census) throws InterruptedException {
@@ -38,7 +59,7 @@ final class P05Optical {
                     if(pic==null)return new P05Pair.Frame(P05Pair.CAPTURE,first,SystemClock.elapsedRealtime());
                     try{
                         Rect b=owner.player();
-                        String code=phase(pic::getPixel,pic.getWidth(),pic.getHeight(),b.left,b.top,b.right,b.bottom);
+                        String code=sampleClass(pic::getPixel,pic.getWidth(),pic.getHeight(),b.left,b.top,b.right,b.bottom);
                         if(!owner.equals(census.get()))code=P05Pair.OWNER;
                         return new P05Pair.Frame(code,first,SystemClock.elapsedRealtime());
                     }finally{if(pic!=screen)pic.recycle();}

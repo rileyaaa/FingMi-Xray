@@ -55,7 +55,11 @@ final class P05Checks {
         need(new Rig(n,e,n,l).go().startsWith(P05Pair.PREFIX),"ordinary phase pair");
         need(new Rig(e,l).go().startsWith(P05Pair.PREFIX),"one retained root");
         need(new Rig(e,e,e).go().equals(P05Pair.LATE),"identical emitted phase");
-        need(new Rig(l,e).go().equals(P05Pair.EARLY),"refused wrong order");
+        need(new Rig(l,e).go().equals(P05Pair.BEFORE_FIRST),"refused wrong order");
+        need(new Rig(P05Pair.RAW_DARK,P05Pair.RAW_DARK).go().equals(P05Pair.DARK),"fixed dark sample repeat");
+        need(new Rig(P05Pair.RAW_OTHER,P05Pair.RAW_OTHER).go().equals(P05Pair.OTHER),"unmatched visible samples");
+        need(new Rig(P05Pair.RAW_DARK,P05Pair.RAW_OTHER).go().equals(P05Pair.MIXED),"mixed sampled pixels");
+        need(new Rig(P05Pair.RAW_DARK,e,l).go().startsWith(P05Pair.PREFIX),"first/late gate remains exact");
         need(new Rig(n,n).go().equals(P05Pair.EARLY),"dark frames do not pass");
         need(new Rig(P05Pair.CAPTURE).go().equals(P05Pair.EARLY),"blank followed by missing fixture");
         var r=new Rig(e,l);r.moveAt=4;need(r.go().equals(P05Pair.OWNER),"same-window other root");
@@ -68,7 +72,12 @@ final class P05Checks {
         need(FrameGrid.NONE.equals(P05Optical.phase((x,y)->0xffeeeeee,960,540,0,0,640,360)),"white");
         need(FrameGrid.NONE.equals(P05Optical.phase((x,y)->0xffeeeeee,960,540,-1,0,640,360)),"wrong box");
         need(FrameGrid.NONE.equals(P05Optical.phase((x,y)->0xffeeeeee,960,540,0,0,90,50)),"short");
-        System.out.println("P05_JAVA_PAIR_AND_CROP 16/16 finite same-root, time, ordering and no false pixels");
+        need(P05Pair.RAW_DARK.equals(P05Optical.sampleClass((x,y)->0xff101010,960,540,0,0,640,360)),"dark grid");
+        need(P05Pair.RAW_OTHER.equals(P05Optical.sampleClass((x,y)->0xffeeeeee,960,540,0,0,640,360)),"light/mismatch");
+        need(P05Pair.RAW_OTHER.equals(P05Optical.sampleClass((x,y)->0xff353531,960,540,0,0,640,360)),"not dark");
+        need(P05Pair.RAW_OTHER.equals(P05Optical.sampleClass((x,y)->0x00111111,960,540,0,0,640,360)),"not opaque");
+        need(P05Pair.CAPTURE.equals(P05Optical.sampleClass((x,y)->0xff101010,960,540,-1,0,640,360)),"invalid crop");
+        System.out.println("P05_JAVA_PAIR_AND_CROP 25/25 same-root order and finite sampled-pixel distinctions; no false qualification");
     }
     public static void main(String[] args)throws Exception {
         if(args.length==1&&args[0].equals("h264"))ffmpeg();

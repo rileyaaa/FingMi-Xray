@@ -1,6 +1,7 @@
 """Isolated P05 host acceptance. No CLI dispatch, signing, output files or APK assets."""
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+import hashlib
 from pathlib import Path
 import math
 import re
@@ -17,6 +18,13 @@ INSTRUMENT=HELPER+"/.WholeProof"
 COMPONENT=APP+"/.service.PlaybackService"
 ABI="arm64-v8a"
 MODE="P05_OWNED_FRAME_PAIR"
+INFO_MODE="P05_ORDINARY_PLAYER_INFO"
+INFO_RESULTS=frozenset(("P05_PUBLIC_INFO_TEXTURE_REPORTED_AND_CLOCK_ADVANCING",
+                       "P05_PUBLIC_INFO_NON_TEXTURE_OR_PENDING_AND_CLOCK_ADVANCING"))
+INFO_FAIL=frozenset(("P05_PUBLIC_INFO_NORMAL_NAVIGATION_UNWITNESSED","P05_PUBLIC_INFO_NORMAL_RESTORE_UNWITNESSED"))
+INFO_UNKNOWN="P05_PUBLIC_INFO_WIRE_UNWITNESSED"
+SOURCE_PIN=(16654,"76c8677936fb2065b68946bb03000706a1e43c343a5a031afe5dda8be2f3e41f")
+TAIL_PIN=(22508,"cd29680dd337981847d2caf4b17e72bc2026a7e773b1fbb96070de0a041168ec")
 FORMAT="e514a909841cfcfc7b83abc927316fcb6bad22c7"
 SESSION="a80be362c5a7d1dbcc74dd4f7367c38614170362"
 CODEC="8e11f4196367c722e160023de85690cdd3ffdf71"
@@ -29,7 +37,9 @@ STEPS=("FRESH_PROCESS_USER_ENGINE_SETTING_VERIFIED","MPV_TEXTURE_SETTING_NORMAL_
        "EARLY_GRID_AND_PLAYING_WITNESSED","LATE_GRID_AND_PROGRESS_WITNESSED","NORMAL_BACK_AND_RELEASE")
 STAMP=re.compile(r"P05_PAIR_PRIVATE;([1-9][0-9]{0,12}),([1-9][0-9]{0,12}),([1-9][0-9]{0,12}),([1-9][0-9]{0,12})")
 FAILURES=frozenset(("P05_PAIR_OWNER_UNWITNESSED","P05_PAIR_CAPTURE_CLOCK_UNWITNESSED",
-                    "P05_PAIR_CAPTURE_UNAVAILABLE","P05_PAIR_EARLY_UNWITNESSED","P05_PAIR_LATE_UNWITNESSED"))
+                    "P05_PAIR_CAPTURE_UNAVAILABLE","P05_PAIR_EARLY_UNWITNESSED","P05_PAIR_LATE_UNWITNESSED",
+                    "P05_PAIR_LATE_PATTERN_BEFORE_FIRST","P05_PAIR_PRE_FIRST_DARK_GRID_SAMPLES",
+                    "P05_PAIR_PRE_FIRST_OTHER_GRID_SAMPLES","P05_PAIR_PRE_FIRST_MIXED_GRID_SAMPLES"))
 SHA=re.compile(r"[0-9a-f]{64}")
 APK_PATH=re.compile(r"package:(/data/app/[A-Za-z0-9_+.=/~-]+/base[.]apk)")
 
@@ -131,6 +141,26 @@ def raw_capture(shell,budget):
     return shell("am","instrument","-w","-r","-e","mode",MODE,INSTRUMENT,
                  timeout=budget,check=False)
 
+def pre_capture_clock(x,pid,codec,uid):
+    """One pre-instrumentation publication; does NOT timestamp a later raster."""
+    if type(x) is not Sample or type(x.lower) is not int or type(x.upper) is not int or not 0<=x.upper-x.lower<=1200:
+        return "UNWITNESSED"
+    val=x.item
+    if not codec["scope"](val,pid) or (uid is not None and val.owner[1]!=uid):
+        return "UNWITNESSED"
+    tick,speed,pos=val.updated,val.speed,val.position
+    if (type(tick) is not int or type(pos) is not int or pos<0 or type(speed) not in (int,float)
+        or not math.isfinite(speed) or not .90<=speed<=1.10 or not 0<=x.lower-tick<=x.upper-tick<=1400):
+        return "UNWITNESSED"
+    low,high=(pos+(a-tick)*speed for a in (x.lower,x.upper))
+    (a0,a1),(b0,b1)=(codec["PACED_WINDOWS"][v] for v in (A,B))
+    if high<a0:return "BEFORE_FIRST_WINDOW"
+    if a0<=low<=high<=a1:return "FIRST_WINDOW_AT_PRE_READ"
+    if a1<low and high<b0:return "BETWEEN_WINDOWS"
+    if b0<=low<=high<=b1:return "SECOND_WINDOW_AT_PRE_READ"
+    if b1<low:return "AFTER_BOTH_WINDOWS"
+    return "BOUNDARY_UNWITNESSED"
+
 def sample_pair(io,shell,codec,*,check_identity,owner_uid=None,sleep=time.sleep):
     need(io.deadline-io.now()>=45 and check_identity(),"P05_CAPTURE_ADMISSION_REFUSED")
     logs=[]
@@ -154,11 +184,63 @@ def sample_pair(io,shell,codec,*,check_identity,owner_uid=None,sleep=time.sleep)
             value=packet(pending.result(timeout=max(.1,until-io.now())))
         except (TimeoutError,OSError,io.Stop):
             raise ValueError("P05_CAPTURE_TOOL_UNWITNESSED") from None
-    if not isinstance(value,Pair):raise ValueError(value)
+    if not isinstance(value,Pair):
+        if value in FAILURES:
+            print("P05_CAPTURE_NONCREDIT_PRE_START",pre_capture_clock(logs[0],io.pid,codec,owner_uid),flush=True)
+        raise ValueError(value)
     need(io.now()<until and check_identity(),"P05_CAPTURE_LATE_OR_IDENTITY_CHANGED")
     poll()
     need(match(value,logs,io.pid,codec,owner_uid=owner_uid),"P05_PHASE_CLOCK_OR_SESSION_UNWITNESSED")
     return True
+
+def public_info_wire(out):
+    raw=getattr(out,"stdout",None)
+    if getattr(out,"returncode",None)!=0 or type(raw) is not str or not raw.isascii() or not 0<len(raw)<=260:
+        return INFO_UNKNOWN
+    lines=raw.splitlines()
+    if len(lines)!=4 or not lines[0].startswith("INSTRUMENTATION_STATUS: probe=") or lines[1]!="INSTRUMENTATION_STATUS_CODE: 1":
+        return INFO_UNKNOWN
+    tag=lines[0].split("=",1)[1]
+    if tag in INFO_RESULTS and lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
+        return tag
+    if tag in INFO_FAIL and lines[2:]==["INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"]:
+        return tag
+    return INFO_UNKNOWN
+
+def pinned_asset(blob,pin):
+    return type(blob) is bytes and (len(blob),hashlib.sha256(blob).hexdigest())==pin and blob[:4]==bytes.fromhex("1a45dfa3")
+
+def tail():
+    raw=BUILD["take"](HERE/"p05-ordinary-info-tail.mkv")
+    need(pinned_asset(raw,TAIL_PIN),"P05_INFO_TAIL_PIN")
+    return raw
+
+def tail_catalog(normal_catalog):
+    def catalog(tv,vod,mp4,movie,guard):
+        need(pinned_asset(movie,SOURCE_PIN),"P05_INFO_ORIGINAL_FORMAT_PIN")
+        return normal_catalog(tv,vod,mp4,tail(),guard)
+    return catalog
+
+def info_after_visual_refusal(io,shell,codec,check_identity,uid):
+    """Normal optional post-miss overlay; never a substitute frame or score."""
+    if not callable(getattr(io,"now",None)) or not callable(getattr(io,"sample",None)):
+        return None
+    try:
+        end=io.deadline
+        if end-io.now()<34 or not check_identity():return None
+        a=io.sample()
+        if not codec["scope"](a,io.pid) or a.owner[1]!=uid or not 0<a.position<=65000:
+            return None
+        if end-io.now()<33 or not check_identity():return None
+        out=shell("am","instrument","-w","-r","-e","mode",INFO_MODE,INSTRUMENT,check=False,timeout=28)
+        value=public_info_wire(out)
+        if end-io.now()<4 or not check_identity():return INFO_UNKNOWN
+        b=io.sample()
+        if not codec["scope"](b,io.pid) or not codec["same"](a,b) or b.owner[1]!=uid or b.position<a.position:
+            return INFO_UNKNOWN
+        return value
+    except (ValueError,OSError,io.Stop):
+        return INFO_UNKNOWN
 
 def strict_release(tv,vod,release,pid,until,*,clock=time.monotonic,sleep=time.sleep):
     def home():
@@ -234,13 +316,22 @@ def run(tv,vod,proof,controls,report,*,scope,apk_sha,helper_sha,media_source,bas
         # Installed hashes are already proved by the staging path; the scoped
         # PID gate stays cheap around the 36s film, to avoid consuming phase A.
         verify=lambda:sh("pidof",APP,timeout=2)==str(io.pid)
-        need(sample_pair(io,sh,codec,check_identity=verify,owner_uid=uid),"P05_COMPOSITOR_UNWITNESSED")
+        try:
+            need(sample_pair(io,sh,codec,check_identity=verify,owner_uid=uid),"P05_COMPOSITOR_UNWITNESSED")
+        except ValueError as exc:
+            # After the first visual path is finished, and only when there
+            # is a same playing episode still available. No second capture.
+            if str(exc) in FAILURES or str(exc) in ("P05_COMPOSITOR_UNWITNESSED","P05_PHASE_CLOCK_OR_SESSION_UNWITNESSED"):
+                detail=info_after_visual_refusal(io,sh,codec,verify,uid)
+                if detail is not None:print("P05_NONCREDIT_NORMAL_PLAYER_INFO",detail,flush=True)
+            raise
         need(engine["active"]("MPV",io.view,io.sample,codec["same"],tv["require"]),
              "P05_POST_CAPTURE_ENGINE_UNWITNESSED")
         for code in ("EARLY_GRID_AND_PLAYING_WITNESSED","LATE_GRID_AND_PROGRESS_WITNESSED"):
             emit(code)
     inner=fmt["run"]
     inner.__globals__["frames"]=frames
+    inner.__globals__["catalog"]=tail_catalog(fmt["catalog"])
     route=runpy.run_path(str(HERE/"render-route.py"))
     def stock_settings(tv,vod,_engine,controls,case,mode,report):
         need(case==CASE and mode=="MPV","P05_RENDER_FORMAT_SCOPE")

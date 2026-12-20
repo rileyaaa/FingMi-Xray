@@ -7,6 +7,8 @@ SCOPE="tv-p05-mpv-visual"
 WHOLE="070502d4030200f7f6add02f8f051cb281542d4a"
 GRID="5b4a3388d1182b728cc03d6b467640d50f6117a8"
 BUILDER="7a03f8211a63cfff26ed95b9afef4d86c3e35ddc"
+INFO_MODE="P05_ORDINARY_PLAYER_INFO"
+EXTRA=("P05Pair.java","P05Optical.java","PublicInfoJourney.java","VisiblePlayerInfo.java")
 HELPER_TREE={
     "A04VodFixture.java":"3f24367456b7d7705493a42895c60b99bb228016",
     "AndroidManifest.xml":"ddf7645424238da73e77062bbd67a8f6f11121c3",
@@ -57,7 +59,7 @@ def amend(raw):
     must(pinned(raw,WHOLE),"P05_WHOLEPROOF_PIN")
     src=raw.decode("utf-8")
     substitutions=(
-        ('"ENGINE_SWITCH_MPV",', '"P05_OWNED_FRAME_PAIR","ENGINE_SWITCH_MPV",'),
+        ('"ENGINE_SWITCH_MPV",', '"P05_OWNED_FRAME_PAIR","P05_ORDINARY_PLAYER_INFO","ENGINE_SWITCH_MPV",'),
         ('    private void mark(String label) {', '''
     private record P05Owner(AccessibilityNodeInfo root, OwnedFullscreen surface) {}
 
@@ -90,10 +92,16 @@ def amend(raw):
                 mark(packet);
                 done=packet.startsWith(P05Pair.PREFIX);
             }
+            else if("P05_ORDINARY_PLAYER_INFO".equals(mode)){
+                String value=PublicInfoJourney.android(ui,()->p05Owner(ui));
+                mark(value);
+                done=PublicInfoJourney.TOKEN.equals(value)||PublicInfoJourney.FALLBACK.equals(value);
+            }
             else if(gridPhase)done=readFrameGrid(ui);'''),
         ('            if(gridPhase)mark("GRID_CAPTURE_UNAVAILABLE");',
          '''            if(gridPhase)mark("GRID_CAPTURE_UNAVAILABLE");
-            if(P05Pair.MODE.equals(mode))mark(P05Pair.CAPTURE);''')
+            if(P05Pair.MODE.equals(mode))mark(P05Pair.CAPTURE);
+            if("P05_ORDINARY_PLAYER_INFO".equals(mode))mark(PublicInfoJourney.UNSEEN);''')
     )
     for a,b in substitutions:
         must(src.count(a)==1,"P05_JAVA_PROJECTION_ANCHOR")
@@ -110,11 +118,11 @@ def stage(source,dest,*,scope):
     names={p.name for p in src.iterdir()}
     # The stock builder explicitly compiles these leaves; other legacy
     # helpers in the directory are never read or copied into this build.
-    must(set(HELPER_TREE)<=names and not names&{"P05Pair.java","P05Optical.java"},"P05_BUILD_LEAF_SET")
+    must(set(HELPER_TREE)<=names and not names&set(EXTRA),"P05_BUILD_LEAF_SET")
     data={n:take(src/n) for n in HELPER_TREE}
     must(all(pinned(data[n],pin) for n,pin in HELPER_TREE.items()),"P05_BUILD_TREE_PIN")
     data["WholeProof.java"]=amend(data["WholeProof.java"])
-    for n in ("P05Pair.java","P05Optical.java"):data[n]=take(HERE/n)
+    for n in EXTRA:data[n]=take(HERE/n)
     # Preserve the original manifest and its one self-target instrumentation.
     dest.mkdir(mode=0o700)
     for n,raw in sorted(data.items()):
@@ -127,7 +135,7 @@ def builder_source(raw):
     text=raw.decode("utf-8")
     old='"RepeatAndroid.java","RedrawRows.java"'
     must(text.count(old)==1,"P05_STOCK_BUILDER_PROJECTION")
-    return text.replace(old,old+',"P05Pair.java","P05Optical.java"',1)
+    return text.replace(old,old+","+",".join('"'+n+'"' for n in EXTRA),1)
 
 
 def build(gate,sdk,work,*,builder,source,scope):
@@ -145,7 +153,7 @@ def build(gate,sdk,work,*,builder,source,scope):
     original_verify=private["verify_code"]
     def verify(code,generated):
         original_verify(code,generated)
-        must(b"P05_OWNED_FRAME_PAIR" in code and b"P05_PAIR_PRIVATE;" in code,
+        must(all(v in code for v in (b"P05_OWNED_FRAME_PAIR",b"P05_PAIR_PRIVATE;",INFO_MODE.encode("ascii"))),
              "P05_PROJECTED_DEX_UNWITNESSED")
     private["verify_code"]=verify
     return private["build"](gate,sdk,work)
