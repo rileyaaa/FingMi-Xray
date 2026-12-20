@@ -1,0 +1,9 @@
+# 593 TV embedded dual captions
+
+The new test scope is only the normal ARM64 stock TV app on the preexisting isolated Android 11 job, trial signing attempt 1, no external media. It does not repeat subtitle offset, prior SRT tests, player audio QA or native diagnostics. It first proves a fresh complete local H.264 response and the actual EXO player. Ordinary controls then open Advanced, confirm the default single track, explicitly select the named second track, and turn it Off. Each mode needs a pair of same-window glyph samples bracketed by the independent player clock. An acknowledged key, popup label, or final READY state alone is never enough.
+
+The 160 s authored MKV is 31,560 bytes, SHA-256 b4bb507d9627022b4100fe44c85d30bad250d9f433e8c37abdc381501f3166d8. The video has two fixed color locators, no baked-in glyphs, and two authored SRT tracks with unrelated lengths and unique title/language; both are active from 18–140 s. The fixture and visual check are synthetic. Two copies of a single glyph or swapped tracks cannot count as dual. The visual observer refuses undersampled or occluded crops and emits no screenshot, subtitle text, UI tree or real input. Numeric candidate clocks remain private process data.
+
+Finally normal Back must return to the same app, with no owned playback session or service; reverse cleanup and exact uninstall must succeed before completion. The one output is the existing bounded synthetic JSON, not an APK. No normal replay or key retry follows an ambiguous owner, target or timing observation. No conclusion about live subtitle sources, third-party translation, MPV captions, Android 9, or physical TV is implied.
+
+Run bash scripts/media-source/p08-dual/check-hosted.sh to exercise the protocol, guards, trial package identity and receipt with a fake Android device. This does not prove a running emulator, a signed package or any visible caption.
