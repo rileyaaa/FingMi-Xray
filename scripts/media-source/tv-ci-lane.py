@@ -284,9 +284,13 @@ def tv_p06_view_audio(folder):
 def tv_p06_track_pick(folder):
     try:
         raw=marker_bytes(folder)
-        return tv_regression_marker(raw) and raw.startswith((b"mode=full\nscope=tv-p06-track-pick\n",b"mode=full\nscope=tv-p06-view-audio\n"))
+        return tv_regression_marker(raw) and raw.startswith(b"mode=full\nscope=tv-p06-track-pick\n")
     except ValueError:
         return False
+
+def tv_p06_audio_pack(folder):
+    return tv_p06_track_pick(folder) or tv_p06_view_audio(folder)
+
 
 def tv_p05_aspect_exit(folder):
     try:
@@ -531,7 +535,7 @@ def tv_vod_manual_redraw(folder):
 
 
 def tv_stock_with_helper_pack(folder):
-    return tv_local_file_recovery(folder) or tv_local_file_picker(folder) or tv_settings_cache(folder) or tv_local_sources(folder) or tv_local_lines(folder) or tv_vod_profiles(folder) or tv_vod_skip_auto(folder) or tv_vod_skip_manual(folder) or tv_vod_playback_tail(folder) or tv_vod_manual_redraw(folder) or tv_live_guide_lifetime(folder) or tv_live_guide_late(folder) or tv_live_replay_edges(folder) or tv_home_history_view(folder) or tv_a04_single_delete(folder) or tv_live_channel_journey(folder) or tv_live_channel_tail(folder) or tv_live_channel_keep(folder) or tv_exo_audio_focus(folder) or tv_p03_render_switch(folder) or tv_p06_track_pick(folder) or tv_a05_edit_return(folder) or tv_p04_plain_rtmp(folder) or tv_p05_owned_visual(folder) or tv_p05_aspect(folder) or tv_p05_aspect_exit(folder) or tv_v04_vod_lines(folder) or tv_p09_management(folder) or tv_dual_subtitles(folder) or tv_focused_timebar(folder)
+    return tv_local_file_recovery(folder) or tv_local_file_picker(folder) or tv_settings_cache(folder) or tv_local_sources(folder) or tv_local_lines(folder) or tv_vod_profiles(folder) or tv_vod_skip_auto(folder) or tv_vod_skip_manual(folder) or tv_vod_playback_tail(folder) or tv_vod_manual_redraw(folder) or tv_live_guide_lifetime(folder) or tv_live_guide_late(folder) or tv_live_replay_edges(folder) or tv_home_history_view(folder) or tv_a04_single_delete(folder) or tv_live_channel_journey(folder) or tv_live_channel_tail(folder) or tv_live_channel_keep(folder) or tv_exo_audio_focus(folder) or tv_p03_render_switch(folder) or tv_p06_audio_pack(folder) or tv_a05_edit_return(folder) or tv_p04_plain_rtmp(folder) or tv_p05_owned_visual(folder) or tv_p05_aspect(folder) or tv_p05_aspect_exit(folder) or tv_v04_vod_lines(folder) or tv_p09_management(folder) or tv_dual_subtitles(folder) or tv_focused_timebar(folder)
 
 
 def tv_stock_only_pack(folder):

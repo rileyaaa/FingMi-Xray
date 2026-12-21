@@ -242,7 +242,7 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
                 and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
                 and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or module("ci-lane")["tv_p05_aspect"](A["ROOT"])
                      or module("ci-lane")["tv_p05_aspect_exit"](A["ROOT"])
-                     or module("ci-lane")["tv_p06_track_pick"](A["ROOT"])
+                     or module("ci-lane")["tv_p06_audio_pack"](A["ROOT"])
                      or module("ci-lane")["tv_a05_edit_return"](A["ROOT"])
                      or module("ci-lane")["tv_v04_vod_lines"](A["ROOT"])), "P05_SIGN_SCOPE")
     if p07_helper:
@@ -417,7 +417,7 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
     p09_management=local_sources and module("ci-lane")["tv_p09_management"](A["ROOT"])
     v04_lines=local_sources and module("ci-lane")["tv_v04_vod_lines"](A["ROOT"])
     p05_aspect_exit=local_sources and module("ci-lane")["tv_p05_aspect_exit"](A["ROOT"])
-    p06_track_pick=local_sources and module("ci-lane")["tv_p06_track_pick"](A["ROOT"])
+    p06_track_pick=local_sources and module("ci-lane")["tv_p06_audio_pack"](A["ROOT"])
     a05_edit_return=local_sources and module("ci-lane")["tv_a05_edit_return"](A["ROOT"])
     p05_aspect=local_sources and module("ci-lane")["tv_p05_aspect"](A["ROOT"])
     p05_helper=local_sources and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or p05_aspect or p05_aspect_exit or p06_track_pick or v04_lines or a05_edit_return)
