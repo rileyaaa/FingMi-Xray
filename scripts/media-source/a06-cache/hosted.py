@@ -187,8 +187,12 @@ def exercise(tv,media,report,media_source,apk,sha,phase,active,clean,clock,sleep
                 return cycle(d,setup,controls,book,wire,receipt_type,parse,
                              sessions["complete_stack_absent"],release["service_status"],
                              1,len(clip),home,pid,deadline,clock)
+            def focus_note(before,after):
+                allowed=set(guard["ROLES"])|{"AMBIGUOUS_OR_UNREADABLE"}
+                if before in allowed and after in allowed:
+                    print(ABI,CASE,"FOCUS_REFUSAL",before.upper(),after.upper(),flush=True)
             ok=guard["run"](cache_actor,storage,source,(True,home,seen[0]),lambda:book.guide(receipt_type),
-                            reopen,phase,deadline=active,clock=clock)
+                            reopen,phase,deadline=active,clock=clock,note=focus_note)
     need(clock()<clean,"A06_CACHE_CLEANUP_DEADLINE")
     return ok
 

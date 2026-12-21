@@ -10,8 +10,13 @@ import time
 PKG="com.fongmi.android.tv"
 SOURCE=re.compile(r"http://127[.]0[.]0[.]1:([1-9][0-9]{3,4})/atlas-import-[a-f0-9]{16}/atlas[.]m3u\Z")
 ZERO="None"  # the existing Hosted scope uses the fixed English API30 image
-ROLE_RANK={"vod":0,"live":1,"wall":2,"player":3,"module":4,"size":5,"incognito":5,
-           "doh":6,"backup":7,"restore":7,"cache":8}
+# Vertically adjacent rows in the exact Leanback layout. These are
+# *columns*, not a vertical sequence per XML element: module pairs with
+# size, incognito pairs with DoH, and backup pairs with restore.
+STOCK_DOWN={"vod": "live", "live": "wall", "wall": "player", "player": "module",
+            "module": "incognito", "size": "doh", "incognito": "backup",
+            "doh": "restore", "backup": "cache", "restore": "cache"}
+ROLES=(*STOCK_DOWN,"cache")
 CACHE_SCALE={"bytes":1,"KB":1024,"MB":1048576}
 POSITIVE=re.compile(r"([1-9][0-9]{0,3}(?:[.][0-9])?) (bytes|KB|MB)\Z")
 KEY_SEQUENCE=("DPAD_DOWN","DPAD_CENTER","BACK")
@@ -25,6 +30,7 @@ class Reading:
     rect:tuple
     source:str|None
     cache:str|None
+    visible:tuple=()
 
 @dataclass(frozen=True)
 class GuideReceipt:
@@ -41,11 +47,11 @@ def reader(storage,surface):
     win=surface.owner
     if not isinstance(win,tuple) or len(win)!=3 or win[1]!=PKG or win[2] not in (
         ".ui.activity.SettingActivity",PKG+".ui.activity.SettingActivity"):return None
-    ids={k:PKG+":id/"+k for k in (*ROLE_RANK,"liveUrl","cacheText")}
+    ids={k:PKG+":id/"+k for k in (*ROLES,"liveUrl","cacheText")}
     nodes=surface.nodes
     focus=[n for n in nodes if n.get("focused")=="true"]
     if len(focus)!=1 or focus[0].get("enabled")!="true":return None
-    name=[k for k in ROLE_RANK if focus[0].get("resource-id")==ids[k]]
+    name=[k for k in ROLES if focus[0].get("resource-id")==ids[k]]
     if len(name)!=1:return None
     role=name[0]
     b=storage["box"]
@@ -63,10 +69,25 @@ def reader(storage,surface):
     rect=b(f)
     if len([n for n in nodes if n.get("resource-id")==ids[role]])!=1 or not rect:return None
     if role=="cache" and not (f.get("clickable")=="true" and f.get("focusable")=="true"):return None
-    q=Reading(win,role,rect,field("live","liveUrl"),field("cache","cacheText"))
+    visible=[]
+    for k in ROLES:
+        cards=[b(n) for n in nodes if n.get("resource-id")==ids[k]]
+        if len(cards)>1:return None
+        if cards and cards[0]:visible.append((k,cards[0]))
+    q=Reading(win,role,rect,field("live","liveUrl"),field("cache","cacheText"),tuple(visible))
     return q
 
-def run(d,storage,source,seed,ledger,after_clear,report,*,deadline,clock=time.monotonic):
+def stock_down(pinned,fresh):
+    if STOCK_DOWN.get(pinned.role)!=fresh.role or pinned.owner!=fresh.owner:
+        return False
+    # Scrolling can move both cards; when both are visible compare the
+    # new sample against itself, never comparing screen y across a scroll.
+    earlier=dict(fresh.visible).get(pinned.role)
+    if earlier is None:return True  # exact stock role may have scrolled away
+    left,top,right,bottom=fresh.rect
+    return top>=earlier[1] and bottom>earlier[3] and max(left,earlier[0])<min(right,earlier[2])
+
+def run(d,storage,source,seed,ledger,after_clear,report,*,deadline,clock=time.monotonic,note=lambda *_:None):
     """seed=(positive normal ON-screen guide proof, real already exited same Home,
     GuideReceipt for new exact XML); after_clear must do genuine default Live launch,
     show new guide title and own clock, and complete normal Back/release.
@@ -111,13 +132,24 @@ def run(d,storage,source,seed,ledger,after_clear,report,*,deadline,clock=time.mo
                         "A06_CACHE_SOURCE_UNWITNESSED")
         return owner,s
     owner,s=settings_source()
-    for _ in range(len(ROLE_RANK)):
+    for _ in range(len(STOCK_DOWN)):
         if s.role=="cache":break
-        check(same_settings(owner,lambda f:f==s,"A06_CACHE_FOCUS_CHANGED")==s,"A06_CACHE_FOCUS_CHANGED")
+        check(s.role in STOCK_DOWN and same_settings(owner,lambda f:f==s,"A06_CACHE_FOCUS_CHANGED")==s,
+              "A06_CACHE_FOCUS_CHANGED")
         previous=s
         key(owner,"DPAD_DOWN")
-        s=same_settings(owner,lambda f:ROLE_RANK[f.role]==ROLE_RANK[previous.role]+1,
-                        "A06_CACHE_FOCUS_NOT_ADJACENT")
+        rejected=set()
+        def adjacent(f):
+            if stock_down(previous,f):return True
+            rejected.add(f.role)
+            return False
+        try:
+            s=same_settings(owner,adjacent,"A06_CACHE_FOCUS_NOT_ADJACENT")
+        except Exception as e:
+            if str(e)=="A06_CACHE_FOCUS_NOT_ADJACENT":
+                seen=tuple(k for k in ROLES if k in rejected)
+                note(previous.role,seen[0] if len(seen)==1 else "AMBIGUOUS_OR_UNREADABLE")
+            raise
     check(s.role=="cache" and s.cache is not None,"A06_CACHE_ROW_UNWITNESSED")
     m=POSITIVE.fullmatch(s.cache)
     check(m is not None and float(m[1])*CACHE_SCALE[m[2]]>=256 and tuple(ledger())==(first,),
