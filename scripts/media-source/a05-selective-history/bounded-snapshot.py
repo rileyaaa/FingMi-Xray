@@ -1,13 +1,29 @@
 """One read of the documented stock UiAutomator tree; no key injection."""
+import re
 import time
 import xml.etree.ElementTree as ET
 
 PHASES=frozenset(("HOME","SETTING","EDITOR","HISTORY","COLD_HOME"))
+PKG="com.fongmi.android.tv"
+# Keep V09's search/catalogue whitelist untouched. Only the two normal
+# activities of the A05 Settings journey may authorize an A05 observation.
+A05_WINDOW=re.compile(r"[ \t]*mCurrentFocus=Window\{([a-fA-F0-9]{1,16}) u0 "
+    r"com\.fongmi\.android\.tv/(?:com\.fongmi\.android\.tv)?\.ui\.activity\."
+    r"(HomeActivity|SettingActivity)\}[ \t]*")
 DUMP_CAP=15  # API30's documented 10s idle wait plus connect, render and serialization within the existing outer deadline.
 
 def viewer(base,validate):
  class OwnedSnapshot(base):
   phase="HOME"
+  def token(self):
+   self.reserve(6)
+   sh=self.tv["shell"]
+   if type(self.pid) is not int or not 0<self.pid<100000000 or sh("pidof",PKG,timeout=2)!=str(self.pid):
+    return None
+   rows=[line for line in sh("dumpsys","window",timeout=4).splitlines()
+        if line.lstrip().startswith("mCurrentFocus=")]
+   hit=A05_WINDOW.fullmatch(rows[0]) if len(rows)==1 else None
+   return (hit[2],hit[1].lower()) if hit else None
   def snap(self,activity):
    if self.phase not in PHASES or activity not in ("HomeActivity","SettingActivity"):
     raise ValueError("A05_SNAPSHOT_SCOPE")
