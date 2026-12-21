@@ -1,0 +1,174 @@
+import com.sun.net.httpserver.HttpServer;
+import java.io.*;
+import java.net.*;
+import java.net.http.*;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.StandardCopyOption;
+import java.text.DecimalFormat;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.Consumer;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Element;
+import org.xml.sax.helpers.DefaultHandler;
+
+class Story {
+    static final String EXPECTED = "Atlas Cache A";
+    static final String CHANGED = "Atlas Cache B";
+    static final String SOURCE = "Atlas Active Live Profile";
+    static final String ROUTE = "/guide.xml";
+    static final AtomicInteger calls = new AtomicInteger();
+    static final AtomicReference<String> title = new AtomicReference<>(EXPECTED);
+    static final AtomicBoolean fail = new AtomicBoolean();
+    static HttpServer server;
+    static String url;
+    static File state;
+    static void yes(boolean answer, String why) {if (!answer) throw new AssertionError(why);}
+    static void same(Object a,Object b,String why){yes(Objects.equals(a,b),why);}
+    static byte[] bytes(String title) {
+        return ("<tv><channel id=\"atlas\"><display-name>Atlas Live</display-name></channel>"+
+                "<programme channel=\"atlas\" start=\"20260101120000 +0000\" stop=\"20260101130000 +0000\"><title>"+
+                title+"</title></programme></tv>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+    static void serve() throws Exception {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1",0),2);
+        server.createContext(ROUTE, x -> {
+            try (x) {
+                if (!x.getRequestURI().toString().equals(ROUTE) || !x.getRequestMethod().equals("GET")) {
+                    x.sendResponseHeaders(404,-1);return;
+                }
+                calls.incrementAndGet();
+                byte[] b = fail.get() ? "incomplete test body".getBytes(java.nio.charset.StandardCharsets.UTF_8) : bytes(title.get());
+                x.getResponseHeaders().set("Content-Type","application/xml");
+                x.getResponseHeaders().set("Cache-Control","no-store");
+                x.sendResponseHeaders(200,b.length);
+                x.getResponseBody().write(b);
+            }
+        });
+        server.start();
+        url="http://127.0.0.1:"+server.getAddress().getPort()+ROUTE;
+    }
+    static File xml() throws Exception {
+        return Path.epg(java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("MD5")
+               .digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)))+".xml");
+    }
+    static XmlData open() throws Exception {return EpgParser.fixtureOpen(url,xml());}
+    static void configured() throws Exception {same(Files.readString(state.toPath()),SOURCE,"active settings lost");}
+    static void mainChecks(File root) throws Exception {
+        Path.cache=new File(root,"cache");
+        File prefs=new File(root,"app-state");yes(prefs.mkdirs(),"fixture prefs");
+        state=new File(prefs,"active-profile");Files.writeString(state.toPath(),SOURCE);
+        serve();
+        same(open().title(),EXPECTED,"first normal fetch");same(calls.get(),1,"first body");
+        same(open().title(),EXPECTED,"fresh disk hit");same(calls.get(),1,"fresh cache no extra actual HTTP");
+        byte[] initial = Files.readAllBytes(xml().toPath());yes(Arrays.equals(initial,bytes(EXPECTED)),"fixed XML on disk");
+        Settings screen=new Settings();screen.open();yes(!screen.mBinding.cacheText.text.equals("None"),"Settings shows cached bytes");
+        System.out.println("A06_INITIAL_GUIDE_COMPLETE_DISK_HIT_AND_NONZERO_SETTINGS");
+        title.set(CHANGED);
+        screen.mBinding.cache.performClick();
+        same(screen.mBinding.cacheText.text,"None","normal user clear refresh");
+        yes(!xml().exists(),"guide cache absent");
+        configured();
+        same(calls.get(),1,"clear alone never fetched remote");
+        System.out.println("A06_ORDINARY_SETTINGS_CLEAR_PRESERVES_SAVED_SOURCE_WITHOUT_FETCH");
+        same(open().title(),CHANGED,"first guide after clear must refetch new title");same(calls.get(),2,"one new same-URL HTTP response");
+        same(open().title(),CHANGED,"recache after normal open");same(calls.get(),2,"no spurious duplicate transfer");
+        configured();
+        System.out.println("A06_CLEAR_AND_REOPEN_FETCHES_FRESH_GUIDE_ONCE");
+        title.set(EXPECTED);
+        Settings noClick=new Settings();noClick.open();
+        same(open().title(),CHANGED,"opening settings without press must not clear");same(calls.get(),2,"unarmed no new GET");
+        try (Closeable hold=Download.retain(xml())) {
+            Settings retained=new Settings();retained.open();retained.mBinding.cache.performClick();
+            yes(!retained.mBinding.cacheText.text.equals("None"),"retained file must not count as empty");
+            same(open().title(),CHANGED,"permitted in-use content retained");
+            same(calls.get(),2,"retained cache read not re-fetch");
+            configured();
+        }
+        System.out.println("A06_NEGATIVE_NO_CLICK_AND_RETAINED_LEAVE_CACHE_WITHOUT_GET");
+        Settings invalid=new Settings();invalid.open();invalid.mBinding.cache.performClick();fail.set(true);
+        boolean rejected=false;
+        try {open();}catch(org.xml.sax.SAXException e){rejected=true;}
+        yes(rejected && !xml().exists(),"bad new body not treated as cache hit");
+        same(calls.get(),3,"exact bad response");configured();fail.set(false);
+        same(open().title(),EXPECTED,"ordinary next open recovers");same(calls.get(),4,"single recovery");
+        System.out.println("A06_NEGATIVE_MALFORMED_RESPONSE_DOES_NOT_REPLACE_CLEAN_CACHE");
+    }
+    public static void main(String[] args) throws Exception {
+        Locale.setDefault(Locale.US);
+        try { mainChecks(new File(args[0])); } finally { if(server!=null)server.stop(0); }
+    }
+}
+class Notify { static void show(String ignored){throw new AssertionError("clear I/O error");} }
+class R { static class string {static int none=1;} }
+class ResUtil { static String getString(int id){if(id!=R.string.none)throw new AssertionError();return "None";} }
+class Task { static void execute(Runnable r){r.run();} }
+class App { static void post(Runnable r){r.run();} }
+class Callback { public void success(){} public void success(String label){} }
+class View { Consumer<View> click;void setOnClickListener(Consumer<View> x){click=x;}void performClick(){click.accept(this);} }
+class Text { String text="";void setText(String x){text=x;} }
+class Settings {
+    private long cacheSizeRevision;
+    static class Binding { final View cache=new View();final Text cacheText=new Text(); }
+    final Binding mBinding=new Binding();
+    boolean isFinishing(){return false;} boolean isDestroyed(){return false;}
+    Settings(){mBinding.cache.setOnClickListener(this::onCache);}
+    void open(){setCacheText();}
+    // INSERT:SETTINGS
+}
+class FileUtil {
+    // INSERT:FILE
+}
+class Path {
+    static File cache;
+    static File cache(){return cache;}
+    static File epg()throws IOException{return Files.createDirectories(cache.toPath().resolve("epg")).toFile();}
+    static File epg(String name)throws IOException{return new File(epg(),name);}
+    static List<File> list(File file){var a=file.listFiles();return a==null?List.of():Arrays.asList(a);}
+    static void deleteIfExists(File f)throws IOException {
+        if(!f.toPath().toAbsolutePath().normalize().startsWith(cache.toPath()))throw new AssertionError("outside cache");
+        Files.deleteIfExists(f.toPath());
+    }
+    static void clear(File f)throws IOException {if(f!=null)deleteIfExists(f);}
+    static void move(File f,File t)throws IOException {Files.move(f.toPath(),t.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}
+    // INSERT:PATH
+}
+class okhttp3 { static class Call {interface Factory{}} }
+class Archive { static boolean gzipDecompress(File f,File t){throw new AssertionError("only XML fixture");} }
+class Log { static void w(String a,String b){} }
+class Download {
+    private static final Map<String,Integer> RETAINED=new HashMap<>();
+    final URI uri;
+    final File file;
+    Download(String url,File file){uri=URI.create(url);this.file=file;}
+    static Download create(String url,File f){return new Download(url,f);}
+    Download threads(int n){throw new AssertionError("alternate factory not used");}
+    Download resume(boolean b){throw new AssertionError("alternate factory not used");}
+    void get(okhttp3.Call.Factory f){throw new AssertionError("alternate factory not used");}
+    void get() throws Exception {
+        Story.same(uri.toString(),Story.url,"isolated intended fixture only");
+        HttpClient c=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2))
+             .followRedirects(HttpClient.Redirect.NEVER).build();
+        var r=c.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(3)).GET().build(),HttpResponse.BodyHandlers.ofFile(file.toPath()));
+        if(r.statusCode()!=200)throw new IOException("fixed local response only");
+    }
+    // INSERT:IO
+}
+record XmlData(String title) {}
+class EpgParser {
+    static final String TAG="test";
+    static XmlData parseXmlData(File f)throws Exception {
+        var dbf=DocumentBuilderFactory.newInstance();
+        dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl",true);
+        var b=dbf.newDocumentBuilder();b.setErrorHandler(new DefaultHandler());
+        var d=b.parse(f);
+        var p=(Element)d.getDocumentElement().getElementsByTagName("programme").item(0);
+        if(!p.getAttribute("channel").equals("atlas"))throw new AssertionError("fixture channel");
+        return new XmlData(p.getElementsByTagName("title").item(0).getTextContent());
+    }
+    static XmlData fixtureOpen(String url,File f) throws Exception {return loadXml(url,f,null);}
+    // INSERT:EPG
+}

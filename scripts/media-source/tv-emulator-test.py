@@ -91,6 +91,8 @@ def regression_version(mode):
         return CI["V06_PROFILES_VERSION"]
     if LANES["tv_category_filters"](project):
         return CI["V02_FILTERS_VERSION"]
+    if LANES["tv_settings_cache"](project):
+        return CI["A06_CACHE_VERSION"]
     if LANES["tv_sustained_playback"](project):
         return CI["N04_SUSTAINED_VERSION"]
     if LANES["tv_module_readback"](project):
@@ -2349,6 +2351,7 @@ def isolated(root, sdk, pair, *, mode="full"):
     prefs_only=profile in (CI["A06_SETTINGS_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"])
     filters_only=profile==CI["V02_FILTERS_VERSION"]
     profiles_only=profile in (CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+    a06_cache=profile==CI["A06_CACHE_VERSION"]
     guide_late_only=profile==CI["GUIDE_LATE_ONLY_VERSION"]
     guide_lifetime=profile==CI["GUIDE_LIFETIME_VERSION"]
     replay_edges=profile==CI["REPLAY_EDGES_VERSION"]
@@ -2364,7 +2367,7 @@ def isolated(root, sdk, pair, *, mode="full"):
     l05_keep=profile==CI["L05_CHANNEL_KEEP_VERSION"]
     l05_tail=l05_keep or profile==CI["L05_CHANNEL_TAIL_VERSION"]
     l05_channel=l05_tail or profile==CI["L05_CHANNEL_VERSION"]
-    local_sources=p09_management or v04_lines or l05_channel or p06_audio_focus or p05_visual or p08_dual or p07_timebar or home_history_view or guide_late_only or guide_lifetime or replay_edges or profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+    local_sources=a06_cache or p09_management or v04_lines or l05_channel or p06_audio_focus or p05_visual or p08_dual or p07_timebar or home_history_view or guide_late_only or guide_lifetime or replay_edges or profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
     _,work_seconds=hosted_limits("isolated",mode,profile)
     deadline = time.monotonic() + work_seconds
     probe()
@@ -2542,6 +2545,11 @@ def isolated(root, sdk, pair, *, mode="full"):
                 replay_batch=runpy.run_path(str(media_source/"l07-replay/l07-edge-acceptance.py"))
                 failures.extend(replay_batch["batch"](CI,MEDIA,dict(globals()),REPORT,
                                                       local_apk,abi,local_pin,media_source,deadline))
+            elif a06_cache:
+                media_source=Path(__file__).resolve().parent
+                cache_batch=runpy.run_path(str(media_source/"a06-cache/hosted.py"))
+                failures.extend(cache_batch["batch"](CI,MEDIA,dict(globals()),REPORT,
+                                                     local_apk,abi,local_pin,media_source,deadline))
             elif guide_late_only:
                 media_source=Path(__file__).resolve().parent
                 guide_batch=runpy.run_path(str(media_source/"l06-guide/guide-acceptance.py"))
@@ -2664,6 +2672,7 @@ def main():
                          p09_management=profile==CI["P09_MANAGEMENT_VERSION"],
                          a08_module=profile==CI["A08_MODULE_VERSION"],
                          n04_sustained=profile==CI["N04_SUSTAINED_VERSION"],
+                         a06_cache=profile==CI["A06_CACHE_VERSION"],
                          v04_vod_lines_tail=profile==CI["V04_VOD_LINES_TAIL_VERSION"],
                          p08_dual_tracks=profile==CI["P08_DUAL_TRACKS_VERSION"],
                          p07_focused_timebar=profile==CI["P07_FOCUSED_TIMEBAR_VERSION"])
@@ -2687,7 +2696,7 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        local_sources=regression_version(opt.mode) in (CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+        local_sources=regression_version(opt.mode) in (CI["A06_CACHE_VERSION"],CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
         pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")
