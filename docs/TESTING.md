@@ -875,3 +875,5 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - 例行清理與回執校驗／上傳成功。[單一去識別回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50715045719/artifacts/17402713937)（ZIP 521 B），沒有上傳 APK、畫面或配置。
 
 - [#50721366796](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50721366796)（`0cb5d896`）在同一產品樹的 Android 11 ARM64，仍用同一合成影片，測件給不同次正常到期的出字時段，維持「同次＋同窗＋播放時計」門檻。實際看到一筆同窗、同集且獨立播放時計吻合的「三行頂部＋底部」字形（`FULL_CORRELATED_SINGLE`）；沒有形成合格的第二筆配對，管理細項正式仍 **0/6**。此結果不是彈幕沒畫或產品故障，也不等於完整密度已過；一行、關頂部、重開尚未跑到。試簽包與工作區已清理，[單一合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50721366796/artifacts/17405401276) 的 ZIP 為 521 B，未上傳畫面、APK 或設定。
+
+- [#50723773709](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50723773709)（`cd205b70`）實際 Android 11 ARM64 正常開機、一次性試簽和裝機已核對。測具在同一次唯讀連線內取兩筆畫面分類，至少一筆符合「三行頂部＋底部」、同集和獨立時計，但仍未形成可計分的同次配對（`FULL_CORRELATED_SINGLE`）。管理驗收仍 **0/6**，並非沒畫彈幕；密度與開關按鍵、重開讀回仍未跑到。普通測具清理與[單一合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50723773709/artifacts/17405249613)（ZIP 520 B）成功，沒有上傳 APK 或畫面。
