@@ -105,6 +105,8 @@ def regression_version(mode):
         return CI["P07_FOCUSED_TIMEBAR_VERSION"]
     if LANES["tv_dual_subtitles"](project):
         return CI["P08_DUAL_TRACKS_VERSION"]
+    if LANES["tv_p09_management"](project):
+        return CI["P09_MANAGEMENT_VERSION"]
     if LANES["tv_v04_vod_lines_tail"](project):
         return CI["V04_VOD_LINES_TAIL_VERSION"]
     if LANES["tv_v04_vod_lines"](project):
@@ -286,7 +288,7 @@ def sdk_download_observation(blob):
 
 
 def prepare(root, sdk, *, mode="full"):
-    observe_sdk = regression_version(mode) in (CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"])
+    observe_sdk = regression_version(mode) in (CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P09_MANAGEMENT_VERSION"])
     require(not root.exists(), "USE_NEW_AVD_FOLDER")
     root.mkdir(mode=0o700)
     sdk_tools(root, sdk)
@@ -335,7 +337,7 @@ def prepare(root, sdk, *, mode="full"):
         require(AVD in call("LIST_AVD", tool, *flags).splitlines(), "AVD_PATH_MISMATCH")
     config = root / "avd" / (AVD + ".avd") / "config.ini"
     display_profile = regression_version(mode)
-    if display_profile in (CI["P08_DUAL_TRACKS_VERSION"],CI["P05_ASPECT_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"]):
+    if display_profile in (CI["P08_DUAL_TRACKS_VERSION"],CI["P05_ASPECT_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P09_MANAGEMENT_VERSION"]):
         display = runpy.run_path(str(Path(__file__).resolve().parent / "p08-dual/display-preflight.py"))
         try:
             owned, original = display["read_owned"](root, AVD)
@@ -351,7 +353,7 @@ def prepare(root, sdk, *, mode="full"):
         except (OSError, ValueError) as exc:
             label = str(exc)
             raise Stop(label if label in display["NAMES"] else "DUAL_DISPLAY_CONFIG_REFUSED") from None
-        print("V04_DISPLAY_PLAN" if display_profile in (CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"]) else
+        print("P09_DISPLAY_PLAN" if display_profile==CI["P09_MANAGEMENT_VERSION"] else "V04_DISPLAY_PLAN" if display_profile in (CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"]) else
               "P05_ASPECT_DISPLAY_PLAN" if display_profile==CI["P05_ASPECT_VERSION"] else "DUAL_DISPLAY_PLAN", *dims)
     else:
         body = re.sub(r"(?m)^hw\.keyboard\s*=.*$", "", config.read_text())
@@ -2308,6 +2310,7 @@ def isolated(root, sdk, pair, *, mode="full"):
     replay_edges=profile==CI["REPLAY_EDGES_VERSION"]
     home_history_view=profile==CI["HOME_HISTORY_VIEW_VERSION"]
     p06_audio_focus=profile==CI["P06_AUDIO_FOCUS_VERSION"]
+    p09_management=profile==CI["P09_MANAGEMENT_VERSION"]
     v04_tail=profile==CI["V04_VOD_LINES_TAIL_VERSION"]
     v04_lines=v04_tail or profile==CI["V04_VOD_LINES_VERSION"]
     p05_aspect=profile==CI["P05_ASPECT_VERSION"]
@@ -2317,7 +2320,7 @@ def isolated(root, sdk, pair, *, mode="full"):
     l05_keep=profile==CI["L05_CHANNEL_KEEP_VERSION"]
     l05_tail=l05_keep or profile==CI["L05_CHANNEL_TAIL_VERSION"]
     l05_channel=l05_tail or profile==CI["L05_CHANNEL_VERSION"]
-    local_sources=v04_lines or l05_channel or p06_audio_focus or p05_visual or p08_dual or p07_timebar or home_history_view or guide_late_only or guide_lifetime or replay_edges or profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+    local_sources=p09_management or v04_lines or l05_channel or p06_audio_focus or p05_visual or p08_dual or p07_timebar or home_history_view or guide_late_only or guide_lifetime or replay_edges or profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
     _,work_seconds=hosted_limits("isolated",mode,profile)
     deadline = time.monotonic() + work_seconds
     probe()
@@ -2376,6 +2379,14 @@ def isolated(root, sdk, pair, *, mode="full"):
             dual_input=dual["staged"](CI,pair,REPORT.who,local_pin,dual_root)
         except (OSError,ValueError,sp.SubprocessError):
             raise Stop("DUAL_STAGE_REFUSED") from None
+    if p09_management:
+        comments_base=Path(__file__).resolve().parent
+        try:
+            comments=runpy.run_path(str(comments_base/"p09-management/hosted.py"))
+            comments_input=comments["staged"](CI,pair,REPORT.who,local_pin,comments_base)
+        except (OSError,ValueError,sp.SubprocessError) as exc:
+            code=str(exc)
+            raise Stop(code if re.fullmatch(r"P09_MGMT_[A-Z0-9_]{1,72}",code) else "P09_MGMT_STAGE_REFUSED") from None
     if v04_lines:
         media_source=Path(__file__).resolve().parent
         try:
@@ -2425,7 +2436,7 @@ def isolated(root, sdk, pair, *, mode="full"):
         require("x86_64" in abis and shell("getprop", "ro.dalvik.vm.native.bridge") ==
                 "libndk_translation.so", "OFFICIAL_NATIVE_BRIDGE_REQUIRED")
         print("PASS API 30 boot_completed=1 ADB device x86_64 libndk_translation; NOT physical TV")
-        if p08_dual or p05_aspect or v04_lines:
+        if p08_dual or p05_aspect or v04_lines or p09_management:
             display = runpy.run_path(str(Path(__file__).resolve().parent/"p08-dual/display-preflight.py"))
             try:
                 _, intended = display["read_owned"](root, AVD)
@@ -2434,7 +2445,7 @@ def isolated(root, sdk, pair, *, mode="full"):
             except (OSError, ValueError) as exc:
                 label = str(exc)
                 raise Stop(label if label in display["NAMES"] else "DUAL_DISPLAY_CONFIG_REFUSED") from None
-            print("V04_DISPLAY_PHYSICAL" if v04_lines else "P05_ASPECT_DISPLAY_PHYSICAL" if p05_aspect else "DUAL_DISPLAY_PHYSICAL", *physical)
+            print("P09_DISPLAY_PHYSICAL" if p09_management else "V04_DISPLAY_PHYSICAL" if v04_lines else "P05_ASPECT_DISPLAY_PHYSICAL" if p05_aspect else "DUAL_DISPLAY_PHYSICAL", *physical)
         if REPORT is not None:
             REPORT.advance("ANDROID_READY")
         shell("wm", "dismiss-keyguard")
@@ -2464,6 +2475,9 @@ def isolated(root, sdk, pair, *, mode="full"):
             elif p08_dual:
                 failures.extend(dual["batch"](CI,MEDIA,dict(globals()),REPORT,local_apk,abi,local_pin,
                                                dual_input,deadline,media_root=dual_root))
+            elif p09_management:
+                failures.extend(comments["batch"](CI,MEDIA,dict(globals()),REPORT,local_apk,abi,local_pin,
+                                                   comments_input,comments_base,deadline))
             elif v04_lines:
                 failures.extend(lines["batch"](CI,MEDIA,dict(globals()),REPORT,local_apk,abi,local_pin,
                                                lines_input,media_source,deadline))
@@ -2603,6 +2617,7 @@ def main():
                          p05_owned_visual=profile==CI["P05_OWNED_VISUAL_VERSION"],
                          p05_aspect=profile==CI["P05_ASPECT_VERSION"],
                          v04_vod_lines=profile==CI["V04_VOD_LINES_VERSION"],
+                         p09_management=profile==CI["P09_MANAGEMENT_VERSION"],
                          v04_vod_lines_tail=profile==CI["V04_VOD_LINES_TAIL_VERSION"],
                          p08_dual_tracks=profile==CI["P08_DUAL_TRACKS_VERSION"],
                          p07_focused_timebar=profile==CI["P07_FOCUSED_TIMEBAR_VERSION"])
@@ -2626,7 +2641,7 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        local_sources=regression_version(opt.mode) in (CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+        local_sources=regression_version(opt.mode) in (CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
         pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")

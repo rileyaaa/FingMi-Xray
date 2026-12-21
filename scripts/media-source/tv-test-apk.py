@@ -8,6 +8,7 @@ import re
 import runpy
 import shutil
 import subprocess
+import time
 import tarfile
 from tempfile import TemporaryDirectory
 from urllib.request import build_opener
@@ -213,8 +214,14 @@ def catvod_alignment(project):
 
 def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False, xray_probe=False,
               p10_test_companion=False, stock_only=False, l05_helper=False, p06_helper=False,
-              l05_unsigned=None,p06_unsigned=None,p05_helper=False,p05_unsigned=None,p08_helper=False,p08_unsigned=None,p07_helper=False,p07_unsigned=None):
+              l05_unsigned=None,p06_unsigned=None,p05_helper=False,p05_unsigned=None,p08_helper=False,p08_unsigned=None,p07_helper=False,p07_unsigned=None,p09_unsigned=None):
     require(sum((bool(l05_helper),bool(p06_helper),bool(p05_helper),bool(p08_helper),bool(p07_helper)))<=1,"TEST_HELPER_SELECTION_CONFLICT")
+    if p09_unsigned is not None:
+        require(media and not (hls_only or xray_probe or p10_test_companion or stock_only or l05_helper or
+                               p06_helper or p05_helper or p08_helper or p07_helper)
+                and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
+                and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
+                and module("ci-lane")["tv_p09_management"](A["ROOT"]), "P09_MGMT_SIGN_SCOPE")
     require(not stock_only or (media and not hls_only and not xray_probe and not p10_test_companion),
             "L04_SIGN_SCOPE")
     if l05_helper:
@@ -372,6 +379,14 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
                                                 pair=stage,who=ci_id,key=k/"key.pk8",cert=k/"cert.der")
             require(stock_sha==signed["arm64-v8a"],"P10_STOCK_APK_IDENTITY")
             print("P10_SYNTHETIC_PACKAGE_STAGED")
+        if p09_unsigned is not None:
+            require(helper_unsigned is not None and ci_id is not None and output.name=="pair" and
+                    output.parent.name=="tv-local-sources-work","P09_MGMT_STAGE_SIGN_SCOPE")
+            ci=module("ci-receipt")
+            module("ci-local-sources-stage")["own"](ci,output.parent,ci_id)
+            cm=runpy.run_path(str(HERE/"p09-management/hosted.py"))
+            cm["stage"](ci,gate,work,output.parent,ci_id,signed["arm64-v8a"],k/"key.pk8",k/"cert.der",cert,p09_unsigned)
+            print("P09_MGMT_COMPANION_SIGNED_V2_VERIFIED")
     stage.rename(output)
 
 
@@ -389,6 +404,7 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                                   or module("ci-lane")["tv_live_channel_tail"](A["ROOT"])
                                   or module("ci-lane")["tv_live_channel_keep"](A["ROOT"]))
     p06_helper=local_sources and module("ci-lane")["tv_exo_audio_focus"](A["ROOT"])
+    p09_management=local_sources and module("ci-lane")["tv_p09_management"](A["ROOT"])
     v04_lines=local_sources and module("ci-lane")["tv_v04_vod_lines"](A["ROOT"])
     p05_aspect=local_sources and module("ci-lane")["tv_p05_aspect"](A["ROOT"])
     p05_helper=local_sources and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or p05_aspect or v04_lines)
@@ -442,6 +458,17 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                     code="P06_HELPER_BUILD_UNCLASSIFIED"
                 raise SystemExit(code) from None
             print("P06_HELPER_UNSIGNED_VERIFIED",flush=True)
+        p09_unsigned=None
+        if p09_management:
+            require(who["attempt"]=="1","P09_MGMT_SIGN_SCOPE")
+            try:
+                comments=runpy.run_path(str(HERE/"p09-management/companion.py"))
+                p09_unsigned=comments["build"](gate,sdk,work,deadline=time.monotonic()+110.)
+            except (OSError,ValueError,subprocess.SubprocessError) as exc:
+                code=str(exc)
+                raise SystemExit(code if re.fullmatch(r"P09_MGMT_HELPER_[A-Z0-9_]{1,63}",code)
+                                 else "P09_MGMT_HELPER_BUILD_UNCLASSIFIED") from None
+            print("P09_MGMT_COMPANION_UNSIGNED_VERIFIED")
         p05_unsigned=None
         if p05_helper:
             require(who["attempt"]=="1", "P05_SIGN_SCOPE")
@@ -535,7 +562,8 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                   **({"p06_helper": True, "p06_unsigned": p06_unsigned} if p06_helper else {}),
                   **({"p05_helper": True, "p05_unsigned": p05_unsigned} if p05_helper else {}),
                   **({"p08_helper": True, "p08_unsigned": p08_unsigned} if p08_helper else {}),
-                  **({"p07_helper": True, "p07_unsigned": p07_unsigned} if p07_helper else {}))
+                  **({"p07_helper": True, "p07_unsigned": p07_unsigned} if p07_helper else {}),
+                  **({"p09_unsigned": p09_unsigned} if p09_management else {}))
         if local_sources or live_import:
             _,staged_pin=module("ci-local-sources-stage")["verify"](ci,scratch/"pair",who,stock_only=live_import)
             if l05_helper or p06_helper:

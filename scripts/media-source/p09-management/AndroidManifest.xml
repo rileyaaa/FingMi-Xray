@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.fingmi593.p09management">
+  <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="37" />
+  <application android:allowBackup="false" android:testOnly="true" />
+  <instrumentation android:name="org.fingmi593.wholeproof.P09Management" android:targetPackage="org.fingmi593.p09management" />
+</manifest>
