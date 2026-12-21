@@ -97,7 +97,7 @@ def shelf(active, cleanup, nonce, movie, movie_hash, enable_cleanup):
             need(absent(cleanup,directory),"CLEANUP_DIRECTORY_REMAINS")
 
 
-def choose(s,storage,location):
+def choose(s,storage,location,*,existing_grant=False):
     directory,listing,_,relative,_=location
     rid,name=storage["rid"],storage["name"]
     s.home_settings()
@@ -108,8 +108,11 @@ def choose(s,storage,location):
     target=s.wait(lambda:s.owns(storage["SYS"]) or s.owns(PKG,"FileActivity"),"PICKER_NOT_WITNESSED",22)
     # One visible per-app settings operation, only if the stock picker
     # requests it. No privileged write, pregrant, or package mutation.
-    need(target[1]==storage["SYS"],"NORMAL_PERMISSION_SCREEN_NOT_WITNESSED")
-    s.permit(True)
+    if existing_grant:
+        need(target[1]==PKG and target[2].endswith(".FileActivity"),"SAME_OWNED_PERMISSION_NOT_WITNESSED")
+    else:
+        need(target[1]==storage["SYS"],"NORMAL_PERMISSION_SCREEN_NOT_WITNESSED")
+        s.permit(True)
     picker=s.screen("FileActivity")
     s.click(lambda n:rid(n,"name") and name(n)==directory.rsplit("/",1)[1],
             cls="FileActivity",step="DIR",anchor=picker)
@@ -120,7 +123,8 @@ def choose(s,storage,location):
     return s.screen("HomeActivity")
 
 
-def watch(s,active,observers,location,home,pid,phase,deadline,clock):
+def watch(s,active,observers,location,home,pid,phase,deadline,clock,*,short_recovery=False):
+    need(type(short_recovery) is bool,"RECOVERY_SCOPE")
     controls,parse,absent_session,service=observers
     *_,pins=location
     arm=[]
@@ -157,7 +161,18 @@ def watch(s,active,observers,location,home,pid,phase,deadline,clock):
         return q if (ok is True and projection_in_window(q,start,end,expected)) else None
 
     early=active.wait(lambda:optical(EARLY),"A07_LOCAL_EARLY_FRAME_UNWITNESSED",43)
-    active.wait(lambda:optical(LATE,early),"A07_LOCAL_LATE_FRAME_UNWITNESSED",64)
+    if short_recovery:
+        # Recovery is a different test: a new fresh frame plus two distinct,
+        # plausible same-clock PLAYING publications, not a duplicate phase scan.
+        def advanced():
+            b=sample()
+            if b is None or not same_session(early,b):return None
+            aging=b.updated-early.updated
+            delta=b.position-early.position
+            return (350<=aging<=6400 and 250<=delta<=aging+1000 and abs(aging-delta)<=1800)
+        active.wait(advanced,"A07_LOCAL_RECOVERY_NOT_ADVANCING",18)
+    else:
+        active.wait(lambda:optical(LATE,early),"A07_LOCAL_LATE_FRAME_UNWITNESSED",64)
     for path,digest in pins:
         need(F["match_hash"](active.sh("sha256sum",path,timeout=8),path,digest),"PLAYED_FILE_CHANGED")
     phase(STEPS[1])
