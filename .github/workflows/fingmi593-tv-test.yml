@@ -74,8 +74,9 @@ jobs:
         run: |
           set -euo pipefail
           if grep -Fxq 'scope=tv-p04-plain-rtmp' .ac/fingmi593-tv-test; then
-            test -x /usr/bin/ffmpeg && test -x /usr/bin/ffprobe
-            echo 'P04 uses the existing signed tools and only authored local RTMP'
+            python3 -I -B -u scripts/media-source/p04-plain-rtmp/prepare-tools.py
+            test -x /usr/bin/ffmpeg
+            test -x /usr/bin/ffprobe
             exit 0
           fi
           if grep -Fxq 'scope=tv-a05-edit-rollback' .ac/fingmi593-tv-test; then
