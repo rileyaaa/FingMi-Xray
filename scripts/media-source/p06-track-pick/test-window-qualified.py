@@ -183,19 +183,19 @@ public final class QualifiedWindow{
   x=screen(7);s=ui(x,true);x.window.display=1;
   denied("secondary display",s,"WINDOW");test("no secondary root",x.window.rootCalls==0);
   x=screen(7);s=ui(x,true);x.window.type=AccessibilityWindowInfo.TYPE_SYSTEM;
-  denied("system window",s,"WINDOW");test("no system root",x.window.rootCalls==0);
+  denied("system window",s,"WINDOW_FOCUS");test("no system root",x.window.rootCalls==0);
   final var split=screen(7);s=ui(split,true);s.windows=i->List.of(split.window,alt.window);
-  denied("multiple active/focused",s,"WINDOW");test("neither competing root read",split.window.rootCalls==0&&alt.window.rootCalls==0);
+  denied("multiple active/focused",s,"WINDOW_FOCUS");test("neither competing root read",split.window.rootCalls==0&&alt.window.rootCalls==0);
   final var overlay=screen(8);overlay.window.active=false;overlay.window.focused=false;overlay.window.layer=4;
   final var under=screen(7);s=ui(under,true);s.windows=i->List.of(under.window,overlay.window);
-  denied("overlapped panel",s,"WINDOW");test("overlay checked using geometry only",overlay.window.rootCalls==0&&under.window.rootCalls==0);
+  denied("overlapped panel",s,"WINDOW_OCCLUDER");test("overlay checked using geometry only",overlay.window.rootCalls==0&&under.window.rootCalls==0);
   final var dup=screen(7);s=ui(dup,true);s.windows=i->List.of(dup.window,dup.window);
   denied("duplicate ID in window metadata",s,"WINDOW");
   final var cur=screen(7);final var changed=screen(8);s=ui(cur,true);
   s.windows=i->i<7?List.of(cur.window):List.of(changed.window);
   denied("last instant changed dialog",s,"UNSTABLE");
   final var partial=screen(7);s=ui(partial,true);s.windows=i->i==2?List.of():List.of(partial.window);
-  denied("window loss after reading",s,"WINDOW");
+  denied("window loss after reading",s,"UNSTABLE");
   final var stale=screen(7);final var sameWindowNewRoot=screen(7);s=ui(stale,true);
   s.windows=i->i%2==0?List.of(sameWindowNewRoot.window):List.of(stale.window);
   denied("same ID stale alternate accessibility root",s,"UNSTABLE");
@@ -243,6 +243,25 @@ public final class QualifiedWindow{
    z=QualifiedWindow.nested();prep(z,6);z.pane().parent.parent=z.pane().parent;
    must(probe(z,"P06_FORMAT_AC3",0),prefix+"DIALOG_TITLE");
    checks+=8;
+  final var cold=screen(7);s=ui(cold,false);s.windows=i->i<=2?List.of():List.of(cold.window);
+  test("cold empty list only read, then exact current unmodified proof",
+       run(s,AudioFormatPanel.READ).equals("P06_FORMAT_PRIVATE;0;0")&&s.events.isEmpty()&&s.reads==8);
+  final var action=screen(7);s=ui(action,false);s.windows=i->i<=2?List.of():List.of(action.window);
+  denied("cold list never retries an action",s,"WINDOW_EMPTY");
+  test("no extra read for input",s.reads==1);
+  final var gone=screen(7);s=ui(gone,false);s.windows=i->List.of();
+  test("cold list read times out after one bounded retry set",
+       run(s,AudioFormatPanel.READ).equals("P06_FORMAT_REJECT_WINDOW_EMPTY")&&s.events.isEmpty()&&s.reads==3);
+  final var focusLoss=screen(7);s=ui(focusLoss,false);
+  focusLoss.window.active=false;
+  test("no settling across known unsafe split active and focused",
+       run(s,AudioFormatPanel.READ).equals("P06_FORMAT_REJECT_WINDOW_FOCUS")&&s.events.isEmpty()&&s.reads==1);
+  final var broken=screen(7);s=ui(broken,false);s.windows=i->i==1?List.of():List.of(broken.window,overlay.window);
+  test("unsafe later ownership cannot clear a cold read",
+       run(s,AudioFormatPanel.READ).equals("P06_FORMAT_REJECT_WINDOW_OCCLUDER")&&s.events.isEmpty()&&s.reads==2);
+  final var recold=screen(7);s=ui(recold,true);s.windows=i->i==2?List.of():List.of(recold.window);
+  test("window loss after admission is not retried in read mode",
+       run(s,AudioFormatPanel.READ).equals("P06_FORMAT_REJECT_UNSTABLE")&&s.events.isEmpty()&&s.reads==2);
   System.out.printf("P06_WINDOW_QUALIFIED_API30_DOUBLES %d/%d; no screenshot, APK, or Android claim%n",checks,checks);
  }
 }"""

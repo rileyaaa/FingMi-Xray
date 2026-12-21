@@ -52,7 +52,7 @@ final class AudioFormatPanel {
     record Cell(Object identity,int track,int top,int bottom,boolean selected,boolean focused) {}
     record Focused(Object window,List<Cell> cells) {}
     enum Decision { DECLINE, READ_ONLY, CENTER, UP, DOWN }
-    enum Fault { ROOT_MISSING, ROOT_FOREIGN, ROOT_DISAGREES, WINDOW, GEOMETRY, DIALOG, DIALOG_TITLE, DIALOG_LIST, DIALOG_DUPLICATE, DIALOG_LAYOUT, INVENTORY, FOREIGN_FOCUS, ROW, LABEL,
+    enum Fault { ROOT_MISSING, ROOT_FOREIGN, ROOT_DISAGREES, WINDOW, WINDOW_EMPTY, WINDOW_FOCUS, WINDOW_OCCLUDER, GEOMETRY, DIALOG, DIALOG_TITLE, DIALOG_LIST, DIALOG_DUPLICATE, DIALOG_LAYOUT, INVENTORY, FOREIGN_FOCUS, ROW, LABEL,
                  SELECTION, FOCUS_PENDING, UNSTABLE, DEADLINE, INPUT }
     record Probe(Focused panel,Fault fault) {}
     static Probe no(Fault f){return new Probe(null,f);}
@@ -65,12 +65,16 @@ final class AudioFormatPanel {
     // force it. The window/rows/geometry/selection may not be replaced while
     // waiting. A label inventory or foreign focus failure is never retried.
     static Probe settled(Supplier<Probe> read, LongSupplier clock, Runnable pause,long end){
+        return settled(read,clock,pause,end,false);
+    }
+
+    static Probe settled(Supplier<Probe> read, LongSupplier clock, Runnable pause,long end,boolean readOnly){
         if(clock.getAsLong()>=end)return no(Fault.DEADLINE);
         Probe p=read.get();
         // The existing accessibility service-info setup clears the framework cache.
         // Bound only a cold null-root handoff in this owned synthetic dialog; a
         // foreign/invalid root or any loss after admission is never retried.
-        for(int i=0;p.fault()==Fault.ROOT_MISSING&&i<2;i++){
+        for(int i=0;(p.fault()==Fault.ROOT_MISSING||readOnly&&p.fault()==Fault.WINDOW_EMPTY)&&i<2;i++){
             if(clock.getAsLong()>=end)return no(Fault.DEADLINE);
             pause.run();
             if(clock.getAsLong()>=end)return no(Fault.DEADLINE);
@@ -200,7 +204,8 @@ final class AudioFormatPanel {
         if(active!=null&&(active.getWindowId()<0||!own(active,active.getWindowId())))
             return denied(Fault.ROOT_FOREIGN);
         var windows=ui.getWindows();
-        if(windows==null||windows.isEmpty()||windows.size()>20)return denied(Fault.WINDOW);
+        if(windows==null||windows.isEmpty())return denied(Fault.WINDOW_EMPTY);
+        if(windows.size()>20)return denied(Fault.WINDOW);
         AccessibilityWindowInfo focus=null;
         var ids=new java.util.HashSet<Integer>();
         for(var w:windows){
@@ -208,11 +213,11 @@ final class AudioFormatPanel {
                 return denied(Fault.WINDOW);
             if(w.isActive()||w.isFocused()){
                 if(focus!=null||!w.isActive()||!w.isFocused()||
-                     w.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)return denied(Fault.WINDOW);
+                     w.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)return denied(Fault.WINDOW_FOCUS);
                 focus=w;
             }
         }
-        if(focus==null)return denied(Fault.WINDOW);
+        if(focus==null)return denied(Fault.WINDOW_FOCUS);
         int id=focus.getId();
         if(active!=null&&active.getWindowId()!=id)return denied(Fault.ROOT_DISAGREES);
         Rect bounds=new Rect();focus.getBoundsInScreen(bounds);
@@ -220,7 +225,7 @@ final class AudioFormatPanel {
             return denied(Fault.GEOMETRY);
         for(var w:windows)if(w.getId()!=id&&w.getLayer()>=focus.getLayer()){
             var r=new Rect();w.getBoundsInScreen(r);
-            if(r.isEmpty()||Rect.intersects(bounds,r))return denied(Fault.WINDOW);
+            if(r.isEmpty()||Rect.intersects(bounds,r))return denied(Fault.WINDOW_OCCLUDER);
         }
         // Query precisely the one system-declared active AND input-focused
         // application window; check package/window/visibility before reading nodes.
@@ -284,7 +289,7 @@ final class AudioFormatPanel {
         }
         var answer=new Focused(new Window(id,root,list,pane,limit),List.copyOf(safe));
         var end=owner(ui);
-        if(end.fault()!=null)return no(end.fault());
+        if(end.fault()!=null)return no(end.fault()==Fault.WINDOW_EMPTY?Fault.UNSTABLE:end.fault());
         if(!at.equals(end))return no(Fault.UNSTABLE);
         if(!pending&&focused(answer)<0)return no(Fault.FOREIGN_FOCUS);
         return pending?waiting(answer):ready(answer);
@@ -306,7 +311,7 @@ final class AudioFormatPanel {
         };
         if(target==-2)return REFUSED;
         long end=SystemClock.elapsedRealtime()+2100;
-        Probe observed=settled(()->read(ui),SystemClock::elapsedRealtime,()->SystemClock.sleep(170),end);
+        Probe observed=settled(()->read(ui),SystemClock::elapsedRealtime,()->SystemClock.sleep(170),end,target==-1);
         if(observed.fault()!=null)return refusal(observed.fault());
         Focused c=observed.panel();
         var what=plan(c,c,c,target);
