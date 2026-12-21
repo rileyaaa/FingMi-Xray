@@ -132,7 +132,11 @@ if not a.expect_old:
     assert stock["flag_payload"](packet("V04_LINE_STRIP_READY;1;1",True))=="V04_LINE_STRIP_READY;1;1"
     checks=[(packet(x),x) for x in stock["FLAG_READ_REFUSALS"]]
     checks.extend((packet(code,allow,rc),"V04_FLAG_READ_WIRE_UNWITNESSED") for code,allow,rc in (
-        ("V04_FLAG_READ_ROOT",True,0),("V04_FLAG_READ_UNKNOWN",False,0),
+        ("V04_FLAG_READ_ROOT",True,0),("V04_FLAG_READ_ROOT_NOT_RETURNED",True,0),
+        ("V04_FLAG_READ_ROOT_LOST_ON_READBACK",True,0),("V04_FLAG_READ_ROOT_WINDOW_ID",True,0),
+        ("V04_FLAG_READ_ROOT_PACKAGE",True,0),("V04_FLAG_READ_ROOT_NOT_VISIBLE",True,0),
+        ("V04_FLAG_READ_ROOT_DISABLED",True,0),
+        ("V04_FLAG_READ_ROOT_NOT_RETURNED:x",False,0),("V04_FLAG_READ_UNKNOWN",False,0),
         ("V04_LINE_STRIP_READY;1;1",False,0),("V04_FLAG_READ_ROOT",False,1),
         ("V04_FLAG_READ_ROOT synthetic trailer",False,0)))
     for value,want in checks:

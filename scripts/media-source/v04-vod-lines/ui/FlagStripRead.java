@@ -36,10 +36,13 @@ final class FlagStripRead {
         for(int i=0;i<18 && owns(n,window);i++,n=n.getParent())if(n.equals(parent))return true;
         return false;
     }
-    private static Frame read(UiAutomation ui){
-        var root=ui.getRootInActiveWindow();
-        if(root==null || root.getWindowId()<=0 || !owns(root,root.getWindowId()))throw refuse("ROOT");
+    private static Frame read(UiAutomation ui,AccessibilityNodeInfo root,boolean initial){
+        if(root==null)throw refuse(initial?"ROOT_NOT_RETURNED":"ROOT_LOST_ON_READBACK");
         int w=root.getWindowId();
+        if(w<=0)throw refuse("ROOT_WINDOW_ID");
+        if(!APP.contentEquals(root.getPackageName()==null?"":root.getPackageName()))throw refuse("ROOT_PACKAGE");
+        if(!root.isVisibleToUser())throw refuse("ROOT_NOT_VISIBLE");
+        if(!root.isEnabled())throw refuse("ROOT_DISABLED");
         AccessibilityWindowInfo host=null;
         var windows=ui.getWindows();
         for(var win:windows){
@@ -86,9 +89,17 @@ final class FlagStripRead {
     static String stable(UiAutomation ui){
         long started=SystemClock.uptimeMillis();
         try {
-            var first=read(ui);
+            // A newly connected UiAutomation can briefly have no active root.
+            // Wait only for absence, never for an unrelated or disabled window.
+            // The WMS owner and two exact accessibility roots still have to agree.
+            var root=ui.getRootInActiveWindow();
+            for(int attempt=0;root==null&&attempt<4;attempt++){
+                SystemClock.sleep(125);
+                root=ui.getRootInActiveWindow();
+            }
+            var first=read(ui,root,true);
             SystemClock.sleep(105);
-            var after=read(ui);
+            var after=read(ui,ui.getRootInActiveWindow(),false);
             if(!first.equals(after)||SystemClock.uptimeMillis()-started>1700)return "V04_FLAG_READ_UNSTABLE";
             return after.shape().wire();
         } catch (Unwitnessed failure) {
