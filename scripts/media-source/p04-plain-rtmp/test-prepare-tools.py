@@ -5,6 +5,7 @@ import runpy
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 P = runpy.run_path(str(Path(__file__).with_name("prepare-tools.py")))
 LANE = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tv-ci-lane.py"))
@@ -108,6 +109,97 @@ class TestTools(unittest.TestCase):
             f.seek(0); self.assertEqual(f.read(), b"C\n")
         with self.assertRaises(subprocess.TimeoutExpired):
             P["execute"](["/usr/bin/sleep","1"],{"LC_ALL":"C"},.04)
+
+
+class Cleanup(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.TemporaryDirectory()
+        self.addCleanup(self.work.cleanup)
+        self.root=Path(self.work.name)
+        self.temp=self.root/"tmp"
+        self.temp.mkdir()
+        self.current = None
+
+    def preload(self, mode="empty", failure=None):
+        def load():
+            def ensure(root, deadline, run):
+                self.current = root
+                apt=root/"tv-fixture-apt-ab7d_342"
+                apt.mkdir()
+                for d in ("lists","archives"):
+                    folder=apt/d
+                    folder.mkdir()
+                    leaf=folder/"partial"
+                    leaf.mkdir()
+                    if mode=="nonempty":
+                        (leaf/"authored-private-fixture").write_bytes(b"simulated staging left only")
+                    leaf.chmod(0)
+                if failure: raise failure
+            return {"INSTALL_BUDGET":150,"ToolError":PackageError,"ensure":ensure}
+        return load
+
+    def probe(self, P, mode="empty", failure=None):
+        return P["prepare"](self.root, dict(P["HOSTED"],RUNNER_TEMP=str(self.temp)),os.getuid(),
+                            marker=lambda _:True,read_helper=self.preload(mode,failure),
+                            run=lambda *_: (_ for _ in ()).throw(AssertionError("no privileged command")))
+
+    def repair(self):
+        if self.current is None: return
+        for s in ("lists","archives"):
+            private=self.current/"tv-fixture-apt-ab7d_342"/s/"partial"
+            if private.is_dir():
+                private.chmod(0o700)
+
+    def deny_leaf_chmod(self):
+        # Directory read fails via real Linux mode 000. Reproduce APT's
+        # foreign ownership by denying CPython's usual chmod-to-retry.
+        native = tempfile._resetperms_at
+        def safe(base, dir_fd, fallback):
+            if Path(base).name=="partial" or Path(fallback).name=="partial":
+                raise PermissionError("simulated foreign _apt owner")
+            return native(base,dir_fd,fallback)
+        return patch.object(tempfile,"_resetperms_at",side_effect=safe)
+
+    def test_verified_empty_foreign_partial_removed_without_chmod(self):
+        with self.deny_leaf_chmod() as chmod:
+            self.assertEqual(self.probe(P),"P04_FIXTURE_TOOLS_READY")
+            self.assertFalse(chmod.called)
+            self.assertEqual(list(self.temp.iterdir()),[])
+
+    def test_preflight_error_preserved_with_empty_partials(self):
+        with self.deny_leaf_chmod() as chmod:
+            with self.assertRaisesRegex(P["Refused"], "^MEDIA_STAGE_FIXTURE_APT_CLOSURE_REFUSED$"):
+                self.probe(P,failure=PackageError("MEDIA_STAGE_FIXTURE_APT_CLOSURE_REFUSED"))
+            self.assertFalse(chmod.called)
+            self.assertEqual(list(self.temp.iterdir()),[])
+
+    def test_recoverable_owned_nonempty_uses_normal_cleanup(self):
+        self.assertEqual(self.probe(P,mode="nonempty"),"P04_FIXTURE_TOOLS_READY")
+        self.assertEqual(list(self.temp.iterdir()),[])
+
+    def test_nonempty_foreign_leaf_stays_a_cleanup_failure(self):
+        with self.deny_leaf_chmod() as chmod:
+            with self.assertRaisesRegex(P["Refused"], "^P04_FIXTURE_CLEANUP_FAILED_AFTER_VERIFIED$"):
+                self.probe(P,mode="nonempty")
+            self.assertTrue(chmod.called)
+        self.repair()
+
+    def test_no_follow_unknown_or_named_symlinks(self):
+        target=self.root/"unrelated"
+        target.mkdir()
+        (target/"partial").mkdir()
+        selected=self.temp/"tv-fixture-apt-ab7d_342"
+        selected.symlink_to(target,target_is_directory=True)
+        P["empty_partial_dirs"](self.temp,os.getuid())
+        self.assertTrue((target/"partial").exists())
+        selected.unlink()
+        selected.mkdir()
+        (selected/"archives").symlink_to(target, target_is_directory=True)
+        (selected/"lists").mkdir()
+        (selected/"lists"/"partial").symlink_to(target/"partial",target_is_directory=True)
+        P["empty_partial_dirs"](self.temp,os.getuid())
+        self.assertTrue((target/"partial").exists())
+        self.assertTrue((selected/"lists"/"partial").is_symlink())
 
 
 if __name__ == "__main__":

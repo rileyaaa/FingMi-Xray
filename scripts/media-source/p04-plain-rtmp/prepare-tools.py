@@ -66,17 +66,69 @@ def execute(cmd, env, timeout, stdout=None):
             raise subprocess.CalledProcessError(rc, cmd)
 
 
+def empty_partial_dirs(tmp, uid):
+    """Remove only empty leaves created by the existing APT intake.
+
+    Privileged offline APT may leave an unreadable _apt-owned partial dir,
+    even though no download can run at that stage. rmdir needs the owned
+    parent, not access to the leaf. Never chmod or recurse through it.
+    """
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+    def own(fd):
+        s = os.fstat(fd)
+        return s.st_uid == uid and s.st_mode & 0o022 == 0
+
+    try:
+        outer = os.open(tmp, flags)
+    except OSError:
+        return
+    try:
+        names = os.listdir(outer)
+        if not own(outer) or len(names) != 1 or not re.fullmatch(r"tv-fixture-apt-[a-z0-9_]{8}", names[0]):
+            return
+        apt = os.open(names[0], flags, dir_fd=outer)
+        try:
+            if not own(apt):
+                return
+            for subdir in ("archives", "lists"):
+                try:
+                    home = os.open(subdir, flags, dir_fd=apt)
+                except OSError:
+                    continue
+                try:
+                    if own(home):
+                        # Refuses nonempty directories, symlinks, and other types.
+                        os.rmdir("partial", dir_fd=home)
+                except OSError:
+                    # A normal owned, nonempty work directory can still be
+                    # cleaned by TemporaryDirectory. Otherwise fail closed.
+                    pass
+                finally:
+                    os.close(home)
+        finally:
+            os.close(apt)
+    except OSError:
+        return
+    finally:
+        os.close(outer)
+
+
 def prepare(root, environment, uid, *, marker, read_helper, clock=time.monotonic, run=execute):
     base = gate(root, environment, uid, marker=marker)
     helper = read_helper()
     deadline = clock() + helper["INSTALL_BUDGET"]
     try:
-        with tempfile.TemporaryDirectory(prefix="tv-p04-public-fixture-", dir=base) as raw:
-            # Nothing except signed public metadata and public package bytes is
-            # staged here. Keep ancestor searchable for local APT file reads.
-            tmp = Path(raw)
-            tmp.chmod(0o755)
-            helper["ensure"](tmp, deadline, run)
+        scratch = tempfile.TemporaryDirectory(prefix="tv-p04-public-fixture-", dir=base)
+    except OSError:
+        raise Refused("P04_FIXTURE_PREPARATION_FAILED") from None
+    prepared = False
+    tmp = Path(scratch.name)
+    try:
+        # Public signed package metadata only; the _apt worker can traverse.
+        tmp.chmod(0o755)
+        helper["ensure"](tmp, deadline, run)
+        prepared = True
     except helper["ToolError"] as err:
         reason = str(err)
         if not re.fullmatch(r"MEDIA_STAGE_FIXTURE_[A-Z0-9_]{1,64}", reason):
@@ -84,6 +136,13 @@ def prepare(root, environment, uid, *, marker, read_helper, clock=time.monotonic
         raise Refused(reason) from None
     except (OSError, subprocess.SubprocessError):
         raise Refused("P04_FIXTURE_PREPARATION_FAILED") from None
+    finally:
+        empty_partial_dirs(tmp, uid)
+        try:
+            scratch.cleanup()
+        except OSError:
+            stage = "AFTER_VERIFIED" if prepared else "BEFORE_VERIFIED"
+            raise Refused("P04_FIXTURE_CLEANUP_FAILED_" + stage) from None
     return READY
 
 
