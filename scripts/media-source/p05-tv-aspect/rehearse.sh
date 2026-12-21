@@ -21,7 +21,15 @@ for t in ScaleDpadHost ScaleActorHost ScaleWholeHost; do
     java -cp "$staging/classes:$reference" "org.fingmi593.wholeproof.$t"
 done
 find "$staging/classes" -name '*.class' | wc -l | sed 's/^/P05_RATIO_PUBLIC_API_REFERENCE_CLASSES /'
-if python3 -I -B "$here/project-scale.py" "$staging/whole" "$staging/refused" >"$staging/error" 2>&1 ||
+cp -R -- "$src" "$staging/changed-base"
+python3 - "$staging/changed-base/WholeProof.java" <<'PIN'
+from pathlib import Path
+import sys
+f=Path(sys.argv[1]); raw=f.read_bytes()
+assert raw.startswith(b"package")
+f.write_bytes(b"P"+raw[1:])  # Same size, wrong stock blob; cannot be mistaken for the length guard.
+PIN
+if python3 -I -B "$here/project-scale.py" "$staging/changed-base" "$staging/refused" >"$staging/error" 2>&1 ||
     test -e "$staging/refused"; then
     echo 'P05_ASPECT_CHANGED_BASE_MISTAKENLY_ADMITTED' >&2
     exit 1
