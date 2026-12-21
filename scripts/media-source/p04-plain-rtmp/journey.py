@@ -249,6 +249,93 @@ def input_catalog(tv,vod,base,journal,deadline,owns,*,root=R):
         and owns(sh) and x.get_pid()==x.p,"P04_RTMP_INPUT_HOME_RETURN")
     return vod["catalog_navigation"](tv,journal,lambda _:None)
 
+class StockClockObservation:
+    """Describe which existing clock requirement was reached, never score a frame."""
+    def __init__(self, vod, proof, label, pid):
+        self.vod,self.proof,self.label,self.pid=vod,proof,label,int(pid)
+        self.anchor=None
+        self.best=(0,"P04_RTMP_APP_CLOCK_NOT_SAMPLED")
+        self.count=0
+        self.reanchored=False
+
+    def seen(self,rank,code):
+        if rank>=self.best[0]:self.best=(rank,"P04_RTMP_APP_CLOCK_"+code)
+
+    def accept(self,raw,when,require):
+        if type(raw) is not str or len(raw)>65536 or self.count>=40:
+            return False
+        self.count+=1
+        summary=self.proof["parse"](raw,self.vod["SHOW"])
+        if summary.owner is None or summary.owner[0]!=self.pid:
+            # Preserve the stock owner guard for a ready selected episode.
+            sample=self.vod["observed_episode"](raw,self.label,self.proof)
+            if sample is not None:
+                require(sample.owner[0]==self.pid,"VOD_RECORD_OWNER_MISMATCH")
+            self.seen(1,"OWNER_NOT_READ")
+            return False
+        if summary.title!="TITLE_MATCH":
+            self.seen(2,"SHOW_NOT_READ")
+            return False
+        if summary.status!="PLAYING":
+            status={"BUFFERING":"SHOW_BUFFERING","ERROR":"SHOW_ERROR","PAUSED":"SHOW_PAUSED",
+                    "STOPPED":"SHOW_STOPPED","CONNECTING":"SHOW_CONNECTING"}.get(summary.status,"NOT_PLAYING")
+            self.seen(3,status)
+            return False
+        sample=self.vod["observed_episode"](raw,self.label,self.proof)
+        if sample is None:
+            self.seen(4,"EPISODE_OR_PUBLICATION_NOT_READ")
+            return False
+        if self.anchor is None:
+            self.anchor=(sample,when)
+            self.seen(5,"ONE_PUBLICATION")
+            return False
+        first,stamp=self.anchor
+        require((sample.owner,sample.record_tag)==(first.owner,first.record_tag),"VOD_RECORD_REPLACED")
+        elapsed=when-stamp
+        why=self.proof["publication_pair"](first,sample,elapsed)
+        if why=="POSITION_ADVANCED":
+            return True
+        # A legitimate long publication gap may precede a return to normal
+        # cadence. It is not evidence of playback. Once only, use that newer
+        # observation as a new baseline and wait for a full, separate pair.
+        if (why=="POSITION_PUBLICATION_INVALID" and not self.reanchored and
+                first.speed==sample.speed and first.speed is not None and
+                first.updated is not None and sample.updated is not None and
+                first.position is not None and sample.position is not None):
+            publisher_ms=sample.updated-first.updated
+            position_ms=sample.position-first.position
+            if (6000<publisher_ms<=12000 and abs(publisher_ms-round(elapsed*1000))<=1800 and
+                    0<=position_ms<=publisher_ms*first.speed+1000):
+                self.anchor=(sample,when)
+                self.reanchored=True
+                self.seen(6,"AWAITING_FRESH_PAIR_AFTER_GAP")
+                return False
+        code={
+            "SAMPLE_TIME_INVALID":"UNPAIRED_SAMPLE_TIME",
+            "POSITION_PUBLICATION_STALE":"STALE_PUBLICATION",
+            "POSITION_PUBLICATION_INVALID":"INVALID_PUBLICATION",
+            "POSITION_MOVED_BACK":"POSITION_NOT_FORWARD",
+            "POSITION_PROGRESS_TOO_SMALL":"POSITION_NOT_FORWARD",
+            "POSITION_JUMP_IMPLAUSIBLE":"POSITION_JUMP",
+            "POSITION_RATE_CHANGED":"RATE_CHANGED",
+        }.get(why,"PROGRESSION_UNWITNESSED")
+        self.seen(6,code)
+        return False
+
+    def wait(self,tv,owner,request,clock):
+        def pair():
+            owner.verify(tv,"VOD_PLAY_OWNER_CHANGED")
+            if not request():
+                return False
+            raw=tv["shell"]("dumpsys","media_session")
+            owner.verify(tv,"VOD_PLAY_OWNER_CHANGED")
+            return self.accept(raw,clock(),tv["require"])
+        tv["wait"](pair,"VOD_EPISODE_NOT_ADVANCING",20)
+
+    def reason(self):
+        return self.best[1]
+
+
 def exercise(tv,vod,proof,controls,writer,location,journal,released,mark,owns,deadline):
     req=tv["require"];sh=tv["shell"]
     owner=input_catalog(tv,vod,location,journal,deadline,owns)
@@ -272,13 +359,14 @@ def exercise(tv,vod,proof,controls,writer,location,journal,released,mark,owns,de
         result=new_frames(before,sample,issued,time.monotonic())
         flowed=flowed or result
         return result
+    observation=StockClockObservation(vod,proof,label,owner.pid)
     try:
-        vod["advance_episode"](tv,proof,label,owner,post_key_frames)
+        observation.wait(tv,owner,post_key_frames,time.monotonic)
     except tv["Stop"] as exc:
         if str(exc)!="VOD_EPISODE_NOT_ADVANCING":raise
         # Only fixed evidence from this owned local child. A wire-side frame
         # counter cannot substitute for advancing the stock player's clock.
-        raise ValueError("P04_RTMP_APP_CLOCK_UNWITNESSED" if flowed else
+        raise ValueError(observation.reason() if flowed else
                          "P04_RTMP_CONNECTED_FRAMES_UNWITNESSED" if connected else
                          "P04_RTMP_LOCAL_CONNECTION_UNWITNESSED") from None
     mark(STEPS[1])

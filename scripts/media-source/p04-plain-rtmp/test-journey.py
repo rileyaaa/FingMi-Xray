@@ -277,9 +277,84 @@ class Playback(unittest.TestCase):
                 g=ActualPlayerShape(name)
                 if name=="normal":self.assertTrue(g.case_run())
                 else:
-                    with self.assertRaisesRegex(ValueError,"(P04_RTMP_APP_CLOCK_UNWITNESSED|P04_RTMP_DID_NOT_RELEASE)"):g.case_run()
+                    with self.assertRaisesRegex(ValueError,"(P04_RTMP_APP_CLOCK_[A-Z_]+|P04_RTMP_DID_NOT_RELEASE)"):g.case_run()
                 self.assertEqual(g.proof,list(J["STEPS"][:phase]))
                 self.assertEqual(g.keys,["DPAD_CENTER","BACK"] if phase==2 else ["DPAD_CENTER"])
+
+    def test_sender_only_keeps_distinct_diagnostic_reasons(self):
+        g=ActualPlayerShape("normal")
+        g.started=time.monotonic()-.8
+        raw=g.shell("dumpsys","media_session")
+        read=lambda:J["StockClockObservation"](V,M,V["EPISODES"][1],g.pid)
+        def check(body,want):
+            c=read();c.accept(body,10.,J["need"])
+            self.assertEqual(c.reason(),"P04_RTMP_APP_CLOCK_"+want)
+        check("", "OWNER_NOT_READ")
+        with self.assertRaisesRegex(ValueError,"VOD_RECORD_OWNER_MISMATCH"):
+            read().accept(raw.replace("ownerPid=3351","ownerPid=7654"),10.,J["need"])
+        check(raw.replace("ownerPid=3351","ownerPid=7654").replace("PLAYING(3)","BUFFERING(6)"),"OWNER_NOT_READ")
+        check(raw.replace(V["SHOW"],"unrelated"),"SHOW_NOT_READ")
+        check(raw.replace("PLAYING(3)","BUFFERING(6)"),"SHOW_BUFFERING")
+        check(raw.replace("PLAYING(3)","ERROR(7)"),"SHOW_ERROR")
+        check(raw.replace(V["EPISODES"][1],V["EPISODES"][0]),"EPISODE_OR_PUBLICATION_NOT_READ")
+        check(raw,"ONE_PUBLICATION")
+        c=read();c.accept(raw,10.,J["need"]);c.accept(raw,10.5,J["need"])
+        self.assertEqual(c.reason(),"P04_RTMP_APP_CLOCK_STALE_PUBLICATION")
+        for failure,report in (("frozen","POSITION_NOT_FORWARD"),("wrong-episode","EPISODE_OR_PUBLICATION_NOT_READ")):
+            guest=ActualPlayerShape(failure)
+            with self.assertRaisesRegex(ValueError,"^P04_RTMP_APP_CLOCK_"+report+"$"):
+                guest.case_run()
+            self.assertEqual(guest.proof,[J["STEPS"][0]])
+            self.assertEqual(guest.keys,["DPAD_CENTER"])
+
+    def test_one_fresh_baseline_after_a_verified_clock_gap(self):
+        from re import sub
+        g=ActualPlayerShape("normal")
+        g.started=time.monotonic()
+        raw=g.shell("dumpsys","media_session")
+        def row(p,t):
+            return sub(r"updated=[0-9]+",f"updated={t}",sub(r"position=[0-9]+",f"position={p}",raw))
+        all_rows=[(0.,row(170,200_000)),(2.,row(170,200_000)),(8.1,row(1100,208_000)),(11.1,row(4100,211_000))]
+        def run(cases,old=False,requests=None):
+            at=[0.]; owner=Reply(pid=g.pid,verify=lambda *_:True)
+            def wait(fn,why,sec):
+                self.assertEqual(sec,20)
+                for idx,(stamp,value) in enumerate(cases):
+                    at[0]=stamp
+                    sh["text"]=value
+                    if fn():return True
+                raise ValueError(why)
+            def clock():return at[0]
+            sh={}
+            tv={"wait":wait,"require":J["need"],"shell":lambda *_:sh["text"]}
+            req=iter(requests or [True]*len(cases)).__next__
+            if old:
+                with patch.dict(V["advance_episode"].__globals__,{"time":Reply(monotonic=clock)}):
+                    V["advance_episode"](tv,M,V["EPISODES"][1],owner,req)
+            else:
+                c=J["StockClockObservation"](V,M,V["EPISODES"][1],g.pid)
+                c.wait(tv,owner,req,clock)
+                return c
+        with self.assertRaisesRegex(ValueError,"VOD_EPISODE_NOT_ADVANCING"):
+            run(all_rows,old=True)
+        self.assertTrue(run(all_rows).reanchored)
+        stop="VOD_EPISODE_NOT_ADVANCING"
+        for name,cases,requests in (
+            ("only_gap",all_rows[:-1],None),
+            ("before_frames",all_rows,[True,True,False,True]),
+            ("gap_not_monotonic",all_rows[:2]+[(8.1,row(100,208_000)),all_rows[-1]],None),
+            ("same_publication",all_rows[:-1]+[(11.1,row(1100,208_000))],None),
+            ("same_stamp_gap",all_rows[:2]+[(8.1,row(1100,200_000)),all_rows[-1]],None),
+            ("too_far_forward",all_rows[:2]+[(8.1,row(17_000,208_000)),all_rows[-1]],None),
+            ("gap_unpaired",all_rows[:2]+[(3.,row(1100,208_000)),(6.,all_rows[-1][1])],None),
+            ("wrong_episode",all_rows[:-1]+[(11.1,all_rows[-1][1].replace(V["EPISODES"][1],V["EPISODES"][0]))],None),
+            ("second_gap",all_rows[:-1]+[(16.1,row(2000,216_000)),(19.1,row(5000,219_000))],None)):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError,stop):
+                run(cases,requests=requests)
+        changed=all_rows[:-1]+[(11.1,all_rows[-1][1].replace("Fixture ","Another ").replace("/Fixture","/Another"))]
+        with self.assertRaisesRegex(ValueError,"VOD_RECORD_REPLACED"):
+            run(changed)
+        print("P04_CLOCK_GAP_STABLE_PAIR old refused, new accepted; 10 negatives still reject",flush=True)
 
     def test_first_media_refusal_never_credits_server_only(self):
         for mode,reason in (("no-connection","P04_RTMP_LOCAL_CONNECTION_UNWITNESSED"),
