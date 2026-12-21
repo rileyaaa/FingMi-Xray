@@ -241,6 +241,7 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
                 and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
                 and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
                 and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or module("ci-lane")["tv_p05_aspect"](A["ROOT"])
+                     or module("ci-lane")["tv_p05_aspect_exit"](A["ROOT"])
                      or module("ci-lane")["tv_v04_vod_lines"](A["ROOT"])), "P05_SIGN_SCOPE")
     if p07_helper:
         require(media and not (hls_only or xray_probe or p10_test_companion or stock_only)
@@ -406,8 +407,9 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
     p06_helper=local_sources and module("ci-lane")["tv_exo_audio_focus"](A["ROOT"])
     p09_management=local_sources and module("ci-lane")["tv_p09_management"](A["ROOT"])
     v04_lines=local_sources and module("ci-lane")["tv_v04_vod_lines"](A["ROOT"])
+    p05_aspect_exit=local_sources and module("ci-lane")["tv_p05_aspect_exit"](A["ROOT"])
     p05_aspect=local_sources and module("ci-lane")["tv_p05_aspect"](A["ROOT"])
-    p05_helper=local_sources and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or p05_aspect or v04_lines)
+    p05_helper=local_sources and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or p05_aspect or p05_aspect_exit or v04_lines)
     p08_helper=local_sources and module("ci-lane")["tv_dual_subtitles"](A["ROOT"])
     p07_helper=local_sources and module("ci-lane")["tv_focused_timebar"](A["ROOT"])
     require(sum((bool(l05_helper),bool(p06_helper),bool(p05_helper),bool(p08_helper),bool(p07_helper)))<=1,"TEST_HELPER_SELECTION_CONFLICT")
@@ -476,6 +478,10 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                 if v04_lines:
                     v04=runpy.run_path(str(HERE/"v04-vod-lines/project-helper.py"))
                     p05_unsigned=v04["build"](gate,sdk,work,base=HERE,scope=v04["SCOPE"])
+                elif p05_aspect_exit:
+                    tail=runpy.run_path(str(HERE/"p05-aspect-exit/project_tail.py"))
+                    p05_unsigned=tail["build"](gate,sdk,work,base=HERE,builder=HERE/"tv-ci-media-helper.py",
+                                              source=HERE/"media-proof-helper",scope=tail["SCOPE"])
                 else:
                     p05=runpy.run_path(str(HERE/("p05-tv-aspect/project-scale.py" if p05_aspect else "p05-visual/project.py")))
                     p05_unsigned=p05["build"](gate,sdk,work,builder=HERE/"tv-ci-media-helper.py",
