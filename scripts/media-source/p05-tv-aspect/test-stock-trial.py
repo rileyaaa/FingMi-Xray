@@ -11,23 +11,24 @@ class Fake:
         n=self.guests//2
         lead=self.guests%2
         self.guests+=1
-        i,j=divmod(n,3)
-        return 10000+16000*i+3080*j+45+10*lead
+        i,j=divmod(n,4)
+        return 10000+16000*i+(55,3055,3125,6055)[j]+10*lead
     def now(self):return self.samples/7.0
     def sample(self):
         n=self.samples
         self.samples+=1
-        i,j=divmod(max(n-1,0),3)
+        i,j=divmod(max(n-1,0),4)
+        pulse=(0,3000,3000,6000)[j]
         return SimpleNamespace(owner=(81,10018,0),record_tag="session" if self.mode!="MS" or n<6 else "stale",
-           status="PLAYING",title="TITLE_MATCH",active=True,position=6600+i*16000+j*3080,
-           speed=1.,updated=10000+i*16000+j*3080)
+           status="PLAYING",title="TITLE_MATCH",active=True,position=6600+i*16000+pulse,
+           speed=1.,updated=10000+i*16000+pulse)
     def shell(self,*args,**kwargs):
         if args[:2]!=("am","instrument") or args[args.index("-e")+2]!="PV_MODE_FULL":raise AssertionError("not ordinary scope")
         assert self.go.wait(2)
         return SimpleNamespace(stdout=raw if self.mode!="WIRE" else "bad",returncode=0)
     def sleep(self,_):
         # The anchor must not be counted as a bracket sample.
-        if self.samples>=13:self.go.set();threading.Event().wait(.007)
+        if self.samples>=17:self.go.set();threading.Event().wait(.007)
     def verified(self):return self.mode!="OWNER" or self.samples<8
 
 class DeviceStop(Exception):pass
@@ -35,7 +36,7 @@ def fixture():
     stages=[]
     for i in range(4):
         now=10000+i*16000
-        stages.append(",".join(map(str,(0 if i==0 else now-92,0,now+150,now+193,1,now+3270,now+3330))))
+        stages.append(",".join(map(str,(0 if i==0 else now-92,0,now+500,now+550,1,now+5780,now+5850))))
     return "\n".join([W["PREFIX"]+";".join(stages),W["STATUS"],W["RESULT"],W["ACCEPT"]])
 raw=fixture()
 def test(mode):
@@ -143,3 +144,96 @@ if len(sys.argv)>1:
     refused(lambda:run_format(stub["on_phase"]))
     print("P05_REAL_FORMAT_PRECONDITION_OLD_REJECTION_REPRODUCED")
 print("P05_REAL_FORMAT_PHASE_PROJECTION 8/8 normal + six negative + after release; settings unscored; no Android")
+
+# Ordinary API30 MediaSession can publish positions roughly three seconds
+# apart. These are synthetic schedules, never measured device latency.
+from collections import Counter
+from itertools import product
+K=W
+BOOT=100000
+OWN=K["OWNER"](81,10018,"same-checked-window",1,"known","Atlas fixture","EXO")
+Poll=K["Poll"]
+def fake(offset, publisher, spacing, interval, *, ready, gap, hold, jitter=0, stable=False):
+    elapsed=0;rows=[]
+    for index in range(4):
+        keyed=0 if index==0 else 900+elapsed
+        elapsed+=1450+ready
+        first=None
+        for a in range(elapsed,elapsed+14100,420):
+            pos=a+offset
+            if not (1040<=pos%8000<=6950 if stable else 450<=pos%8000<=7500):continue
+            shot=(pos//8000%2,a,a+65)
+            if first is None:first=shot
+            elif shot[1]-first[2]>=gap and shot[0]!=first[0]:
+                rows.append((keyed,first,shot));elapsed=shot[2]+hold+(630 if stable else 0);break
+            elif shot[0]==first[0] and shot[1]-first[2]>=(6200 if stable else 5500):first=shot
+        else:return None,(),0
+    if elapsed>89500:return None,(),0
+    wire=";".join(",".join(map(str,(BOOT+sent if sent else 0,a[0],BOOT+a[1],BOOT+a[2],b[0],BOOT+b[1],BOOT+b[2])))
+                  for sent,a,b in rows)
+    text="\n".join((K["PREFIX"]+wire,K["STATUS"],K["RESULT"],K["ACCEPT"]))
+    recorded=K["parse"](SimpleNamespace(returncode=0,stdout=text))
+    samples=[]
+    for x in range(315,elapsed,spacing):
+        p=x-(x-publisher)%interval
+        v=(p//interval%3-1)*jitter
+        samples.append(Poll(OWN,p+offset+v,p+BOOT,x+BOOT,1.,True))
+    return recorded,tuple(samples),BOOT+elapsed
+
+def evaluate(shape,fn):
+    out=Counter(); max_end=0; accepted=None
+    for o,p,spacing,interval in product(range(850,8000,977),range(25,3000,481),(360,575),(2800,3000,3300)):
+        rows,ss,h=fake(o,p,spacing,interval,**shape)
+        max_end=max(max_end,h-BOOT)
+        key=fn(rows,ss,h) if rows and ss else "NO_CAPTURE"
+        out[key]+=1
+        if key=="VERIFIED":accepted=(rows,ss,h)
+    return out,max_end,accepted
+
+def original(rows,ss,h):
+    codes=[]
+    text,marks=K["join"](rows,OWN,ss,h,advice=codes.append)
+    return "VERIFIED" if marks else codes[0].split("CLOCK_")[-1].lstrip("1234_")
+
+
+def real_paired(rows, samples, horizon):
+    # Once the ordinary asset actually starts, the MediaSession contains
+    # no negative position. Drop simulated samples preceding that boundary.
+    samples=tuple(q for q in samples if q.media>=0)
+    reasons=[]
+    reply,facts=K["join_paired"](rows,OWN,samples,horizon,advice=reasons.append)
+    if facts:
+       assert reply=="P05_SCALE_PHOTOS_AND_CLOCKS_WITNESSED" and facts==K["PHASES"] and not reasons
+       return "VERIFIED"
+    assert len(reasons)==1 and reasons[0].startswith("P05_SCALE_CLOCK_")
+    return reasons[0]
+old,_,_=evaluate(dict(ready=0,gap=2250,hold=0),original)
+new,wall,passed=evaluate(dict(ready=3700,gap=5200,hold=4500,jitter=55,stable=True),real_paired)
+print("P05_REGULAR_PUBLICATION_SWEEP",old["VERIFIED"],new["VERIFIED"],sum(new.values()),wall)
+assert old["VERIFIED"]==0 and new["VERIFIED"]>=290 and wall<=89500 and passed is not None
+holdout=Counter();holdout_max=0
+for o,epoch,poll,rate in product(range(1760,29500,4139),range(110,3050,733),(300,455,700),(2750,2850,3150,3350)):
+    r,s,e=fake(o,epoch,poll,rate,ready=3700,gap=5200,hold=4500,jitter=95,stable=True)
+    holdout[real_paired(r,s,e) if r and s else "NO_CAPTURE"]+=1
+    holdout_max=max(holdout_max,e-BOOT)
+print("P05_WIDER_PUBLICATION_SWEEP",holdout["VERIFIED"],sum(holdout.values()),holdout_max)
+assert holdout["VERIFIED"]>=350 and holdout_max<=89500
+rows, ss, end=passed
+ss=tuple(q for q in ss if q.media>=0)
+from dataclasses import replace
+negatives=(
+    (rows,tuple(q._replace(media=6000) for q in ss),end),
+    (rows,tuple(q._replace(playing=False) if k==12 else q for k,q in enumerate(ss)),end),
+    (rows,tuple(q._replace(media=q.media+5000) if k>=len(ss)//2 else q for k,q in enumerate(ss)),end),
+    (rows,ss,rows[-1].e2-1),
+    (rows,tuple(reversed(ss)),end),
+    (rows,tuple(q._replace(published=q.published-5000) for q in ss),end),
+    (rows,tuple(q._replace(speed=.75) for q in ss),end),
+    ((replace(rows[0],p1=1-rows[0].p1,p2=1-rows[0].p2),*rows[1:]),ss,end),
+    ((replace(rows[0],t2=rows[0].e1+2300,e2=rows[0].e1+2350),*rows[1:]),ss,end),
+    (rows,(*ss[:-1],ss[-1]._replace(owner=K["OWNER"](82,10018,"other-window",1,"known","Atlas fixture","EXO"))),end),
+    (rows,tuple(q for q in ss if q.published<=rows[-1].e2),end),
+)
+for r,s,e in negatives:
+    assert real_paired(r,s,e)!="VERIFIED"
+print("P05_PAIRED_PUBLICATION_REFUSED",len(negatives),"synthetic bad paths; NOT Android")

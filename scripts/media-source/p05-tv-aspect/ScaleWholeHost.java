@@ -39,6 +39,14 @@ final class ScaleWholeHost implements ScaleWhole.Device {
     var steps=ScaleWhole.run(ok,95500);
     if(steps.size()!=4||ok.actions!=4||steps.get(0).sent()!=0||steps.get(3).sent()<=steps.get(2).two().finish())
       throw new AssertionError("invalid baseline");
+    for(int i=0;i<steps.size();i++){
+      var current=steps.get(i);
+      if(current.two().begin()-current.one().finish()<5200 ||
+            (i>0 && current.sent()-steps.get(i-1).two().finish()<4500))
+        throw new AssertionError("clock bracket dwell missing");
+    }
+    if(ok.now()-steps.get(3).two().finish()<4500)
+      throw new AssertionError("last shutter did not reserve a new publication");
     String[] rejects={"owner-between-frames","owner-after-second-operation","missing","cut-gesture",
                       "no-ack","wrong-projection","frozen"};
     for(String f:rejects){

@@ -95,7 +95,7 @@ def trial(sh,io,codec,verify,uid,*,sleep=time.sleep,advice=lambda _code:None):
             if sequence[-1].observed>=payload[-1].e2:break
             sleep(.3);poll()
         need(payload is not None and verify() and io.now()<cut,"P05_SCALE_HELPER_NOT_WITNESSED")
-        reason,facts=WIRE["join"](payload,identified,sequence,sequence[-1].observed,advice=advice)
+        reason,facts=WIRE["join_paired"](payload,identified,sequence,sequence[-1].observed,advice=advice)
         need(reason=="P05_SCALE_PHOTOS_AND_CLOCKS_WITNESSED" and facts==WIRE["PHASES"],
              "P05_SCALE_EXACT_CLOCK_OR_PICTURE_UNWITNESSED")
         return facts

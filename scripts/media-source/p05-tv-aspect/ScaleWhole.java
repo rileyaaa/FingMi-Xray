@@ -8,6 +8,9 @@ import java.util.ArrayList;
 /** Four visible aspect modes and synthetic frames under one retained Android root. */
 final class ScaleWhole {
   static final String MODE="PV_MODE_FULL";
+  // MediaSession publishes separately from composed images. Reserve bounded
+  // time before and after the shots to bracket both with fresh observations.
+  private static final long LEAD=3700, GAP=5200, TAIL=4500, FLANK=620;
   static final String REJECTED="P05_MODE_ORDERED_UNWITNESSED";
   static final String PREFIX="P05_MODE_BATCH_PRIVATE;";
   static final List<String> PREVIOUS=List.of("Original","Original","Fill","Zoom");
@@ -25,19 +28,37 @@ final class ScaleWhole {
   record Stage(long sent,Frame one,Frame two) {}
 
   private static Stage photos(Device d,ScaleReader.Hidden keep,ScalePixels.Mode mode,long sent,long end){
+    if(d.now()+LEAD>=end||!keep.equals(d.current()))return null;
+    d.sleep(LEAD);
     Frame first=null;int tries=0;
+    var phaseRun=new ArrayList<Frame>(8);
     while(d.now()+130<end&&tries++<35){
       if(!keep.equals(d.current()))return null;
       var got=d.capture(keep);
       if(!keep.equals(d.current())||d.now()>=end)return null;
       if(got!=null&&got.verdict().mode()==mode&&got.begin()>0&&got.finish()>got.begin()&&
              got.finish()-got.begin()<=900&&got.finish()<=d.now()&&(sent==0||got.begin()>=sent)){
-        var snap=new Frame(got.verdict().phase(),got.begin(),got.finish());
-        if(first==null)first=snap;
-        else if(snap.begin()-first.finish()>=2250&&snap.phase()==1-first.phase()){
-          return new Stage(sent,first,snap);
-        }else if(snap.phase()==first.phase()&&snap.begin()-first.finish()>=5500)first=snap;
-      }
+        var newest=new Frame(got.verdict().phase(),got.begin(),got.finish());
+        if(!phaseRun.isEmpty()&&phaseRun.get(0).phase()!=newest.phase())phaseRun.clear();
+        // Select the middle shutter only when the same normal composed
+        // phase has visibly lasted on both sides. Keep at most eight
+        // tiny timing records, never frame data or unrelated widgets.
+        Frame full=null;
+        for(int i=phaseRun.size()-1;i>0;i--){
+          var mid=phaseRun.get(i);
+          if(mid.begin()-phaseRun.get(0).finish()>=FLANK && newest.begin()-mid.finish()>=FLANK){
+            full=mid;break;
+          }
+        }
+        if(phaseRun.size()==8)phaseRun.remove(0);
+        phaseRun.add(newest);
+        if(full!=null){
+          if(first==null)first=full;
+          else if(full.begin()-first.finish()>=GAP&&full.phase()==1-first.phase()){
+            return new Stage(sent,first,full);
+          }else if(full.phase()==first.phase()&&full.begin()-first.finish()>=6200)first=full;
+        }
+      }else phaseRun.clear();
       d.sleep(350);
     }
     return null;
@@ -56,7 +77,9 @@ final class ScaleWhole {
             ||(i==0?mode.acknowledged()!=0:mode.acknowledged()<=start||mode.acknowledged()>d.now()))
         return List.of();
       var pics=photos(d,root,MODES.get(i),mode.acknowledged(),Math.min(end,d.now()+14700));
-      if(pics==null)return List.of();
+      if(pics==null||d.now()+TAIL>=end||!root.equals(d.current()))return List.of();
+      d.sleep(TAIL);  // No key before the host has time to see a fresh post-pulse publication.
+      if(d.now()>=end||!root.equals(d.current()))return List.of();
       sequence.add(pics);
     }
     return List.copyOf(sequence);
