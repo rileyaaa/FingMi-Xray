@@ -27,13 +27,21 @@ class Boundary:
                 if mode=="0x00100000":
                     assert a[-4:]==("-a","android.intent.action.MAIN","-c","android.intent.category.HOME"),a
                     if self.bad=="leanback-system-home-mismatch":return ok("third.owner/.DefaultHome")
+                    if self.bad in ("leanback-global-owned","leanback-global-foreign","leanback-global-missing") or (
+                            self.bad=="leanback-global-route-changes" and self.d.mode=="FRONT"):
+                        return ok("No activity found")
+                    if self.bad=="leanback-error-text-no-result":return ok("No activity found",1)
+                    if self.bad=="leanback-altered-no-result":return ok("No activity found\nsynthetic additional line",0)
                     return ok("priority=0 preferredOrder=0\n"+L+"/.uioverrides.QuickstepLauncher")
                 assert mode=="0x00010000",a
-                if self.bad.startswith("leanback-"):
+                scoped=self.bad.startswith("leanback-") and not self.bad.startswith("leanback-global-")
+                if self.bad=="leanback-global-route-changes" and self.d.mode!="FRONT":scoped=True
+                if scoped:
                     assert a[-4:]==("-a","android.intent.action.ALL_APPS","-p",L),a
                 else:
                     assert a[-2:]==("-a","android.intent.action.ALL_APPS"),a
-                if self.bad in ("wrong-launcher","leanback-scoped-different"):return ok("third.owner/.Draw")
+                if self.bad in ("wrong-launcher","leanback-scoped-different","leanback-global-foreign"):return ok("third.owner/.Draw")
+                if self.bad=="leanback-global-missing":return ok("No activity found")
                 if self.bad=="leanback-ambiguous":return ok(L+"/.Draw\n"+L+"/.Alternate")
                 return ok("priority=0 preferredOrder=0\n"+L+"/.uioverrides.QuickstepLauncher")
             if "-p" in a:
@@ -140,11 +148,35 @@ class Tests(unittest.TestCase):
         self.assertTrue(all(a[-2:]==("-p",L) for a in acts))
 
     def test_api30_unknown_feature_mismatched_home_and_foreign_scoped_action_do_not_send_keys(self):
-        for why in ("unknown-feature","leanback-system-home-mismatch","leanback-scoped-different","leanback-ambiguous"):
+        for why,reason in (
+                ("unknown-feature","FEATURE_UNWITNESSED"),
+                ("leanback-system-home-mismatch","SYSTEM_HOME_CHANGED"),
+                ("leanback-scoped-different","APPS_OWNER_CHANGED"),
+                ("leanback-ambiguous","APPS_OUTPUT_UNWITNESSED"),
+                ("leanback-global-foreign","APPS_OWNER_CHANGED"),
+                ("leanback-global-missing","APPS_NOT_RESOLVED"),
+                ("leanback-error-text-no-result","SYSTEM_HOME_COMMAND_REFUSED"),
+                ("leanback-altered-no-result","SYSTEM_HOME_OUTPUT_UNWITNESSED")):
             b=Boundary(why)
-            with self.subTest(why=why),self.assertRaisesRegex(ValueError,"A03_LAUNCHER_APPS_KEY_TARGET_UNWITNESSED"):
+            with self.subTest(why=why),self.assertRaisesRegex(ValueError,"A03_LAUNCHER_APPS_KEY_TARGET_"+reason+r"\Z"):
                 b.test()
             self.assertEqual((b.keys,b.result,b.files),([],[],{}))
             self.assertFalse(any(call[:2]==("am","kill") for call in b.calls))
+
+    def test_api30_leanback_exact_absent_system_home_uses_normal_global_route_only_when_owned(self):
+        b=Boundary("leanback-global-owned")
+        self.assertTrue(b.test())
+        self.assertEqual(b.keys,["HOME","ALL_APPS","DPAD_RIGHT","DPAD_RIGHT","DPAD_CENTER"])
+        self.assertEqual((b.result,b.files),([A["FACT"]],{}))
+        matches=[c for c in b.calls if "0x00010000" in c]
+        home_reads=[c for c in b.calls if "0x00100000" in c]
+        self.assertGreaterEqual(len(matches),2)
+        self.assertEqual(len(matches),len(home_reads))
+        self.assertTrue(all(c[-2:]==("-a","android.intent.action.ALL_APPS") for c in matches))
+    def test_prearm_route_change_no_apps_key_even_when_owner_label_matches(self):
+        b=Boundary("leanback-global-route-changes")
+        with self.assertRaisesRegex(ValueError,"DRAWER_PREARM"):b.test()
+        self.assertEqual((b.keys,b.result,b.files),(["HOME"],[],{}))
+        self.assertFalse(any(c[-1]=="KEYCODE_ALL_APPS" for c in b.calls))
 
 if __name__=="__main__":unittest.main(verbosity=2)

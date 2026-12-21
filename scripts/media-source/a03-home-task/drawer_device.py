@@ -9,13 +9,18 @@ PKG=A["PKG"]
 FILE=re.compile(r"/data/local/tmp/atlas-a03-drawer-[0-9a-f]{16}-[1-9][0-9]{0,4}[.]xml\Z")
 APPS_ACTION="android.intent.action.ALL_APPS"
 # Android 11 PhoneWindowManager resolves a system HOME package first on
-# Leanback, then launches ALL_APPS scoped to that package.
+# Leanback. Only a successful, explicit no-result follows the platform
+# global ALL_APPS fallback. A shell error or foreign launcher never does.
 LEANBACK_FEATURE="android.software.leanback"
 MATCH_SYSTEM_ONLY="0x00100000"
 MATCH_DEFAULT_ONLY="0x00010000"
 RESOLVED=ROOT["RESOLVED"]
 ICON_CATEGORY="android.intent.category.LAUNCHER"
 ICON_ACTIVITIES=frozenset((".ui.activity.HomeActivity",PKG+".ui.activity.HomeActivity"))
+APPS_MODES=frozenset(("SCOPED_TV","GLOBAL_TV_NO_SYSTEM_HOME","GLOBAL_OTHER"))
+RESOLVE_REASONS=frozenset(("FEATURE_UNWITNESSED","SYSTEM_HOME_NOT_RESOLVED","SYSTEM_HOME_CHANGED",
+    "SYSTEM_HOME_COMMAND_REFUSED","SYSTEM_HOME_OUTPUT_UNWITNESSED","APPS_COMMAND_REFUSED",
+    "APPS_NOT_RESOLVED","APPS_OWNER_CHANGED","APPS_OUTPUT_UNWITNESSED"))
 def check(ok,code):A["require"](ok,code)
 
 class Drawer(ROOT["Device"]):
@@ -31,36 +36,62 @@ class Drawer(ROOT["Device"]):
         result=RESOLVED.fullmatch(rows[-1])
         return bool(result and result[1]==PKG and result[2] in ICON_ACTIVITIES)
 
-    def system_resolve(self,flags,*intent):
+    def system_resolve_known(self, flags, *intent):
         result=self.shell("cmd","package","resolve-activity","--brief","--user","0",
                           "--query-flags",flags,*intent,timeout=5,check=False)
         raw=result.stdout
-        if result.returncode!=0 or type(raw) is not str or not 0<len(raw)<=1024:return None
+        if result.returncode!=0:return ("COMMAND_REFUSED",None)
+        if type(raw) is not str or not 0<len(raw)<=1024:return ("OUTPUT_UNWITNESSED",None)
         rows=raw.splitlines()
-        if len(rows) not in (1,2) or len(rows)==2 and not rows[0].startswith("priority="):return None
+        if rows==["No activity found"]:return ("NOT_RESOLVED",None)
+        if len(rows) not in (1,2) or len(rows)==2 and not rows[0].startswith("priority="):
+            return ("OUTPUT_UNWITNESSED",None)
         hit=RESOLVED.fullmatch(rows[-1])
-        return hit[1] if hit is not None else None
+        return ("FOUND",hit[1]) if hit is not None else ("OUTPUT_UNWITNESSED",None)
 
     def resolve_apps(self):
         permitted=self.scoped_launcher
         check(permitted in P["LAUNCHERS"],"HOST_SCOPE")
+        self.apps_reason="FEATURE_UNWITNESSED"
+        self.apps_mode=None
         feature=self.shell("cmd","package","has-feature",LEANBACK_FEATURE,timeout=5,check=False)
         if type(feature.stdout) is not str:return None
         known=(feature.returncode,feature.stdout.strip())
         if known==(0,"true"):
-            system_home=self.system_resolve(MATCH_SYSTEM_ONLY,"-a",ROOT["HOME_ACTION"],"-c",ROOT["HOME_CATEGORY"])
-            if permitted!=system_home:return None
-            package=("-p",system_home)
+            event,system_home=self.system_resolve_known(MATCH_SYSTEM_ONLY,"-a",ROOT["HOME_ACTION"],"-c",ROOT["HOME_CATEGORY"])
+            if event=="NOT_RESOLVED":
+                package=()
+                mode="GLOBAL_TV_NO_SYSTEM_HOME"
+            elif event!="FOUND":
+                self.apps_reason="SYSTEM_HOME_"+event
+                return None
+            elif permitted!=system_home:
+                self.apps_reason="SYSTEM_HOME_CHANGED"
+                return None
+            else:
+                package=("-p",system_home)
+                mode="SCOPED_TV"
         elif known==(1,"false"):
             package=()
+            mode="GLOBAL_OTHER"
         else:
             return None
-        target=self.system_resolve(MATCH_DEFAULT_ONLY,"-a",APPS_ACTION,*package)
-        return permitted if permitted==target else None
+        event,target=self.system_resolve_known(MATCH_DEFAULT_ONLY,"-a",APPS_ACTION,*package)
+        if event!="FOUND":
+            self.apps_reason="APPS_"+event
+            return None
+        if permitted!=target:
+            self.apps_reason="APPS_OWNER_CHANGED"
+            return None
+        self.apps_reason="OWNED"
+        self.apps_mode=mode
+        return permitted
 
     def apps_key_once(self,target):
         check(self.flags=={"HOME","KILL"} and target==self.scoped_launcher and
-              self.resolve_apps()==target and self.pid()=="" and self.clean_playback(),"DRAWER_PREARM")
+              self.resolve_apps()==target and self.apps_mode in APPS_MODES and
+              self.apps_mode==getattr(self,"initial_apps_mode",None) and
+              self.pid()=="" and self.clean_playback(),"DRAWER_PREARM")
         now=G["activity"](self.dump_activity())
         check(now is not None and G["same"](now,self.retention) and now.saved and now.app_gone
               and not now.foreground and self.launcher_owner(target) is not None,"DRAWER_PREARM")
@@ -122,7 +153,12 @@ def seed_and_reenter(device,report,*,confirmed_isolated,deadline,clock):
     check(launcher in P["LAUNCHERS"] and bool(G["PID"].fullmatch(old))
           and first is not None and first.foreground and first.state=="RESUMED"
           and device.clean_playback(),"INITIAL_OWNER")
-    check(device.resolve_apps()==launcher,"APPS_KEY_TARGET_UNWITNESSED")
+    selected=device.resolve_apps()
+    mode=getattr(device,"apps_mode",None)
+    reason=getattr(device,"apps_reason",None)
+    check(selected==launcher and mode in APPS_MODES,
+          "APPS_KEY_TARGET_"+reason if reason in RESOLVE_REASONS else "APPS_KEY_TARGET_UNWITNESSED")
+    device.initial_apps_mode=mode
     check(device.resolve_app_icon(),"DRAWER_APP_COMPONENT_UNWITNESSED")
     device.home_key()
     def retained(alive):
