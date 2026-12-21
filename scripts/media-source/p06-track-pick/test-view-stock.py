@@ -83,6 +83,16 @@ class Scenario:
         if args==("input","dpad","keyevent","KEYCODE_BACK") and self.modal is not None:
             self.modal=None
             return SimpleNamespace(returncode=0,stdout="")
+        if args[:6]==("am","instrument","-w","-r","-e","mode") and args[-2]=="P06_COMPACT_READ_ONLY":
+            assert self.modal is None and self.device.video and self.surface=="COMPACT" and not check
+            status="NO_INPUT_FOCUS" if self.fault=="wrong_compact_focus" else "FOCUSED"
+            if self.fault=="forged_compact_packet":
+                return SimpleNamespace(returncode=0,stdout="P06_COMPACT_READ_FOCUSED")
+            proof=status=="FOCUSED"
+            return SimpleNamespace(returncode=0,stdout=(
+                "INSTRUMENTATION_STATUS: probe=P06_COMPACT_READ_"+status+"\nINSTRUMENTATION_STATUS_CODE: 1\n"+
+                ("INSTRUMENTATION_RESULT: signal=WITNESSED\nINSTRUMENTATION_CODE: -1" if proof else
+                 "INSTRUMENTATION_RESULT: signal=NO_MATCH\nINSTRUMENTATION_CODE: 0")+"\n"))
         if args[:5]==("am","instrument","-w","-r","-e"):
             assert self.modal is not None and not check
             mode=args[-2]
@@ -150,6 +160,7 @@ class Stock(unittest.TestCase):
         self.assertEqual(x.selected,0)
         self.assertEqual(x.device.sends,["VIEW","CENTER","BACK_FULL","BACK"])
         self.assertEqual((x.exit_count,x.xml_path),(2,None))
+        self.assertEqual(x.reads,3) # no Android XML used to infer the initial focused frame
         self.assertEqual(x.apps,[1,1,2,2,0,0,0])
         self.assertTrue(x.removed)
     def test_reverse_failure_cannot_grant_final_phase(self):
@@ -183,7 +194,8 @@ class Stock(unittest.TestCase):
         self.assertEqual(p.device.sends,["VIEW","BACK_FULL","BACK"])
         self.assertEqual(tuple(p.out),J["STEP"])
     def test_missing_compact_focus_invalid_helper_or_full_cannot_send_blind_keys(self):
-        for fault,code,sends in (("wrong_compact_focus","COMPACT_FOCUS_UNWITNESSED",["VIEW"]),
+        for fault,code,sends in (("wrong_compact_focus","COMPACT_DIRECT_NO_INPUT_FOCUS",["VIEW"]),
+             ("forged_compact_packet","COMPACT_DIRECT_PROTOCOL",["VIEW"]),
              ("invalid_helper_protocol","FULLSCREEN_HELPER_UNAVAILABLE",["VIEW"]),
              ("unobserved_full_after_center","FULLSCREEN_NOT_WITNESSED",["VIEW","CENTER"])):
             with self.subTest(fault=fault):

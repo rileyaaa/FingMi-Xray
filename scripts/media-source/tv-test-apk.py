@@ -418,6 +418,7 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
     v04_lines=local_sources and module("ci-lane")["tv_v04_vod_lines"](A["ROOT"])
     p05_aspect_exit=local_sources and module("ci-lane")["tv_p05_aspect_exit"](A["ROOT"])
     p06_track_pick=local_sources and module("ci-lane")["tv_p06_audio_pack"](A["ROOT"])
+    p06_view_proof=p06_track_pick and module("ci-lane")["tv_p06_view_audio"](A["ROOT"])
     a05_edit_return=local_sources and module("ci-lane")["tv_a05_edit_return"](A["ROOT"])
     p05_aspect=local_sources and module("ci-lane")["tv_p05_aspect"](A["ROOT"])
     p05_helper=local_sources and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or p05_aspect or p05_aspect_exit or p06_track_pick or v04_lines or a05_edit_return)
@@ -495,8 +496,9 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                                                   source=HERE/"media-proof-helper",scope=editor["SCOPE"])
                 elif p06_track_pick:
                     audio=runpy.run_path(str(HERE/"p06-track-pick/project_audio.py"))
+                    scope=audio["VIEW_SCOPE"] if p06_view_proof else audio["SCOPE"]
                     p05_unsigned=audio["build"](gate,sdk,work,base=HERE,builder=HERE/"tv-ci-media-helper.py",
-                                               source=HERE/"media-proof-helper",scope=audio["SCOPE"])
+                                               source=HERE/"media-proof-helper",scope=scope)
                 elif p05_aspect_exit:
                     tail=runpy.run_path(str(HERE/"p05-aspect-exit/project_tail.py"))
                     p05_unsigned=tail["build"](gate,sdk,work,base=HERE,builder=HERE/"tv-ci-media-helper.py",
@@ -507,7 +509,12 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                                              source=HERE/"media-proof-helper",scope=p05["SCOPE"])
             except (OSError,ValueError,subprocess.SubprocessError) as exc:
                 code=str(exc)
-                if not re.fullmatch(r"(?:P05|V04|A05_EDIT_HELPER)_[A-Z0-9_]{1,68}",code):
+                if p06_view_proof and code=="Synthetic UI helper exceeds its fixed size limit":
+                    code="P06_VIEW_HELPER_FIXED_LIMIT_REFUSED"
+                elif p06_view_proof and code in {"P06_COMPACT_PANEL_PIN","P06_COMPACT_GRAFT",
+                                                "P06_COMPACT_DEX_SCOPE","P06_SELECT_DEX_MARKERS"}:
+                    pass
+                elif not re.fullmatch(r"(?:P05|V04|A05_EDIT_HELPER)_[A-Z0-9_]{1,68}",code):
                     code="P05_HELPER_BUILD_UNCLASSIFIED"
                 raise SystemExit(code) from None
             print("V04_HELPER_UNSIGNED_VERIFIED" if v04_lines else "A05_EDIT_HELPER_UNSIGNED_VERIFIED" if a05_edit_return else "P06_TRACK_PICK_HELPER_UNSIGNED_VERIFIED" if p06_track_pick else "P05_HELPER_UNSIGNED_VERIFIED",flush=True)

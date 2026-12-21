@@ -263,6 +263,7 @@ jobs:
               trap 'rm -f -- "$audio_tmp/fixture.mkv"; rmdir -- "$audio_tmp"' EXIT
               python3 -I -B -u scripts/media-source/p06-track-pick/make-bounded.py "$audio_tmp/fixture.mkv"
               python3 -I -B -u scripts/media-source/p06-track-pick/test-view-admission.py "$audio_tmp/fixture.mkv"
+              python3 -I -B -u scripts/media-source/p06-track-pick/test-direct-compact.py
               python3 -I -B -u scripts/media-source/p06-track-pick/test-view-stock.py "$audio_tmp/fixture.mkv"
             fi
             exit 0

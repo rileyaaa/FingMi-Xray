@@ -4,7 +4,9 @@ import hashlib,runpy
 
 D=Path(__file__).resolve().parent
 SCOPE="tv-p06-track-pick"
+VIEW_SCOPE="tv-p06-view-audio"
 P05_REVIEWED="f597b674ea0f60ce9d46bee6dc2d943a75b45a2b"
+COMPACT="P06_COMPACT_READ_ONLY"
 MODES=("P06_FORMAT_PANEL_READ","P06_FORMAT_AAC","P06_FORMAT_AC3","P06_FORMAT_EAC3")
 OK=("P06_FORMAT_ENTER_ACK","P06_FORMAT_NAV_UP","P06_FORMAT_NAV_DOWN")
 ADD="AudioFormatPanel.java"
@@ -20,7 +22,19 @@ def approved(base):
          "P06_SELECT_CHECKED_BASE")
     return runpy.run_path(str(f))
 
-def project(base,source,destination):
+def scoped_panel(panel, compact, get):
+    if not compact:
+        return panel
+    expected="7e22dc79ee233e6fee4e89488d63d8a5162d589f"
+    need(hashlib.sha1(f"blob {len(panel)}\0".encode()+panel).hexdigest()==expected,"P06_COMPACT_PANEL_PIN")
+    tag=b"    private static boolean send(UiAutomation ui,int code) {"
+    extra=get(D/"java/compact-read.java.inc")
+    need(panel.count(tag)==1 and 0<len(extra)<=7800 and b"compactReadOnly" in extra
+         and b"injectInputEvent(" not in extra,"P06_COMPACT_GRAFT")
+    return panel.replace(tag,extra+tag,1)
+
+
+def project(base,source,destination,*,compact=False):
     gate=approved(base)
     need(not destination.exists() and not destination.is_symlink() and source.is_dir() and
          not source.is_symlink() and not destination.parent.is_symlink(),"P06_SELECT_PROJECTION_OWNER")
@@ -28,12 +42,15 @@ def project(base,source,destination):
             for n in gate["BASE"]}
     need(all(gate["git_blob"](v)==gate["BASE"][n] for n,v in leaves.items()),"P06_SELECT_STOCK_PIN")
     raw=leaves["WholeProof.java"].decode()
-    add='Set.of('+','.join('"'+m+'"' for m in MODES)+').contains(mode)'
-    markers='Set.of('+','.join('"'+m+'"' for m in OK)+').contains(result)'
+    modes=(*MODES,COMPACT) if compact else MODES
+    tags=(*OK,"P06_COMPACT_READ_FOCUSED") if compact else OK
+    add='Set.of('+','.join('"'+m+'"' for m in modes)+').contains(mode)'
+    markers='Set.of('+','.join('"'+m+'"' for m in tags)+').contains(result)'
+    reader=f'mode.equals("{COMPACT}")?AudioFormatPanel.compactReadOnly(ui):AudioFormatPanel.android(ui,mode)' if compact else "AudioFormatPanel.android(ui,mode)"
     for old,new in (
-        ('"ENGINE_SWITCH_MPV",',','.join('"'+m+'"' for m in MODES)+',"ENGINE_SWITCH_MPV",'),
+        ('"ENGINE_SWITCH_MPV",',','.join('"'+m+'"' for m in modes)+',"ENGINE_SWITCH_MPV",'),
         ('            else if(gridPhase)done=readFrameGrid(ui);',f'''            else if({add}){{
-                String result=AudioFormatPanel.android(ui,mode);
+                String result={reader};
                 mark(result);
                 done=result.startsWith(AudioFormatPanel.WIRE)||{markers};
             }}
@@ -44,7 +61,7 @@ def project(base,source,destination):
         need(raw.count(old)==1,"P06_SELECT_HELPER_ANCHOR")
         raw=raw.replace(old,new,1)
     leaves["WholeProof.java"]=raw.encode("utf-8")
-    leaves[ADD]=gate["get"](D/"java"/ADD)
+    leaves[ADD]=scoped_panel(gate["get"](D/"java"/ADD),compact,gate["get"])
     destination.mkdir(mode=0o700)
     for name,value in leaves.items():
         with (destination/name).open("xb") as f:f.write(value)
@@ -52,9 +69,10 @@ def project(base,source,destination):
 
 def build(gate,sdk,work,*,base,source,builder,scope):
     work=Path(work)
-    need(work.is_dir() and not work.is_symlink() and scope==SCOPE,"P06_SELECT_SCOPE")
+    need(work.is_dir() and not work.is_symlink() and scope in (SCOPE,VIEW_SCOPE),"P06_SELECT_SCOPE")
+    compact=scope==VIEW_SCOPE
     dst=work/"specific-audio-format-source"
-    p=project(Path(base),Path(source),dst)
+    p=project(Path(base),Path(source),dst,compact=compact)
     body=p["get"](Path(builder))
     need(p["git_blob"](body)==p["BUILDER"],"P06_SELECT_BUILDER_PIN")
     text=body.decode()
@@ -71,5 +89,7 @@ def build(gate,sdk,work,*,base,source,builder,scope):
         need(all(x in code for x in (
             b"AudioFormatPanel",b"P06_FORMAT_PANEL_READ",b"P06_FORMAT_PRIVATE;",b"P06_FORMAT_ENTER_ACK"
         )),"P06_SELECT_DEX_MARKERS")
+        modes=(b"P06_COMPACT_READ_ONLY",b"P06_COMPACT_READ_FOCUSED")
+        need(all(x in code for x in modes) if compact else not any(x in code for x in modes),"P06_COMPACT_DEX_SCOPE")
     ctx["verify_code"]=attest
     return ctx["build"](gate,sdk,work)

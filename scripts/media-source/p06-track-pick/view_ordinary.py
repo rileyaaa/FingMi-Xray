@@ -31,6 +31,13 @@ class Ordinary:
         return "UNAVAILABLE"
     def owned_fullscreen(self):
         return self.fullscreen_state()=="FULL"
+    def compact_focus(self,a,until):
+        if until<=self.clock()+3 or self.keys or not self.same_player(a):return "OWNER_CHANGED"
+        component="org.fingmi593.wholeproof/.WholeProof"
+        reply=self.e.cmd("am","instrument","-w","-r","-e","mode",E["MODE"],component,
+                         timeout=min(4.,until-self.clock()),check=False)
+        if self.clock()>=until or not self.same_player(a):return "OWNER_CHANGED"
+        return E["compact_packet"](reply)
     def private_xml(self,until):
         cap=self.e.deadline
         read=min(self.clock()+16,cap-13,until)
@@ -78,7 +85,8 @@ class Ordinary:
 ARRIVED=frozenset(("ALREADY_FULL","VIEW_FULLSCREEN_WITNESSED"))
 ENTRY_REASONS=frozenset(("BEFORE_FULL_OWNER","FULL_OWNER_CHANGED","VIEW_COMPACT_FOCUS_UNWITNESSED",
                          "VIEW_COMPACT_FOCUS_CHANGED","VIEW_COMPACT_PREKEY_CHANGED",
-                         "VIEW_CENTER_ACK_UNWITNESSED","VIEW_FULLSCREEN_NOT_WITNESSED","FULLSCREEN_HELPER_UNAVAILABLE"))
+                         "VIEW_CENTER_ACK_UNWITNESSED","VIEW_FULLSCREEN_NOT_WITNESSED","FULLSCREEN_HELPER_UNAVAILABLE",
+                         *("COMPACT_DIRECT_"+x for x in (*E["REFUSALS"],"PROTOCOL"))))
 EXIT_REASONS=frozenset(("NOT_ARMED","FIRST_ACK_UNWITNESSED","HOME_RELEASED","DETAIL_CHANGED",
                         "SECOND_ACK_UNWITNESSED","SECOND_RELEASE_UNWITNESSED","DETAIL_UNWITNESSED"))
 def entry_reason(code):

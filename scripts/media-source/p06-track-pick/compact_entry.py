@@ -1,32 +1,34 @@
-"""A single ordinary Center on the positively identified focused, compact Video frame."""
-import runpy
-from pathlib import Path
-R=runpy.run_path(str(Path(__file__).with_name("compact_owner.py")))
-PKG=R["PKG"];IDENT=PKG+":id/video"
-def focused(xml):
-    item=R["inspect"](xml)
-    if item is None or item.focus_name!=IDENT or item.focus!=item.video:return None
-    # The approved ordinary TV layout uses a clickable FrameLayout for
-    # mBinding.video. A label, Track Video button or accessibility-only focus
-    # cannot authorize pressing the current focused item.
-    tree=R["ET"].fromstring(xml)
-    nodes=[n for n in tree.iter("node") if R["name"](n,"video") and R["box"](n)==item.video
-           and n.get("focused")=="true" and n.get("enabled")=="true"
-           and n.get("focusable")=="true" and n.get("clickable")=="true"
-           and n.get("class")=="android.widget.FrameLayout"]
-    return item if len(nodes)==1 else None
+"""Exact host receipt for the self-target helper's normal, read-only compact focus."""
+MODE="P06_COMPACT_READ_ONLY"
+PREFIX="P06_COMPACT_READ_"
+FOCUSED="FOCUSED"
+REFUSALS=frozenset(("OWNER_ROOT_MISSING","OWNER_ROOT_FOREIGN","OWNER_ROOT_DISAGREES","OWNER_WINDOW",
+  "OWNER_WINDOW_EMPTY","OWNER_WINDOW_FOCUS","OWNER_WINDOW_OCCLUDER","OWNER_GEOMETRY",
+  "ROLE_AMBIGUOUS","ROLE_MISSING","TITLE","GEOMETRY","OBSCURED","NO_INPUT_FOCUS","FOCUS_DIFFERENT",
+  "OWNER_CHANGED","DEADLINE","CHANGED"))
+
+def compact_packet(reply):
+    raw=getattr(reply,"stdout",None)
+    if getattr(reply,"returncode",None)!=0 or type(raw) is not str or len(raw)>410 or not raw.isascii():
+        return "PROTOCOL"
+    lines=raw.splitlines()
+    prefix="INSTRUMENTATION_STATUS: probe="+PREFIX
+    if len(lines)!=4 or not lines[0].startswith(prefix) or lines[1]!="INSTRUMENTATION_STATUS_CODE: 1":
+        return "PROTOCOL"
+    label=lines[0][len(prefix):]
+    if label==FOCUSED and lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
+        return label
+    if label in REFUSALS and lines[2:]==["INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"]:
+        return label
+    return "PROTOCOL"
+
 def enter(g,anchor,deadline):
-    if g.clock()+26>=deadline or not g.same_player(anchor):return "BEFORE_FULL_OWNER"
+    if g.clock()+20>=deadline or not g.same_player(anchor):return "BEFORE_FULL_OWNER"
     observed=g.fullscreen_state()
-    if observed=="FULL":
-        return "ALREADY_FULL" if g.same_player(anchor) else "FULL_OWNER_CHANGED"
+    if observed=="FULL":return "ALREADY_FULL" if g.same_player(anchor) else "FULL_OWNER_CHANGED"
     if observed!="NOT_FULL":return "FULLSCREEN_HELPER_UNAVAILABLE"
-    witness_cut=deadline-8
-    first=focused(g.private_xml(witness_cut))
-    if first is None or not g.same_player(anchor):return "VIEW_COMPACT_FOCUS_UNWITNESSED"
-    g.sleep(.18)
-    if focused(g.private_xml(witness_cut))!=first or not g.same_player(anchor):return "VIEW_COMPACT_FOCUS_CHANGED"
-    current=focused(g.private_xml(witness_cut))
-    if current!=first or not g.same_player(anchor) or g.clock()+7>=deadline:return "VIEW_COMPACT_PREKEY_CHANGED"
+    a=g.compact_focus(anchor,deadline-8)
+    if a!=FOCUSED:return "COMPACT_DIRECT_"+(a if a in REFUSALS else "PROTOCOL")
+    if not g.same_player(anchor) or g.clock()+7>=deadline:return "VIEW_COMPACT_PREKEY_CHANGED"
     if not g.center(anchor):return "VIEW_CENTER_ACK_UNWITNESSED"
     return "VIEW_FULLSCREEN_WITNESSED" if g.confirm_fullscreen(anchor,deadline) else "VIEW_FULLSCREEN_NOT_WITNESSED"
