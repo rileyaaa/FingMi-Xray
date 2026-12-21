@@ -65,6 +65,7 @@ class ModuleEvidence:
     focused:str
     frame:tuple
     missing:str
+    unresolved:str
 
 def describe(owner,raw,note=lambda reason:None):
     def refuse(why):
@@ -81,6 +82,7 @@ def describe(owner,raw,note=lambda reason:None):
     if heading is None or check is None:return refuse("HEADER")
     stack=[("check",check)]
     missing=""
+    unresolved="NO_STATUS"
     for role,caption in ROWS:
         row=one(n for n in views if leaf(n,role) and clickable(n))
         if row is None:return refuse("CARD_ROLE")
@@ -88,9 +90,15 @@ def describe(owner,raw,note=lambda reason:None):
         title=one(n for n in row.iter("node") if leaf(n,"title") and n.get("text")==caption and n in views)
         if title is None or not inside(rowarea,box(title)):return refuse("CARD_LABEL")
         if role=="bdj":
-            badge=one(n for n in row.iter("node") if leaf(n,"status") and
-                      n.get("content-desc") in LABELS and n in views and inside(rowarea,box(n)))
-            missing=LABELS[badge.get("content-desc")] if badge is not None else ""
+            badges=[n for n in row.iter("node") if leaf(n,"status") and n in views and inside(rowarea,box(n))]
+            busy=[n for n in row.iter("node") if leaf(n,"progress") and n in views and inside(rowarea,box(n))]
+            if len(badges)==1 and not busy and badges[0].get("content-desc") in LABELS:
+                missing=LABELS[badges[0].get("content-desc")]
+                unresolved=""
+            elif len(busy)==1 and not badges and busy[0].get("content-desc")=="Checking…":
+                unresolved="CHECKING"
+            elif badges or busy:
+                unresolved="UNKNOWN_STATE"
         stack.append((role,row))
     # Stacked cards never overlap in the exact module list. UI pixels alone
     # cannot disambiguate a card; the real focused role must be unique.
@@ -99,7 +107,7 @@ def describe(owner,raw,note=lambda reason:None):
     if any(max(a[0],b[0])>=min(a[2],b[2]) for a,b in zip(places[1:],places[2:])):return refuse("GEOMETRY")
     focus=one(n for n in views if n.get("focused")=="true")
     role=one(k for k,n in stack if n is focus)
-    return ModuleEvidence(owner,role,places,missing) if role is not None else refuse("FOCUS")
+    return ModuleEvidence(owner,role,places,missing,unresolved) if role is not None else refuse("FOCUS")
 
 def safe_dialog(owner,raw,kind):
     views=nodes(raw)
@@ -171,7 +179,29 @@ def journey(d,read_module,absent,report):
             order=("FOCUS","GEOMETRY","CARD_LABEL","CARD_ROLE","HEADER","ROOT","OWNER")
             print("A08_MODULE_LIST_OBSERVATION_"+next((n for n in order if n in observations),"UNSTABLE"),flush=True)
         raise
-    must(start.missing and absent(),"A08_MODULE_ABSENT_STATE_NOT_WITNESSED")
+    must(absent(),"A08_MODULE_PACKAGE_ABSENCE_NOT_WITNESSED")
+    if not start.missing:
+        # ModuleActivity's first refresh publishes Checking asynchronously
+        # before the card's real settled status. Read-only wait under the
+        # same focus and geometry, never click Check to force readiness.
+        pending_view=start
+        seen={start.unresolved}
+        def settled_bdj():
+            q=page()
+            if q is None:
+                seen.add("SURFACE");return None
+            must((q.owner,q.focused,q.frame)==(pending_view.owner,pending_view.focused,pending_view.frame),
+                 "A08_MODULE_READINESS_OWNER")
+            if not q.missing:seen.add(q.unresolved);return None
+            return q
+        try:
+            start=steady(settled_bdj,d.wait,"A08_MODULE_BDJ_READINESS_NOT_WITNESSED")
+        except Exception as failure:
+            if str(failure)=="A08_MODULE_BDJ_READINESS_NOT_WITNESSED":
+                order=("UNKNOWN_STATE","NO_STATUS","CHECKING","SURFACE")
+                print("A08_MODULE_BDJ_OBSERVATION_"+next((x for x in order if x in seen),"UNSTABLE"),flush=True)
+            raise
+    must(start.missing,"A08_MODULE_BDJ_READINESS_NOT_WITNESSED")
     report(PHASES[0])
     row_order=("check","mpv","ocr","bdj")
     curr=start

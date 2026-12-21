@@ -24,7 +24,7 @@ class A08Guest(D["Guest"]):
     def __init__(self,issue="",mode="ABSENT"):
         super().__init__(issue)
         self.windows={"HomeActivity":1,"SettingActivity":2,"ModuleActivity":3,"dialog":4}
-        self.mode=mode;self.dialog=False;self.popup_count=0
+        self.mode=mode;self.dialog=False;self.popup_count=0;self.module_views=0
     def key(self,key):
         if self.page=="HomeActivity":
             # Known normal function row; only the real settings card opens.
@@ -56,7 +56,10 @@ class A08Guest(D["Guest"]):
                 R["add"](a,"",f"[34,{z+7}][200,{z+45}]",label)
             return ET.tostring(r,encoding="unicode")
         if self.dialog:return R["modal"](self.mode,self.issue)
-        return R["listing"](self.focus,self.mode,self.issue)
+        self.module_views+=1
+        scenario=self.issue
+        if scenario=="LATER_READY":scenario="CHECKING" if self.module_views<=4 else ""
+        return R["listing"](self.focus,self.mode,scenario)
     def shell(self,*command,timeout=20,check=True):
         def say(output="",rc=0):
             self.calls.append(command)
@@ -119,8 +122,22 @@ class EndToEnd(unittest.TestCase):
                 self.assertEqual((failed,body["final"]),([C],"INCOMPLETE"))
                 self.assertIn("A08_MODULE_LIST_OBSERVATION_"+category,trace)
                 self.assertFalse(f.popup_count or f.xml or f.installed)
+    def test_product_async_delay_is_waited_not_forced_and_unknown_install_never_pressed(self):
+        f=A08Guest("LATER_READY","DOWNLOAD_ACTION")
+        fail,body,_,_=f.batch_a08()
+        self.assertEqual((fail,body["final"]),([],"VERIFIED_TV_ARM64_MODULE_ADMISSION"))
+        self.assertEqual(f.popup_count,1)
+        self.assertNotIn(("ModuleActivity","DPAD_CENTER","check"),f.keys)
+        for fault,kind in (("PENDING_INSTALL","UNKNOWN_STATE"),("STATUS_MISSING","NO_STATUS"),
+                           ("CHECKING","CHECKING")):
+            f=A08Guest(fault)
+            fail,report,_,trace=f.batch_a08()
+            self.assertEqual((fail,report["final"]),([C],"INCOMPLETE"))
+            self.assertIn("A08_MODULE_BDJ_OBSERVATION_"+kind,trace)
+            self.assertFalse(f.popup_count or f.xml or f.installed)
+            self.assertFalse(any(k[0]=="ModuleActivity" for k in f.keys))
     def test_foreground_negative_passes_keep_only_true_prefix_and_clean(self):
-        for e,c,n in (("PKG_PRESENT","A08_MODULE_ABSENT_STATE_NOT_WITNESSED",0),
+        for e,c,n in (("PKG_PRESENT","A08_MODULE_PACKAGE_ABSENCE_NOT_WITNESSED",0),
                       ("TEST_ENABLED","A08_MODULE_NO_TEST_NOT_WITNESSED",1),
                       ("WRONG_PIN","A08_MODULE_APK_HASH",0),
                       ("WRONG_API","A08_MODULE_DEVICE_SCOPE",0)):

@@ -26,8 +26,12 @@ def listing(at,kind,wrong):
         t=90+85*i
         row=add(b,key,f"[30,{t}][1250,{t+64}]",focus=at==key,action=True)
         add(row,"title",f"[83,{t+8}][255,{t+52}]",title if wrong!="WRONG_TITLE" or key!="bdj" else "Other")
-        badge="Checking…" if wrong=="CHECKING" else FLIP[kind]
-        add(row,"status",f"[1180,{t+15}][1220,{t+50}]",desc=badge if key=="bdj" else "Not installed")
+        if key=="bdj" and wrong in ("CHECKING","PENDING_INSTALL","STATUS_MISSING"):
+            if wrong!="STATUS_MISSING":
+                add(row,"progress",f"[1180,{t+15}][1220,{t+50}]",desc=
+                    "Checking…" if wrong=="CHECKING" else "Confirm installation")
+        else:
+            add(row,"status",f"[1180,{t+15}][1220,{t+50}]",desc=FLIP[kind] if key=="bdj" else "Not installed")
         if wrong=="DUP_ROOT" and key=="bdj":
             add(b,key,f"[30,{t}][1250,{t+64}]",action=True)
     if wrong=="FOREIGN_FOCUS":
@@ -55,7 +59,7 @@ def modal(kind,wrong):
 class TV:
     def __init__(self,kind,wrong="",initial="check"):
         self.kind,self.wrong,self.focus=kind,wrong,initial
-        self.pid="173";self.owner=H;self.keys=[];self.proof=[];self.absence=0
+        self.pid="173";self.owner=H;self.keys=[];self.proof=[];self.absence=0;self.views=0
     def owns(self,pkg,cls):return self.owner if self.owner[2].endswith("."+cls) and pkg==PKG else None
     def screen(self,cls):
         x=self.owns(PKG,cls)
@@ -93,7 +97,12 @@ class TV:
         self.owner={Q:M,M:S,S:H}[owner]
         if self.wrong=="REPLACED_HOME" and self.owner==H:self.owner=win("abc1","HomeActivity")
     def read(self):
-        return self.owner,modal(self.kind,self.wrong) if self.owner==Q else listing(self.focus,self.kind,self.wrong)
+        self.views+=1
+        kind=self.wrong
+        if kind in ("LATER_READY","LATER_FOCUS_CHANGE"):
+            if kind=="LATER_FOCUS_CHANGE" and self.views>=3:self.focus="mpv"
+            kind="CHECKING" if self.views<=4 else ""
+        return self.owner,modal(self.kind,kind) if self.owner==Q else listing(self.focus,self.kind,kind)
     def absent(self):
         self.absence+=1
         return self.wrong!="PKG_PRESENT" and not (self.wrong=="ARRIVED_DURING_EXIT" and self.absence>=3)
@@ -121,6 +130,16 @@ class Checks(unittest.TestCase):
         t=TV("DOWNLOAD_ACTION","DOWNLOAD_WITHOUT_ERROR")
         self.assertTrue(t.run());self.assertEqual(t.keys.count("DPAD_CENTER"),1)
         self.assertEqual(t.keys[-3:],["BACK"]*3)
+    def test_read_only_wait_for_async_bdj_without_hitting_check(self):
+        f=TV("DOWNLOAD_ACTION","LATER_READY")
+        self.assertTrue(f.run())
+        self.assertEqual(f.keys.count("DPAD_CENTER"),1)
+        self.assertEqual(f.proof,list(P["PHASES"]))
+        for fault in ("LATER_FOCUS_CHANGE","PENDING_INSTALL","STATUS_MISSING","CHECKING"):
+            f=TV("ABSENT",fault)
+            with self.subTest(fault=fault),self.assertRaisesRegex(ValueError,r"^A08_MODULE_"):f.run()
+            self.assertEqual(f.keys,["OPEN_MODULE"])
+            self.assertEqual(f.proof,[])
     def test_unproved_list_never_navigates(self):
         for fault in ("DUP_ROOT","WRONG_TITLE","CHECKING","FOREIGN_FOCUS","PKG_PRESENT"):
             with self.subTest(fault=fault):
