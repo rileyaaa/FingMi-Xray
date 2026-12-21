@@ -91,6 +91,8 @@ def regression_version(mode):
         return CI["V06_PROFILES_VERSION"]
     if LANES["tv_category_filters"](project):
         return CI["V02_FILTERS_VERSION"]
+    if LANES["tv_module_readback"](project):
+        return CI["A08_MODULE_VERSION"]
     if LANES["tv_settings_prefs"](project):
         return CI["A06_SETTINGS_VERSION"]
     if LANES["tv_local_lines"](project):
@@ -1888,6 +1890,25 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             raise Stop(label) from None
                         raise Stop("V02_LOCAL_EVIDENCE_REFUSED") from None
                 plan=(("V02_FILTER",v02_filters),)
+            if profile==CI["A08_MODULE_VERSION"]:
+                def module_admission():
+                    folder=Path(__file__).resolve().parent
+                    t=runpy.run_path(str(folder/"a08-module/module-readback.py"))
+                    settings=runpy.run_path(str(folder/"a06-settings/settings-persistence.py"))
+                    storage=runpy.run_path(str(folder/"tv-ci-source-storage.py"))
+                    cut=deadline-8
+                    if cut-time.monotonic()<t["ACTIVE"]+t["CLEAN"]:
+                        return False
+                    try:
+                        return t["run"](dict(globals()),settings,storage,
+                                         lambda tag:stage(t["CASE"],tag),sha=expected,
+                                         version=profile,deadline=cut)
+                    except (OSError,ValueError,sp.SubprocessError) as cause:
+                        label=str(cause)
+                        if isinstance(cause,ValueError) and re.fullmatch(r"A08_MODULE_[A-Z_]{3,46}",label):
+                            raise Stop(label) from None
+                        raise Stop("A08_MODULE_EVIDENCE_REFUSED") from None
+                plan=(("A08_MODULE_ADMISSION",module_admission),)
             if profile==CI["A06_SETTINGS_VERSION"]:
                 def settings_prefs():
                     try:
@@ -2074,6 +2095,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 print(abi,"TV_ACCEPTANCE_CASE_START",label)
             if isolated_tv and label not in ("A02", "A03-A07") and (
                     deadline-time.monotonic()<36 or profile==CI["A06_SETTINGS_VERSION"] and deadline-time.monotonic()<480
+                    or profile==CI["A08_MODULE_VERSION"] and deadline-time.monotonic()<440
                     or profile==CI["V02_FILTERS_VERSION"] and deadline-time.monotonic()<850
                     or profile==CI["V06_PROFILES_VERSION"] and deadline-time.monotonic()<985
                     or profile==CI["V10_SKIP_AUTO_VERSION"] and deadline-time.monotonic()<385
@@ -2109,7 +2131,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 elif label not in ("A02", "A03-A07"):
                     clean_activity()
                 outcome = task()
-                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "V06_KEEP", "P03_ENGINE", "L06_GUIDE", "N01_EXTERNAL", "L05_NUMBER", "P07_SEEK", "V02_CATEGORY", *CI["NATURAL_CASES"][1:], *CI["AV1_AB_CASES"][1:], *CI["STOCK_DETAIL_CASES"][1:], *CI["AV1_CONTROL_CASES"][1:], *CI["CONTINUITY_CASES"], *CI["FORMAT_EVIDENCE_CASES"], *CI["LOCAL_REPLAY_CASES"], *CI["VISUAL_FOLLOWUP_CASES"], *CI["SETTINGS_SUBTITLE_CASES"], *CI["COMMENTS_STORAGE_CASES"], *CI["PLAYBACK_PROOF_CASES"],*CI["SUBTITLE_OFFSET_CASES"],*CI["EXTERNAL_SEARCH_CASES"],*CI["EXTERNAL_SEARCH_TAIL_CASES"], *CI["EXTERNAL_RECENT_CASES"],*CI["P10_ONLY_CASES"],*CI["A06_SETTINGS_CASES"],*CI["V02_FILTERS_CASES"],*CI["V06_PROFILES_CASES"],*CI["V10_SKIP_AUTO_CASES"],*CI["V10_SKIP_MANUAL_CASES"], *CI["V10_PLAYBACK_TAIL_CASES"], *CI["V10_OWNED_CONTROLS_CASES"], *CI["COVERAGE_CASES"][1:], *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
+                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "V06_KEEP", "P03_ENGINE", "L06_GUIDE", "N01_EXTERNAL", "L05_NUMBER", "P07_SEEK", "V02_CATEGORY", *CI["NATURAL_CASES"][1:], *CI["AV1_AB_CASES"][1:], *CI["STOCK_DETAIL_CASES"][1:], *CI["AV1_CONTROL_CASES"][1:], *CI["CONTINUITY_CASES"], *CI["FORMAT_EVIDENCE_CASES"], *CI["LOCAL_REPLAY_CASES"], *CI["VISUAL_FOLLOWUP_CASES"], *CI["SETTINGS_SUBTITLE_CASES"], *CI["COMMENTS_STORAGE_CASES"], *CI["PLAYBACK_PROOF_CASES"],*CI["SUBTITLE_OFFSET_CASES"],*CI["EXTERNAL_SEARCH_CASES"],*CI["EXTERNAL_SEARCH_TAIL_CASES"], *CI["EXTERNAL_RECENT_CASES"],*CI["P10_ONLY_CASES"],*CI["A06_SETTINGS_CASES"],*CI["A08_MODULE_CASES"],*CI["V02_FILTERS_CASES"],*CI["V06_PROFILES_CASES"],*CI["V10_SKIP_AUTO_CASES"],*CI["V10_SKIP_MANUAL_CASES"], *CI["V10_PLAYBACK_TAIL_CASES"], *CI["V10_OWNED_CONTROLS_CASES"], *CI["COVERAGE_CASES"][1:], *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
                     failed.append(label)
                     result = "NOT_RUN"
                     print(abi, label, "NOT_RUN no completed preference evidence" if label in CI["A06_SETTINGS_CASES"]
@@ -2302,7 +2324,7 @@ def isolated(root, sdk, pair, *, mode="full"):
         xray=runpy.run_path(str(XRAY_TEST / "call-probe/probe-runner.py"))
     profile=REPORT.load()["v"] if regression else None
     live_import=profile in (CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"])
-    prefs_only=profile==CI["A06_SETTINGS_VERSION"]
+    prefs_only=profile in (CI["A06_SETTINGS_VERSION"],CI["A08_MODULE_VERSION"])
     filters_only=profile==CI["V02_FILTERS_VERSION"]
     profiles_only=profile in (CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
     guide_late_only=profile==CI["GUIDE_LATE_ONLY_VERSION"]
@@ -2618,6 +2640,7 @@ def main():
                          p05_aspect=profile==CI["P05_ASPECT_VERSION"],
                          v04_vod_lines=profile==CI["V04_VOD_LINES_VERSION"],
                          p09_management=profile==CI["P09_MANAGEMENT_VERSION"],
+                         a08_module=profile==CI["A08_MODULE_VERSION"],
                          v04_vod_lines_tail=profile==CI["V04_VOD_LINES_TAIL_VERSION"],
                          p08_dual_tracks=profile==CI["P08_DUAL_TRACKS_VERSION"],
                          p07_focused_timebar=profile==CI["P07_FOCUSED_TIMEBAR_VERSION"])
@@ -2641,7 +2664,7 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        local_sources=regression_version(opt.mode) in (CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+        local_sources=regression_version(opt.mode) in (CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A08_MODULE_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
         pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")
