@@ -19,7 +19,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("A07_LOCAL_EMPTY_FILE_ERROR","A07_LOCAL_GRID_EARLY","A07_LOCAL_GRID_LATE","FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","A04_DETAIL_NORTH","A04_DETAIL_SOUTH","OFFSET_READ_ONLY",
+    static final Set<String> MODES=Set.of("A07_LOCAL_EMPTY_EXIT_READY","A07_LOCAL_EMPTY_FILE_ERROR","A07_LOCAL_GRID_EARLY","A07_LOCAL_GRID_LATE","FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","A04_DETAIL_NORTH","A04_DETAIL_SOUTH","OFFSET_READ_ONLY",
         "V10_OP_OFF","V10_OP_ONE","V10_OP_AUTO","V10_ED_OFF","V10_ED_ONE","V10_ED_AUTO","REPEAT_ARM",RedrawRows.MODE,
         "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","P10_OPEN_ENGINE","P10_CLOCK","LG_PLAYER","LG_LIST","LG_ROWS","LG_MIDNIGHT_ROWS","LG_SECOND_LIST","LG_SECOND_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
@@ -1284,12 +1284,18 @@ public final class WholeProof extends Instrumentation {
                 null:new LocalError(frame,error,message,value);
     }
 
-    private boolean localEmptyProof(UiAutomation ui) throws InterruptedException {
+    private boolean localEmptyReady(LocalError error,boolean exit) {
+        return error!=null&&(!exit||(ids(error.frame().root(),"bottom").isEmpty()&&
+                ids(error.frame().root(),"digital").isEmpty()));
+    }
+
+    private boolean localEmptyProof(UiAutomation ui,boolean exit) throws InterruptedException {
         var first=localEmptyError(ui);
-        if(first==null)return false;
+        if(!localEmptyReady(first,exit))return false;
         Thread.sleep(160);
-        if(!first.equals(localEmptyError(ui)))return false;
-        mark("A07_LOCAL_EMPTY_FILE_ERROR");return true; // never a raw error or path
+        var again=localEmptyError(ui);
+        if(!localEmptyReady(again,exit)||!first.equals(again))return false;
+        mark(mode);return true; // emit only one allowed finite proof, never raw error/path
     }
 
     private boolean localGrid(UiAutomation ui,boolean early) throws InterruptedException {
@@ -1736,7 +1742,8 @@ public final class WholeProof extends Instrumentation {
             else if(keep)done=keepRead(ui);
             else if("SPEED_TOGGLE".equals(mode))done=openTrack(ui);
             else if(palette)done=readPalette(ui);
-            else if("A07_LOCAL_EMPTY_FILE_ERROR".equals(mode))done=localEmptyProof(ui);
+            else if("A07_LOCAL_EMPTY_EXIT_READY".equals(mode)||"A07_LOCAL_EMPTY_FILE_ERROR".equals(mode))
+                done=localEmptyProof(ui,"A07_LOCAL_EMPTY_EXIT_READY".equals(mode));
             else if("A07_LOCAL_GRID_EARLY".equals(mode)||"A07_LOCAL_GRID_LATE".equals(mode))
                 done=localGrid(ui,"A07_LOCAL_GRID_EARLY".equals(mode));
             else if(gridPhase)done=readFrameGrid(ui);

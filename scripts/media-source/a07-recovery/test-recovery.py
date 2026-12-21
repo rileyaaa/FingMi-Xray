@@ -40,7 +40,7 @@ class Rejection(unittest.TestCase):
         owner,at=attempt(d,error)
         self.assertEqual((owner,d.keys),(LIVE,["HOME_LIVE_CENTER","BACK"]))
         self.assertGreaterEqual(at,10500)
-        self.assertEqual(calls,[R["CODE"]]*2)
+        self.assertEqual(calls,[R["CODE"],R["CODE"],R["READY"]])
 
     def test_no_second_matching_error_no_back(self):
         for n in (0,1):
@@ -78,6 +78,35 @@ class Rejection(unittest.TestCase):
             J["watch"](d,d,(d.controls,frozen,d.sess_absent,lambda y:y),M["location"](d),HOME,
                        d.process,lambda _:self.fail("false recovery"),200.,d.clock,short_recovery=True)
         self.assertNotIn("BACK",d.keys)
+
+    def test_visible_info_does_not_trigger_early_or_blind_back(self):
+        d=D();attempts=[]
+        def control(mode,*,timeout):
+            if mode==R["CODE"]:return True
+            self.assertEqual(mode,R["READY"])
+            self.assertEqual(d.keys,["HOME_LIVE_CENTER"])
+            attempts.append(mode)
+            return len(attempts)>=3
+        attempt(d,control)
+        self.assertEqual(d.keys,["HOME_LIVE_CENTER","BACK"])
+        self.assertEqual(len(attempts),3)
+        d=D()
+        with self.assertRaisesRegex(ValueError,"EMPTY_EXIT_BANNER_NOT_SETTLED"):
+            attempt(d,lambda mode,timeout:mode==R["CODE"])
+        self.assertEqual(d.keys,["HOME_LIVE_CENTER"])
+
+    def test_back_window_unwitnessed_is_not_picker_failure(self):
+        d=D()
+        def swallowed(owner,key):
+            self.assertEqual((owner,key),(LIVE,"BACK"))
+            d.keys.append(key)
+        def unreadable(cls):
+            if cls=="HomeActivity":raise ValueError("STORAGE_SURFACE_UNWITNESSED")
+            return LIVE
+        d.key=swallowed;d.screen=unreadable
+        with self.assertRaisesRegex(ValueError,"EMPTY_BACK_HOME_UNWITNESSED"):
+            attempt(d,lambda mode,timeout:True)
+        self.assertEqual(d.keys,["HOME_LIVE_CENTER","BACK"])
 
     def test_packet_and_receipt_exact(self):
         mode=R["CODE"];code=M["MEDIA"]["parse_control_output"]

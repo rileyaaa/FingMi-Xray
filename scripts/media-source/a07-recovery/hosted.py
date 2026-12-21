@@ -26,6 +26,7 @@ MIN_REMAINING=900
 MIN_ACTIVE=418
 TITLE="AtlasEmpty593"
 CODE="A07_LOCAL_EMPTY_FILE_ERROR"
+READY="A07_LOCAL_EMPTY_EXIT_READY"
 
 
 def need(ok,s):
@@ -80,7 +81,7 @@ def files(bound,clean,nonce,scratch,enter_cleanup):
             need(absent(clean,directory),"CLEANUP_DIRECTORY_REMAINS")
 
 
-def reject_empty(d,active,controls,home,pid,absent,service,clock):
+def reject_empty(d,active,controls,home,pid,absent,service,clock,observe=lambda _:None):
     start=[]
     def anchor():
         need(not start and d.owns(PKG,"HomeActivity")==home and
@@ -88,7 +89,11 @@ def reject_empty(d,active,controls,home,pid,absent,service,clock):
         start.append(J["guest_ms"](active))
     d.home_function("live",anchor)
     need(len(start)==1,"EMPTY_ACTION_UNWITNESSED")
-    live=d.screen("LiveActivity")
+    try:live=d.screen("LiveActivity")
+    except ValueError as error:
+        if str(error)!="STORAGE_SURFACE_UNWITNESSED":raise
+        raise ValueError("A07_RECOVERY_EMPTY_LIVE_WINDOW_UNWITNESSED") from None
+    observe("EMPTY_LIVE_OPENED")
     need(live!=home and live[1]==PKG,"EMPTY_WINDOW_UNWITNESSED")
     def owned():
         need(d.owns(PKG,"LiveActivity")==live and
@@ -107,9 +112,21 @@ def reject_empty(d,active,controls,home,pid,absent,service,clock):
         if first is None or now-first>6000:first=now;return None
         return now if now-first>=250 else None
     at=active.wait(observation,"A07_RECOVERY_EMPTY_ERROR_NOT_WITNESSED",46)
+    observe("EMPTY_ERROR_SURFACE_VERIFIED")
+    def stable_exit():
+        owned()
+        ok=controls(READY,timeout=8)
+        owned()
+        return ok is True
+    active.wait(stable_exit,"A07_RECOVERY_EMPTY_EXIT_BANNER_NOT_SETTLED",18)
+    observe("EMPTY_BACK_READY")
     owned()
     d.key(live,"BACK")
-    need(d.screen("HomeActivity")==home,"EMPTY_BACK_OWNER")
+    try:returned=d.screen("HomeActivity")
+    except ValueError as error:
+        if str(error)!="STORAGE_SURFACE_UNWITNESSED":raise
+        raise ValueError("A07_RECOVERY_EMPTY_BACK_HOME_UNWITNESSED") from None
+    need(returned==home,"EMPTY_BACK_OWNER")
     first_clear=None
     def clear():
         nonlocal first_clear
@@ -143,12 +160,24 @@ def exercise(tv,media,report,apk,phase,active_cut,file_cut,enter_cleanup,clock,s
             need(callable(controls),"HELPER_UNAVAILABLE")
             with files(active,clean,nonce,Path(work),enter_cleanup) as (empty,good):
                 try:
-                    home=J["choose"](d,storage,empty)
-                    live,seen=reject_empty(d,active,controls,home,pid,absent,service,clock)
+                    def observe(code):
+                        need(code in {"EMPTY_SOURCE_SELECTED","EMPTY_LIVE_OPENED","EMPTY_ERROR_SURFACE_VERIFIED",
+                                      "EMPTY_BACK_READY","RECOVERY_SOURCE_SELECTED"},"OBSERVATION_SCOPE")
+                        print(ABI,CASE,"OBSERVATION",code,flush=True)
+                    try:home=J["choose"](d,storage,empty)
+                    except ValueError as error:
+                        if str(error)!="STORAGE_SURFACE_UNWITNESSED":raise
+                        raise ValueError("A07_RECOVERY_EMPTY_SOURCE_UI_UNWITNESSED") from None
+                    observe("EMPTY_SOURCE_SELECTED")
+                    live,seen=reject_empty(d,active,controls,home,pid,absent,service,clock,observe)
                     for path,digest in empty[-1]:
                         need(J["F"]["match_hash"](active.sh("sha256sum",path,timeout=8),path,digest),"EMPTY_BYTES_CHANGED")
                     phase(STEPS[0])
-                    latest=J["choose"](d,storage,good,existing_grant=True)
+                    try:latest=J["choose"](d,storage,good,existing_grant=True)
+                    except ValueError as error:
+                        if str(error)!="STORAGE_SURFACE_UNWITNESSED":raise
+                        raise ValueError("A07_RECOVERY_GOOD_SOURCE_UI_UNWITNESSED") from None
+                    observe("RECOVERY_SOURCE_SELECTED")
                     need(latest==home and active.sh("pidof",PKG,timeout=4)==pid,"RECOVERY_HOME_CHANGED")
                     def checked_controls(mode,*,timeout):
                         if mode==J["EARLY"]:
