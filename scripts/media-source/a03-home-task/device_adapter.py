@@ -11,6 +11,8 @@ P=runpy.run_path(str(HERE/"overview_restore.py"))
 PKG=P["PKG"]
 SERVICE=PKG+"/.service.PlaybackService"
 WIN=re.compile(r"(?m)^  mCurrentFocus=Window\{([0-9a-fA-F]+) u0 ([A-Za-z0-9_.$]+)/(\.?[A-Za-z0-9_.$]+)\}[ \t]*\r?$")
+DISPLAY_HEADER="WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)"
+DISPLAY_ROW=re.compile(r" {2}Display: mDisplayId=([0-9]{1,3}) stacks=([0-9]{1,4})(?: mSingleTaskInstance)?")
 HOME_ACTION="android.intent.action.MAIN"
 HOME_CATEGORY="android.intent.category.HOME"
 FILE=re.compile(r"/data/local/tmp/atlas-a03-[0-9a-f]{16}-[1-9][0-9]{0,4}[.]xml\Z")
@@ -19,6 +21,21 @@ RESOLVED=re.compile(r"([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)\Z")
 
 def need(ok,code):
     if not ok:raise ValueError("A03_"+code)
+
+
+def focused_display(raw):
+    """Only API30's default display data, never stale windows or tokens."""
+    if type(raw) is not str or not 0<len(raw)<=500000 or "\x00" in raw:return None
+    lines=raw.splitlines()
+    if lines[0]!=DISPLAY_HEADER or lines.count(DISPLAY_HEADER)!=1:return None
+    heads=[(n,x) for n,x in enumerate(lines) if x.lstrip().startswith("Display:")]
+    if len(heads)!=1:return None
+    index,row=heads[0]; display=DISPLAY_ROW.fullmatch(row)
+    if display is None or display[1]!="0":return None
+    reads=[n for n,s in enumerate(lines) if s.lstrip().startswith("mCurrentFocus=")]
+    if len(reads)!=1 or reads[0]<=index:return None
+    match=WIN.fullmatch(lines[reads[0]])
+    return match.groups() if match else None
 
 
 class Device:
@@ -77,9 +94,9 @@ class Device:
         return self.shell("dumpsys","activity","-a","activities",timeout=6)
 
     def owner(self):
-        raw=self.shell("dumpsys","window","windows",timeout=5)
-        matches=WIN.findall(raw) if isinstance(raw,str) and len(raw)<=500000 else []
-        return matches[0] if len(matches)==1 else None
+        # WINDOW MANAGER WINDOWS lists windows, not per-display input
+        # focus. API30 supplies that field via the displays subcommand.
+        return focused_display(self.shell("dumpsys","window","displays",timeout=5))
 
     def launcher_owner(self,pkg):
         need(pkg==self.scoped_launcher and pkg in P["LAUNCHERS"],"LAUNCHER_SCOPE")
@@ -100,9 +117,13 @@ class Device:
         owner=self.owner()
         saved=P["G"]["activity"](self.dump_activity())
         self.owned_pid=self.pid()
-        need(owner is not None and owner[1]==PKG and owner[2].endswith(".HomeActivity") and
-             saved is not None and saved.foreground and saved.state=="RESUMED" and
-             bool(self.owned_pid) and self.clean_playback() and self.owner()==owner,"OWNED_HOME_UNWITNESSED")
+        need(owner is not None and owner[1]==PKG and owner[2] in (".ui.activity.HomeActivity",
+             PKG+".ui.activity.HomeActivity"),"HOME_DISPLAY_OWNER_UNWITNESSED")
+        need(saved is not None and saved.foreground and saved.state=="RESUMED" and not saved.app_gone,
+             "HOME_TASK_CHANGED_BEFORE_KEY")
+        need(bool(self.owned_pid),"HOME_PID_UNWITNESSED_BEFORE_KEY")
+        need(self.clean_playback(),"HOME_PLAYBACK_NOT_RELEASED_BEFORE_KEY")
+        need(self.owner()==owner,"HOME_DISPLAY_OWNER_CHANGED_BEFORE_KEY")
         self.retention=saved
         self.flags.add("HOME")
         self.raw_key("HOME")

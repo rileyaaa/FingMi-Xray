@@ -25,7 +25,6 @@ class Fake(A["Boundary"]):
             assert a[-1]==PKG+"/.ui.activity.HomeActivity"
             self.started=True;return ok("Status: ok")
         if a==("pidof",PKG) and not self.started:return ok("874")
-        if a==("dumpsys","window") and self.started:a=("dumpsys","window","windows")
         return self.poll("shell",*a,timeout=timeout,check=check)
     def adb(self,*a,timeout,check=True):
         self.commands.append(a)
