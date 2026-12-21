@@ -17,7 +17,25 @@ class Boundary:
         assert method=="shell"
         def ok(v="",rc=0):return v if check else NS(stdout=v,returncode=rc)
         if a[:1]==("getprop",):return ok({"ro.build.version.sdk":"30","ro.kernel.qemu":"1","sys.boot_completed":"1"}[a[1]])
+        if a==("cmd","package","has-feature","android.software.leanback"):
+            if self.bad=="unknown-feature":return ok("unknown",1)
+            return ok("true" if self.bad.startswith("leanback-") else "false",
+                      0 if self.bad.startswith("leanback-") else 1)
         if a[:4]==("cmd","package","resolve-activity","--brief"):
+            if "--query-flags" in a:
+                mode=a[a.index("--query-flags")+1]
+                if mode=="0x00100000":
+                    assert a[-4:]==("-a","android.intent.action.MAIN","-c","android.intent.category.HOME"),a
+                    if self.bad=="leanback-system-home-mismatch":return ok("third.owner/.DefaultHome")
+                    return ok("priority=0 preferredOrder=0\n"+L+"/.uioverrides.QuickstepLauncher")
+                assert mode=="0x00010000",a
+                if self.bad.startswith("leanback-"):
+                    assert a[-4:]==("-a","android.intent.action.ALL_APPS","-p",L),a
+                else:
+                    assert a[-2:]==("-a","android.intent.action.ALL_APPS"),a
+                if self.bad in ("wrong-launcher","leanback-scoped-different"):return ok("third.owner/.Draw")
+                if self.bad=="leanback-ambiguous":return ok(L+"/.Draw\n"+L+"/.Alternate")
+                return ok("priority=0 preferredOrder=0\n"+L+"/.uioverrides.QuickstepLauncher")
             if "-p" in a:
                 assert a[-6:]==("-a","android.intent.action.MAIN","-c",M["ICON_CATEGORY"],"-p",OWN),a
                 expected=OWN+"/.ui.activity.HomeActivity"
@@ -32,7 +50,8 @@ class Boundary:
                 if self.bad=="full-component":
                     return ok("priority=0 preferredOrder=0\n"+OWN+"/"+OWN+".ui.activity.HomeActivity")
                 return ok("priority=0 preferredOrder=0\n"+expected)
-            pkg= L if self.bad!="wrong-launcher" or a[-1]!="android.intent.action.ALL_APPS" else "third.owner"
+            pkg= ("third.owner" if a[-1]=="android.intent.action.ALL_APPS" and self.bad in
+                  ("wrong-launcher","leanback-default-global-different") else L)
             return ok("priority=0 preferredOrder=0\n"+pkg+"/.uioverrides.QuickstepLauncher")
         if a==("dumpsys","window","displays"):
             win= (f"456abc u0 {OWN}/.ui.activity.HomeActivity" if self.d.mode in ("FRONT","RETURN") else
@@ -108,5 +127,24 @@ class Tests(unittest.TestCase):
         self.assertEqual(b.keys,["HOME","ALL_APPS"])
         self.assertFalse(b.files)
         self.assertEqual(b.result,[])
+
+    def test_api30_leanback_policy_package_is_not_global_resolver(self):
+        b=Boundary("leanback-default-global-different")
+        self.assertTrue(b.test())
+        self.assertEqual(b.result,[A["FACT"]])
+        self.assertEqual(b.keys,["HOME","ALL_APPS","DPAD_RIGHT","DPAD_RIGHT","DPAD_CENTER"])
+        homes=[a for a in b.calls if "0x00100000" in a]
+        acts=[a for a in b.calls if "0x00010000" in a]
+        self.assertEqual(len(homes),len(acts))
+        self.assertGreaterEqual(len(homes),2)
+        self.assertTrue(all(a[-2:]==("-p",L) for a in acts))
+
+    def test_api30_unknown_feature_mismatched_home_and_foreign_scoped_action_do_not_send_keys(self):
+        for why in ("unknown-feature","leanback-system-home-mismatch","leanback-scoped-different","leanback-ambiguous"):
+            b=Boundary(why)
+            with self.subTest(why=why),self.assertRaisesRegex(ValueError,"A03_LAUNCHER_APPS_KEY_TARGET_UNWITNESSED"):
+                b.test()
+            self.assertEqual((b.keys,b.result,b.files),([],[],{}))
+            self.assertFalse(any(call[:2]==("am","kill") for call in b.calls))
 
 if __name__=="__main__":unittest.main(verbosity=2)
