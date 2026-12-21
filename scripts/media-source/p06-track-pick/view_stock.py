@@ -9,6 +9,7 @@ D=Path(__file__).resolve().parent
 M=runpy.run_path(str(D/"view_admission.py"))
 J=runpy.run_path(str(D/"journey.py"))
 W=J["W"]
+O=runpy.run_path(str(D/"view_ordinary.py"))
 SCOPE="tv-p06-view-audio"
 CASE="P06_ORDINARY_VIEW_AUDIO"
 VERSION=91
@@ -44,9 +45,13 @@ def view_once(tv,vod,engine,codec,controls,emit,*,scope,ci,apk_sha,helper_sha,me
         with reverse(tv,int(origin.rsplit(":",1)[1])):
             entry=M["Entry"](tv,origin,body,deadline-15,clock=now,sleep=sleep)
             original=entry.open_once()
-            need(entry.same_player() is not None and controls("OWNED_FULLSCREEN",timeout=5) and
+            own=O["Ordinary"](entry,controls)
+            arrival=own.enter(original,min(entry.deadline-85,now()+47))
+            need(arrival in O["ARRIVED"],O["entry_reason"](arrival))
+            print("P06_VIEW_SURFACE",arrival,flush=True)
+            need(own.same_player(original) and
                  engine["active"]("EXO",controls,entry.same_player,codec["same"],need) and
-                 entry.same_player() is not None,"P06_VIEW_ACTUAL_EXO")
+                 own.same_player(original),"P06_VIEW_ACTUAL_EXO")
             anchor=J["Owner"](original.pid,"VideoActivity",original.video,original.tag)
             class Device:
                 def now(self):return now()
@@ -81,7 +86,11 @@ def view_once(tv,vod,engine,codec,controls,emit,*,scope,ci,apk_sha,helper_sha,me
                     done=entry.cmd("input","dpad","keyevent","KEYCODE_BACK",timeout=4,check=False)
                     return done.returncode==0 and done.stdout=="" and bool(wait(self.player,"P06_VIEW_MENU_BACK",5))
                 def release_by_normal_back(self,pin,end):
-                    return pin==anchor and entry.deadline<=end and entry.normal_exit(controls)
+                    if pin!=anchor or entry.deadline>end:
+                        return False
+                    result=own.exit(original,entry.deadline)
+                    print("P06_VIEW_STANDARD_BACK",O["exit_reason"](result),flush=True)
+                    return result=="HOME_RELEASED"
             valid=J["run"](Device(),append,asset_time_ms=155000,deadline=entry.deadline,entry="view-asset")
     need(valid is True and tuple(stages)==J["STEP"] and now()<deadline,"P06_VIEW_CLEAN_EXIT")
     emit(stages[-1])

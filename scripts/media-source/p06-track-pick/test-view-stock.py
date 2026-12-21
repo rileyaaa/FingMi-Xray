@@ -11,6 +11,8 @@ D=Path(__file__).resolve().parent
 Q=runpy.run_path(str(D/"test-view-admission.py"),run_name="fake_guest")
 S=runpy.run_path(str(D/"view_stock.py"))
 J=S["J"]
+M=runpy.run_path(str(D.parent/"tv-ci-media.py"))
+SNAP=S["O"]["P"]
 APP=S["APP"]; MODULE=S["MODULE"]; INST=S["INST"]
 API={"ro.build.version.sdk":"30","ro.kernel.qemu":"1","ro.dalvik.vm.native.bridge":"libndk_translation.so","sys.boot_completed":"1"}
 ROUTES={"ac3":1,"eac3":2,"aac":0}
@@ -20,6 +22,8 @@ class Scenario:
         self.fault=fault;self.clock=Q["Clock"]();self.device=None
         self.out=[];self.apps=[];self.opens=0;self.modal=None;self.focus=0;self.selected=0
         self.removed=False;self.reversed=False;self.body=None
+        self.surface="FULL" if self.fault=="already_full" else "COMPACT"
+        self.xml_path=None;self.exit_count=0;self.reads=0
     @contextmanager
     def reverse(self,_tv,port):
         assert not self.reversed
@@ -37,6 +41,43 @@ class Scenario:
         if args==("pm","list","instrumentation",MODULE):
             return f"instrumentation:{INST} (target={MODULE})"
         assert self.device is not None
+        if args==("input","dpad","keyevent","KEYCODE_DPAD_CENTER"):
+            assert self.device.video and not self.modal and self.surface=="COMPACT" and not check
+            self.device.sends.append("CENTER")
+            if self.fault!="unobserved_full_after_center":self.surface="FULL"
+            return SimpleNamespace(returncode=0,stdout="")
+        if args==("input","dpad","keyevent","KEYCODE_BACK") and self.modal is None:
+            assert self.device.video and not check
+            self.exit_count+=1
+            if self.surface=="FULL":
+                self.surface="FULL" if self.fault=="stayed_full_after_back" else "COMPACT"
+                self.device.sends.append("BACK_FULL")
+                return SimpleNamespace(returncode=0,stdout="")
+        if SNAP["FILE"].fullmatch(args[-1]):
+            assert not check and self.device.video and self.modal is None
+            def output(s="",rc=0):return SimpleNamespace(stdout=s,returncode=rc)
+            if args[0]=="test":return output(rc=0 if args[1]=="-e" and self.xml_path else 1)
+            if args[:2]==("uiautomator","dump"):
+                assert self.xml_path is None
+                self.xml_path=args[-1]; self.reads+=1
+                self.clock.t+=1.1
+                return output("UI hierchary dumped")
+            if args[:2]==("rm","-f"):
+                assert self.xml_path==args[-1]
+                self.xml_path=None;return output()
+            assert self.xml_path==args[-1]
+            f=(self.surface=="COMPACT" and self.fault!="wrong_compact_focus")
+            current="Atlas593" if not (self.exit_count==1 and self.fault=="wrong_compact_after_back") else "Other"
+            width=1280 if self.surface=="FULL" else 800
+            data=(f'<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0"><node package="{APP}" '
+                  f'resource-id="{APP}:id/progressLayout" bounds="[0,0][1280,640]" enabled="true" focused="false">'
+                  f'<node package="{APP}" resource-id="{APP}:id/video" class="android.widget.FrameLayout"'
+                  f' bounds="[0,0][{width},450]" focused="{str(f).lower()}" clickable="true" focusable="true" enabled="true"/>'
+                  f'<node package="{APP}" resource-id="{APP}:id/name" bounds="[860,22][1120,64]"'
+                  f' text="{current}" enabled="true" focused="false"/></node></hierarchy>')
+            if args[:3]==("stat","-c","%s"):return output(str(len(data.encode())))
+            if args[0]=="cat":return output(data)
+            raise AssertionError(args)
         if args==("dumpsys","window") and self.modal is not None:
             return f" mCurrentFocus=Window{{{self.modal} u0 {APP}/.ui.activity.VideoActivity}}\n"
         if args==("input","dpad","keyevent","KEYCODE_BACK") and self.modal is not None:
@@ -61,7 +102,14 @@ class Scenario:
                                    "\n".join(J["W"]["FINISH"])+"\n")
         return self.device.shell(*args,timeout=timeout,check=check)
     def controls(self,mode,timeout):
-        if mode=="OWNED_FULLSCREEN":return self.device.video and self.modal is None
+        if mode=="OWNED_FULLSCREEN":
+            full=self.device.video and self.modal is None and self.surface=="FULL"
+            tag="OWNED_FULLSCREEN_READY" if full else "OWNED_FULLSCREEN_NOT_READY"
+            if self.fault=="invalid_helper_protocol": tag="UNKNOWN"
+            text=("INSTRUMENTATION_STATUS: probe="+tag+"\nINSTRUMENTATION_STATUS_CODE: 1\n"+
+                  ("INSTRUMENTATION_RESULT: signal=WITNESSED\nINSTRUMENTATION_CODE: -1" if full else
+                   "INSTRUMENTATION_RESULT: signal=NO_MATCH\nINSTRUMENTATION_CODE: 0")+"\n")
+            return M["parse_control_output"](mode,SimpleNamespace(returncode=0,stdout=text))
         assert mode=="AUDIO" and self.device.video and self.modal is None
         self.opens+=1;self.modal=hex(512+self.opens)[2:];self.focus=self.selected
         return True
@@ -100,7 +148,8 @@ class Stock(unittest.TestCase):
         x=Scenario();self.assertTrue(x.run())
         self.assertEqual(tuple(x.out),J["STEP"])
         self.assertEqual(x.selected,0)
-        self.assertEqual(x.device.sends,["VIEW","BACK"])
+        self.assertEqual(x.device.sends,["VIEW","CENTER","BACK_FULL","BACK"])
+        self.assertEqual((x.exit_count,x.xml_path),(2,None))
         self.assertEqual(x.apps,[1,1,2,2,0,0,0])
         self.assertTrue(x.removed)
     def test_reverse_failure_cannot_grant_final_phase(self):
@@ -127,6 +176,27 @@ class Stock(unittest.TestCase):
     def test_exo_preference_is_not_observed_exo(self):
         x=Scenario("not_exo")
         with self.assertRaisesRegex(ValueError,"ACTUAL_EXO"):x.run()
-        self.assertEqual((x.apps,x.out,x.device.sends),([],[],["VIEW"]))
+        self.assertEqual((x.apps,x.out,x.device.sends),([],[],["VIEW","CENTER"]))
         self.assertTrue(x.removed)
+    def test_fullscreen_already_observed_does_not_send_center(self):
+        p=Scenario("already_full");self.assertTrue(p.run())
+        self.assertEqual(p.device.sends,["VIEW","BACK_FULL","BACK"])
+        self.assertEqual(tuple(p.out),J["STEP"])
+    def test_missing_compact_focus_invalid_helper_or_full_cannot_send_blind_keys(self):
+        for fault,code,sends in (("wrong_compact_focus","COMPACT_FOCUS_UNWITNESSED",["VIEW"]),
+             ("invalid_helper_protocol","FULLSCREEN_HELPER_UNAVAILABLE",["VIEW"]),
+             ("unobserved_full_after_center","FULLSCREEN_NOT_WITNESSED",["VIEW","CENTER"])):
+            with self.subTest(fault=fault):
+                p=Scenario(fault)
+                with self.assertRaisesRegex(ValueError,code):p.run()
+                self.assertEqual((p.device.sends,p.out,p.opens,p.xml_path),(sends,[],0,None))
+                self.assertTrue(p.removed)
+    def test_first_back_not_release_or_second_action_authorization(self):
+        for fault in ("stayed_full_after_back","wrong_compact_after_back"):
+            with self.subTest(fault=fault):
+                p=Scenario(fault)
+                with self.assertRaisesRegex(ValueError,"NORMAL_EXIT_UNWITNESSED"):p.run()
+                self.assertEqual(p.device.sends,["VIEW","CENTER","BACK_FULL"])
+                self.assertEqual((tuple(p.out),p.exit_count,p.xml_path),(J["STEP"][:4],1,None))
+                self.assertTrue(p.removed)
 if __name__=="__main__":unittest.main(verbosity=2)
