@@ -879,3 +879,7 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - [#50723773709](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50723773709)（`cd205b70`）實際 Android 11 ARM64 正常開機、一次性試簽和裝機已核對。測具在同一次唯讀連線內取兩筆畫面分類，至少一筆符合「三行頂部＋底部」、同集和獨立時計，但仍未形成可計分的同次配對（`FULL_CORRELATED_SINGLE`）。管理驗收仍 **0/6**，並非沒畫彈幕；密度與開關按鍵、重開讀回仍未跑到。普通測具清理與[單一合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50723773709/artifacts/17405249613)（ZIP 520 B）成功，沒有上傳 APK 或畫面。
 
 - [#50727239216](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50727239216)（`49a8f72a`）Android 11 ARM64 轉譯真開機、同次試簽與 SHA 核裝。以同集播放器時計指定第一筆擷取的短時間窗，仍要求兩張實際畫面同一段、同視窗與時計向前。此次精確分因 `FULL_CORRELATED_SINGLE_OUTSIDE_CUE`：一張符合「三行頂部＋底部」及同集時計，另一張同類字形的影片時段未落在可計分的同次彈幕取樣窗，並非沒出畫。因此管理仍 **0/6**；一行、關頂部、重開與復原均未執行，不判為產品故障、不重跑已過的跨集。試簽工作區清理完成，唯一 [合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50727239216/artifacts/17407483802) 為 522 B ZIP；沒有 APK 或畫面工件。總表 **32 通過／6 未達標／31 待驗**維持。
+
+### A08 模組頁與缺少選配模組
+
+- [#50729573842](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50729573842)（`d7a26420`）Android 11 ARM64 轉譯真開機、組包、一次性試簽和同版 APK 的安裝 SHA 核對完成。從正常首頁進入設定，已確認進到本程序的模組活動；清單結構／焦點判據未獲證（`A08_MODULE_LIST_NOT_WITNESSED`），所以整段子案 **0/3**，尚未選 BD-J 或核對其缺模組對話框、返回與原首頁。沒有點 Check、下載、測試、移除或載入模組，不據此判產品故障。已清本輪試簽與暫存，唯一 [合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50729573842/artifacts/17408602217) 為 520 B ZIP，未上傳畫面、APK 或設定。正式表仍 **32 通過／6 未達標／31 待驗**。
