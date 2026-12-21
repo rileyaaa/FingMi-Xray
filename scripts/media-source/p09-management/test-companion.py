@@ -26,7 +26,7 @@ MANIFEST=f'''N: android=http://schemas.android.com/apk/res/android (line=1)
 NS="http://schemas.android.com/apk/res/android:"
 RAW_ALIAS=MANIFEST
 MANIFEST=MANIFEST.replace("A: android:", "A: "+NS).replace("=0x25","=37").replace("=0x1e","=30")
-PAY=b"dex\n039\0"+CL.replace(".","/").encode()+b"\0P09_MGMT_PIXEL\0P09_MGMT_UI"
+PAY=b"dex\n039\0"+CL.replace(".","/").encode()+b"\0P09_MGMT_PIXEL_PAIR\0P09_MGMT_PAIR;\0P09_MGMT_PIXEL\0P09_MGMT_UI"
 XML=b"synthetic binary stand-in"
 def archive(path,xml=XML,dex=PAY,foreign=None,resources=None):
     with zipfile.ZipFile(path,"w",compression=zipfile.ZIP_DEFLATED) as z:
@@ -116,6 +116,7 @@ class Cases(unittest.TestCase):
             with k.install(p) as signal:
                 self.assertEqual(signal("P09_MGMT_UI").returncode,0)
                 self.assertEqual(signal("P09_MGMT_PIXEL").returncode,0)
+                self.assertEqual(signal("P09_MGMT_PIXEL_PAIR").returncode,0)
                 with self.assertRaisesRegex(ValueError,"PROBE_SCOPED"):signal("OTHER_PROBE")
             self.assertFalse(k.active);self.assertIn(("uninstall",PKG),k.trace)
     def test_foreign_bytes_never_uninstalled(self):

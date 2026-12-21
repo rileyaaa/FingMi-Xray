@@ -5,6 +5,7 @@ import time
 
 UI="P09_MGMT_UI"
 PIXEL="P09_MGMT_PIXEL"
+PIXEL_PAIR="P09_MGMT_PIXEL_PAIR"
 NAME="com.fongmi.android.tv"
 RAIL=("next","prev","parse","player","fingmiXray","decoder","reset","replay","repeat","speed","scale","text","audio",
       "video","danmaku","edition","chapter","disc_menu","opening","ending")

@@ -193,4 +193,5 @@ if __name__=="__main__":
     for f in PINS:load_case(f)
     CASEDEF["F"]["sealed_movie"]()
     runpy.run_path(str(HERE/"test-optical-reasons.py"))
+    runpy.run_path(str(HERE/"test-pair-proof.py"))
     print("P09_MGMT_STATIC_MEDIA_AND_SUPPORT_READY")

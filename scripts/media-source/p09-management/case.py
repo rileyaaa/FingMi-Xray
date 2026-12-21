@@ -19,13 +19,17 @@ OUTER=1120.
 WIN=re.compile(r"[a-fA-F0-9]{1,16}")
 HEX=re.compile(r"[a-f0-9]{64}")
 PHOTO=re.compile(r"P09_MGMT_PIXEL_(0|[1-9][0-9]{0,2})_(CLEAR|FULL|ONE|TOP_OFF)")
+STAMP=r"(?:0|[1-9][0-9]{0,11})"
+EXPOSURE=re.compile(r"(P09_MGMT_PIXEL_(?:0|[1-9][0-9]{0,2})_(?:CLEAR|FULL|ONE|TOP_OFF)),("+STAMP+r"),("+STAMP+r")")
+PAIR_PREFIX="P09_MGMT_PAIR;"
+
 
 def need(x,why):
     if not x:raise R["Stop"](why)
 
 def packet(mode,result):
     """Only exact four-line instrumentation status, never raw UI, pictures or logcat."""
-    if (mode not in (R["UI"],R["PIXEL"]) or result.returncode!=0 or
+    if (mode not in (R["UI"],R["PIXEL"],R["PIXEL_PAIR"]) or result.returncode!=0 or
             type(result.stdout) is not str or len(result.stdout)>5600):return ""
     rows=result.stdout.splitlines()
     if len(rows)!=4 or rows[1:]!=["INSTRUMENTATION_STATUS_CODE: 1",
@@ -34,12 +38,21 @@ def packet(mode,result):
     if not rows[0].startswith(prefix):return ""
     raw=rows[0][len(prefix):]
     if mode==R["UI"]:return raw if R["expect_packet"](raw) else ""
+    if mode==R["PIXEL_PAIR"]:return raw if exposures(raw) is not None else ""
     return raw if PHOTO.fullmatch(raw) else ""
+
+def exposures(raw):
+    if type(raw) is not str or not raw.startswith(PAIR_PREFIX) or len(raw)>220:return None
+    fields=raw[len(PAIR_PREFIX):].split(";")
+    if len(fields)!=2:return None
+    matches=[EXPOSURE.fullmatch(x) for x in fields]
+    if not all(matches):return None
+    return tuple((m[1],int(m[2]),int(m[3])) for m in matches)
 
 PIXEL_REFUSALS={
     "P09_MGMT_PIXEL_SURFACE":"SURFACE", "P09_MGMT_PIXEL_OWNER":"OWNER",
     "P09_MGMT_PIXEL_GEOMETRY":"GEOMETRY", "P09_MGMT_PIXEL_CLOCK":"FRAME_CLOCK",
-    "P09_MGMT_PIXEL_GLYPH":"GLYPH"
+    "P09_MGMT_PIXEL_GLYPH":"GLYPH", "P09_MGMT_PIXEL_PAIR_TIME":"PAIR_TIME"
 }
 
 def diagnose(result,raw,accepted,expected):
@@ -59,7 +72,7 @@ def diagnose(result,raw,accepted,expected):
 
 def summarize_facts(facts):
     table=("CORRELATED_SINGLE","KIND_SEEN_TIME_OR_OWNER_UNWITNESSED","GLYPH","OTHER_KIND",
-           "FRAME_CLOCK","GEOMETRY","OWNER","SURFACE","NO_STOCK_CLOCK","WIRE")
+           "PAIR_TIME_OR_OWNER","PAIR_TIME","FRAME_CLOCK","GEOMETRY","OWNER","SURFACE","NO_STOCK_CLOCK","WIRE")
     # Report the furthest reached event, not its frequency or device data.
     return next((x for x in table if x in facts),"NO_SAMPLE")
 
@@ -83,7 +96,9 @@ def visible_kind(raw,before,after,t0,t1,owner,expected,codec):
         or not 0<=t1-t0<=2100 or not 0<=t0-before.updated<=4400
         or not before.updated<=after.updated<=t1+20 or
         abs(after.position-before.position-(after.updated-before.updated))>650):return None
-    sec=int(m[1])
+    return against_playback(int(m[1]),before,after,t0,t1,owner,expected)
+
+def inside_occurrence(sec,expected):
     if sec>=F["SECONDS"]-4:return None
     w,index=divmod(sec-F["FIRST"],F["SPACING"])
     length,pulses=F["PULSE_SECONDS"],F["PULSES"]
@@ -100,6 +115,11 @@ def visible_kind(raw,before,after,t0,t1,owner,expected,codec):
         pulse,inner=divmod(index,length)
         if w<0 or pulse>=pulses or not 1<=inner<=3:return None
         epoch+=pulse
+    return epoch
+
+def against_playback(sec,before,after,t0,t1,owner,expected):
+    epoch=inside_occurrence(sec,expected)
+    if epoch is None:return None
     lo=before.position+t0-before.updated
     hi=before.position+t1-before.updated
     post=after.position+t1-after.updated
@@ -112,6 +132,36 @@ def two(a,b):
     return (type(a) is Optical and type(b) is Optical and a.owner==b.owner and a.kind==b.kind and
             a.bucket==b.bucket and 1<=b.second-a.second<=2 and 400<=b.initial_tick-a.final_tick<=3000 and
             a.updated<=b.updated and a.at<=b.at)
+
+def paired_observation(raw,before,after,start,end,owner,expected,codec):
+    # Equivalent to the original two correlated shutters except for one
+    # continuous read-only helper connection. MediaSession still comes
+    # independently from the host. The second publication may post after
+    # the first picture, but must be inside the outer elapsed guest window.
+    measures=exposures(raw)
+    if (measures is None or type(start) is not int or type(end) is not int
+        or not 0<start<=end or end-start>6000
+        or type(owner) is not tuple or len(owner)!=2 or not all(type(v) is str for v in owner)
+        or R["PID"].fullmatch(owner[0]) is None or WIN.fullmatch(owner[1]) is None
+        or not codec["scope"](before,int(owner[0])) or not codec["scope"](after,int(owner[0]))
+        or not codec["same"](before,after) or not before.updated<=after.updated<=end+20
+        or abs(after.position-before.position-(after.updated-before.updated))>650):
+        return None,"PAIR_TIME_OR_OWNER"
+    (_,a,b),(_,c,d)=measures
+    # /proc/uptime is read in centiseconds; allow only its 0–9 ms truncation
+    # at the post-shutter outer bound, not a weaker per-picture clock proof.
+    if (not start<=a<=b<c<=d<=end+9 or d-a>4200 or not 400<=c-b<=3000
+        or any(not 0<=y-x<=2100 or not 0<=x-before.updated<=4400 for _,x,y in measures)):
+        return None,"PAIR_TIME_OR_OWNER"
+    shots=[]
+    for raw_photo,opening,closing in measures:
+        p=PHOTO.fullmatch(raw_photo)
+        shots.append(against_playback(int(p[1]),before,after,opening,closing,owner,expected) if p[2]==expected else None)
+    if two(*shots):return shots[1],"CORRELATED_PAIR"
+    if any(x is not None for x in shots):return None,"CORRELATED_SINGLE"
+    if any(PHOTO.fullmatch(x[0])[2]==expected for x in measures):return None,"KIND_SEEN_TIME_OR_OWNER_UNWITNESSED"
+    return None,"OTHER_KIND"
+
 
 def stages(stock,ui,reset,scene,report):
     """Single coherent TV journey: two Activity/window lifetimes, never two sources."""
@@ -251,26 +301,24 @@ class Stock:
         return a
     def see(self,a,expected):
         self.left(22)
-        previous=None
         observations=set()
         def one():
-            nonlocal previous
             before=self.owned_read(a)
             if before is None:
                 observations.add("NO_STOCK_CLOCK")
                 return None
             g0=self.c["guest_tick"](self.tv["shell"])
-            self.left(7)
-            wire=self.signal(R["PIXEL"],timeout=5)
-            raw=packet(R["PIXEL"],wire)
+            self.left(8)
+            wire=self.signal(R["PIXEL_PAIR"],timeout=6)
+            raw=packet(R["PIXEL_PAIR"],wire)
             g1=self.c["guest_tick"](self.tv["shell"])
             after=self.owned_read(a)
-            witness=visible_kind(raw,before,after,g0,g1,a,expected,self.c)
-            observations.add(diagnose(wire,raw,witness,expected))
-            if not witness:return None
-            if two(previous,witness):return witness
-            if previous is None or previous.second!=witness.second:previous=witness
-            return None
+            if not raw:
+                observations.add(diagnose(wire,"",None,expected))
+                return None
+            witness,fact=paired_observation(raw,before,after,g0,g1,a,expected,self.c)
+            observations.add(fact)
+            return witness
         stop="P09_MGMT_OPTICAL_"+expected
         try:return self.capped_wait(one,stop,21)
         except (self.tv["Stop"],R["Stop"]) as exc:

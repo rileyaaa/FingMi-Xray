@@ -18,7 +18,7 @@ APK_LIMIT=64*1024
 DEX_LIMIT=192*1024
 NAMES=("P09Optics.java","P09Capture.java","P09ReadUi.java","P09Management.java")
 HEX=re.compile(r"[a-f0-9]{64}")
-MODES=("P09_MGMT_UI","P09_MGMT_PIXEL")
+MODES=("P09_MGMT_UI","P09_MGMT_PIXEL","P09_MGMT_PIXEL_PAIR")
 
 def need(x,reason):
     if not x:raise ValueError(reason)
@@ -81,7 +81,7 @@ def apk(path,expected_sha=None):
         data=z.read("classes.dex")
         payload={name:sha256(z.read(name)).hexdigest() for name in members}
         need(data[:4]==b"dex\n" and data[7:8]==b"\0" and all(x in data for x in
-               (CLS.replace(".","/").encode(),b"P09_MGMT_PIXEL",b"P09_MGMT_UI")) and
+               (CLS.replace(".","/").encode(),b"P09_MGMT_PIXEL_PAIR",b"P09_MGMT_PAIR;",b"P09_MGMT_PIXEL",b"P09_MGMT_UI")) and
              all(x not in data for x in (b"vless://",b"https://",b"android.permission",b"injectInputEvent",b"ACTION_SET_TEXT")),
              "P09_MGMT_HELPER_DEX")
     return sha256(content).hexdigest(),tuple(sorted(payload.items()))

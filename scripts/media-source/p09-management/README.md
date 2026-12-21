@@ -25,6 +25,16 @@ late in the first. The affirmative picture, clock and window gates are
 unchanged. During a failure, finite diagnostic categories can distinguish
 wrong surfaces, frame clock, outline or timing, without publishing a frame.
 
+Two affirmative images must now come from a single read-only UiAutomation
+invocation. The same foreground window/root and exact anchored geometry
+must remain unchanged before, during and after both shutters. Intermediate
+pictures are released at once; the helper sends only the same fixed picture
+type, embedded second and bounded elapsed-time numbers privately to the test.
+The host correlates both shutters independently with the same active stock
+MediaSession and outer guest time, and still requires two distinct advancing
+images in the same occurrence. No changed seek, timing tolerance, scoring rule,
+public data or permissions.
+
 Normal sequence, with fresh synthetic config and default prefs:
 1. Exact episode, fresh lookup/XML and complete MP4; real clear interval, then 3 top
    bands plus an independently colored bottom band with advancing embedded frame clock.
