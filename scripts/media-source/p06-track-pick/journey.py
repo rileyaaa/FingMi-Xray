@@ -43,7 +43,7 @@ class Media:
 def must(val,code):
     if not val:raise Refused(code)
 
-def run(guest,emit,*,asset_time_ms:int,deadline:float,entry="catalogue"):
+def run(guest,emit,*,asset_time_ms:int,deadline:float,entry="catalogue",note=lambda *_:None):
     """Only a same-run, isolated stock actor may implement guest methods. Emits fixed labels."""
     must(entry in ("catalogue","view-asset"),"P06_AUDIO_ENTRY_IDENTITY")
     wanted=(LABEL,EPISODE) if entry=="catalogue" else ("Atlas593",None)
@@ -76,20 +76,48 @@ def run(guest,emit,*,asset_time_ms:int,deadline:float,entry="catalogue"):
                     return
             guest.sleep(.35)
         raise Refused("P06_AUDIO_NO_NEW_MOTION")
-    def state(token,mode):
+    empty="P06_AUDIO_PANEL_WINDOW_EMPTY"
+    rearmed=False
+    def state(token,mode,stage):
         alive()
         must(guest.modal_owner()==token,"P06_AUDIO_MODAL_OWNER_CHANGED")
         reply=guest.instrument(mode)
         must(guest.modal_owner()==token or (mode!=READ and guest.modal_owner() is None),
              "P06_AUDIO_MODAL_OWNER_CHANGED")
         try:return W["frame"](reply.stdout,reply.returncode,mode)
-        except ValueError as error:raise Refused(W["safe_error"](error)) from None
-    def same_read(token):
-        one=state(token,READ)
+        except ValueError as error:
+            reason=W["safe_error"](error)
+            if entry=="view-asset":note(stage,reason)
+            raise Refused(reason) from None
+    def pair_read(token,stage):
+        one=state(token,READ,stage)
         guest.sleep(.18)
-        two=state(token,READ)
+        two=state(token,READ,stage)
         must(type(one) is W["Snapshot"] and one==two,"P06_AUDIO_MODAL_READBACK_UNWITNESSED")
         return two
+    def recover_empty(token,error):
+        nonlocal rearmed
+        # Java emits WINDOW_EMPTY before send(), never for a partial input ACK.
+        # Scope a single entirely read-only recovery to VIEW, not catalogue.
+        if entry!="view-asset" or rearmed or str(error)!=empty:
+            raise error
+        rearmed=True
+        must(tick()+14<deadline and guest.modal_owner()==token,"P06_AUDIO_EMPTY_RECOVERY_NOT_ADMITTED")
+        verified=pair_read(token,"EMPTY_WINDOW_READ_ONLY_RECHECK")
+        must(tick()+4<deadline and guest.modal_owner()==token,"P06_AUDIO_EMPTY_RECOVERY_NOT_ADMITTED")
+        return verified
+    def same_read(token,stage):
+        try:return pair_read(token,stage)
+        except Refused as error:return recover_empty(token,error)
+    def select(token,mode,expected):
+        try:return state(token,mode,"BEFORE_SELECTION_KEY")
+        except Refused as error:
+            verified=recover_empty(token,error)
+            must(verified==expected,"P06_AUDIO_EMPTY_RECOVERY_FOCUS_CHANGED")
+            # This is the first authorized key; no input was sent on WINDOW_EMPTY.
+            # A second refusal, partial ACK, or window change is never reissued.
+            note("EMPTY_WINDOW_REARMED","P06_AUDIO_NO_PRIOR_KEY")
+            return state(token,mode,"AFTER_EMPTY_REARM_BEFORE_KEY")
     def open():
         alive()
         must(guest.player()==anchor and guest.modal_owner() is None,"P06_AUDIO_UNSAFE_MENU_ENTRY")
@@ -106,7 +134,7 @@ def run(guest,emit,*,asset_time_ms:int,deadline:float,entry="catalogue"):
         alive()
         emit(label)
     before=media()
-    initial=open(); choice=same_read(initial)
+    initial=open(); choice=same_read(initial,"INITIAL_AAC_READ")
     # AAC default is expected for the authored fixture; a different auto choice
     # remains unproven, never guessed or falsely credited as a switch.
     must(choice.selected==0,"P06_AUDIO_FIXTURE_BASELINE_NOT_AAC")
@@ -117,25 +145,25 @@ def run(guest,emit,*,asset_time_ms:int,deadline:float,entry="catalogue"):
     for target,mark in zip((1,2,0),STEP[1:4]):
         before=media()
         token=open()
-        original=same_read(token)
+        original=same_read(token,"PRESELECT_READ")
         must(original.selected==prior,"P06_AUDIO_PRIOR_SELECTION_CHANGED")
         current=original; activated=False
         for _ in range(3):
-            result=state(token,CHOICES[target])
+            result=select(token,CHOICES[target],current)
             must(type(result) is W["OneKey"],"P06_AUDIO_NO_FRESH_SELECTION_COMMAND")
             if result.key=="CENTER":
                 must(current.focused==target and current.selected==prior and guest.modal_owner() is None
                      and guest.player()==anchor,"P06_AUDIO_CENTER_OR_DISMISS_UNWITNESSED")
                 reopened=open()
                 must(reopened!=token,"P06_AUDIO_REOPEN_STALE_MODAL")
-                checked=same_read(reopened)
+                checked=same_read(reopened,"AFTER_ACTIVATE_READ")
                 try:W["after"](current,result,checked,target)
                 except ValueError:raise Refused("P06_AUDIO_APPLIED_ROW_UNWITNESSED") from None
                 close(reopened)
                 activated=True
                 break
             must(guest.modal_owner()==token,"P06_AUDIO_PREMATURE_MODAL_DISMISS")
-            seen=same_read(token)
+            seen=same_read(token,"AFTER_NAVIGATION_READ")
             expect=current.focused+(-1 if result.key=="UP" else 1)
             must(seen.focused==expect and seen.selected==prior,"P06_AUDIO_DPAD_ONE_CELL_UNWITNESSED")
             current=seen

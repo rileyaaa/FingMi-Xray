@@ -24,6 +24,7 @@ class Scenario:
         self.removed=False;self.reversed=False;self.body=None
         self.surface="FULL" if self.fault=="already_full" else "COMPACT"
         self.xml_path=None;self.exit_count=0;self.reads=0
+        self.empty_refusals=0;self.audio_actions=0
     @contextmanager
     def reverse(self,_tv,port):
         assert not self.reversed
@@ -96,11 +97,32 @@ class Scenario:
         if args[:5]==("am","instrument","-w","-r","-e"):
             assert self.modal is not None and not check
             mode=args[-2]
+            for_case=mode==J["CHOICES"][1] and self.selected==0
+            empty_at_select=for_case and (self.fault=="empty_repeat" or
+                self.fault in ("empty_once","empty_changed_focus","empty_changed_owner","empty_late",
+                                "empty_forged","partial_ack") and not self.empty_refusals)
+            empty_at_read=(self.fault=="empty_at_read" and self.opens==2 and mode==J["READ"]
+                           and not self.empty_refusals)
+            if empty_at_select or empty_at_read:
+                self.empty_refusals+=1
+                rc=0
+                tail=J["W"]["FAIL_FINISH"]
+                reason="P06_FORMAT_REJECT_WINDOW_EMPTY"
+                if self.fault=="empty_changed_focus": self.focus=2
+                if self.fault=="empty_changed_owner": self.modal="af00"
+                if self.fault=="empty_late":self.clock.t=373.
+                if self.fault=="empty_forged":tail=J["W"]["FINISH"]
+                if self.fault=="partial_ack":
+                    reason="P06_FORMAT_REJECT_INPUT"
+                    self.audio_actions+=1  # a partially acknowledged key may already have taken effect
+                return SimpleNamespace(returncode=rc,stdout="INSTRUMENTATION_STATUS: probe="+reason+"\n"+
+                                       "\n".join(tail)+"\n")
             if mode==J["READ"]:
                 k=f"P06_FORMAT_PRIVATE;{self.selected};{self.focus}"
             else:
                 to=J["CHOICES"].index(mode)
                 self.apps.append(to)
+                self.audio_actions+=1
                 if self.focus==to:
                     if not (self.fault=="restore_unapplied" and to==0):self.selected=to
                     self.modal=None; k="P06_FORMAT_ENTER_ACK"
@@ -163,6 +185,30 @@ class Stock(unittest.TestCase):
         self.assertEqual(x.reads,3) # no Android XML used to infer the initial focused frame
         self.assertEqual(x.apps,[1,1,2,2,0,0,0])
         self.assertTrue(x.removed)
+    def test_window_empty_has_one_guarded_read_only_recovery(self):
+        for fault in ("empty_once","empty_at_read"):
+            with self.subTest(fault=fault):
+                x=Scenario(fault)
+                self.assertTrue(x.run())
+                self.assertEqual(tuple(x.out),J["STEP"])
+                self.assertEqual((x.empty_refusals,x.audio_actions),(1,7))
+                self.assertEqual(x.apps,[1,1,2,2,0,0,0])
+                self.assertEqual(x.device.sends,["VIEW","CENTER","BACK_FULL","BACK"])
+    def test_empty_window_recovery_stops_on_unproven_identity_or_ack(self):
+        for fault,reason,attempts,possible in (
+            ("empty_repeat","WINDOW_EMPTY",2,0),
+            ("empty_changed_focus","EMPTY_RECOVERY_FOCUS_CHANGED",1,0),
+            ("empty_changed_owner","MODAL_OWNER_CHANGED",1,0),
+            ("empty_late","EMPTY_RECOVERY_NOT_ADMITTED",1,0),
+            ("empty_forged","HELPER_RESULT_UNWITNESSED",1,0),
+            ("partial_ack","PANEL_INPUT",1,1)):
+            with self.subTest(fault=fault):
+                x=Scenario(fault)
+                with self.assertRaisesRegex(ValueError,reason):x.run()
+                self.assertEqual(tuple(x.out),J["STEP"][:1])
+                self.assertEqual((x.empty_refusals,x.audio_actions),(attempts,possible))
+                self.assertFalse(x.apps)
+                self.assertTrue(x.removed)
     def test_reverse_failure_cannot_grant_final_phase(self):
         x=Scenario("cleanup")
         with self.assertRaisesRegex(ValueError,"REVERSE_NOT_CLEARED"):x.run()
