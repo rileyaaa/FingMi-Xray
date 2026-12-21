@@ -1,0 +1,255 @@
+"""True FFmpeg TCP and catalogue; stock TV command doubles and no Android."""
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace as Reply
+from urllib.request import urlopen
+from unittest.mock import patch
+import json,runpy,subprocess as sp,time,unittest
+
+P=Path(__file__).resolve().parent
+Q=runpy.run_path(str(P/"hosted.py"));J=Q["J"];BASE=P.parent
+V=runpy.run_path(str(BASE/"tv-ci-vod.py"))
+M=runpy.run_path(str(BASE/"tv-ci-media-proof.py"))
+L=runpy.run_path(str(BASE/"l05-channel/release.py"))
+A=runpy.run_path(str(BASE/"a05-selective-history/test-bounded-snapshot.py"))
+APP=V["PKG"];A_EP="tcp:28373";B_EP="tcp:31902"
+
+@contextmanager
+def local_route(port):
+    assert 1024<=port<=65535
+    yield
+
+def http(url):
+    with urlopen(url,timeout=3) as r:
+        raw=r.read()
+        assert r.status==200 and len(raw)==int(r.headers["Content-Length"])
+        return raw
+
+class Origin(unittest.TestCase):
+    def test_real_only_loopback_rtmp_and_frame_decode(self):
+        with TemporaryDirectory() as d:
+            media=J["create"](Path(d))
+            with J["serve"](media,host_fixture=True) as w:
+                before=w.sample();issued=time.monotonic()
+                url=J["origin"](w.port);self.assertTrue(url.startswith("rtmp://127.0.0.1:"))
+                p=sp.Popen(["/usr/bin/ffmpeg","-nostdin","-loglevel","error","-i",url,"-t","5",
+                    "-map","0:v:0","-map","0:a:0","-f","framecrc","-"],stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.PIPE)
+                try:
+                    end=time.monotonic()+12
+                    while time.monotonic()<end and p.poll() is None:
+                        if J["new_frames"](before,w.sample(),issued,time.monotonic()):break
+                        time.sleep(.04)
+                    else:self.fail("new local frames unwitnessed")
+                    raw,err=p.communicate(timeout=10)
+                    self.assertEqual((p.returncode,err),(0,b""))
+                    rows=raw.decode("ascii").splitlines()
+                    self.assertEqual(sum(x.startswith("0,") for x in rows),60)
+                    self.assertGreater(sum(x.startswith("1,") for x in rows),100)
+                    print("P04_REAL_AUTHORED_LOCAL_RTMP 60 decoded H.264 frames and AAC packets; no Android",flush=True)
+                finally:
+                    if p.poll() is None:p.kill();p.communicate(timeout=3)
+            self.assertIsNotNone(w.proc.poll())
+            self.assertFalse(w.reader.is_alive())
+    def test_only_second_authored_url_and_exact_previews(self):
+        mp4,mkv=(Q["fixed"](BASE,s) for s in (Q["MP4"],Q["MKV"]))
+        with J["catalog"](V,mp4,mkv,28373,local_route) as (u,j):
+            cfg=json.loads(http(u+V["CONFIG"]))
+            self.assertEqual(cfg["sites"][0]["api"],u+V["API"])
+            shape=json.loads(http(u+V["API"]+"?ac=detail&ids=atlas-series"))["list"][0]
+            links=dict(x.split("$") for x in shape["vod_play_url"].split("#"))
+            self.assertEqual(links[V["EPISODES"][1]],"rtmp://127.0.0.1:28373/app/atlas-qa")
+            for k in (0,2):self.assertEqual(http(links[V["EPISODES"][k]]),mp4)
+            self.assertFalse(j.has(V["MEDIA"][1]))
+    def test_sender_guard_requires_complete_new_frame_and_socket(self):
+        S=J["Sample"]; start=S(1.,0,0,("0A",),"PREPARED")
+        yes=S(4.,25,2_001_000,("01",),"STREAMING")
+        self.assertTrue(J["new_frames"](start,yes,1.1,4.1))
+        for row in (S(4.,0,0,("01",),"STREAMING"),S(4.,25,2_001_000,(),"STREAMING"),
+                    S(4.,25,2_001_000,("0A",),"STREAMING"),S(4.,25,2_001_000,("01",),"FINISHED")):
+            self.assertFalse(J["new_frames"](start,row,1.1,4.1))
+        self.assertFalse(J["new_frames"](start,yes,4.,4.1))
+
+class ConnectionDouble:
+    def __init__(self,mode):
+        self.now=0.;self.rows={};self.mode=mode;self.events=[]
+        self.actor=J["Routes"](self.api("active"),self.api("clean"),lambda:self.now,12.,45.)
+    def api(self,owner):
+        def invoke(*p,timeout,check=True):
+            assert p[0]=="reverse" and timeout>0
+            self.events.append((owner,*p))
+            if p[1]=="--list":return "".join(" ".join(s)+"\n" for s in self.rows.values())
+            if p[1]=="--no-rebind":
+                assert owner=="active" and p[2]==p[3] and p[2] not in self.rows and not check
+                n=p[2];self.rows[n]=(n,n) if self.mode=="two" else ("emulator-5554",n,n)
+                if self.mode=="late-first" or (self.mode=="late-second" and n==B_EP):self.now=12.
+                return Reply(returncode=int(self.mode=="uncertain-ack"),stdout="")
+            assert p[1]=="--remove" and owner=="clean" and not check
+            del self.rows[p[-1]]
+            return Reply(returncode=0,stdout="")
+        return invoke
+
+class Lifecycle(unittest.TestCase):
+    def test_two_live_owned_routes_closed_in_reverse_order(self):
+        for mode in ("ordinary","two"):
+            c=ConnectionDouble(mode)
+            with c.actor.route(28373),c.actor.route(31902):self.assertEqual(set(c.rows),{A_EP,B_EP})
+            c.actor.finish()
+            self.assertEqual([p[-1] for p in c.events if "--remove" in p],[B_EP,A_EP])
+    def test_late_exact_ack_never_grants_active_work(self):
+        for mode in ("late-first","late-second"):
+            c=ConnectionDouble(mode)
+            with self.assertRaisesRegex(ValueError,"P04_RTMP_REVERSE_TIME"):
+                with c.actor.route(28373),c.actor.route(31902):self.fail("late")
+            c.actor.finish()
+    def test_no_foreign_unverified_or_switched_reverse_delete(self):
+        c=ConnectionDouble("ordinary");c.rows[B_EP]=(B_EP,B_EP)
+        with self.assertRaisesRegex(ValueError,"P04_RTMP_REVERSE_NOT_ISOLATED"):
+            with c.actor.route(28373):self.fail("foreign")
+        self.assertNotIn("--remove",str(c.events))
+        for mode in ("uncertain-ack","switched"):
+            c=ConnectionDouble(mode)
+            with self.assertRaisesRegex(ValueError,"P04_RTMP_REVERSE_NOT_OWNED"):
+                with c.actor.route(28373):c.rows[A_EP]=("wrong-device",A_EP,A_EP)
+            self.assertNotIn("--remove",str(c.events))
+
+class Guest(A["FullStock"]):
+    def __init__(self,base,mode):
+        super().__init__(base,"normal");self.mode=mode;self.new=[]
+        self.tv["require"]=J["need"]
+        if mode=="prefill":self.active="existing synthetic value"
+    def shell(self,*a,timeout,check=True):
+        assert a[:2]!=("input","tap")
+        if a==("input","dpad","keyevent","KEYCODE_DPAD_CENTER"):
+            if self.stage=="editor":
+                self.keys.append(("editor","DPAD_CENTER"))
+                assert self.focus=="positive" and self.editor==self.origin+V["CONFIG"]
+                data=json.loads(http(self.editor));self.new.append("config")
+                assert data["sites"][0]["api"]==self.origin+V["API"]
+                body=json.loads(http(self.origin+V["API"]));self.new.append("home")
+                assert type(body["list"]) is list
+                self.stage="settings"; self.title=V["SOURCE"]
+                self.active=self.editor if self.mode!="bad-readback" else ""
+                if self.mode=="replaced":self.pid="809"
+                return Reply(stdout="",returncode=0)
+            if self.stage=="settings" and self.mode=="premature":http(self.origin+V["CONFIG"])
+        return super().shell(*a,timeout=timeout,check=check)
+
+class Setup(unittest.TestCase):
+    def test_exact_app_config_then_same_window_normal_back(self):
+        for mode,bad in (("normal",None),("prefill","A05_STOCK_EDITOR_VALUE"),
+                ("premature","P04_RTMP_INPUT_PREMATURE_CATALOG"),("bad-readback","P04_RTMP_INPUT_SAVE_UNWITNESSED"),
+                ("replaced","P04_RTMP_INPUT_SAVE_UNWITNESSED"),("wrong-apk","P04_RTMP_DPAD_FRESH_INPUT_SCOPE")):
+            with self.subTest(mode=mode),J["catalog"](V,Q["fixed"](BASE,Q["MP4"]),Q["fixed"](BASE,Q["MKV"]),28373,local_route) as (u,log):
+                g=Guest(u,mode);approved=[]
+                def ready(tv,j,rep):
+                    self.assertEqual((j,g.stage,g.pid,g.title),(log,"home","732",V["SOURCE"]))
+                    approved.append("normal-nav");return "catalog-start"
+                call=lambda:J["input_catalog"](g.tv,{**V,"catalog_navigation":ready},u,log,
+                           time.monotonic()+270,lambda _:mode!="wrong-apk")
+                if bad:
+                    with self.assertRaisesRegex(ValueError,bad):call()
+                    self.assertEqual(approved,[])
+                    self.assertNotIn(("settings","BACK"),g.keys)
+                    if mode in {"prefill","wrong-apk","premature"}:self.assertNotIn(("editor","DPAD_CENTER"),g.keys)
+                else:
+                    self.assertEqual(call(),"catalog-start")
+                    self.assertEqual(approved,["normal-nav"])
+                    self.assertEqual(g.new,["config","home"])
+                    self.assertEqual(g.keys,[("home","DPAD_CENTER"),("settings","DPAD_CENTER"),("editor","DPAD_DOWN"),
+                                             ("editor","DPAD_CENTER"),("settings","BACK")])
+
+FIRST="""MEDIA SESSION SERVICE (dumpsys media_session)
+
+0 sessions listeners.
+Global priority session is null
+User Records:
+Record for full_user=0
+  Volume key long-press listener: null
+  Volume key long-press listener package: null
+  Media key listener: null
+  Media key listener package: null
+  OnMediaKeyEventDispatchedListener: added 0 listener(s)
+  OnMediaKeyEventSessionChangedListener: added 0 listener(s)
+  Last MediaButtonReceiver: null
+"""
+LAST="Audio playback (lastly played comes first)\n"
+
+class ActualPlayerShape:
+    def __init__(self,case):
+        self.case=case;self.keys=[];self.started=None
+        self.window="ca62";self.pid="3351";self.release=False
+        self.proof=[]
+    def require(self,x,y):J["need"](x,y)
+    def shell(self,k,*a,timeout=4):
+        if k=="pidof":return self.pid
+        if a[:2]==("activity","services"):
+            return L["SERVICE_HEAD"]+"\n"+(f"  * ServiceRecord{{33d4 u0 {L['COMPONENT']}}}" if self.case=="service" else "  (nothing)")
+        assert a==("media_session",)
+        if self.release:return FIRST+"  Media button session is null\n  Sessions Stack - have 0 sessions:\n"+LAST
+        elapsed=int(1000*(time.monotonic()-self.started));update=200_000+elapsed
+        pos=200 if self.case=="frozen" else elapsed+20
+        title=V["EPISODES"][0] if self.case=="wrong-episode" else V["EPISODES"][1]
+        return FIRST+f"""  Media button session is {APP}/Fixture (userId=0)
+  Sessions Stack - have 1 sessions:
+    Fixture {APP}/Fixture (userId=0)
+      ownerPid={self.pid}, ownerUid=10371, userId=0
+      package={APP}
+      launchIntent=null
+      mediaButtonReceiver=null
+      active=true
+      flags=3
+      rating type=0
+      controllers: 0
+      state=PlaybackState {{state=PLAYING(3), position={pos}, speed=1.0, updated={update}}}
+      audioAttrs=null
+      volumeType=1, controlType=2, max=15, current=3
+      metadata: count=3, description={V["SHOW"]}, {title}
+      queueTitle=null, size=0
+"""+LAST
+    def wait(self,f,why,sec=4):
+        for _ in range(5):
+            if (v:=f()):return v
+            time.sleep(.23)
+        raise ValueError(why)
+    def key(self,k):
+        self.keys.append(k)
+        if k=="DPAD_CENTER":self.started=time.monotonic()
+        elif k=="BACK":self.release=True
+        else:raise AssertionError(k)
+    def sample(self):
+        if self.started is None:return J["Sample"](time.monotonic(),0,0,("0A",),"PREPARED")
+        if self.case=="no-connection":return J["Sample"](time.monotonic(),0,0,("0A",),"PREPARED")
+        if self.case=="no-frames":return J["Sample"](time.monotonic(),0,0,("01",),"STREAMING")
+        return J["Sample"](time.monotonic(),26,2_200_000,() if self.release else ("01",),"STREAMING")
+    def case_run(self):
+        tv={"require":self.require,"wait":self.wait,"shell":self.shell,"Stop":ValueError}
+        owner=Reply(pid=self.pid,window=self.window,verify=lambda *_:True)
+        view=Reply(focus=("episode",V["EPISODES"][1]),order=V["EPISODES"])
+        vod={**V,"direct_detail":lambda *_:(lambda:view,self.key),"prime_detail":lambda *_:None,
+          "choose_dpad":lambda *_:None,
+          "current_window":lambda _,role: "cb46" if self.release and role=="HomeActivity" else None}
+        with patch.dict(J["exercise"].__globals__,{"input_catalog":lambda *_:owner}):
+            return J["exercise"](tv,vod,M,lambda *_:None,self,"literal-localhost",None,L,self.proof.append,lambda _:True,
+                                 time.monotonic()+80.)
+
+class Playback(unittest.TestCase):
+    def test_real_session_parser_and_exit_gates(self):
+        for name,phase in (("normal",2),("service",2),("frozen",1),("wrong-episode",1)):
+            with self.subTest(name=name):
+                g=ActualPlayerShape(name)
+                if name=="normal":self.assertTrue(g.case_run())
+                else:
+                    with self.assertRaisesRegex(ValueError,"(P04_RTMP_APP_CLOCK_UNWITNESSED|P04_RTMP_DID_NOT_RELEASE)"):g.case_run()
+                self.assertEqual(g.proof,list(J["STEPS"][:phase]))
+                self.assertEqual(g.keys,["DPAD_CENTER","BACK"] if phase==2 else ["DPAD_CENTER"])
+
+    def test_first_media_refusal_never_credits_server_only(self):
+        for mode,reason in (("no-connection","P04_RTMP_LOCAL_CONNECTION_UNWITNESSED"),
+                            ("no-frames","P04_RTMP_CONNECTED_FRAMES_UNWITNESSED")):
+            g=ActualPlayerShape(mode)
+            with self.assertRaisesRegex(ValueError,reason):g.case_run()
+            self.assertEqual(g.proof,[J["STEPS"][0]])
+            self.assertEqual(g.keys,["DPAD_CENTER"])
+
+if __name__=="__main__":unittest.main(verbosity=2)
