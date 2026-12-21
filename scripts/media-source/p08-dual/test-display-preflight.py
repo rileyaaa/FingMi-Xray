@@ -13,6 +13,18 @@ if not RUNNER.is_file():
     RUNNER = HERE / "tv-emulator-test.py"
 HELPER = HERE / "display-preflight.py"
 D = runpy.run_path(str(HELPER))
+CI = runpy.run_path(str(RUNNER.with_name("tv-ci-receipt.py")))
+# Use the exact runtime constants, but keep fixed expected scopes and labels.
+# Distinguish the two V04 profiles at preparation; boot shares one flag.
+PROFILES = {
+    "p08": ("P08_DUAL_TRACKS_VERSION", "DUAL", "p08_dual"),
+    "p05": ("P05_ASPECT_VERSION", "P05_ASPECT", "p05_aspect"),
+    "v04": ("V04_VOD_LINES_VERSION", "V04", "v04_lines"),
+    "v04-tail": ("V04_VOD_LINES_TAIL_VERSION", "V04", "v04_lines"),
+    "p09": ("P09_MANAGEMENT_VERSION", "P09", "p09_management"),
+    "a03-nondisplay": ("A03_HOME_TASK_VERSION", None, None),
+}
+FLAGS = {flag: mark for _, mark, flag in PROFILES.values() if flag is not None}
 DEFAULTS = """# Exact form of Android emulator hardware-properties.ini
 name = hw.lcd.width
 type = integer
@@ -103,67 +115,87 @@ class Hooks(unittest.TestCase):
     def test_exact_owned_prepare_and_other_lane(self):
         tree=ast.parse(RUNNER.read_text())
         prepare=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="prepare")
-        last=[]; subprocess_calls=[]
+        marks=[]; subprocess_calls=[]
+        expected_calls=["AVD_CREATE","LIST_AVD","LIST_AVD"]
         def call(label,*args,**kw):
             subprocess_calls.append(label)
-            if label=="LIST_AVD":
-                return "fm593"
-            if label=="AVD_CREATE":
-                c=Path(args[-1])/"config.ini"
-                c.parent.mkdir(parents=True)
-                c.write_text("hw.keyboard=no\naudio=exact\n")
+            if label=="LIST_AVD":return "fm593"
+            if label!="AVD_CREATE":self.fail("unexpected prepare call: "+label)
+            self.assertEqual(kw, {"stdin":"no\n","timeout":90})
+            c=Path(args[-1])/"config.ini"
+            c.parent.mkdir(parents=True)
+            c.write_text("hw.keyboard=no\naudio=exact\n")
         def enforce(ok,label):
             if not ok:raise ValueError(label)
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory)
-            copy=root/"p08-dual"
-            copy.mkdir()
-            shutil.copyfile(HELPER,copy/HELPER.name)
+            root=Path(directory);helper_copy=root/"p08-dual"
+            helper_copy.mkdir();shutil.copyfile(HELPER,helper_copy/HELPER.name)
             sdk=root/"sdk"
-            for rel,b in (("emulator/emulator",""),("emulator/lib/hardware-properties.ini",DEFAULTS),
+            for rel,body in (("emulator/emulator",""),("emulator/lib/hardware-properties.ini",DEFAULTS),
                     ("platform-tools/adb",""),("system-images/android-30/google_apis/x86_64/system.img",""),
                     ("system-images/android-30/google_apis/x86_64/source.properties","Pkg.Revision=16\n"),
                     ("cmdline-tools/latest/bin/sdkmanager",""),("cmdline-tools/latest/bin/avdmanager","")):
-                f=sdk/rel;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(b)
-            env={"__file__":str(root/"tv-emulator-test.py"),"Path":Path,"re":__import__("re"),"shutil":SimpleNamespace(disk_usage=lambda _:SimpleNamespace(free=40*1024**3)),
-                 "GIB":1024**3,"MEDIA_MODES":(),"IMAGE":"official","AVD":"fm593","CI":{"P08_DUAL_TRACKS_VERSION":55},
-                 "regression_version":lambda mode:55 if mode=="p08-fixture" else 99,
-                 "require":enforce,"Stop":ValueError,"sdk_tools":lambda *args:None,
-                 "private":lambda *args,**kw:None,"runpy":runpy,"call":call,"print":lambda *args:last.append(args)}
+                path=sdk/rel;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(body)
+            actual_version={m:CI[setting] for m,(setting,_,_) in PROFILES.items()}
+            env={"__file__":str(root/"tv-emulator-test.py"),"Path":Path,"re":__import__("re"),
+                 "shutil":SimpleNamespace(disk_usage=lambda _:SimpleNamespace(free=40*1024**3)),
+                 "GIB":1024**3,"MEDIA_MODES":(),"IMAGE":"official","AVD":"fm593","CI":CI,
+                 "regression_version":actual_version.get,"require":enforce,"Stop":ValueError,
+                 "sdk_tools":lambda *args:None,"private":lambda *args,**kw:None,
+                 "runpy":runpy,"call":call,"print":lambda *args:marks.append(args)}
             exec(compile(ast.Module(body=[prepare],type_ignores=[]),str(RUNNER),"exec"),env)
-            for mode in ("different-case","p08-fixture"):
+            for mode in (*PROFILES,"unscoped"):
                 with self.subTest(mode=mode):
-                    dest=root/mode; env["prepare"](dest,sdk,mode=mode)
-                    expect=mode=="p08-fixture"
-                    out=(dest/"avd/fm593.avd/config.ini").read_text()
-                    self.assertIn("audio=exact",out);self.assertIn("hw.keyboard=yes",out);self.assertNotIn("hw.keyboard=no",out)
-                    self.assertEqual("hw.lcd.width=640" in out,expect)
-            self.assertEqual([x for x in last if x[0]=="DUAL_DISPLAY_PLAN"],[("DUAL_DISPLAY_PLAN",640,1280,320)])
-            self.assertEqual(subprocess_calls, ["AVD_CREATE","LIST_AVD","LIST_AVD"]*2)
+                    dest=root/mode
+                    marks.clear();subprocess_calls.clear()
+                    env["prepare"](dest,sdk,mode=mode)
+                    expected=PROFILES.get(mode, (None,None,None))[1]
+                    output=(dest/"avd/fm593.avd/config.ini").read_text()
+                    self.assertIn("audio=exact",output)
+                    self.assertEqual(output.count("hw.keyboard=yes"),1)
+                    self.assertNotIn("hw.keyboard=no",output)
+                    self.assertEqual([n for n in marks if str(n[0]).endswith("_DISPLAY_PLAN")],
+                                     [] if expected is None else [(expected+"_DISPLAY_PLAN",640,1280,320)])
+                    actual=[line for line in output.splitlines() if any(line.startswith(k+"=") for k in D["KEYS"])]
+                    self.assertEqual(actual, [] if expected is None else vals(640,1280,320).splitlines())
+                    self.assertEqual(subprocess_calls, expected_calls)
 
     def test_exact_boot_inner_block_uses_only_reads(self):
         t=ast.parse(RUNNER.read_text())
-        candidates=[n for n in ast.walk(t) if isinstance(n,ast.If) and isinstance(n.test,ast.Name)
-                    and n.test.id=="p08_dual" and any(isinstance(k,ast.Constant) and k.value=="DUAL_DISPLAY_PHYSICAL" for k in ast.walk(n))]
-        self.assertEqual(len(candidates),1)
-        hook=candidates[0]
+        candidates=[n for n in ast.walk(t) if isinstance(n,ast.If) and
+                    any(isinstance(k,ast.Constant) and k.value=="DUAL_DISPLAY_PHYSICAL" for k in ast.walk(n))]
+        # Locate the exact branch, not any enclosing try or enclosing if.
+        hooks=[n for n in candidates if isinstance(n.test,ast.BoolOp) and isinstance(n.test.op,ast.Or)
+               and all(isinstance(k,ast.Name) for k in n.test.values)
+               and {k.id for k in n.test.values}==set(FLAGS)]
+        self.assertEqual(len(hooks),1,"expected current stock physical display guard")
+        self.assertEqual(len(hooks[0].test.values),len(FLAGS))
+        code=compile(ast.Module(body=hooks,type_ignores=[]),str(RUNNER),"exec")
         with tempfile.TemporaryDirectory() as tmp:
-            r=Path(tmp); cfg=r/"avd"/"fm593.avd"/"config.ini";cfg.parent.mkdir(parents=True)
+            r=Path(tmp);cfg=r/"avd"/"fm593.avd"/"config.ini";cfg.parent.mkdir(parents=True)
             cfg.write_text(vals(640,1280,320))
-            seen=[];marks=[]
-            def shell(*a,**kw):seen.append((a,kw));return {"size":"Physical size: 1280x640","density":"Physical density: 320"}[a[1]]
-            env={"p08_dual":False,"runpy":runpy,"dual_root":HELPER.parent.parent if HELPER.parent.name=="p08-dual" else HELPER.parent,
-                 "root":r,"AVD":"fm593","shell":shell,"Stop":ValueError,"print":lambda *a:marks.append(a)}
-            # Use the real helper module while isolating the copy path in a host-only projection.
-            env["runpy"]=SimpleNamespace(run_path=lambda p:D)
-            code=compile(ast.Module(body=[hook],type_ignores=[]),str(RUNNER),"exec")
-            exec(code,env); self.assertEqual(seen,[]);self.assertEqual(marks,[])
-            env["p08_dual"]=True;exec(code,env)
-            self.assertEqual(seen,[(("wm","size"),{"timeout":6}),(("wm","density"),{"timeout":6})])
-            self.assertEqual(marks,[("DUAL_DISPLAY_PHYSICAL",1280,640,320)])
-            with self.assertRaisesRegex(ValueError,"^DUAL_DISPLAY_PHYSICAL_MISMATCH$"):
-                env["shell"]=lambda *a,**kw:"Override size: 1280x640";exec(code,env)
-
+            def real_helper(name):
+                self.assertEqual(Path(name),HELPER)
+                return D
+            for flag in (None,*FLAGS):
+                with self.subTest(flag=flag):
+                    seen=[];marks=[]
+                    def shell(*a,**kw):
+                        seen.append((a,kw))
+                        self.assertEqual(a[0],"wm")
+                        return {"size":"Physical size: 1280x640","density":"Physical density: 320"}[a[1]]
+                    env={**{f:f==flag for f in FLAGS},"runpy":SimpleNamespace(run_path=real_helper),
+                         "Path":Path,"__file__":str(RUNNER),"root":r,"AVD":"fm593","shell":shell,
+                         "Stop":ValueError,"print":lambda *a:marks.append(a)}
+                    exec(code,env)
+                    expected=FLAGS.get(flag)
+                    self.assertEqual(seen,[] if flag is None else [
+                        (("wm","size"),{"timeout":6}),(("wm","density"),{"timeout":6})])
+                    self.assertEqual(marks,[] if expected is None else [(expected+"_DISPLAY_PHYSICAL",1280,640,320)])
+                    if flag is not None:
+                        env["shell"]=lambda *a,**kw:"Override size: 1280x640"
+                        with self.assertRaisesRegex(ValueError,"^DUAL_DISPLAY_PHYSICAL_MISMATCH$"):
+                            exec(code,env)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
