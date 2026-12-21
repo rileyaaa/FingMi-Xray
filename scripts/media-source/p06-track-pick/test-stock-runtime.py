@@ -2,6 +2,12 @@ import pathlib,sys,runpy,hashlib,contextlib,unittest
 from types import SimpleNamespace as O
 D=pathlib.Path(__file__).resolve().parent
 S=runpy.run_path(str(D/"stock_runtime.py"))
+V=runpy.run_path(str(D.parent/"tv-ci-vod.py"))
+P=runpy.run_path(str(D.parent/"tv-ci-media-proof.py"))
+C=runpy.run_path(str(D.parent/"tv-ci-vod-codec.py"))
+# Expected API 30 MediaSessionRecord dump for the pinned Media3 1.11.1
+# default ID. Keep this expectation independent from the code under test.
+TAG="androidx.media3.session.id."
 assert len(sys.argv)==3
 media=pathlib.Path(sys.argv[1]).read_bytes()
 mp4=pathlib.Path(sys.argv[2]).read_bytes()
@@ -10,7 +16,6 @@ assert media.startswith(b"\x1a\x45\xdf\xa3")
 
 def setup(fault=""):
     state=O(time=0.,kind="detail",modal_id=None,opens=0,selected=0,focus=0,events=[],tail_read=False, body=False)
-    p=lambda why:lambda ok:need(ok,why)
     def sleep(s):state.time+=s
     S["stock_once"].__globals__["time"]=O(monotonic=lambda:state.time,sleep=sleep)
     def need(ok,why):
@@ -25,9 +30,18 @@ def setup(fault=""):
         if name!="VideoActivity" or state.kind=="home":return None
         return state.modal_id or "basevideo"
     owner=O(pid="444",window="basevideo",verify=lambda _tv,_s:need(current(None,"VideoActivity")=="basevideo","WRONG_WMS"))
-    def media_snapshot():
+    def media_dump():
         pub=1000+int(state.time*850)
-        return O(owner=(444,10123,0),record_tag="leased",title="TITLE_MATCH",status="PLAYING",speed=1.,active=True,updated=pub,position=pub+1000)
+        tag=TAG+"other" if fault=="foreign_tag" or (fault=="retag" and state.opens) else TAG
+        uid=20123 if fault=="reuid" and state.opens else 10123
+        pid=445 if fault=="foreign_pid" else 444
+        other_tag=TAG+"other" if fault=="mismatched_tag" else tag
+        return (f"    {tag} com.fongmi.android.tv/{other_tag} (userId=0)\n"
+                f"      ownerPid={pid}, ownerUid={uid}, userId=0\n"
+                "      package=com.fongmi.android.tv\n"
+                "      active=true\n"
+                "      metadata: size=2, description=Atlas Series 593, Atlas Episode Two\n"
+                f"      state=PlaybackState {{state=PLAYING(3), position={pub+1000}, speed=1.0, updated={pub}}}\n")
     def read_detail():
         return O(order=("Atlas Episode One","Atlas Episode Two","Atlas Episode Three")) if state.kind=="detail" else None
     def keys(name):
@@ -46,7 +60,7 @@ def setup(fault=""):
         if args[0]=="getprop":return l[args[1]]
         if args==("pidof",S["PKG"]):return "444"
         if args==("pm","list","instrumentation",S["MODULE"]):return f"instrumentation:{S['INST']} (target={S['MODULE']})"
-        if args==("dumpsys","media_session"):return "complete known playback details"
+        if args==("dumpsys","media_session"):return media_dump()
         if args[:5]==("am","instrument","-w","-r","-e"):
             assert state.modal_id
             mode=args[-2]
@@ -89,16 +103,15 @@ def setup(fault=""):
         finally:state.events.append("FIXTURE_RETIRED")
     v={"SHOW":"Atlas Series 593","EPISODES":("Atlas Episode One","Atlas Episode Two","Atlas Episode Three"),
        "show_catalog":lambda *_:owner,"direct_detail":lambda *_:(read_detail,keys),"prime_detail":lambda *_:None,
-       "choose_dpad":lambda *_:None,"observed_episode":lambda *_:media_snapshot(),
+       "choose_dpad":lambda *_:None,"observed_episode":V["observed_episode"],
        "current_window":current,"dpad_key":back_modal}
-    codec={"scope":lambda x,pid:x is not None and x.owner[0]==pid,
-           "same":lambda x,y:x and y and x.record_tag==y.record_tag}
+    codec={"scope":C["scope"],"same":C["same"]}
     e={"choose":lambda *_:"EXO" if fault!="wrong_engine" else "MPV","active":lambda *_:True}
     ob={"only_loopback":lambda:True,"installed":lambda _sh,p:"1"*64 if p==S["PKG"] else "2"*64,
         "strict_release":probe_release}
     tv={"require":need,"wait":wait,"shell":sh}
     def run(emit):
-        return S["stock_once"](tv,v,{"catalog":catalog},{},codec,e,{},controls,emit,mp4=mp4,media=media,
+        return S["stock_once"](tv,v,{"catalog":catalog},P,codec,e,{},controls,emit,mp4=mp4,media=media,
                                size=len(media),sha=hashlib.sha256(media).hexdigest(),deadline=300.,
                                expected_app_sha="1"*64,expected_helper_sha="2"*64,observe=ob)
     return state,run
@@ -116,6 +129,22 @@ class NormalStock(unittest.TestCase):
             with self.subTest(case=kind),self.assertRaises(ValueError):f(out.append)
             self.assertFalse(s.tail_read)
             self.assertNotIn(S["J"]["STEP"][-1],out)
+    def test_wrong_record_and_pid_have_no_menu_or_credit(self):
+        for fault,code in (("foreign_tag","VIDEO_OWNER"),("mismatched_tag","INITIAL_MEDIA"),("foreign_pid","INITIAL_MEDIA")):
+            with self.subTest(fault=fault):
+                s,f=setup(fault);out=[]
+                with self.assertRaisesRegex(ValueError,code):f(out.append)
+                self.assertEqual((s.opens,out,s.tail_read),(0,[],False))
+                self.assertEqual(s.events[-1],"FIXTURE_RETIRED")
+    def test_replaced_record_has_no_track_credit(self):
+        for fault in ("retag","reuid"):
+            with self.subTest(fault=fault):
+                s,f=setup(fault);out=[]
+                with self.assertRaisesRegex(ValueError,"EPISODE_NOT_ADVANCING"):f(out.append)
+                self.assertEqual(s.opens,1)
+                self.assertEqual(out,[])
+                self.assertEqual(s.selected,0)
+                self.assertFalse(s.tail_read)
     def test_strict_release_part_of_case(self):
         s,f=setup("no_release");out=[]
         with self.assertRaisesRegex(ValueError,"NORMAL_EXIT"):f(out.append)

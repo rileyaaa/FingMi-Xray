@@ -10,6 +10,9 @@ READ="P06_FORMAT_PANEL_READ"
 TAGS=("AAC","AC3","EAC3")
 LABEL="Atlas Series 593"
 EPISODE="Atlas Episode Two"
+# PlaybackService does not set a session ID. Media3 1.11.1's legacy
+# record uses its well-known prefix joined to the default empty ID.
+STOCK_SESSION="androidx.media3.session.id."
 STEP=(
     "P06_ORIGINAL_AAC_READBACK",
     "P06_AC3_SELECTED_WITH_CLOCK",
@@ -47,7 +50,8 @@ def run(guest,emit,*,asset_time_ms:int,deadline:float):
     anchor=guest.player()
     clean=lambda x:type(x) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,64}",x)
     must(type(anchor) is Owner and type(anchor.pid) is int and anchor.pid>0 and
-         all(clean(v) for v in (anchor.activity,anchor.window,anchor.session)),"P06_AUDIO_VIDEO_OWNER")
+         clean(anchor.activity) and clean(anchor.window) and type(anchor.session) is str and
+         anchor.session==STOCK_SESSION,"P06_AUDIO_VIDEO_OWNER")
     must(guest.exact_synthetic_initial_body(),"P06_AUDIO_ASSET_BODY")
     def alive():
         must(tick()+.13<deadline,"P06_AUDIO_ACTIVE_CUTOFF")

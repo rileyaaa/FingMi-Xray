@@ -1,10 +1,10 @@
-import pathlib,runpy,sys,unittest
+import pathlib,runpy,unittest
 from types import SimpleNamespace as O
 from dataclasses import replace
 D=pathlib.Path(__file__).resolve().parent
 J=runpy.run_path(str(D/"journey.py"))
 W=J["W"]
-A=J["Owner"](448,"activity","movie","x")
+A=J["Owner"](448,"VideoActivity","c0de","androidx.media3.session.id.")
 class Guest:
     def __init__(self,fault=""):
         self.t=0.;self.count=0;self.dialog=None;self.focus=0;self.selected=0;self.opens=0;self.acked=[]
@@ -61,6 +61,14 @@ class Trials(unittest.TestCase):
                 t=Guest(fault);out=[]
                 with self.assertRaises(J["Refused"]):J["run"](t,out.append,asset_time_ms=155000,deadline=125.)
                 self.assertLessEqual(len(out),1);self.assertLessEqual(len(t.acked),1)
+    def test_anchor_preserves_other_guardrails(self):
+        for wrong in (replace(A,activity="Video Activity"),replace(A,window="wrong.window"),
+                      replace(A,pid=0),replace(A,session="androidx.media3.session.id.extra")):
+            with self.subTest(anchor=wrong):
+                t=Guest();t.avatar=wrong;out=[]
+                with self.assertRaisesRegex(J["Refused"],"P06_AUDIO_VIDEO_OWNER"):
+                    J["run"](t,out.append,asset_time_ms=155000,deadline=125.)
+                self.assertEqual((out,t.opens,t.acked),([],0,[]))
     def test_minimum_time_no_ui(self):
         t=Guest();out=[]
         with self.assertRaises(J["Refused"]):J["run"](t,out.append,asset_time_ms=155000,deadline=79.)
