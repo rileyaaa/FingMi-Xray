@@ -873,3 +873,5 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - [#50715045719](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50715045719)（`34925291`）實際 Android 11 ARM64 轉譯開機、正式 TV 測試 APK 與唯讀測具的同次試簽／安裝核對均通過。正常同集開始播放，測具要求的完整合成影片、當輪彈幕查詢與 XML，以及同集時計向前的兩筆無字影格前置已跨過。
 - 管理細項 **0/6**：首個預設「三行頂部＋獨立底部」的正面影格未證（`P09_MGMT_OPTICAL_FULL`），未操作一行、關上部、重開或復原。單一失證碼未區分文字未出、實際幾何／顏色不符、或擷取時間窗不合，不能說產品功能故障。舊跨集 [#50350139634](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50350139634) 的 **5/5** 不變、未重跑。
 - 例行清理與回執校驗／上傳成功。[單一去識別回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50715045719/artifacts/17402713937)（ZIP 521 B），沒有上傳 APK、畫面或配置。
+
+- [#50721366796](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50721366796)（`0cb5d896`）在同一產品樹的 Android 11 ARM64，仍用同一合成影片，測件給不同次正常到期的出字時段，維持「同次＋同窗＋播放時計」門檻。實際看到一筆同窗、同集且獨立播放時計吻合的「三行頂部＋底部」字形（`FULL_CORRELATED_SINGLE`）；沒有形成合格的第二筆配對，管理細項正式仍 **0/6**。此結果不是彈幕沒畫或產品故障，也不等於完整密度已過；一行、關頂部、重開尚未跑到。試簽包與工作區已清理，[單一合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50721366796/artifacts/17405401276) 的 ZIP 為 521 B，未上傳畫面、APK 或設定。
