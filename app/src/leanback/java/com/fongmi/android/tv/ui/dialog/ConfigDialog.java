@@ -243,17 +243,19 @@ public class ConfigDialog extends BaseAlertDialog {
     }
 
     private void commit(String currentUrl, String name, String text) {
-        if (edit && type == 1 && !text.isEmpty() && !TextUtils.equals(currentUrl, text)) {
-            // A changed live URL is not the restart default until its load
-            // succeeds. Room returns detached rows; keep the original row ID
-            // for a replacement, but do not overwrite an existing target row.
+        if (edit && (type == 0 || type == 1) && !text.isEmpty() && !TextUtils.equals(currentUrl, text)) {
+            // A changed VOD/live URL becomes the restart default only after a
+            // successful load. Edit a detached row, preserving its ID for a
+            // new URL without overwriting any existing target row.
             Config previous = null;
             Config target = null;
             for (Config item : Config.getAll(type)) {
                 if (TextUtils.equals(item.getUrl(), currentUrl)) previous = item;
                 if (TextUtils.equals(item.getUrl(), text)) target = item;
             }
-            Config input = target != null ? target : previous != null ? previous : Config.create(type);
+            Config input = target != null ? target : previous;
+            // A first VOD set needs the normal registered ID for history/keep.
+            if (input == null) input = type == 0 ? Config.find(text, type) : Config.create(type);
             input.url(text);
             if (!name.isEmpty()) input.name(name);
             ((ConfigListener) requireActivity()).setConfig(input);

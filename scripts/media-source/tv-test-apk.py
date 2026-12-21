@@ -243,6 +243,7 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
                 and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or module("ci-lane")["tv_p05_aspect"](A["ROOT"])
                      or module("ci-lane")["tv_p05_aspect_exit"](A["ROOT"])
                      or module("ci-lane")["tv_p06_track_pick"](A["ROOT"])
+                     or module("ci-lane")["tv_a05_edit_return"](A["ROOT"])
                      or module("ci-lane")["tv_v04_vod_lines"](A["ROOT"])), "P05_SIGN_SCOPE")
     if p07_helper:
         require(media and not (hls_only or xray_probe or p10_test_companion or stock_only)
@@ -417,8 +418,9 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
     v04_lines=local_sources and module("ci-lane")["tv_v04_vod_lines"](A["ROOT"])
     p05_aspect_exit=local_sources and module("ci-lane")["tv_p05_aspect_exit"](A["ROOT"])
     p06_track_pick=local_sources and module("ci-lane")["tv_p06_track_pick"](A["ROOT"])
+    a05_edit_return=local_sources and module("ci-lane")["tv_a05_edit_return"](A["ROOT"])
     p05_aspect=local_sources and module("ci-lane")["tv_p05_aspect"](A["ROOT"])
-    p05_helper=local_sources and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or p05_aspect or p05_aspect_exit or p06_track_pick or v04_lines)
+    p05_helper=local_sources and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or p05_aspect or p05_aspect_exit or p06_track_pick or v04_lines or a05_edit_return)
     p08_helper=local_sources and module("ci-lane")["tv_dual_subtitles"](A["ROOT"])
     p07_helper=local_sources and module("ci-lane")["tv_focused_timebar"](A["ROOT"])
     require(sum((bool(l05_helper),bool(p06_helper),bool(p05_helper),bool(p08_helper),bool(p07_helper)))<=1,"TEST_HELPER_SELECTION_CONFLICT")
@@ -487,6 +489,10 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                 if v04_lines:
                     v04=runpy.run_path(str(HERE/"v04-vod-lines/project-helper.py"))
                     p05_unsigned=v04["build"](gate,sdk,work,base=HERE,scope=v04["SCOPE"])
+                elif a05_edit_return:
+                    editor=runpy.run_path(str(HERE/"a05-edit-rollback/project-held.py"))
+                    p05_unsigned=editor["build"](gate,sdk,work,base=HERE,builder=HERE/"tv-ci-media-helper.py",
+                                                  source=HERE/"media-proof-helper",scope=editor["SCOPE"])
                 elif p06_track_pick:
                     audio=runpy.run_path(str(HERE/"p06-track-pick/project_audio.py"))
                     p05_unsigned=audio["build"](gate,sdk,work,base=HERE,builder=HERE/"tv-ci-media-helper.py",
@@ -501,10 +507,10 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                                              source=HERE/"media-proof-helper",scope=p05["SCOPE"])
             except (OSError,ValueError,subprocess.SubprocessError) as exc:
                 code=str(exc)
-                if not re.fullmatch(r"(?:P05|V04)_[A-Z0-9_]{1,68}",code):
+                if not re.fullmatch(r"(?:P05|V04|A05_EDIT_HELPER)_[A-Z0-9_]{1,68}",code):
                     code="P05_HELPER_BUILD_UNCLASSIFIED"
                 raise SystemExit(code) from None
-            print("V04_HELPER_UNSIGNED_VERIFIED" if v04_lines else "P06_TRACK_PICK_HELPER_UNSIGNED_VERIFIED" if p06_track_pick else "P05_HELPER_UNSIGNED_VERIFIED",flush=True)
+            print("V04_HELPER_UNSIGNED_VERIFIED" if v04_lines else "A05_EDIT_HELPER_UNSIGNED_VERIFIED" if a05_edit_return else "P06_TRACK_PICK_HELPER_UNSIGNED_VERIFIED" if p06_track_pick else "P05_HELPER_UNSIGNED_VERIFIED",flush=True)
         p08_unsigned=None
         if p08_helper:
             require(who["attempt"]=="1", "P08_DUAL_SIGN_SCOPE")
