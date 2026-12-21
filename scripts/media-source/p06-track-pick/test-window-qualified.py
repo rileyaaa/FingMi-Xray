@@ -133,6 +133,21 @@ public final class QualifiedWindow{
   var o=run(u,"P06_FORMAT_AC3");
   test(label,o.equals("P06_FORMAT_REJECT_"+suffix)&&u.events.isEmpty());
  }
+ static void prep(QualifiedWindow.Nested z,int wrappers){
+  var root=z.screen().root();var pane=z.pane();
+  root.children.clear();
+  var above=root;
+  for(int i=0;i<wrappers;i++)above=above.child(QualifiedWindow.node(7,"viewwrapper"+i,0,0,850,500));
+  above.child(pane);
+  pane.focused=false;z.track().focused=true;root.focus=z.track();
+ }
+ static String probe(QualifiedWindow.Nested z,String command,int keys){
+   var ui=QualifiedWindow.ui(z.screen(),false);
+   String r=QualifiedWindow.run(ui,command);
+   if(ui.events.size()!=keys)throw new AssertionError("unexpected input "+r);
+   return r;
+ }
+ static void must(String got,String want){if(!got.equals(want))throw new AssertionError(got+" != "+want);}
  public static void main(String[] args){
   boolean old=args.length==1&&args[0].equals("old");
   var x=screen(7);var s=ui(x,false);
@@ -211,6 +226,23 @@ public final class QualifiedWindow{
   };
   s.windows=i->List.of(i<=2?switched.screen.window:nextPane.screen.window);
   denied("new content root cannot finish the old pending handoff",s,"UNSTABLE");
+  var z=QualifiedWindow.nested();prep(z,6);
+   String input=AudioFormatPanel.READ;String prefix="P06_FORMAT_REJECT_";
+   must(probe(z,input,0),"P06_FORMAT_PRIVATE;0;0");
+   must(probe(z,"P06_FORMAT_AC3",2),"P06_FORMAT_NAV_DOWN");
+   z=QualifiedWindow.nested();prep(z,13);
+   must(probe(z,"P06_FORMAT_AC3",0),prefix+"DIALOG_TITLE");
+   z=QualifiedWindow.nested();prep(z,7);z.pane().child(QualifiedWindow.node(7,"title",140,40,695,95)).text="Select audio track";
+   must(probe(z,"P06_FORMAT_AC3",0),prefix+"DIALOG_DUPLICATE");
+   z=QualifiedWindow.nested();prep(z,6);z.pane().child(QualifiedWindow.node(7,"additional",140,40,695,95));
+   must(probe(z,"P06_FORMAT_AC3",0),prefix+"DIALOG_LAYOUT");
+   z=QualifiedWindow.nested();prep(z,7);z.pane().children.remove(1);
+   must(probe(z,"P06_FORMAT_AC3",0),prefix+"DIALOG_LIST");
+   z=QualifiedWindow.nested();prep(z,6);z.header().children.get(0).text="Subtitle tracks";
+   must(probe(z,"P06_FORMAT_AC3",0),prefix+"DIALOG_TITLE");
+   z=QualifiedWindow.nested();prep(z,6);z.pane().parent.parent=z.pane().parent;
+   must(probe(z,"P06_FORMAT_AC3",0),prefix+"DIALOG_TITLE");
+   checks+=8;
   System.out.printf("P06_WINDOW_QUALIFIED_API30_DOUBLES %d/%d; no screenshot, APK, or Android claim%n",checks,checks);
  }
 }"""

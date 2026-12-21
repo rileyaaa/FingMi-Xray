@@ -10,6 +10,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -25,19 +26,33 @@ final class AudioFormatPanel {
     private static final Set<String> TITLES=Set.of("Select audio track","選擇音軌","选择音轨");
     static final String[] LABELS={"Atlas AAC Stereo, Stereo","Atlas AC-3 5.1, 5.1 surround sound",
                                       "Atlas E-AC-3 5.1, 5.1 surround sound"};
-    private static final String RATE="(?:, (?:0|[1-9][0-9]{0,3})\\.[0-9]{2} Mbps)?";
-
+    private static final String RATE="(?:0|[1-9][0-9]{0,3})\\.[0-9]{2} Mbps";
+    private record LocaleLabels(String delimiter,String stereo,String surround) {}
+    // Exact Media3 1.11.1 resources for the three app titles, no partial label
+    // or invented channel count, no text crossing partially matching locales.
+    private static final java.util.Map<String,LocaleLabels> NAMES=java.util.Map.of(
+            "Select audio track",new LocaleLabels(", ","Stereo","5.1 surround sound"),
+            "選擇音軌",new LocaleLabels("、","立體聲","5.1 環繞音效"),
+            "选择音轨",new LocaleLabels("，","立体声","5.1 环绕声"));
+    private static final String[] AUTHORED={"Atlas AAC Stereo","Atlas AC-3 5.1","Atlas E-AC-3 5.1"};
     private static final class Roles {
-        static int from(String s) {
-            if(s==null||s.length()>96)return -1;
-            for(int i=0;i<LABELS.length;i++)if(s.matches(Pattern.quote(LABELS[i])+RATE))return i;
+        static int from(String s,String title) {
+            if(s==null||s.length()>96||title==null)return -1;
+            var names=NAMES.get(title);
+            if(names==null)return -1;
+            var separator=names.delimiter();
+            for(int i=0;i<AUTHORED.length;i++){
+                String exact=AUTHORED[i]+separator+(i==0?names.stereo():names.surround());
+                if(s.matches(Pattern.quote(exact)+"(?:"+Pattern.quote(separator)+RATE+")?"))return i;
+            }
             return -1;
         }
     }
+
     record Cell(Object identity,int track,int top,int bottom,boolean selected,boolean focused) {}
     record Focused(Object window,List<Cell> cells) {}
     enum Decision { DECLINE, READ_ONLY, CENTER, UP, DOWN }
-    enum Fault { ROOT_MISSING, ROOT_FOREIGN, ROOT_DISAGREES, WINDOW, GEOMETRY, DIALOG, INVENTORY, FOREIGN_FOCUS, ROW, LABEL,
+    enum Fault { ROOT_MISSING, ROOT_FOREIGN, ROOT_DISAGREES, WINDOW, GEOMETRY, DIALOG, DIALOG_TITLE, DIALOG_LIST, DIALOG_DUPLICATE, DIALOG_LAYOUT, INVENTORY, FOREIGN_FOCUS, ROW, LABEL,
                  SELECTION, FOCUS_PENDING, UNSTABLE, DEADLINE, INPUT }
     record Probe(Focused panel,Fault fault) {}
     static Probe no(Fault f){return new Probe(null,f);}
@@ -91,7 +106,7 @@ final class AudioFormatPanel {
         return true;
     }
 
-    static int role(String s){return Roles.from(s);}
+    static int role(String s){return Roles.from(s, "Select audio track");}
     static int chosen(Focused playing){
         if(playing==null)return -1;
         for(var c:playing.cells())if(c.selected())return c.track();
@@ -151,6 +166,30 @@ final class AudioFormatPanel {
         }
         return only;
     }
+    // AppCompat/Material and the Android decor can add visible framework
+    // wrappers when INCLUDE_NOT_IMPORTANT_VIEWS is set. Permit the longer
+    // chain only for the stock modal pair; require its real binding layout for it.
+    private record DialogRole(AccessibilityNodeInfo node,int depth,boolean duplicate) {}
+    private static DialogRole dialogRole(AccessibilityNodeInfo root,String kind,int id){
+        var found=root.findAccessibilityNodeInfosByViewId(PREFIX+kind);
+        if(found==null||found.size()>16)return new DialogRole(null,-1,true);
+        AccessibilityNodeInfo only=null; int d=-1;
+        for(var node:found){
+            int distance=depthToRoot(node,root,id);
+            if(distance<0)continue;
+            if(only!=null)return new DialogRole(null,-1,true);
+            only=node;
+            d=distance;
+        }
+        return new DialogRole(only,d,false);
+    }
+    private static int depthToRoot(AccessibilityNodeInfo node,AccessibilityNodeInfo root,int id){
+        var seen=new java.util.HashSet<AccessibilityNodeInfo>();
+        for(int i=0;own(node,id)&&i<=15&&seen.add(node);i++,node=node.getParent()){
+            if(root.equals(node))return i;
+        }
+        return -1;
+    }
     private record Owner(AccessibilityNodeInfo root,int id,Rect bounds,int layer,Fault fault) {}
     private static Owner denied(Fault fault){return new Owner(null,-1,null,-1,fault);}
     private static Owner owner(UiAutomation ui){
@@ -198,7 +237,7 @@ final class AudioFormatPanel {
         // for that binding root before handing off to its selected row.
         var header=title.getParent();
         var pane=list.getParent();
-        if(!own(header,id)||!own(pane,id)||header.equals(pane)||!under(pane,root,id)||
+        if(!own(header,id)||!own(pane,id)||header.equals(pane)||depthToRoot(pane,root,id)<0||
            !pane.equals(header.getParent())||pane.getChildCount()!=2||
            !header.equals(pane.getChild(0))||!list.equals(pane.getChild(1)))return null;
         var p=box(pane);var h=box(header);var l=box(list);
@@ -211,13 +250,19 @@ final class AudioFormatPanel {
         var root=at.root();
         int id=at.id();
         Rect limit=at.bounds();
-        var title=one(root,"title",id);
-        var list=one(root,"recycler",id);
-        if(title==null||list==null||title.getText()==null||!TITLES.contains(title.getText().toString())||
-             under(title,list,id))return no(Fault.DIALOG);
+        var header=dialogRole(root,"title",id);
+        var recycler=dialogRole(root,"recycler",id);
+        if(header.duplicate()||recycler.duplicate())return no(Fault.DIALOG_DUPLICATE);
+        var title=header.node();
+        var list=recycler.node();
+        if(title==null)return no(Fault.DIALOG_TITLE);
+        if(list==null)return no(Fault.DIALOG_LIST);
+        if(title.getText()==null||!TITLES.contains(title.getText().toString())||
+             depthToRoot(title,list,id)>=0)return no(Fault.DIALOG_TITLE);
         if(!limit.contains(box(title))||!limit.contains(box(list)))return no(Fault.GEOMETRY);
         if(list.getChildCount()!=3)return no(Fault.INVENTORY);
         var pane=focusHandoffPane(root,title,list,id,limit);
+        if((header.depth()>=9||recycler.depth()>=9)&&pane==null)return no(Fault.DIALOG_LAYOUT);
         var click=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         boolean pending=click==null||((root.equals(click)||(pane!=null&&pane.equals(click)))&&
                 own(click,id)&&click.isFocused());
@@ -232,7 +277,7 @@ final class AudioFormatPanel {
             if(label==null||label.isClickable()||label.isFocusable()||!row.equals(label.getParent()))return no(Fault.ROW);
             var bounds=box(row); var labelBox=box(label);
             if(bounds.isEmpty()||labelBox.isEmpty()||!listBox.contains(bounds)||!bounds.contains(labelBox))return no(Fault.GEOMETRY);
-            int k=Roles.from(label.getText()==null?null:label.getText().toString());
+            int k=Roles.from(label.getText()==null?null:label.getText().toString(),title.getText().toString());
             if(k<0)return no(Fault.LABEL);
             // Selection is the ROOT state (actual current Track), not the text highlight.
             safe.add(new Cell(row,k,bounds.top,bounds.bottom,row.isSelected(),row.equals(click)&&row.isFocused()));
