@@ -29,17 +29,17 @@ jobs:
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-natural' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-playback-proof' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(subtitle-offset|external-search(-tail)?|external-recent|external-player|external-returns|local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|module-readback|sustained-playback|category-filters|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test ||
+             grep -Eqx 'scope=tv-(subtitle-offset|external-search(-tail)?|external-recent|external-player|external-returns|local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|v09-detail-tail|module-readback|sustained-playback|category-filters|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle)' .ac/fingmi593-tv-test; then
             test "$GITHUB_RUN_ATTEMPT" = 1
           fi
           if [ "$mode" = full ] && grep -Eqx 'scope=tv-(external-search(-tail)?|external-recent|external-player|external-returns)' .ac/fingmi593-tv-test; then
             printf 'external_search=true\n' >> "$GITHUB_OUTPUT"
           fi
-          if [ "$mode" = full ] && grep -Eqx 'scope=tv-(local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|module-readback|sustained-playback|category-filters|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test; then
+          if [ "$mode" = full ] && grep -Eqx 'scope=tv-(local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|v09-detail-tail|module-readback|sustained-playback|category-filters|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test; then
             printf 'local_sources=true\n' >> "$GITHUB_OUTPUT"
           fi
-          if [ "$mode" = full ] && grep -Eqx 'scope=tv-(vod-line-(fallback|tail)|comment-management|module-readback|sustained-playback|settings-cache|local-file-picker|local-file-recovery|home-(task-recreate|apps-reentry)|v09-search-retry)' .ac/fingmi593-tv-test; then
+          if [ "$mode" = full ] && grep -Eqx 'scope=tv-(vod-line-(fallback|tail)|comment-management|module-readback|sustained-playback|settings-cache|local-file-picker|local-file-recovery|home-(task-recreate|apps-reentry)|v09-search-retry|v09-detail-tail)' .ac/fingmi593-tv-test; then
             printf 'v04_prepare_first=true\n' >> "$GITHUB_OUTPUT"
           fi
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
@@ -73,6 +73,10 @@ jobs:
         if: ${{ steps.lane.outputs.mode == 'full' }}
         run: |
           set -euo pipefail
+          if grep -Fxq 'scope=tv-v09-detail-tail' .ac/fingmi593-tv-test; then
+            echo 'V09 detailed playback uses the existing pinned self-made H.264 fixture; no new host package'
+            exit 0
+          fi
           if grep -Fxq 'scope=tv-v09-search-retry' .ac/fingmi593-tv-test; then
             echo 'V09 uses only stock controls and one in-process synthetic PNG, no host packages'
             exit 0
@@ -249,6 +253,12 @@ jobs:
             export JAVA_HOME="$JAVA_HOME_21_X64"
             export PATH="$JAVA_HOME/bin:$PATH"
             bash scripts/media-source/p06-audio-focus/check-hosted.sh
+            exit 0
+          fi
+          if grep -Fxq 'scope=tv-v09-detail-tail' .ac/fingmi593-tv-test; then
+            python3 -I -B -u scripts/media-source/v09-detail-tail/test-tail.py
+            python3 -I -B -u scripts/media-source/v09-detail-tail/test-stock-tail.py
+            python3 -I -B -u scripts/media-source/v09-detail-tail/test-hosted.py
             exit 0
           fi
           if grep -Fxq 'scope=tv-v09-search-retry' .ac/fingmi593-tv-test; then
@@ -548,7 +558,7 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           dest="$RUNNER_TEMP/open-media"
           flags=(--fetch)
-          if grep -Eqx 'scope=tv-(local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|live-import|external-search-tail|external-recent|external-player|external-returns|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|module-readback|sustained-playback|category-filters|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test; then
+          if grep -Eqx 'scope=tv-(local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|live-import|external-search-tail|external-recent|external-player|external-returns|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|v09-detail-tail|module-readback|sustained-playback|category-filters|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test; then
             guava="$RUNNER_TEMP/test-inputs/m2/com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.jar"
             flags+=(--package-only --package-guava "$guava")
           fi
@@ -576,7 +586,7 @@ jobs:
           if grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
              grep -Fxq 'scope=tv-natural' .ac/fingmi593-tv-test ||
-             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle|comments-storage|playback-proof|subtitle-offset|external-search(-tail)?|external-recent|external-player|external-returns|local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|module-readback|sustained-playback|category-filters|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test; then
+             grep -Eqx 'scope=tv-(av1-ab|stock-detail|av1-control|continuity|format-evidence|local-replay|visual-followup|settings-subtitle|comments-storage|playback-proof|subtitle-offset|external-search(-tail)?|external-recent|external-player|external-returns|local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|v09-detail-tail|module-readback|sustained-playback|category-filters|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test; then
             bash scripts/xray-android-repro/check-tv.sh --stage-package
           else
             FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner
@@ -587,7 +597,7 @@ jobs:
         if: ${{ steps.lane.outputs.mode == 'full' }}
         run: |
           set -euo pipefail
-          if grep -Eqx 'scope=tv-(live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|module-readback|sustained-playback|category-filters)' .ac/fingmi593-tv-test; then
+          if grep -Eqx 'scope=tv-(live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|v09-detail-tail|module-readback|sustained-playback|category-filters)' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/tv-test-apk.py assemble-import
           elif grep -Eqx 'scope=tv-(local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/tv-test-apk.py assemble-l04
@@ -640,7 +650,7 @@ jobs:
           set -euo pipefail
           case "$TV_TEST_MODE" in
             full)
-              if grep -Eqx 'scope=tv-(local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|module-readback|sustained-playback|category-filters|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test; then
+              if grep -Eqx 'scope=tv-(local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|v09-detail-tail|module-readback|sustained-playback|category-filters|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test; then
                 pair=tv-local-sources-work/pair
               else
                 pair=test-pair
