@@ -112,8 +112,11 @@ jobs:
             exit 0
           fi
           if grep -Fxq 'scope=tv-n02-tls-rejection' .ac/fingmi593-tv-test; then
-            test -x /usr/bin/openssl
-            test -x /usr/bin/ffmpeg
+            if ! test -x /usr/bin/openssl; then
+              echo 'N02_OPENSSL_UNAVAILABLE'
+              exit 1
+            fi
+            echo 'N02 uses one SHA-pinned checked-in synthetic H.264 clip; no host media generator'
             exit 0
           fi
           if grep -Fxq 'scope=tv-sustained-playback' .ac/fingmi593-tv-test; then
@@ -194,6 +197,7 @@ jobs:
             exit 0
           fi
           if grep -Fxq 'scope=tv-n02-tls-rejection' .ac/fingmi593-tv-test; then
+            python3 -I -B -u scripts/media-source/n02-stock-tls/test-sealed.py
             python3 -I -B -u scripts/media-source/n02-stock-tls/test-journey.py
             python3 -I -B -u scripts/media-source/n02-stock-tls/test-driver.py
             python3 -I -B -u scripts/media-source/n02-stock-tls/test-hosted.py

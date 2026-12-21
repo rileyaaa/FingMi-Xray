@@ -12,6 +12,7 @@ import unittest
 from urllib.request import HTTPSHandler,ProxyHandler,build_opener
 from urllib.error import URLError,HTTPError
 R=runpy.run_path(str(Path(__file__).with_name("tls_canary.py")))
+F=runpy.run_path(str(Path(__file__).with_name("fixture.py")))
 def cmd(*a):
     r=sp.run(a,check=False,stdout=sp.PIPE,stderr=sp.PIPE,timeout=12)
     if r.returncode:raise ValueError("N02_LOCAL_GENERATION")
@@ -57,10 +58,7 @@ commonName=supplied
     cmd("/usr/bin/openssl","ca","-config",str(ca_config),"-batch","-notext","-in",str(csr),"-out",str(exp),
         "-startdate","20200101000000Z","-enddate","20200102000000Z","-extfile",str(cfg))
     # Only this public test peer uses the ephemeral CA; system stores untouched.
-    vid=path/"fixture.mp4"
-    cmd("/usr/bin/ffmpeg","-nostdin","-v","error","-y","-f","lavfi","-i",
-        "color=c=navy:s=160x88:r=8:d=3","-c:v","libx264","-threads","1","-pix_fmt","yuv420p","-movflags","+faststart",str(vid))
-    return ca,cert,key,other,exp,vid.read_bytes()
+    return ca,cert,key,other,exp,F["media"]()
 class Proof(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
