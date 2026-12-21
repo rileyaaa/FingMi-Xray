@@ -18,7 +18,10 @@ def add(n,tag,bounds,text="",desc="",*,focus=False,action=False,on=True,pkg=PKG)
 def listing(at,kind,wrong):
     r=root();b=r[0]
     add(b,"label","[30,24][120,55]","Modules")
-    add(b,"check","[1100,20][1250,68]","Check",action=True,focus=at=="check")
+    c=add(b,"check","[1100,20][1250,68]","Check",action=True,focus=at=="check")
+    if wrong=="GLOBAL_CHECK_BUSY":c.set("clickable","false")
+    if wrong=="NOT_FOCUSABLE":c.set("focusable","false")
+    if wrong=="NO_LOCAL_XML":return ""
     for i,(key,title) in enumerate(P["ROWS"]):
         t=90+85*i
         row=add(b,key,f"[30,{t}][1250,{t+64}]",focus=at==key,action=True)
@@ -106,6 +109,11 @@ class Checks(unittest.TestCase):
                     self.assertEqual(t.keys,["OPEN_MODULE"]+(["DPAD_DOWN"]*3 if initial=="check" else [])+
                                      ["DPAD_CENTER","BACK","BACK","BACK"])
                     self.assertEqual(t.absence,3)
+    def test_busy_global_check_is_passive_never_activated(self):
+        t=TV("ABSENT","GLOBAL_CHECK_BUSY")
+        self.assertTrue(t.run())
+        self.assertEqual(t.keys,["OPEN_MODULE","DPAD_DOWN","DPAD_DOWN","DPAD_DOWN","DPAD_CENTER","BACK","BACK","BACK"])
+        self.assertEqual(t.proof,list(P["PHASES"]))
     def test_clean_modal_explicitly_disabled_test_is_not_pressed(self):
         t=TV("ABSENT","TEST_INERT")
         self.assertTrue(t.run());self.assertEqual(t.keys.count("DPAD_CENTER"),1)

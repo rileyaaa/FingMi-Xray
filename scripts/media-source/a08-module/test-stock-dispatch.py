@@ -106,6 +106,19 @@ class EndToEnd(unittest.TestCase):
                 self.assertEqual(f.calls[-1],("uninstall",PKG))
                 self.assertFalse(any(x[:2] in (("input","tap"),("am","force-stop")) for x in f.calls))
                 print("A08_REAL_SCOPED_HOST_SEQUENCE",kind,len(raw),"B single receipt")
+    def test_true_batch_busy_check_uses_down_only_and_root_reasons_are_finite(self):
+        f=A08Guest("GLOBAL_CHECK_BUSY")
+        fail,body,_,log=f.batch_a08()
+        self.assertEqual((fail,body["final"]),([],"VERIFIED_TV_ARM64_MODULE_ADMISSION"))
+        self.assertNotIn(("ModuleActivity","DPAD_CENTER","check"),f.keys)
+        self.assertFalse(f.xml or f.installed)
+        for error,category in (("NOT_FOCUSABLE","HEADER"),("DUP_ROOT","CARD_ROLE"),
+                               ("WRONG_TITLE","CARD_LABEL"),("FOREIGN_FOCUS","ROOT"),("NO_LOCAL_XML","ROOT")):
+            with self.subTest(error=error):
+                f=A08Guest(error);failed,body,_,trace=f.batch_a08()
+                self.assertEqual((failed,body["final"]),([C],"INCOMPLETE"))
+                self.assertIn("A08_MODULE_LIST_OBSERVATION_"+category,trace)
+                self.assertFalse(f.popup_count or f.xml or f.installed)
     def test_foreground_negative_passes_keep_only_true_prefix_and_clean(self):
         for e,c,n in (("PKG_PRESENT","A08_MODULE_ABSENT_STATE_NOT_WITNESSED",0),
                       ("TEST_ENABLED","A08_MODULE_NO_TEST_NOT_WITNESSED",1),

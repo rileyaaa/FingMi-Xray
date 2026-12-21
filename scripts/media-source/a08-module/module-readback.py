@@ -66,20 +66,27 @@ class ModuleEvidence:
     frame:tuple
     missing:str
 
-def describe(owner,raw):
+def describe(owner,raw,note=lambda reason:None):
+    def refuse(why):
+        note(why);return None
+    if not owned(owner,"ModuleActivity"):return refuse("OWNER")
     views=nodes(raw)
-    if not owned(owner,"ModuleActivity") or not views:return None
+    if not views:return refuse("ROOT")
     heading=one(n for n in views if n.get("text")=="Modules")
-    check=one(n for n in views if leaf(n,"check") and n.get("text")=="Check" and clickable(n))
-    if heading is None or check is None:return None
+    # ModuleActivity.render disables clicks on the *global Check* while any
+    # optional module is checking. Its focusable state can still be the real
+    # passive navigation anchor; there is no action on Check in this case.
+    check=one(n for n in views if leaf(n,"check") and n.get("text")=="Check" and
+              enabled(n) and n.get("focusable")=="true")
+    if heading is None or check is None:return refuse("HEADER")
     stack=[("check",check)]
     missing=""
     for role,caption in ROWS:
         row=one(n for n in views if leaf(n,role) and clickable(n))
-        if row is None:return None
+        if row is None:return refuse("CARD_ROLE")
         rowarea=box(row)
         title=one(n for n in row.iter("node") if leaf(n,"title") and n.get("text")==caption and n in views)
-        if title is None or not inside(rowarea,box(title)):return None
+        if title is None or not inside(rowarea,box(title)):return refuse("CARD_LABEL")
         if role=="bdj":
             badge=one(n for n in row.iter("node") if leaf(n,"status") and
                       n.get("content-desc") in LABELS and n in views and inside(rowarea,box(n)))
@@ -88,11 +95,11 @@ def describe(owner,raw):
     # Stacked cards never overlap in the exact module list. UI pixels alone
     # cannot disambiguate a card; the real focused role must be unique.
     places=tuple(box(n) for _,n in stack)
-    if any(a[3]>b[1] for a,b in zip(places,places[1:])):return None
-    if any(max(a[0],b[0])>=min(a[2],b[2]) for a,b in zip(places[1:],places[2:])):return None
+    if any(a[3]>b[1] for a,b in zip(places,places[1:])):return refuse("GEOMETRY")
+    if any(max(a[0],b[0])>=min(a[2],b[2]) for a,b in zip(places[1:],places[2:])):return refuse("GEOMETRY")
     focus=one(n for n in views if n.get("focused")=="true")
     role=one(k for k,n in stack if n is focus)
-    return ModuleEvidence(owner,role,places,missing) if role is not None else None
+    return ModuleEvidence(owner,role,places,missing) if role is not None else refuse("FOCUS")
 
 def safe_dialog(owner,raw,kind):
     views=nodes(raw)
@@ -151,11 +158,19 @@ def journey(d,read_module,absent,report):
             cls="SettingActivity",anchor=settings)
     module=d.screen("ModuleActivity")
     must(owned(module,"ModuleActivity") and module[0] not in (home[0],settings[0]),"A08_MODULE_LIST_OWNER")
+    observations=set()
     def page():
         win,xml=read_module()
         must(d.pid==pid and win==module,"A08_MODULE_LIST_OWNER")
-        return describe(win,xml)
-    start=steady(page,d.wait,"A08_MODULE_LIST_NOT_WITNESSED")
+        return describe(win,xml,observations.add)
+    try:
+        start=steady(page,d.wait,"A08_MODULE_LIST_NOT_WITNESSED")
+    except Exception as failure:
+        if str(failure)=="A08_MODULE_LIST_NOT_WITNESSED":
+            # Finite observation only, no app state or raw text/timing leaves.
+            order=("FOCUS","GEOMETRY","CARD_LABEL","CARD_ROLE","HEADER","ROOT","OWNER")
+            print("A08_MODULE_LIST_OBSERVATION_"+next((n for n in order if n in observations),"UNSTABLE"),flush=True)
+        raise
     must(start.missing and absent(),"A08_MODULE_ABSENT_STATE_NOT_WITNESSED")
     report(PHASES[0])
     row_order=("check","mpv","ocr","bdj")
