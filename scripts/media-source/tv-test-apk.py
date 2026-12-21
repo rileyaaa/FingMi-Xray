@@ -233,7 +233,8 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
         require(media and not (hls_only or xray_probe or p10_test_companion or stock_only)
                 and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
                 and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
-                and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or module("ci-lane")["tv_p05_aspect"](A["ROOT"])), "P05_SIGN_SCOPE")
+                and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or module("ci-lane")["tv_p05_aspect"](A["ROOT"])
+                     or module("ci-lane")["tv_v04_vod_lines"](A["ROOT"])), "P05_SIGN_SCOPE")
     if p07_helper:
         require(media and not (hls_only or xray_probe or p10_test_companion or stock_only)
                 and os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
@@ -388,8 +389,9 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                                   or module("ci-lane")["tv_live_channel_tail"](A["ROOT"])
                                   or module("ci-lane")["tv_live_channel_keep"](A["ROOT"]))
     p06_helper=local_sources and module("ci-lane")["tv_exo_audio_focus"](A["ROOT"])
+    v04_lines=local_sources and module("ci-lane")["tv_v04_vod_lines"](A["ROOT"])
     p05_aspect=local_sources and module("ci-lane")["tv_p05_aspect"](A["ROOT"])
-    p05_helper=local_sources and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or p05_aspect)
+    p05_helper=local_sources and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or p05_aspect or v04_lines)
     p08_helper=local_sources and module("ci-lane")["tv_dual_subtitles"](A["ROOT"])
     p07_helper=local_sources and module("ci-lane")["tv_focused_timebar"](A["ROOT"])
     require(sum((bool(l05_helper),bool(p06_helper),bool(p05_helper),bool(p08_helper),bool(p07_helper)))<=1,"TEST_HELPER_SELECTION_CONFLICT")
@@ -444,15 +446,19 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
         if p05_helper:
             require(who["attempt"]=="1", "P05_SIGN_SCOPE")
             try:
-                p05=runpy.run_path(str(HERE/("p05-tv-aspect/project-scale.py" if p05_aspect else "p05-visual/project.py")))
-                p05_unsigned=p05["build"](gate,sdk,work,builder=HERE/"tv-ci-media-helper.py",
-                                         source=HERE/"media-proof-helper",scope=p05["SCOPE"])
+                if v04_lines:
+                    v04=runpy.run_path(str(HERE/"v04-vod-lines/project-helper.py"))
+                    p05_unsigned=v04["build"](gate,sdk,work,base=HERE,scope=v04["SCOPE"])
+                else:
+                    p05=runpy.run_path(str(HERE/("p05-tv-aspect/project-scale.py" if p05_aspect else "p05-visual/project.py")))
+                    p05_unsigned=p05["build"](gate,sdk,work,builder=HERE/"tv-ci-media-helper.py",
+                                             source=HERE/"media-proof-helper",scope=p05["SCOPE"])
             except (OSError,ValueError,subprocess.SubprocessError) as exc:
                 code=str(exc)
-                if not re.fullmatch(r"P05_[A-Z0-9_]{1,68}",code):
+                if not re.fullmatch(r"(?:P05|V04)_[A-Z0-9_]{1,68}",code):
                     code="P05_HELPER_BUILD_UNCLASSIFIED"
                 raise SystemExit(code) from None
-            print("P05_HELPER_UNSIGNED_VERIFIED",flush=True)
+            print("V04_HELPER_UNSIGNED_VERIFIED" if v04_lines else "P05_HELPER_UNSIGNED_VERIFIED",flush=True)
         p08_unsigned=None
         if p08_helper:
             require(who["attempt"]=="1", "P08_DUAL_SIGN_SCOPE")
