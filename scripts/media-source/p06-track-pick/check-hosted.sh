@@ -8,6 +8,7 @@ trap 'rm -rf -- "$work"' EXIT
 python3 -I -B "$here/test-shape.py"
 python3 -I -B "$here/test-builder-entry.py"
 python3 -I -B "$here/test-wire.py"
+python3 -I -B "$here/test-window-qualified.py"
 python3 -I -B "$here/test-journey.py"
 python3 -I -B "$here/make-bounded.py" "$work/synthetic.mkv"
 foreign="$root/p05-tv-aspect/atlas-scale-long.mkv"

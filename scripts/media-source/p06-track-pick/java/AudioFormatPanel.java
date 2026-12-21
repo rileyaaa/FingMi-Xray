@@ -3,6 +3,7 @@ package org.fingmi593.wholeproof;
 import android.app.UiAutomation;
 import android.graphics.Rect;
 import android.os.SystemClock;
+import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -36,7 +37,7 @@ final class AudioFormatPanel {
     record Cell(Object identity,int track,int top,int bottom,boolean selected,boolean focused) {}
     record Focused(Object window,List<Cell> cells) {}
     enum Decision { DECLINE, READ_ONLY, CENTER, UP, DOWN }
-    enum Fault { ROOT, WINDOW, GEOMETRY, DIALOG, INVENTORY, FOREIGN_FOCUS, ROW, LABEL,
+    enum Fault { ROOT_MISSING, ROOT_FOREIGN, ROOT_DISAGREES, WINDOW, GEOMETRY, DIALOG, INVENTORY, FOREIGN_FOCUS, ROW, LABEL,
                  SELECTION, FOCUS_PENDING, UNSTABLE, DEADLINE, INPUT }
     record Probe(Focused panel,Fault fault) {}
     static Probe no(Fault f){return new Probe(null,f);}
@@ -51,6 +52,15 @@ final class AudioFormatPanel {
     static Probe settled(Supplier<Probe> read, LongSupplier clock, Runnable pause,long end){
         if(clock.getAsLong()>=end)return no(Fault.DEADLINE);
         Probe p=read.get();
+        // The existing accessibility service-info setup clears the framework cache.
+        // Bound only a cold null-root handoff in this owned synthetic dialog; a
+        // foreign/invalid root or any loss after admission is never retried.
+        for(int i=0;p.fault()==Fault.ROOT_MISSING&&i<2;i++){
+            if(clock.getAsLong()>=end)return no(Fault.DEADLINE);
+            pause.run();
+            if(clock.getAsLong()>=end)return no(Fault.DEADLINE);
+            p=read.get();
+        }
         Focused admitted=p.panel();
         if(admitted==null)return p;
         for(int i=0;p.fault()==Fault.FOCUS_PENDING&&i<8;i++){
@@ -119,7 +129,7 @@ final class AudioFormatPanel {
         return current==want?Decision.CENTER:current<want?Decision.DOWN:Decision.UP;
     }
 
-    private record Window(int id,AccessibilityNodeInfo root,AccessibilityNodeInfo list,Rect bounds) {}
+    private record Window(int id,AccessibilityNodeInfo root,AccessibilityNodeInfo list,AccessibilityNodeInfo pane,Rect bounds) {}
     private static Rect box(AccessibilityNodeInfo n){
         var b=new Rect();n.getBoundsInScreen(b);return b;
     }
@@ -141,36 +151,76 @@ final class AudioFormatPanel {
         }
         return only;
     }
-    private static Probe read(UiAutomation ui){
-        var root=ui.getRootInActiveWindow();
-        if(root==null)return no(Fault.ROOT);
-        int id=root.getWindowId();
-        if(id<0||!own(root,id))return no(Fault.ROOT);
+    private record Owner(AccessibilityNodeInfo root,int id,Rect bounds,int layer,Fault fault) {}
+    private static Owner denied(Fault fault){return new Owner(null,-1,null,-1,fault);}
+    private static Owner owner(UiAutomation ui){
+        // The active-root query and window-ID-root query are separate public API30
+        // paths. A null active root is not evidence of a foreign/changed window.
+        // Do not inspect content of any other window or use a different display.
+        var active=ui.getRootInActiveWindow();
+        if(active!=null&&(active.getWindowId()<0||!own(active,active.getWindowId())))
+            return denied(Fault.ROOT_FOREIGN);
         var windows=ui.getWindows();
-        if(windows==null||windows.isEmpty()||windows.size()>20)return no(Fault.WINDOW);
-        AccessibilityWindowInfo focusWindow=null;
+        if(windows==null||windows.isEmpty()||windows.size()>20)return denied(Fault.WINDOW);
+        AccessibilityWindowInfo focus=null;
+        var ids=new java.util.HashSet<Integer>();
         for(var w:windows){
-            if(w.getId()==id){
-                if(focusWindow!=null||!w.isActive()||!w.isFocused()||
-                     w.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)return no(Fault.WINDOW);
-                focusWindow=w;
-            }else if(w.isActive()||w.isFocused())return no(Fault.WINDOW);
+            if(w==null||w.getId()<0||w.getDisplayId()!=Display.DEFAULT_DISPLAY||!ids.add(w.getId()))
+                return denied(Fault.WINDOW);
+            if(w.isActive()||w.isFocused()){
+                if(focus!=null||!w.isActive()||!w.isFocused()||
+                     w.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)return denied(Fault.WINDOW);
+                focus=w;
+            }
         }
-        if(focusWindow==null||!root.equals(focusWindow.getRoot()))return no(Fault.WINDOW);
-        Rect limit=new Rect();focusWindow.getBoundsInScreen(limit);
-        if(limit.width()<140||limit.height()<120||limit.width()>4096||limit.height()>4096)return no(Fault.GEOMETRY);
-        for(var w:windows)if(w.getId()!=id&&w.getLayer()>=focusWindow.getLayer()){
+        if(focus==null)return denied(Fault.WINDOW);
+        int id=focus.getId();
+        if(active!=null&&active.getWindowId()!=id)return denied(Fault.ROOT_DISAGREES);
+        Rect bounds=new Rect();focus.getBoundsInScreen(bounds);
+        if(bounds.width()<140||bounds.height()<120||bounds.width()>4096||bounds.height()>4096)
+            return denied(Fault.GEOMETRY);
+        for(var w:windows)if(w.getId()!=id&&w.getLayer()>=focus.getLayer()){
             var r=new Rect();w.getBoundsInScreen(r);
-            if(r.isEmpty()||Rect.intersects(limit,r))return no(Fault.WINDOW);  // no cross-app content accessed
+            if(r.isEmpty()||Rect.intersects(bounds,r))return denied(Fault.WINDOW);
         }
+        // Query precisely the one system-declared active AND input-focused
+        // application window; check package/window/visibility before reading nodes.
+        var scoped=focus.getRoot();
+        if(scoped==null)return denied(active==null?Fault.ROOT_MISSING:Fault.ROOT_DISAGREES);
+        if(!own(scoped,id))return denied(Fault.ROOT_FOREIGN);
+        if(active!=null&&!active.equals(scoped))return denied(Fault.ROOT_DISAGREES);
+        return new Owner(scoped,id,bounds,focus.getLayer(),null);
+    }
+    private static AccessibilityNodeInfo focusHandoffPane(AccessibilityNodeInfo root,
+            AccessibilityNodeInfo title,AccessibilityNodeInfo list,int id,Rect window){
+        // dialog_track.xml puts title in its header and recycler immediately
+        // under the same content pane. TrackDialog temporarily requests focus
+        // for that binding root before handing off to its selected row.
+        var header=title.getParent();
+        var pane=list.getParent();
+        if(!own(header,id)||!own(pane,id)||header.equals(pane)||!under(pane,root,id)||
+           !pane.equals(header.getParent())||pane.getChildCount()!=2||
+           !header.equals(pane.getChild(0))||!list.equals(pane.getChild(1)))return null;
+        var p=box(pane);var h=box(header);var l=box(list);
+        return window.contains(p)&&p.contains(h)&&p.contains(l)&&h.contains(box(title))&&h.bottom<=l.top
+            ?pane:null;
+    }
+    private static Probe read(UiAutomation ui){
+        var at=owner(ui);
+        if(at.fault()!=null)return no(at.fault());
+        var root=at.root();
+        int id=at.id();
+        Rect limit=at.bounds();
         var title=one(root,"title",id);
         var list=one(root,"recycler",id);
         if(title==null||list==null||title.getText()==null||!TITLES.contains(title.getText().toString())||
              under(title,list,id))return no(Fault.DIALOG);
         if(!limit.contains(box(title))||!limit.contains(box(list)))return no(Fault.GEOMETRY);
         if(list.getChildCount()!=3)return no(Fault.INVENTORY);
+        var pane=focusHandoffPane(root,title,list,id,limit);
         var click=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        boolean pending=click==null||(root.equals(click)&&own(click,id)&&click.isFocused());
+        boolean pending=click==null||((root.equals(click)||(pane!=null&&pane.equals(click)))&&
+                own(click,id)&&click.isFocused());
         if(!pending&&(!under(click,list,id)||!click.isFocused()))return no(Fault.FOREIGN_FOCUS);
         var safe=new ArrayList<Cell>(3);
         var listBox=box(list);
@@ -187,8 +237,10 @@ final class AudioFormatPanel {
             // Selection is the ROOT state (actual current Track), not the text highlight.
             safe.add(new Cell(row,k,bounds.top,bounds.bottom,row.isSelected(),row.equals(click)&&row.isFocused()));
         }
-        var answer=new Focused(new Window(id,root,list,limit),List.copyOf(safe));
-        if(!root.equals(ui.getRootInActiveWindow()))return no(Fault.UNSTABLE);
+        var answer=new Focused(new Window(id,root,list,pane,limit),List.copyOf(safe));
+        var end=owner(ui);
+        if(end.fault()!=null)return no(end.fault());
+        if(!at.equals(end))return no(Fault.UNSTABLE);
         if(!pending&&focused(answer)<0)return no(Fault.FOREIGN_FOCUS);
         return pending?waiting(answer):ready(answer);
     }
@@ -223,6 +275,10 @@ final class AudioFormatPanel {
             case DOWN->KeyEvent.KEYCODE_DPAD_DOWN;
             default->-1;
         };
+        Probe immediately=read(ui);
+        if(immediately.fault()!=null)return refusal(immediately.fault());
+        if(!c.equals(immediately.panel()))return refusal(Fault.UNSTABLE);
+        if(SystemClock.elapsedRealtime()>=end)return refusal(Fault.DEADLINE);
         if(key<0||!send(ui,key))return refusal(Fault.INPUT);
         // ACK describes only the completed input pair; never claims that selection took effect.
         return switch(what){

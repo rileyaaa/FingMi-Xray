@@ -30,7 +30,8 @@ final class AudioFormatPanelTest {
         var normal=panel("owner",0,0);
         var pending=AudioFormatPanel.waiting(awaiting);
         var ready=AudioFormatPanel.ready(normal);
-        var issue=AudioFormatPanel.Fault.ROOT;
+        var issue=AudioFormatPanel.Fault.ROOT_FOREIGN;
+        var nullRoot=AudioFormatPanel.no(AudioFormatPanel.Fault.ROOT_MISSING);
         var result=new int[]{0,0};
         // The exact legacy plan always rejected the first no-focus snapshot.
         verifyRead(awaiting,-1,AudioFormatPanel.Decision.DECLINE);
@@ -39,6 +40,18 @@ final class AudioFormatPanelTest {
         result=new int[]{0,0};
         check(sequence(2100,result,AudioFormatPanel.no(issue),ready).fault()==issue);
         check(result[0]==1&&result[1]==0);
+        result=new int[]{0,0};
+        check(sequence(2100,result,nullRoot,nullRoot,ready).equals(ready));
+        check(result[0]==5&&result[1]==3);
+        result=new int[]{0,0};
+        check(sequence(2100,result,nullRoot).fault()==AudioFormatPanel.Fault.ROOT_MISSING);
+        check(result[0]==3&&result[1]==2);
+        result=new int[]{0,0};
+        check(sequence(2100,result,nullRoot,AudioFormatPanel.no(issue),ready).fault()==issue);
+        check(result[0]==2&&result[1]==1);
+        check(sequence(2100,new int[2],ready,nullRoot,ready).fault()==AudioFormatPanel.Fault.ROOT_MISSING);
+        check(sequence(2100,new int[2],pending,nullRoot,ready).fault()==AudioFormatPanel.Fault.ROOT_MISSING);
+        check(sequence(340,new int[2],nullRoot,nullRoot,ready).fault()==AudioFormatPanel.Fault.DEADLINE);
         check(sequence(2100,new int[2],pending,AudioFormatPanel.ready(panel("foreign",0,0))).fault()
                 ==AudioFormatPanel.Fault.UNSTABLE);
         check(sequence(2100,new int[2],pending,AudioFormatPanel.ready(panel("owner",1,1))).fault()
