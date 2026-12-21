@@ -97,7 +97,7 @@ def shelf(active, cleanup, nonce, movie, movie_hash, enable_cleanup):
             need(absent(cleanup,directory),"CLEANUP_DIRECTORY_REMAINS")
 
 
-def choose(s,storage,location,*,existing_grant=False):
+def choose(s,storage,location,*,existing_grant=False,recovery_selector=None):
     directory,listing,_,relative,_=location
     rid,name=storage["rid"],storage["name"]
     s.home_settings()
@@ -116,8 +116,12 @@ def choose(s,storage,location,*,existing_grant=False):
     picker=s.screen("FileActivity")
     s.click(lambda n:rid(n,"name") and name(n)==directory.rsplit("/",1)[1],
             cls="FileActivity",step="DIR",anchor=picker)
-    s.click(lambda n:rid(n,"name") and name(n)==listing.rsplit("/",1)[1],
-            cls="FileActivity",step="SOURCE_FILE",anchor=picker)
+    if recovery_selector is None:
+        s.click(lambda n:rid(n,"name") and name(n)==listing.rsplit("/",1)[1],
+                cls="FileActivity",step="SOURCE_FILE",anchor=picker)
+    else:
+        need(existing_grant is True and callable(recovery_selector),"SCOPED_RECOVERY_SELECTOR")
+        recovery_selector(s,storage,picker,listing)
     s.selected(relative,lambda:True)
     s.back_to_home()
     return s.screen("HomeActivity")

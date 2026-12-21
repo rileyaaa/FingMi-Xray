@@ -143,6 +143,8 @@ jobs:
           if grep -Fxq 'scope=tv-local-file-recovery' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/a07-local/test-fixture.py --pinned-only
             python3 -I -B -u scripts/media-source/a07-recovery/test-recovery.py
+            python3 -I -B -u scripts/media-source/a07-recovery/test-picker-focus.py
+            python3 -I -B -u scripts/media-source/a07-recovery/test-tail.py
             exit 0
           fi
           if grep -Fxq 'scope=tv-local-file-picker' .ac/fingmi593-tv-test; then

@@ -1,4 +1,4 @@
-"""Independently prove benign zero-length local movie rejection and manual recovery."""
+"""Test manual recovery after freshly witnessing the already-covered zero-length rejection."""
 from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
@@ -14,10 +14,9 @@ BASE=Path(__file__).resolve().parent.parent
 J=runpy.run_path(str(BASE/"a07-local/journey.py"))
 ABI="arm64-v8a"
 PKG=J["PKG"]
-CASE="A07_LOCAL_RECOVERY"
-VERSION="A07_RECOVERY_VERSION"
-STEPS=("A07_EMPTY_LOCAL_MEDIA_REJECTED","A07_LOCAL_MEDIA_MANUAL_RECOVERY",
-       "A07_RECOVERY_RELEASED_AND_CLEANED")
+CASE="A07_LOCAL_RECOVERY_TAIL"
+VERSION="A07_RECOVERY_TAIL_VERSION"
+STEPS=("A07_LOCAL_MEDIA_MANUAL_RECOVERY","A07_RECOVERY_RELEASED_AND_CLEANED")
 DURATION=1120
 APP_CLEAN=65
 HELPER_CLEAN=42
@@ -57,9 +56,13 @@ def files(bound,clean,nonce,scratch,enter_cleanup):
     absent=J["absent"];owned=False
     need(absent(bound,directory),"DIRECTORY_NOT_FRESH")
     try:
-        ack=bound.sh("mkdir",directory,check=False,timeout=5)
-        owned=ack.returncode==0 and not ack.stdout.strip()
-        need(owned,"DIRECTORY_NOT_CREATED")
+        def claim(response):
+            nonlocal owned
+            owned=type(response) is str and response==""
+            need(owned,"DIRECTORY_NOT_CREATED")
+        # An acknowledged mkdir is owned even if its response crossed the
+        # active cut. It is never a pass and still needs bounded cleanup.
+        bound.op("shell","mkdir",directory,timeout=5,ack=claim)
         for location in locs:
             for target,pin in location[-1]:
                 src=scratch/target.rsplit("/",1)[1]
@@ -162,7 +165,8 @@ def exercise(tv,media,report,apk,phase,active_cut,file_cut,enter_cleanup,clock,s
                 try:
                     def observe(code):
                         need(code in {"EMPTY_SOURCE_SELECTED","EMPTY_LIVE_OPENED","EMPTY_ERROR_SURFACE_VERIFIED",
-                                      "EMPTY_BACK_READY","RECOVERY_SOURCE_SELECTED"},"OBSERVATION_SCOPE")
+                                      "EMPTY_BACK_READY","EMPTY_BASELINE_REESTABLISHED_UNSCORED",
+                                      "RECOVERY_SOURCE_SELECTED"},"OBSERVATION_SCOPE")
                         print(ABI,CASE,"OBSERVATION",code,flush=True)
                     try:home=J["choose"](d,storage,empty)
                     except ValueError as error:
@@ -172,8 +176,9 @@ def exercise(tv,media,report,apk,phase,active_cut,file_cut,enter_cleanup,clock,s
                     live,seen=reject_empty(d,active,controls,home,pid,absent,service,clock,observe)
                     for path,digest in empty[-1]:
                         need(J["F"]["match_hash"](active.sh("sha256sum",path,timeout=8),path,digest),"EMPTY_BYTES_CHANGED")
-                    phase(STEPS[0])
-                    try:latest=J["choose"](d,storage,good,existing_grant=True)
+                    observe("EMPTY_BASELINE_REESTABLISHED_UNSCORED")
+                    try:latest=J["choose"](d,storage,good,existing_grant=True,
+                                           recovery_selector=read("a07-recovery/file-row-focus.py")["select"])
                     except ValueError as error:
                         if str(error)!="STORAGE_SURFACE_UNWITNESSED":raise
                         raise ValueError("A07_RECOVERY_GOOD_SOURCE_UI_UNWITNESSED") from None
@@ -186,7 +191,7 @@ def exercise(tv,media,report,apk,phase,active_cut,file_cut,enter_cleanup,clock,s
                         return controls(mode,timeout=timeout)
                     def checked_phase(code):
                         need(code==J["STEPS"][1],"RECOVERY_PHASE_SCOPE")
-                        phase(STEPS[1])
+                        phase(STEPS[0])
                     need(J["watch"](d,active,(checked_controls,parse,absent,service),good,home,pid,
                                     checked_phase,active_cut,clock,short_recovery=True),"RECOVERY_RELEASE_UNWITNESSED")
                 finally:
@@ -196,7 +201,6 @@ def exercise(tv,media,report,apk,phase,active_cut,file_cut,enter_cleanup,clock,s
                         ending.pid=pid
                         need(ending.revoke(),"REVOCATION_UNWITNESSED")
             need(clock()<file_cut,"CLEANUP_DEADLINE")
-    phase(STEPS[2],after_cleanup=True)
     return True
 
 
@@ -236,13 +240,13 @@ def batch(ci,media,runner,report,apk,abi,pin,base,deadline,*,clock=time.monotoni
         need(stock["fresh"](runner,pin,min(active,clock()+90.),storage,clock,sleep),"INITIAL_HOME")
         status="ASSERTION_NOT_MET";why="A07_RECOVERY_JOURNEY_UNWITNESSED"
         def phase(code,*,after_cleanup=False):
-            need(clock()<(file_cut if after_cleanup else active) and len(seen)<len(STEPS) and
-                 code==STEPS[len(seen)] and after_cleanup==(len(seen)==2),"PHASE_ORDER")
+            need(clock()<(deadline if after_cleanup else active) and len(seen)<len(STEPS) and
+                 code==STEPS[len(seen)] and after_cleanup==(len(seen)==1),"PHASE_ORDER")
             report.local_phase(abi,CASE,code)
             seen.append(code);print(abi,CASE,code,"VERIFIED",flush=True)
         with stock["line_gateway"](runner,helper,apk.parent/"media-helper.apk",lambda:cut[0],uninstall,clock) as tv:
             ok=exercise(tv,media,report,apk,phase,active,file_cut,enter_cleanup,clock,sleep)
-        if ok is True and tuple(seen)==STEPS and stock["clean_handoff"](runner,helper,min(deadline-30.,clock()+15.),clock):
+        if ok is True and tuple(seen)==STEPS[:1] and stock["clean_handoff"](runner,helper,min(deadline-30.,clock()+15.),clock):
             status="VERIFIED";why="A07_RECOVERY_OWNED_COMPLETE"
     except (runner["Stop"],ValueError,OSError) as exc:
         text=str(exc)
@@ -253,6 +257,7 @@ def batch(ci,media,runner,report,apk,abi,pin,base,deadline,*,clock=time.monotoni
             need(clock()+28<deadline and stock["same_install"](sh,pin),"STOCK_CLEAN_OWNER")
             need("Success" in adb("uninstall",PKG,timeout=18).splitlines() and
                  not sh("pm","list","packages",PKG,timeout=5).strip(),"STOCK_CLEANUP")
+    if status=="VERIFIED":phase(STEPS[-1],after_cleanup=True)
     report.case(abi,CASE,status)
     print(abi,CASE,status,why,flush=True)
     return [] if status=="VERIFIED" else [CASE]
