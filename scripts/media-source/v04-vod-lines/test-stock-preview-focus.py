@@ -38,6 +38,9 @@ class Guest:
         if arg==("dumpsys","window"):
             return f"mCurrentFocus=Window{{{self.window} u0 {pkg}/.ui.activity.VideoActivity}}"
         if arg==("am","instrument","-w","-r","-e","mode","V04_LINE_FLAGS",stock["INSTRUMENT"]):
+            if self.kind=="cell_set_probe":
+                return SimpleNamespace(returncode=0,stdout="INSTRUMENTATION_STATUS: probe=V04_FLAG_READ_CELL_SET\n"
+                    "INSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_RESULT: signal=NO_MATCH\nINSTRUMENTATION_CODE: 0\n")
             chosen=2 if self.kind=="wrong_line" else self.selected+1
             if self.kind=="wrong_line_after" and len(self.keys):chosen=2
             focus=self.selected+1 if self.role=="flag" else 0
@@ -114,6 +117,27 @@ else:
     exercise("video","no_ack",full,[D],"VOD_DETAIL_KEY_ACK_UNAVAILABLE")
     exercise("video","owner_before",full,[],"V04_STOCK_OWNER_CHANGED")
     exercise("video","deadline_before",full,[],"V04_STOCK_OWNER_CHANGED")
-    exercise("video","wrong_line",flag,[],result=False)
+    exercise("video","wrong_line",flag,[],"V04_FLAG_RESTORED_SELECTION_UNWITNESSED")
     exercise("video","wrong_line_after",flag,[D],"VOD_NO_OWNED_DETAIL_FOCUS")
     print("V04_PREVIEW_EXACT_STOCK_NAVIGATION 17/17; true controller/stock helpers, fake Android; no retry or guessed activation")
+
+# Probe failures deliberately use Activity.RESULT_CANCELED and are not shapes.
+if not a.expect_old:
+    def packet(code, allow=False, rc=0):
+        outcome="WITNESSED" if allow else "NO_MATCH"
+        number="-1" if allow else "0"
+        return SimpleNamespace(returncode=rc,stdout=("INSTRUMENTATION_STATUS: probe="+code+"\n"
+            "INSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_RESULT: signal="+outcome+"\n"
+            "INSTRUMENTATION_CODE: "+number+"\n"))
+    assert stock["flag_payload"](packet("V04_LINE_STRIP_READY;1;1",True))=="V04_LINE_STRIP_READY;1;1"
+    checks=[(packet(x),x) for x in stock["FLAG_READ_REFUSALS"]]
+    checks.extend((packet(code,allow,rc),"V04_FLAG_READ_WIRE_UNWITNESSED") for code,allow,rc in (
+        ("V04_FLAG_READ_ROOT",True,0),("V04_FLAG_READ_UNKNOWN",False,0),
+        ("V04_LINE_STRIP_READY;1;1",False,0),("V04_FLAG_READ_ROOT",False,1),
+        ("V04_FLAG_READ_ROOT synthetic trailer",False,0)))
+    for value,want in checks:
+        try:stock["flag_payload"](value)
+        except O["Stop"] as e:assert str(e)==want
+        else:raise AssertionError("diagnostic proc considered a shape")
+    exercise("video","cell_set_probe",flag,[],"V04_FLAG_READ_CELL_SET")
+    print(f"V04_FLAG_FINITE_WIRE {len(checks)+2}/{len(checks)+2}, no unowned flag key or invalid PASS")

@@ -39,7 +39,7 @@ def xray_probe_marker(raw):
 
 
 def tv_regression_marker(raw):
-    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search(?:-tail)?|tv-external-recent|tv-external-player|tv-external-returns|tv-settings-prefs|tv-category-filters|tv-vod-profiles|tv-vod-skip-auto|tv-vod-skip-manual|tv-vod-playback-tail|tv-vod-manual-redraw|tv-local-sources|tv-local-lines|tv-live-import|tv-live-guide-lifetime|tv-live-guide-late|tv-live-replay-edges|tv-home-history-view|tv-live-channel-journey|tv-live-channel-tail|tv-live-channel-keep|tv-exo-audio-focus|tv-p05-mpv-visual|tv-p05-aspect-present|tv-vod-line-fallback|tv-dual-subtitles|tv-focused-timebar)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search(?:-tail)?|tv-external-recent|tv-external-player|tv-external-returns|tv-settings-prefs|tv-category-filters|tv-vod-profiles|tv-vod-skip-auto|tv-vod-skip-manual|tv-vod-playback-tail|tv-vod-manual-redraw|tv-local-sources|tv-local-lines|tv-live-import|tv-live-guide-lifetime|tv-live-guide-late|tv-live-replay-edges|tv-home-history-view|tv-live-channel-journey|tv-live-channel-tail|tv-live-channel-keep|tv-exo-audio-focus|tv-p05-mpv-visual|tv-p05-aspect-present|tv-vod-line-(?:fallback|tail)|tv-dual-subtitles|tv-focused-timebar)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
     if match is None:
         return False
     try:
@@ -244,7 +244,16 @@ def tv_dual_subtitles(folder):
 def tv_v04_vod_lines(folder):
     try:
         raw=marker_bytes(folder)
-        return tv_regression_marker(raw) and raw.startswith(b"mode=full\nscope=tv-vod-line-fallback\n")
+        return tv_regression_marker(raw) and raw.startswith((b"mode=full\nscope=tv-vod-line-fallback\n",
+                                                            b"mode=full\nscope=tv-vod-line-tail\n"))
+    except ValueError:
+        return False
+
+
+def tv_v04_vod_lines_tail(folder):
+    try:
+        raw=marker_bytes(folder)
+        return tv_regression_marker(raw) and raw.startswith(b"mode=full\nscope=tv-vod-line-tail\n")
     except ValueError:
         return False
 
@@ -504,6 +513,8 @@ def select_mode(folder, *, record=False):
                 name="TV_TEST_ARM64_FOCUSED_TIMEBAR"
             elif raw.startswith(b"mode=full\nscope=tv-dual-subtitles\n"):
                 name="TV_TEST_ARM64_EMBEDDED_DUAL_SUBTITLES"
+            elif raw.startswith(b"mode=full\nscope=tv-vod-line-tail\n"):
+                name="TV_TEST_ARM64_VOD_LINE_TAIL"
             elif raw.startswith(b"mode=full\nscope=tv-vod-line-fallback\n"):
                 name="TV_TEST_ARM64_VOD_LINE_FALLBACK"
             elif raw.startswith(b"mode=full\nscope=tv-p05-aspect-present\n"):

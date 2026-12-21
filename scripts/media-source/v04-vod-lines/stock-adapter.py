@@ -16,9 +16,13 @@ APP="com.fongmi.android.tv"
 HELPER="org.fingmi593.wholeproof"
 INSTRUMENT=HELPER+"/.WholeProof"
 SCOPE="tv-vod-line-fallback"
+TAIL_SCOPE="tv-vod-line-tail"
 ABI="arm64-v8a"
 SHA=re.compile("[0-9a-f]{64}")
 FLAGS=re.compile(r"V04_LINE_STRIP_READY;([1-4]);([0-4])\Z")
+FLAG_READ_REFUSALS=frozenset("V04_FLAG_READ_"+x for x in (
+    "ROOT","WINDOW","OUTER_BOUNDS","OCCLUDED","BODY","TITLE_OR_ROW","ROW_BOUNDS",
+    "INPUT_FOCUS","CELL_SET","CELL_EVIDENCE","ROW_FOCUS","UNSTABLE"))
 
 def must(ok,why):
     if not ok:raise ORDER["Stop"](why)
@@ -41,6 +45,22 @@ def helper_payload(raw, mode):
     if len(fields)!=4 or fields[1:]!=tail or not fields[0].startswith(head):return None
     seen=fields[0][len(head):]
     return seen if (FLAGS.fullmatch(seen) if mode=="V04_LINE_FLAGS" else ORDER["parse_packet"](seen)) else None
+
+def flag_payload(raw):
+    hit=helper_payload(raw,"V04_LINE_FLAGS")
+    if hit is not None:return hit
+    # Only authenticated instrumentation control grammar and finite codes.
+    # Failure never produces a shape/selection and never publishes raw text.
+    data=getattr(raw,"stdout",None)
+    if getattr(raw,"returncode",None)==0 and type(data) is str and len(data)<=512 and data.isascii():
+        field=tuple(x.strip() for x in data.splitlines() if x.strip())
+        prefix="INSTRUMENTATION_STATUS: probe="
+        if len(field)==4 and field[0].startswith(prefix) and field[1:]==(
+                "INSTRUMENTATION_STATUS_CODE: 1","INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"):
+            hit=field[0][len(prefix):]
+            if hit in FLAG_READ_REFUSALS:raise ORDER["Stop"](hit)
+    raise ORDER["Stop"]("V04_FLAG_READ_WIRE_UNWITNESSED")
+
 
 class Driver:
     def __init__(self,tv,vod,codec,engine,controls,session,observe,proof,origin,journal,uid,deadline,verify_install):
@@ -104,7 +124,7 @@ class Driver:
         self.check()
         raw=self.sh("am","instrument","-w","-r","-e","mode",mode,INSTRUMENT,timeout=5,check=False)
         self.check()
-        return helper_payload(raw,mode)
+        return flag_payload(raw) if mode=="V04_LINE_FLAGS" else helper_payload(raw,mode)
     def flag(self):
         mark=self.visible("V04_LINE_FLAGS")
         m=FLAGS.fullmatch(mark) if mark else None
@@ -165,8 +185,10 @@ class Driver:
         self.check()
         if owner!=self.identity or self.in_full:return False
         f=self.flag()
-        if f is None or f.selected!=expected:return False
-        if f.focus==expected:return self.flag()==f
+        must(f is not None and f.selected==expected,"V04_FLAG_RESTORED_SELECTION_UNWITNESSED")
+        if f.focus==expected:
+            must(self.flag()==f,"V04_FLAG_FOCUSED_PAIR_CHANGED")
+            return True
         self.prepare_navigation()
         def marked():
             normal=self.inspect()
@@ -178,7 +200,9 @@ class Driver:
             return normal
         self.vod["choose_dpad"]({**self.tv,"key":self.stock_key},marked,"flag",{CAT["LABELS"][expected]})
         here=self.flag()
-        return here is not None and here.selected==here.focus==expected and self.flag()==here
+        must(here is not None and here.selected==here.focus==expected and self.flag()==here,
+             "V04_FLAG_AFTER_NAV_UNWITNESSED")
+        return True
     def key_right(self,owner):
         self.check()
         if owner!=self.identity or self.in_full:return False
@@ -199,11 +223,14 @@ def run(tv,proof,controls,report,*,base,scope,declared_abi,apk_sha,helper_sha,me
     base=Path(base); job=tv.get("REPORT")
     doc=job.load() if job else {}
     row=doc.get("tests",{}).get(ABI,{})
-    must(scope==SCOPE and declared_abi==ABI and callable(report) and callable(controls)
-        and type(version) is int and doc.get("v")==version and doc.get("identity")==job.who
+    tail=scope==TAIL_SCOPE
+    case=ORDER["TAIL_CASE" if tail else "CASE"]
+    must(scope in (SCOPE,TAIL_SCOPE) and declared_abi==ABI and callable(report) and callable(controls)
+        and type(version) is int and version==(70 if tail else 69)
+        and doc.get("v")==version and doc.get("identity")==job.who
         and job.who["attempt"]=="1" and set(doc.get("tests",{}))=={ABI} and doc.get("phase")=="ANDROID_READY"
         and row.get("install")=="VERIFIED" and row.get("apk_sha256")==apk_sha
-        and row.get("cases",{}).get(ORDER["CASE"])=="STARTED"
+        and row.get("cases",{}).get(case)=="STARTED"
         and type(apk_sha) is str and SHA.fullmatch(apk_sha) and type(helper_sha) is str and SHA.fullmatch(helper_sha),
         "V04_STOCK_STAGE_SCOPE")
     sh=tv["shell"]
@@ -222,7 +249,8 @@ def run(tv,proof,controls,report,*,base,scope,declared_abi,apk_sha,helper_sha,me
     session=see["load"](base/"v06-profile/session-release.py",see["SESSION"])
     with CAT["catalog"](base,media,seed_mkv,adb=tv["adb"]) as (host,journal):
         io=Driver(tv,vod,codec,eng,controls,session,see,proof,host,journal,uid,deadline,verified)
-        result=ORDER["trial"](io,journal,CAT["PATHS"],report,deadline=deadline)
+        result=ORDER["trial"](io,journal,CAT["PATHS"],report,deadline=deadline,tail=tail,
+                              note=lambda code:print(code,flush=True))
     # Outer same-job wrapper attests APK/AVD cleanup before promoting the
     # final sole JSON. The proof itself owns the reverse, player and service.
     must(result==ORDER["STEPS"][-1] and time.monotonic()<deadline-39.,"V04_STOCK_FINISH_SCOPE")

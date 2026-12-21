@@ -64,8 +64,9 @@ def project(base,out):
                  "V04_HELPER_ALLOWED_MODE")
     whole=unique(whole,"            else if(gridPhase)done=readFrameGrid(ui);",
                  '''            else if("V04_LINE_FLAGS".equals(mode)||"V04_LINE_PICTURE".equals(mode)){
-                String reply="V04_LINE_FLAGS".equals(mode)?FlagStripRead.stable(ui):org.fingmi593.wholeproof.LineRead.observe(ui);
-                if(reply!=null){mark(reply);done=true;}
+                boolean flags="V04_LINE_FLAGS".equals(mode);
+                String reply=flags?FlagStripRead.stable(ui):org.fingmi593.wholeproof.LineRead.observe(ui);
+                if(reply!=null){mark(reply);done=!flags||reply.startsWith("V04_LINE_STRIP_READY;");}
                 else mark("V04_LINE_UNWITNESSED");
             }
             else if(gridPhase)done=readFrameGrid(ui);''',"V04_HELPER_DISPATCH")

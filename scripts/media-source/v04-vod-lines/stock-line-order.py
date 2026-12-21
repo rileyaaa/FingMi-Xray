@@ -9,6 +9,8 @@ STEPS=("PRIMARY_EXACT_BODY_AND_PICTURE","ALTERNATE_SAME_EPISODE_AND_PICTURE",
        "UNAVAILABLE_TO_RESERVE_WITHOUT_SECOND_KEY","NORMAL_RELEASE_AND_SCOPED_CLEANUP")
 WIRE=re.compile(r"V04_LINE_PICTURE_PRIVATE;([0-2]);([01]);([1-9][0-9]{0,12});([1-9][0-9]{0,12})\Z")
 CASE="V04_TV_VOD_LINE_FALLBACK"
+TAIL_CASE="V04_TV_VOD_LINE_TAIL"
+TAIL_STEPS=STEPS[1:]
 
 class Stop(ValueError):pass
 def require(cond,label):
@@ -105,8 +107,8 @@ def selected_flag(io, owner, selected):
     return type(one) is Flag and one.owner==owner and one.selected==selected and io.flag()==one and io.owner()==owner
 
 
-def trial(io, journal, paths, report, *, deadline):
-    require(type(deadline) is float and math.isfinite(deadline) and io.now()+540<=deadline<=io.now()+1120 and
+def trial(io, journal, paths, report, *, deadline, tail=False, note=lambda _:None):
+    require(type(tail) is bool and callable(note) and type(deadline) is float and math.isfinite(deadline) and io.now()+540<=deadline<=io.now()+1120 and
             io.isolated() is True and io.signed_identity() is True, "V04_SCOPE_OR_CAPACITY")
     require(type(paths) is tuple and len(paths)==4 and len(set(paths))==4, "V04_MEDIA_SCOPE")
     # The standard stock navigation is closed over a single verified VideoActivity
@@ -117,18 +119,41 @@ def trial(io, journal, paths, report, *, deadline):
     require(type(owner) is Owner and owner.pid>0 and owner.activity=="VideoActivity" and
             owner.package=="com.fongmi.android.tv" and owner.window and io.owner()==owner,"V04_CATALOG_OWNER")
     io.wait(lambda:journal.covered(arm_a) and sample(io.clock(),owner),20.,"V04_PRIMARY_BODY_PENDING")
-    def view(line):
+    def enter():
         # io enters fullscreen via the normal focused episode, and must
         # demonstrate the real owned visible surface/engine on its own.
         io.require_key_scope(owner,LABEL)
         require(io.full_episode(owner,LABEL) is True and io.engine(owner)=="EXO","V04_FULL_EPISODE_OR_ENGINE")
+    def view(line):
+        enter()
         require(show_picture(io,owner,line,min(deadline-80.,io.now()+35.)), "V04_REAL_PICTURES_OR_CLOCK")
     def detail_after_full(expected):
         require(io.normal_back_to_detail(owner) is True and io.owner()==owner,"V04_RETURN_TO_DETAIL")
         require(io.focus_current_flag(owner,expected) is True,"V04_FLAG_NAVIGATION_UNWITNESSED")
         stable_flag(io,owner,expected)
-    view(0);require(io.now()<deadline-80.,"V04_ACTIVE_DEADLINE")
-    report(STEPS[0])
+    if tail:
+        # A new install must actually start on the same primary route. This is
+        # an unscored safety gate; do not capture or re-award the earlier image.
+        enter()
+        prior=None
+        def advancing_primary():
+            nonlocal prior
+            if not journal.covered(arm_a) or not io.full():return False
+            obs=io.clock()
+            if not sample(obs,owner):return False
+            if prior is None:
+                prior=obs
+                return False
+            require(obs.session==prior.session,"V04_TAIL_PRIMARY_SESSION_CHANGED")
+            delta=obs.published-prior.published
+            progress=obs.media-prior.media
+            return 0<delta<=7200 and progress>0 and abs(progress-delta)<=500
+        io.wait(advancing_primary,16.,"V04_TAIL_PRIMARY_ACTIVITY_UNWITNESSED")
+        require(io.now()<deadline-80.,"V04_ACTIVE_DEADLINE")
+        note("V04_TAIL_PRIMARY_SETUP_UNSCORED")
+    else:
+        view(0);require(io.now()<deadline-80.,"V04_ACTIVE_DEADLINE")
+        report(STEPS[0])
     detail_after_full(0)
     journal.arm(arm_b)
     require(stable_flag(io,owner,0)==io.flag() and io.key_right(owner) is True, "V04_ALTERNATE_KEY")
