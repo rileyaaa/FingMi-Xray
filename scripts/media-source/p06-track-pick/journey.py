@@ -33,7 +33,7 @@ class Owner:
 class Media:
     owner:Owner
     title:str
-    episode:str
+    episode:str|None
     engine:str
     playing:bool
     speed:float
@@ -43,8 +43,10 @@ class Media:
 def must(val,code):
     if not val:raise Refused(code)
 
-def run(guest,emit,*,asset_time_ms:int,deadline:float):
+def run(guest,emit,*,asset_time_ms:int,deadline:float,entry="catalogue"):
     """Only a same-run, isolated stock actor may implement guest methods. Emits fixed labels."""
+    must(entry in ("catalogue","view-asset"),"P06_AUDIO_ENTRY_IDENTITY")
+    wanted=(LABEL,EPISODE) if entry=="catalogue" else ("Atlas593",None)
     tick=guest.now
     must(type(asset_time_ms) is int and asset_time_ms==155000 and tick()+80<=deadline,"P06_AUDIO_START_BUDGET_NOT_RUN")
     anchor=guest.player()
@@ -58,7 +60,7 @@ def run(guest,emit,*,asset_time_ms:int,deadline:float):
     def media():
         alive()
         x=guest.playback()
-        must(type(x) is Media and x.owner==anchor and x.title==LABEL and x.episode==EPISODE and x.engine=="EXO"
+        must(type(x) is Media and x.owner==anchor and (x.title,x.episode)==wanted and x.engine=="EXO"
              and x.playing is True and x.speed==1.0 and type(x.pub) is int and x.pub>0 and
              type(x.pos) is int and 0<=x.pos<asset_time_ms,"P06_AUDIO_EPISODE_NOT_ADVANCING")
         return x
