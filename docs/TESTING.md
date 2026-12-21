@@ -883,3 +883,5 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 ### A08 模組頁與缺少選配模組
 
 - [#50729573842](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50729573842)（`d7a26420`）Android 11 ARM64 轉譯真開機、組包、一次性試簽和同版 APK 的安裝 SHA 核對完成。從正常首頁進入設定，已確認進到本程序的模組活動；清單結構／焦點判據未獲證（`A08_MODULE_LIST_NOT_WITNESSED`），所以整段子案 **0/3**，尚未選 BD-J 或核對其缺模組對話框、返回與原首頁。沒有點 Check、下載、測試、移除或載入模組，不據此判產品故障。已清本輪試簽與暫存，唯一 [合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50729573842/artifacts/17408602217) 為 520 B ZIP，未上傳畫面、APK 或設定。正式表仍 **32 通過／6 未達標／31 待驗**。
+
+- [#50732762628](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50732762628)（`496c479a`）Android 11 ARM64 轉譯真開機、一次性試簽與安裝 SHA-256 `4ef19dc47ada5cee1ebc047d37b646e9da5206ba1ecbcc25415ca5857d828635` 一致。普通遙控已跨過前輪：同窗口真顯示有序的 MPV／OCR／BD-J 行且讀到真焦點。下一個 `A08_MODULE_ABSENT_STATE_NOT_WITNESSED` 未證 BD-J 缺少狀態（現有回執未能區分可見狀態與套件核對），故正式子項維持 **0/3**。沒確認 BD-J 或執行 Check、下載、測試、安裝與更新，缺模組對話及普通返回尚未執行；不是產品故障證據。試簽及工作區已清，唯一 [520 B 合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50732762628/artifacts/17410496084)，無 APK 或畫面上傳。
