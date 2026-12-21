@@ -192,4 +192,5 @@ if __name__=="__main__":
     need(len(sys.argv)==2 and sys.argv[1]=="preflight","P09_MGMT_HOST_PREFLIGHT")
     for f in PINS:load_case(f)
     CASEDEF["F"]["sealed_movie"]()
+    runpy.run_path(str(HERE/"test-optical-reasons.py"))
     print("P09_MGMT_STATIC_MEDIA_AND_SUPPORT_READY")

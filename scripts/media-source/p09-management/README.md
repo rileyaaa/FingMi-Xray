@@ -17,6 +17,14 @@ global master on/off, all comment types, or restores across process/device repla
 The Display switch in this case controls **fixed top comments**. The bottom row
 is an independent positive control while top is OFF, not a blank-screen inference.
 
+Each authored burst contains three individually expiring five-second comment
+occurrences, without changing the player's configured duration. A frame must
+still be inside seconds 1–3 of an exact occurrence; adjacent occurrences
+cannot pair. That gives a second bounded choice when two-second polling lands
+late in the first. The affirmative picture, clock and window gates are
+unchanged. During a failure, finite diagnostic categories can distinguish
+wrong surfaces, frame clock, outline or timing, without publishing a frame.
+
 Normal sequence, with fresh synthetic config and default prefs:
 1. Exact episode, fresh lookup/XML and complete MP4; real clear interval, then 3 top
    bands plus an independently colored bottom band with advancing embedded frame clock.

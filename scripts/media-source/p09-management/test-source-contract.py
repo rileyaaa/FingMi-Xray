@@ -104,23 +104,26 @@ public class P09Source {
    var base=draw(o,clock,6800);
    demand(text(base).equals(all)&&base.visible.get(0).y()<base.visible.get(1).y()&&
         base.visible.get(1).y()<base.visible.get(2).y()&&base.visible.get(3).y()>600,"four correctly separated");
-   demand(text(draw(o,clock,10200)).isEmpty(),"after expiry");
+   demand(text(draw(o,clock,11800)).equals(all)&&text(draw(o,clock,16800)).equals(all),
+          "each new occurrence renders exactly four without duplicating expired captions");
+   demand(text(draw(o,clock,20200)).isEmpty(),"after final ordinary expiry");
+   demand(text(draw(o,clock,28000)).isEmpty(),"authored clear before the next burst");
    DanmakuSetting.putMaxTopLines(1);o.setConfig(DanmakuSetting.getConfig());
-   demand(text(draw(o,clock,18600)).equals(List.of(all.get(0),all.get(3))),"one type only");
+   demand(text(draw(o,clock,11600)).equals(List.of(all.get(0),all.get(3))),"one type only");
    DanmakuSetting.putShowTop(false);o.setConfig(DanmakuSetting.getConfig());
-   demand(text(draw(o,clock,30500)).equals(List.of(all.get(3))),"top hidden bottom still works");
+   demand(text(draw(o,clock,16600)).equals(List.of(all.get(3))),"top hidden bottom still works");
    o=ready(v,lines);
    demand(DanmakuSetting.getMaxTopLines()==1&&!DanmakuSetting.isShowTop()&&
         text(draw(o,clock,6800)).equals(List.of(all.get(3))),"new overlay finds saved values");
    DanmakuSetting.putShowTop(true);o.setConfig(DanmakuSetting.getConfig());
-   demand(text(draw(o,clock,18600)).equals(List.of(all.get(0),all.get(3))),"re-enabled retains one");
+   demand(text(draw(o,clock,11600)).equals(List.of(all.get(0),all.get(3))),"re-enabled retains one");
    var other=ready(v,List.of());
    demand(text(draw(other,clock,6800)).isEmpty(),"preferences cannot bind another document");
    clock.allowed=false;
-   demand(text(draw(o,clock,19300)).isEmpty(),"no current media item clock");
+   demand(text(draw(o,clock,16300)).isEmpty(),"no current media item clock");
    clock.allowed=true;DanmakuSetting.putMaxTopLines(0);o.setConfig(DanmakuSetting.getConfig());
    demand(text(draw(o,clock,31200)).equals(all),"restore");
-   System.out.println("P09_EXACT_PRODUCT 10/10; exact XML/config/lanes/overlay + JVM framework/preference doubles; no Android");
+   System.out.println("P09_EXACT_PRODUCT 12/12; exact XML/config/lanes/overlay + JVM framework/preference doubles; no Android");
  }
 }"""
 

@@ -14,7 +14,11 @@ import time
 import xml.etree.ElementTree as ET
 
 W,H,FPS,SECONDS=320,180,4,192
-FIRST,SPACING=5,12
+FIRST,SPACING=5,24
+# Three independent ordinary 5-second comments at each slot. Each still
+# expires exactly as the app's default dictates; never change a TV preference.
+PULSE_SECONDS=5
+PULSES=3
 COLOURS=(0x1EE940,0xF22C7C,0x29D5F2,0xFFBD25)
 TEXT=("ATLAS TOP GLOW","ATLAS TOP WAVE","ATLAS TOP TIDE","ATLAS BOTTOM BEAM")
 XML_PATHS={i:f"/atlas-p09-owned-628-{i}.xml" for i in (1,2)}
@@ -63,10 +67,13 @@ def sealed_movie():
 
 def xml():
     root=ET.Element("i")
-    for start in range(FIRST,SECONDS-5,SPACING):
-        for i,(c,t) in enumerate(zip(COLOURS,TEXT,strict=True)):
-            e=ET.SubElement(root,"d",p=f"{start},{4 if i==3 else 5},34,{c},0,0,ATLAS628,{i}")
-            e.text=t
+    for burst,start in enumerate(range(FIRST,SECONDS-PULSE_SECONDS*PULSES,SPACING)):
+        for pulse in range(PULSES):
+            at=start+pulse*PULSE_SECONDS
+            for i,(c,t) in enumerate(zip(COLOURS,TEXT,strict=True)):
+                occurrence=(burst*PULSES+pulse)*len(TEXT)+i
+                e=ET.SubElement(root,"d",p=f"{at},{4 if i==3 else 5},34,{c},0,0,ATLAS628,{occurrence}")
+                e.text=t
     return ET.tostring(root,encoding="utf-8",xml_declaration=True)
 
 def wire(obj):return json.dumps(obj,ensure_ascii=True,separators=(",",":")).encode("ascii")

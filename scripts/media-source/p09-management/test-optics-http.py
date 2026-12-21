@@ -22,6 +22,11 @@ public class P09FixturePixel {
   });
   String result=s==null?"NO_MATCH":s.second()+"_"+s.kind().name();
   if(!args[0].equals(result))throw new AssertionError(args[0]+" vs "+result);
+  var a=P09Optics.assess((x,y)->{int i=(y*320+x)*3;
+   return 0xff000000|((f[i]&255)<<16)|((f[i+1]&255)<<8)|(f[i+2]&255);});
+  if (!java.util.Objects.equals(s,a.sample()))throw new AssertionError("acceptance changed");
+  if(args.length==2&&!args[1].equals(a.refusal().name()))throw new AssertionError("wrong finite refusal");
+
  }
 }"""
 BASE=Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
@@ -74,20 +79,20 @@ def main(vod):
         subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-d",t,str(HERE/"P09Optics.java"),str(probe)],check=True,timeout=25)
         meta=json.loads(subprocess.run(["ffprobe","-v","error","-show_streams","-of","json",str(clip)],capture_output=True,check=True,timeout=12).stdout)
         assert {(i["codec_type"],i["codec_name"]) for i in meta["streams"]}=={("video","h264"),("audio","aac")}
-        def check(b,want):
-            subprocess.run(["java","-cp",t,"org.fingmi593.wholeproof.P09FixturePixel",want],input=b,check=True,timeout=8)
+        def check(b,want,*why):
+            subprocess.run(["java","-cp",t,"org.fingmi593.wholeproof.P09FixturePixel",want,*why],input=b,check=True,timeout=8)
         cases=((4,(),"4_CLEAR"),(6,(0,1,2,3),"6_FULL"),(7,(0,3),"7_ONE"),(8,(3,),"8_TOP_OFF"),
-               (20,(0,1,2,3),"20_FULL"),(21,(3,),"21_TOP_OFF"),(23,(),"23_CLEAR"),
+               (11,(0,1,2,3),"11_FULL"),(16,(3,),"16_TOP_OFF"),(23,(),"23_CLEAR"),
                (27,(0,1,3),"NO_MATCH"),(28,(0,1,2),"NO_MATCH"))
         for sec,choices,want in cases:check(actual(clip,sec,choices),want)
-        check(actual(clip,6,(0,1,2,3),misplaced=True),"NO_MATCH")
+        check(actual(clip,6,(0,1,2,3),misplaced=True),"NO_MATCH","GLYPH")
         b=bytearray(actual(clip,6,()))
         for y in range(130,140):
             for x in range(70,85):b[(y*320+x)*3:(y*320+x)*3+3]=b"\x2c"*3
-        check(b,"NO_MATCH")
+        check(b,"NO_MATCH","CLOCK")
         b=bytearray(actual(clip,6,(3,)))
         b[3*(4*320+150):3*(4*320+150)+3]=bytes((30,233,64))
         check(b,"6_TOP_OFF") # 1 pixel cannot produce a band or wrong density
-        print("P09_REAL_FFMPEG_AND_JAVA_OPTICS 12/12",len(mp4),hashlib.sha256(mp4).hexdigest())
+        print("P09_REAL_FFMPEG_AND_JAVA_OPTICS 12/12; two exact finite refusals; accepts original set",len(mp4),hashlib.sha256(mp4).hexdigest())
     http(vod,mp4)
 if __name__=="__main__":main(runpy.run_path(sys.argv[1]))

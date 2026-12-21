@@ -36,6 +36,33 @@ def packet(mode,result):
     if mode==R["UI"]:return raw if R["expect_packet"](raw) else ""
     return raw if PHOTO.fullmatch(raw) else ""
 
+PIXEL_REFUSALS={
+    "P09_MGMT_PIXEL_SURFACE":"SURFACE", "P09_MGMT_PIXEL_OWNER":"OWNER",
+    "P09_MGMT_PIXEL_GEOMETRY":"GEOMETRY", "P09_MGMT_PIXEL_CLOCK":"FRAME_CLOCK",
+    "P09_MGMT_PIXEL_GLYPH":"GLYPH"
+}
+
+def diagnose(result,raw,accepted,expected):
+    # A separate finite observation; never used to accept a picture or
+    # alter the live playback/owner/cache predicates or the score.
+    if accepted is not None:return "CORRELATED_SINGLE"
+    if type(raw) is str and PHOTO.fullmatch(raw):
+        return "KIND_SEEN_TIME_OR_OWNER_UNWITNESSED" if PHOTO.fullmatch(raw)[2]==expected else "OTHER_KIND"
+    data=getattr(result,"stdout",None)
+    if getattr(result,"returncode",None)==0 and type(data) is str and len(data)<=390 and data.isascii():
+        rows=data.splitlines()
+        prefix="INSTRUMENTATION_STATUS: probe="
+        if len(rows)==4 and rows[0].startswith(prefix) and rows[1:]==["INSTRUMENTATION_STATUS_CODE: 1",
+                "INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"]:
+            return PIXEL_REFUSALS.get(rows[0][len(prefix):],"WIRE")
+    return "WIRE"
+
+def summarize_facts(facts):
+    table=("CORRELATED_SINGLE","KIND_SEEN_TIME_OR_OWNER_UNWITNESSED","GLYPH","OTHER_KIND",
+           "FRAME_CLOCK","GEOMETRY","OWNER","SURFACE","NO_STOCK_CLOCK","WIRE")
+    # Report the furthest reached event, not its frequency or device data.
+    return next((x for x in table if x in facts),"NO_SAMPLE")
+
 @dataclass(frozen=True)
 class Optical:
     at:int
@@ -59,19 +86,27 @@ def visible_kind(raw,before,after,t0,t1,owner,expected,codec):
     sec=int(m[1])
     if sec>=F["SECONDS"]-4:return None
     w,index=divmod(sec-F["FIRST"],F["SPACING"])
+    length,pulses=F["PULSE_SECONDS"],F["PULSES"]
+    # Preserve 1–3 seconds strictly inside a single ordinary 5-second
+    # occurrence and never pair adjacent repeated comments. More distinct
+    # opportunities are supplied by the authored XML, not looser clocks.
+    epoch=w*(pulses+1)
     if expected=="CLEAR":
         if w<0:
             if not 0<=sec<=3:return None
-        elif not 6<=index<=9:return None
-    elif w<0 or not 1<=index<=3:
-        return None
+        elif not length*pulses+1<=index<=F["SPACING"]-2:return None
+        epoch+=pulses
+    else:
+        pulse,inner=divmod(index,length)
+        if w<0 or pulse>=pulses or not 1<=inner<=3:return None
+        epoch+=pulse
     lo=before.position+t0-before.updated
     hi=before.position+t1-before.updated
     post=after.position+t1-after.updated
     # Painted exact frame seconds must agree with both independent guest
     # uptime/MediaSession clocks. A stale playback label is not an image.
     if not (lo-650<=(sec+1)*1000 and sec*1000<=hi+650 and abs(hi-post)<=650):return None
-    return Optical(after.position,after.updated,sec,w,expected,(owner,before.owner,before.record_tag),t0,t1)
+    return Optical(after.position,after.updated,sec,epoch,expected,(owner,before.owner,before.record_tag),t0,t1)
 
 def two(a,b):
     return (type(a) is Optical and type(b) is Optical and a.owner==b.owner and a.kind==b.kind and
@@ -217,21 +252,31 @@ class Stock:
     def see(self,a,expected):
         self.left(22)
         previous=None
+        observations=set()
         def one():
             nonlocal previous
             before=self.owned_read(a)
-            if before is None:return None
+            if before is None:
+                observations.add("NO_STOCK_CLOCK")
+                return None
             g0=self.c["guest_tick"](self.tv["shell"])
             self.left(7)
-            raw=packet(R["PIXEL"],self.signal(R["PIXEL"],timeout=5))
+            wire=self.signal(R["PIXEL"],timeout=5)
+            raw=packet(R["PIXEL"],wire)
             g1=self.c["guest_tick"](self.tv["shell"])
             after=self.owned_read(a)
             witness=visible_kind(raw,before,after,g0,g1,a,expected,self.c)
+            observations.add(diagnose(wire,raw,witness,expected))
             if not witness:return None
             if two(previous,witness):return witness
             if previous is None or previous.second!=witness.second:previous=witness
             return None
-        return self.capped_wait(one,"P09_MGMT_OPTICAL_"+expected,21)
+        stop="P09_MGMT_OPTICAL_"+expected
+        try:return self.capped_wait(one,stop,21)
+        except (self.tv["Stop"],R["Stop"]) as exc:
+            if str(exc)==stop and expected in ("CLEAR","FULL","ONE","TOP_OFF"):
+                print("P09_MGMT_OPTICS_OBSERVATION_"+expected+"_"+summarize_facts(observations),flush=True)
+            raise
     def exit(self,a):
         self.left(37)
         need(self.window()==a and self.full() and self.window()==a,"P09_MGMT_EXIT_FULLSCREEN")

@@ -7,6 +7,10 @@ final class P09Optics {
     static final int W=320,H=180;
     enum Kind { CLEAR, FULL, ONE, TOP_OFF }
     record Sample(int second,Kind kind) {}
+    enum Refusal { CLOCK, GLYPH }
+    record Assessment(Sample sample,Refusal refusal) {}
+    private static Assessment unavailable(Refusal refusal){return new Assessment(null,refusal);}
+    private static Assessment complete(int time,Kind kind){return new Assessment(new Sample(time,kind),null);}
     private static final class Ink {
         int count,minX=W,maxX=-1,minY=H,maxY=-1;
         final boolean[] xs=new boolean[W];
@@ -48,25 +52,26 @@ final class P09Optics {
         for(int i=6;i<14;i++){sec=(sec<<1)|row[i];parity^=row[i];}
         return sec<192&&row[14]==parity?sec:-1;
     }
-    static Sample read(IntBinaryOperator pixel){
+    static Sample read(IntBinaryOperator pixel){return assess(pixel).sample();}
+    static Assessment assess(IntBinaryOperator pixel){
         int t=clock(pixel,134);
-        if(t<0||clock(pixel,150)!=t)return null;
+        if(t<0||clock(pixel,150)!=t)return unavailable(Refusal.CLOCK);
         Ink[] a={new Ink(),new Ink(),new Ink(),new Ink()};
         // Scan the whole anchored video, not only the expected bands:
         // misplaced or GUI-sized chroma cannot pass absence or density.
         for(int y=0;y<H;y++)for(int x=0;x<W;x++) {
             int c=pixel.applyAsInt(x,y);
-            if((c>>>24)!=255)return null;
+            if((c>>>24)!=255)return unavailable(Refusal.GLYPH);
             int id=type(c);
             if(id>=0)a[id].add(x,y);
         }
-        if(a[0].absent()&&a[1].absent()&&a[2].absent()&&a[3].absent())return new Sample(t,Kind.CLEAR);
-        if(!a[3].glyphs(154,178))return null;
-        if(a[0].absent()&&a[1].absent()&&a[2].absent())return new Sample(t,Kind.TOP_OFF);
-        if(!a[0].glyphs(0,15))return null;
-        if(a[1].absent()&&a[2].absent())return new Sample(t,Kind.ONE);
+        if(a[0].absent()&&a[1].absent()&&a[2].absent()&&a[3].absent())return complete(t,Kind.CLEAR);
+        if(!a[3].glyphs(154,178))return unavailable(Refusal.GLYPH);
+        if(a[0].absent()&&a[1].absent()&&a[2].absent())return complete(t,Kind.TOP_OFF);
+        if(!a[0].glyphs(0,15))return unavailable(Refusal.GLYPH);
+        if(a[1].absent()&&a[2].absent())return complete(t,Kind.ONE);
         return a[1].glyphs(15,32)&&a[2].glyphs(31,49)&&a[0].maxY<a[1].minY&&a[1].maxY<a[2].minY
-                ?new Sample(t,Kind.FULL):null;
+                ?complete(t,Kind.FULL):unavailable(Refusal.GLYPH);
     }
     private P09Optics(){}
 }
