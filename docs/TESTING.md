@@ -866,6 +866,8 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - [#50709278851](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50709278851)（`52c88157`）**尾段 0/3**：新 APK 真開機與安裝；起播主線同集／完整新片段／時計只作前置、不重計首畫面。讀分線列無有效回執（`V04_FLAG_READ_WIRE_UNWITNESSED`），正常換線和備援未驗。
 - [#50712343209](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50712343209)（`a2453e2b`）**尾段 0/3**：只更正測具中 API 30 不支援的 Java 呼叫。真 Android 11、原集 EXO、主線新完整片段與時計再確認，但不重計。這次回來的是有效拒絕 `V04_FLAG_READ_ROOT`，詳情畫面根節點未獲證實，沒有送切線鍵。換線、失效轉備援、最後正常退出仍未證；此碼不是產品換線故障的證據。[單一去識別回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50712343209/artifacts/17400994979)（ZIP 519 B），測試 APK 與工作區清理成功。
 
+- [#50718958019](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50718958019)（`16c0233b`）真 Android 11 ARM64 尾段 **3/3**：只修唯讀驗證器的根視圖等待與失證分類，未改播放器。正常遙控換線後驗到同集、另一線的完整合成媒體、前進時計與實際畫面；下一條 HTTP 404 後自動轉到備援，同集實播，沒有再送第二個換線鍵。普通返回、工作階段／服務釋放，以及 APK 與工作區清理均完成。[單一去識別回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50718958019/artifacts/17404038761)（ZIP 591 B）。與先前主線畫面合讀為合成換線路徑 **4/4**，是同產品樹不同輪的證據，不是同一試簽 APK 的全表結果；真實來源、聲音實出、一般斷線恢復、Android 9 與海信未驗，69 列總表不變。
+
 ### P09 同集彈幕密度與顯示開關
 
 - [#50715045719](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50715045719)（`34925291`）實際 Android 11 ARM64 轉譯開機、正式 TV 測試 APK 與唯讀測具的同次試簽／安裝核對均通過。正常同集開始播放，測具要求的完整合成影片、當輪彈幕查詢與 XML，以及同集時計向前的兩筆無字影格前置已跨過。
