@@ -248,6 +248,7 @@ jobs:
             exit 0
           fi
           if grep -Fxq 'scope=tv-a04-single-delete' .ac/fingmi593-tv-test; then
+            python3 -I -B -u scripts/media-source/a04-short-delete/test-held-stage.py
             python3 -I -B -u scripts/media-source/a04-short-delete/test-one-history-entry.py
             python3 -I -B -u scripts/media-source/a04-short-delete/test-ordinary-owned-adapter.py
             python3 -I -B -u scripts/media-source/a04-short-delete/test-receipt.py

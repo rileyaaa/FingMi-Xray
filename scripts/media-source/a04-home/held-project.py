@@ -7,9 +7,9 @@ import stat
 HERE=Path(__file__).resolve().parent
 SCOPE="tv-home-history-view"
 BUILDER="7a03f8211a63cfff26ed95b9afef4d86c3e35ddc"
-WHOLE="070502d4030200f7f6add02f8f051cb281542d4a"
+WHOLE="75c349b61671e24aba6992d76bf086bda12d12dc"
 LEAVES=['A04VodFixture.java','AndroidManifest.xml','Av1Advertised.java','BgClock.java','ChipStrip.java','CommentTint.java','CuePixels.java','EngineRemote.java','ForegroundWindow.java','FrameGrid.java','GridDiagnostic.java','GuideRows.java','LiveLineFacts.java','LiveLineNav.java','ManualV10Mode.java','MpvDecoderPanel.java','NumericRemote.java','OffsetUi.java','PagerSurface.java','RedrawRows.java','RepeatAction.java','RepeatAndroid.java','ReplayGuide.java','SkipControlAction.java','SkipControlsRead.java','SkipRemoteAndroid.java','StorageHint.java','VisiblePalette.java','WholeProof.java']
-TREE='9fa91e67b0d3bc96ea954a4c8996524fa38917fbd3d3fbe442e6555ee79dc2bd'
+TREE='2d39189a4820a009717caf8e3ff11334144548889464ce8faa59b0ee5bcebe33'
 ADDED=("A04HeldGesture.java","A04OwnedHistoryHold.java")
 
 def need(ok,code):

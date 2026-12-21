@@ -306,8 +306,14 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
                 print("A04_HELD_UNSIGNED_VERIFIED",flush=True)
             else:
                 helper_unsigned = helper_tool["build"](gate, sdk, work)
-        except (OSError, ValueError, subprocess.SubprocessError):
-            if held:raise SystemExit("A04_HELD_HELPER_BUILD_UNAVAILABLE") from None
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            if held:
+                approved={"A04_HELD_BUILD_SCOPE","A04_HELD_SOURCE_LEAF","A04_HELD_WHOLE_PIN",
+                          "A04_HELD_PROJECTION_ANCHOR","A04_HELD_PROJECTION_SCOPE","A04_HELD_OUTSIDE_PROJECTION",
+                          "A04_HELD_SOURCE_TREE","A04_HELD_BUILDER_PIN","A04_HELD_BUILDER_ANCHOR",
+                          "A04_HELD_SIZE_CAP","A04_HELD_DEX_UNWITNESSED"}
+                code=str(exc) if isinstance(exc,ValueError) else None
+                raise SystemExit(code if code in approved else "A04_HELD_HELPER_BUILD_UNAVAILABLE") from None
             print("TV_SYNTHETIC_UI_HELPER NOT_RUN")
     if p10_test_companion:
         require(helper_unsigned is not None, "P10_UI_HELPER_UNAVAILABLE")
