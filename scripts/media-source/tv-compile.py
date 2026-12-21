@@ -56,6 +56,30 @@ def add_aar(body, target, classes):
     return add_classes(data, target, classes)
 
 
+RTMP_JAVA_ARCHIVE = "rtmp-client-3.2.0.m2-f0f713a.aar"
+RTMP_JAVA_SHA = "0caf170d6a04e2cc7849f4ce679e8035350a9854d300f982fb6fe2a7b695b946"
+RTMP_SOURCE = (b"mcxinyu/LibRtmp-Client-for-Android@f0f713a1c88f72f62f177d035c38cc88a27be8c5\n"
+               b"4c87640f6e9ea92080f0457ced1edbf1ac482b54991fc0fb85b129750547c497\n")
+
+
+def rtmp_compiler_api(extras, out, classes, package=None):
+    """Use only the exact Java API emitted by the existing prepare step."""
+    if package is None:
+        require(extras is not None and extras.is_dir(), "A verified RTMP package is required (--rtmp-package)")
+        package = extras.resolve(strict=True).parent / "test-inputs" / "rtmp" / RTMP_JAVA_ARCHIVE
+    require(package.name == RTMP_JAVA_ARCHIVE, "Unexpected RTMP package name")
+    require(package.is_file() and package.resolve(strict=True) == package
+            and 0 < package.stat().st_size <= 4 * 1024 * 1024, "Missing same-job RTMP package")
+    with ZipFile(package) as a:
+        members = a.namelist()
+        require(members.count("classes.jar") == members.count("META-INF/rtmp/SOURCE") == 1 and
+                a.getinfo("classes.jar").file_size == 3004 and
+                a.getinfo("META-INF/rtmp/SOURCE").file_size == len(RTMP_SOURCE), "Invalid RTMP compiler input")
+        require(a.read("META-INF/rtmp/SOURCE") == RTMP_SOURCE, "Different RTMP source")
+        data = checked(a.read("classes.jar"), RTMP_JAVA_SHA, "RTMP compiler Java API")
+    return add_classes(data, out / "tv-rtmp-api.jar", classes)
+
+
 def google_inputs(base, extras, out, classes, sdk):
     libs = []
     seen = set()
@@ -249,6 +273,7 @@ def main():
     how = args.add_mutually_exclusive_group(required=True)
     how.add_argument("--fetch", action="store_true")
     how.add_argument("--extras", type=Path, help="Offline app-media.lock, app-dlna.lock, app-binding.lock, app-androidx.lock, app-project.lock, EventBus processor and ui-sources.jar inputs; FINGMI_AAR must point to exact same-job bridge")
+    args.add_argument("--rtmp-package", type=Path, help="Optional exact prepared RTMP AAR for standalone type-checking")
     opt = args.parse_args()
     root = opt.producer.resolve(strict=True)
     require(not root.is_relative_to(REPO), "Producer must be external")
@@ -260,6 +285,7 @@ def main():
     libs = google_inputs(root / "audio/inputs/google", opt.extras, out, classes, sdk)
     libs.extend(app_inputs(opt.extras, out, classes))
     libs.extend(open_inputs(root, out, classes))
+    libs.append(rtmp_compiler_api(opt.extras, out, classes, opt.rtmp_package))
     libs.append(sdk)
     # Official generator outputs are only for this separate attribution gate.
     bindings = runpy.run_path(str(HERE / "tv-bindings.py"))

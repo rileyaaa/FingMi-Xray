@@ -203,6 +203,11 @@ def media_source(src):
               "ExtractorsFactory extractors = cueIndex == null ? createDefaultExtractorsFactory() : cueIndex.extractors();")
     src = one(src, "new DefaultExtractorsFactory().setMatroskaExtractorFlagsForHttpSources(MatroskaExtractor.FLAG_DEFER_SEEK_FOR_CUES)",
               "new DefaultExtractorsFactory()")
+    # A scoped/authenticated item keeps the existing owner-aware URI factory.
+    # No global RTMP Media3 extension: the direct factory is on this item only.
+    src = one(src, "        DataSource.Factory dataSourceFactory = createDataSourceFactoryForMediaItem(mediaItem);",
+              """        DataSource.Factory plainRtmp = TvPlainRtmpSource.forItem(mediaItem);
+        DataSource.Factory dataSourceFactory = plainRtmp != null ? plainRtmp : createDataSourceFactoryForMediaItem(mediaItem);""")
     src = one(src, "import androidx.media3.common.MediaMetadata;\n", "")
     return one(src, "new ContentTypeResolvingMediaSource.Factory(new DefaultMediaSourceFactory(dataSource, extractors), dataSource)",
                "new ContentTypeResolvingMediaSource.Factory(owner -> new DefaultMediaSourceFactory(owner, extractors), dataSource)")
