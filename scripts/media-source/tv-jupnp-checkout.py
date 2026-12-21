@@ -22,6 +22,7 @@ LOGGING_COORD = "com/squareup/okhttp3/logging-interceptor/5.5.1/logging-intercep
 OKIO_COORD = "com/squareup/okio/okio-jvm/3.18.1/okio-jvm-3.18.1.jar"
 KOTLIN_COORD = "org/jetbrains/kotlin/kotlin-stdlib/2.1.21/kotlin-stdlib-2.1.21.jar"
 COMMONS_IO_COORD = "commons-io/commons-io/2.16.1/commons-io-2.16.1.jar"
+ISTACK_COORD = "com/sun/istack/istack-commons-runtime/3.0.8/istack-commons-runtime-3.0.8.jar"
 GUAVA_COORD = "com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.jar"
 MAVEN_ONLY = {
     "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.pom":
@@ -32,6 +33,8 @@ MAVEN_ONLY = {
         ("slf4j-bom-2.0.18.pom", 7874, "9219aab601575126c4e66e1331eb2b0c6c17a330ac4d5a07e3cd11d580a0c12d"),
 }
 CHECKOUT = {
+    ISTACK_COORD: ("istack-commons-runtime-3.0.8.jar", 27156,
+                   "4ffabb06be454a05e4398e20c77fa2b6308d4b88dfbef7ca30a76b5b7d5505ef"),
     GUAVA_COORD: ("guava-33.4.0-jre.jar", 3080298,
                   "b918c98a7e44dbe94ebd9fe3e40cddaadb5a93e6a78eb6008b42df237241e538"),
     COMMONS_IO_COORD: ("commons-io-2.16.1.jar", 508826,
@@ -97,6 +100,13 @@ KOTLIN_RIGHTS = {
 GUAVA_RIGHTS = {
     "LICENSE.txt": (11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
     "THIRD-PARTY.md": (658, "726d1f36fee705a1f75407952970d369e483f8bd960778386715073f86adc419"),
+}
+
+
+ISTACK_RIGHTS = {
+    "LICENSE.md": (1638, "525447f3da8d1e96f48760714de8b27fbc5c5452b5283c9d74dfde810d95f30a"),
+    "NOTICE.md": (4629, "f0d964e3984ac60b0aedefe518860f559f1c4b63b0a0cb010f95834ee2d6dc3b"),
+    "THIRD-PARTY.md": (703, "8869b176054c98798aeea10cbcf4a19d7faa21bf6aeb2c1fdae01d3123bfc496"),
 }
 
 
@@ -201,6 +211,8 @@ def read_checkout(root, pin, size=None, *, coordinate=COORD):
             verify_notices(path.parent, KOTLIN_RIGHTS, "KOTLIN_CHECKOUT_NOTICE_REFUSED")
         if coordinate == GUAVA_COORD:
             verify_notices(path.parent, GUAVA_RIGHTS, "GUAVA_CHECKOUT_NOTICE_REFUSED")
+        if coordinate == ISTACK_COORD:
+            verify_notices(path.parent, ISTACK_RIGHTS, "ISTACK_CHECKOUT_NOTICE_REFUSED")
         if coordinate == COMMONS_IO_COORD:
             commons_io_notices(path.parent,data)
         return data
