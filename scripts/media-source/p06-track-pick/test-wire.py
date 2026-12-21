@@ -28,6 +28,19 @@ class Wire(unittest.TestCase):
         for v,code in ((out,1),(out,False),(out.replace("WITNESSED","REFUSED"),0),
                        (out.replace("CODE: -1","CODE: 0"),0),(out+out,0)):
             self.reject(v,code,"P06_FORMAT_PANEL_READ")
+    def test_known_cancel_envelope_is_reason_only_never_credit(self):
+        for label in w.REASONS:
+            key="P06_FORMAT_REJECT_"+label.removeprefix("P06_AUDIO_PANEL_")
+            out=w.PAYLOAD+key+"\n"+"\n".join(w.FAIL_FINISH)+"\n"
+            with self.subTest(label=label),self.assertRaisesRegex(ValueError,"^"+label+"$") as error:
+                w.frame(out,0,"P06_FORMAT_PANEL_READ")
+            self.assertEqual(w.safe_error(error.exception),label)
+            self.reject(output(key),0,"P06_FORMAT_PANEL_READ")
+        self.assertEqual(w.safe_error(ValueError("unexpected payload")),"P06_AUDIO_HELPER_RESULT_UNWITNESSED")
+        self.reject(w.PAYLOAD+"P06_FORMAT_REJECT_UNKNOWN\n"+"\n".join(w.FAIL_FINISH)+"\n",
+                    0,"P06_FORMAT_PANEL_READ")
+        self.reject(w.PAYLOAD+"P06_FORMAT_PRIVATE;0;1\n"+"\n".join(w.FAIL_FINISH)+"\n",
+                    0,"P06_FORMAT_PANEL_READ")
     def test_only_verified_reopen_after_center(self):
         before=w.Snapshot(0,1); entered=w.OneKey("CENTER"); new=w.Snapshot(1,1)
         self.assertEqual(w.after(before,entered,new,1),"P06_AUDIO_CHANGED_TRACK_READBACK")

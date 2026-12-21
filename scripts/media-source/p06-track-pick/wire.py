@@ -13,6 +13,14 @@ FINISH=("INSTRUMENTATION_STATUS_CODE: 1","INSTRUMENTATION_RESULT: signal=WITNESS
 READ=re.compile(r"P06_FORMAT_PRIVATE;([012]);([012])")
 KEYS={"P06_FORMAT_NAV_UP":"UP","P06_FORMAT_NAV_DOWN":"DOWN","P06_FORMAT_ENTER_ACK":"CENTER"}
 BLOCKED="P06_AUDIO_HELPER_PROTOCOL_UNWITNESSED"
+FAIL_FINISH=("INSTRUMENTATION_STATUS_CODE: 1","INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0")
+REASONS=frozenset("P06_AUDIO_PANEL_"+code for code in (
+    "ROOT","WINDOW","GEOMETRY","DIALOG","INVENTORY","FOREIGN_FOCUS","ROW","LABEL",
+    "SELECTION","FOCUS_PENDING","UNSTABLE","DEADLINE","INPUT",
+))
+def safe_error(error):
+    label=str(error)
+    return label if type(error) is ValueError and label in REASONS else "P06_AUDIO_HELPER_RESULT_UNWITNESSED"
 
 @dataclass(frozen=True)
 class Snapshot:
@@ -27,9 +35,15 @@ def frame(stdout,rc,mode):
     if type(stdout) is not str or type(rc) is not int or rc!=0 or mode not in MODES or not stdout.isascii() or len(stdout)>450:
         raise ValueError(BLOCKED)
     lines=tuple(l.strip() for l in stdout.splitlines() if l.strip())
-    if len(lines)!=4 or not lines[0].startswith(PAYLOAD) or lines[1:]!=FINISH:
+    if len(lines)!=4 or not lines[0].startswith(PAYLOAD):
         raise ValueError(BLOCKED)
     data=lines[0][len(PAYLOAD):]
+    if lines[1:]==FAIL_FINISH and data.startswith("P06_FORMAT_REJECT_"):
+        why="P06_AUDIO_PANEL_"+data.removeprefix("P06_FORMAT_REJECT_")
+        if why in REASONS:
+            raise ValueError(why)
+    if lines[1:]!=FINISH:
+        raise ValueError(BLOCKED)
     read=READ.fullmatch(data)
     if read:
         selected,focus=map(int,read.groups())

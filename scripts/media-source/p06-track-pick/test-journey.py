@@ -29,6 +29,9 @@ class Guest:
         self.dialog=None;return True
     def instrument(self,mode):
         assert self.dialog
+        if self.fault=="modal-inventory":
+            denied="P06_FORMAT_REJECT_INVENTORY"
+            return O(stdout=W["PAYLOAD"]+denied+"\n"+"\n".join(W["FAIL_FINISH"])+"\n",returncode=0)
         if mode==J["READ"]:token="P06_FORMAT_PRIVATE;"+str(self.selected)+";"+str(self.focus)
         else:
             target=J["CHOICES"].index(mode)
@@ -51,6 +54,11 @@ class Trials(unittest.TestCase):
         t=Guest();out=[]
         self.assertTrue(J["run"](t,out.append,asset_time_ms=155000,deadline=125.))
         self.assertEqual(tuple(out),J["STEP"]);self.assertEqual(t.acked,[1,2,0])
+    def test_specific_denial_does_not_select_or_credit(self):
+        t=Guest("modal-inventory");out=[]
+        with self.assertRaisesRegex(J["Refused"],"^P06_AUDIO_PANEL_INVENTORY$"):
+            J["run"](t,out.append,asset_time_ms=155000,deadline=125.)
+        self.assertEqual((out,t.opens,t.acked),([],1,[]))
     def test_no_release_no_credit(self):
         t=Guest("no_release");out=[]
         with self.assertRaises(J["Refused"]):J["run"](t,out.append,asset_time_ms=155000,deadline=125.)

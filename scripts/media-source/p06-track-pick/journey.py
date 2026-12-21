@@ -81,7 +81,7 @@ def run(guest,emit,*,asset_time_ms:int,deadline:float):
         must(guest.modal_owner()==token or (mode!=READ and guest.modal_owner() is None),
              "P06_AUDIO_MODAL_OWNER_CHANGED")
         try:return W["frame"](reply.stdout,reply.returncode,mode)
-        except ValueError:raise Refused("P06_AUDIO_HELPER_RESULT_UNWITNESSED") from None
+        except ValueError as error:raise Refused(W["safe_error"](error)) from None
     def same_read(token):
         one=state(token,READ)
         guest.sleep(.18)

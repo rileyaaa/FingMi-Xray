@@ -18,7 +18,47 @@ final class AudioFormatPanelTest {
     static void verifyRead(AudioFormatPanel.Focused f,int target,AudioFormatPanel.Decision wanted) {
         check(AudioFormatPanel.plan(f,f,f,target)==wanted);
     }
+    static AudioFormatPanel.Probe sequence(long end,int[] counts,AudioFormatPanel.Probe... p){
+        long[] t={0};
+        return AudioFormatPanel.settled(()->{
+            int next=Math.min(counts[0]++,p.length-1);
+            return p[next];
+        },()->t[0],()->{counts[1]++;t[0]+=170;},end);
+    }
+    static void acquisition(){
+        var awaiting=panel("owner",0,-1);
+        var normal=panel("owner",0,0);
+        var pending=AudioFormatPanel.waiting(awaiting);
+        var ready=AudioFormatPanel.ready(normal);
+        var issue=AudioFormatPanel.Fault.ROOT;
+        var result=new int[]{0,0};
+        // The exact legacy plan always rejected the first no-focus snapshot.
+        verifyRead(awaiting,-1,AudioFormatPanel.Decision.DECLINE);
+        check(sequence(2100,result,pending,pending,ready).equals(ready));
+        check(result[0]==5&&result[1]==3);
+        result=new int[]{0,0};
+        check(sequence(2100,result,AudioFormatPanel.no(issue),ready).fault()==issue);
+        check(result[0]==1&&result[1]==0);
+        check(sequence(2100,new int[2],pending,AudioFormatPanel.ready(panel("foreign",0,0))).fault()
+                ==AudioFormatPanel.Fault.UNSTABLE);
+        check(sequence(2100,new int[2],pending,AudioFormatPanel.ready(panel("owner",1,1))).fault()
+                ==AudioFormatPanel.Fault.UNSTABLE);
+        var replacement=changed(normal,0,new AudioFormatPanel.Cell("not-the-same-row",0,20,55,true,true));
+        check(sequence(2100,new int[2],pending,AudioFormatPanel.ready(replacement)).fault()
+                ==AudioFormatPanel.Fault.UNSTABLE);
+        check(sequence(600,new int[2],pending).fault()==AudioFormatPanel.Fault.DEADLINE);
+        check(sequence(2100,new int[2],pending).fault()==AudioFormatPanel.Fault.FOCUS_PENDING);
+        check(sequence(2100,new int[2],ready,AudioFormatPanel.ready(panel("owner",0,1))).fault()
+                ==AudioFormatPanel.Fault.UNSTABLE);
+        check(sequence(170,new int[2],pending,ready).fault()==AudioFormatPanel.Fault.DEADLINE);
+        check(sequence(2100,new int[2],pending,AudioFormatPanel.no(AudioFormatPanel.Fault.LABEL),ready).fault()
+                ==AudioFormatPanel.Fault.LABEL);
+        var late=new long[]{0};
+        check(AudioFormatPanel.settled(()->{late[0]+=240;return ready;},
+                  ()->late[0],()->late[0]+=170,420).fault()==AudioFormatPanel.Fault.DEADLINE);
+    }
     public static void main(String[] args){
+        acquisition();
         var unchanged=panel("root",0,1);
         var stale=panel("stale",0,1);
         var nofocus=panel("root",0,-1);

@@ -10,6 +10,8 @@ import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /** Normal, single-key, independently scoped test adapter. Ordinary D-pad keys only; no file access or screenshot capture. */
@@ -34,6 +36,51 @@ final class AudioFormatPanel {
     record Cell(Object identity,int track,int top,int bottom,boolean selected,boolean focused) {}
     record Focused(Object window,List<Cell> cells) {}
     enum Decision { DECLINE, READ_ONLY, CENTER, UP, DOWN }
+    enum Fault { ROOT, WINDOW, GEOMETRY, DIALOG, INVENTORY, FOREIGN_FOCUS, ROW, LABEL,
+                 SELECTION, FOCUS_PENDING, UNSTABLE, DEADLINE, INPUT }
+    record Probe(Focused panel,Fault fault) {}
+    static Probe no(Fault f){return new Probe(null,f);}
+    static Probe waiting(Focused f){return shape(f,false)?new Probe(f,Fault.FOCUS_PENDING):no(Fault.SELECTION);}
+    static Probe ready(Focused f){return shape(f)?new Probe(f,null):no(Fault.SELECTION);}
+    static String refusal(Fault f){return "P06_FORMAT_REJECT_"+f.name();}
+
+    // The stock dialog temporarily focuses its root until its normal
+    // OneShotPreDrawListener focuses the selected row. Do not press a key to
+    // force it. The window/rows/geometry/selection may not be replaced while
+    // waiting. A label inventory or foreign focus failure is never retried.
+    static Probe settled(Supplier<Probe> read, LongSupplier clock, Runnable pause,long end){
+        if(clock.getAsLong()>=end)return no(Fault.DEADLINE);
+        Probe p=read.get();
+        Focused admitted=p.panel();
+        if(admitted==null)return p;
+        for(int i=0;p.fault()==Fault.FOCUS_PENDING&&i<8;i++){
+            if(clock.getAsLong()>=end)return no(Fault.DEADLINE);
+            pause.run();
+            if(clock.getAsLong()>=end)return no(Fault.DEADLINE);
+            p=read.get();
+            if(p.panel()==null)return p;
+            if(!sameExceptFocus(admitted,p.panel()))return no(Fault.UNSTABLE);
+        }
+        if(p.fault()!=null)return p;
+        pause.run();
+        if(clock.getAsLong()>=end)return no(Fault.DEADLINE);
+        Probe b=read.get();
+        Probe c=read.get();
+        if(clock.getAsLong()>=end)return no(Fault.DEADLINE);
+        if(b.panel()==null)return b;
+        if(c.panel()==null)return c;
+        return p.equals(b)&&p.equals(c)?p:no(Fault.UNSTABLE);
+    }
+    static boolean sameExceptFocus(Focused a, Focused b){
+        if(!shape(a,false)||!shape(b,false)||!a.window().equals(b.window()))return false;
+        for(int i=0;i<3;i++){
+            Cell x=a.cells().get(i),y=b.cells().get(i);
+            if(!x.identity().equals(y.identity())||x.track()!=y.track()||
+               x.top()!=y.top()||x.bottom()!=y.bottom()||x.selected()!=y.selected())return false;
+        }
+        return true;
+    }
+
     static int role(String s){return Roles.from(s);}
     static int chosen(Focused playing){
         if(playing==null)return -1;
@@ -45,7 +92,8 @@ final class AudioFormatPanel {
         for(var c:playing.cells())if(c.focused())return c.track();
         return -1;
     }
-    static boolean shape(Focused s){
+    static boolean shape(Focused s){return shape(s,true);}
+    static boolean shape(Focused s,boolean focused){
         if(s==null||s.window()==null||s.cells()==null||s.cells().size()!=3)return false;
         int known=0,selected=0,focus=0,below=-1;
         for(var c:s.cells()){
@@ -56,7 +104,7 @@ final class AudioFormatPanel {
             if(c.selected())selected++;
             if(c.focused())focus++;
         }
-        return known==7&&selected==1&&focus==1;
+        return known==7&&selected==1&&(focused?focus==1:focus<=1);
     }
     static Decision plan(Focused a,Focused b,Focused immediately,int target){
         if(!shape(a)||!a.equals(b)||!a.equals(immediately))return Decision.DECLINE;
@@ -93,52 +141,56 @@ final class AudioFormatPanel {
         }
         return only;
     }
-    private static Focused read(UiAutomation ui){
+    private static Probe read(UiAutomation ui){
         var root=ui.getRootInActiveWindow();
-        if(root==null)return null;
+        if(root==null)return no(Fault.ROOT);
         int id=root.getWindowId();
-        if(id<0||!own(root,id))return null;
+        if(id<0||!own(root,id))return no(Fault.ROOT);
         var windows=ui.getWindows();
-        if(windows==null||windows.isEmpty()||windows.size()>20)return null;
+        if(windows==null||windows.isEmpty()||windows.size()>20)return no(Fault.WINDOW);
         AccessibilityWindowInfo focusWindow=null;
         for(var w:windows){
             if(w.getId()==id){
                 if(focusWindow!=null||!w.isActive()||!w.isFocused()||
-                     w.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)return null;
+                     w.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)return no(Fault.WINDOW);
                 focusWindow=w;
-            }else if(w.isActive()||w.isFocused())return null;
+            }else if(w.isActive()||w.isFocused())return no(Fault.WINDOW);
         }
-        if(focusWindow==null||!root.equals(focusWindow.getRoot()))return null;
+        if(focusWindow==null||!root.equals(focusWindow.getRoot()))return no(Fault.WINDOW);
         Rect limit=new Rect();focusWindow.getBoundsInScreen(limit);
-        if(limit.width()<140||limit.height()<120||limit.width()>4096||limit.height()>4096)return null;
+        if(limit.width()<140||limit.height()<120||limit.width()>4096||limit.height()>4096)return no(Fault.GEOMETRY);
         for(var w:windows)if(w.getId()!=id&&w.getLayer()>=focusWindow.getLayer()){
             var r=new Rect();w.getBoundsInScreen(r);
-            if(r.isEmpty()||Rect.intersects(limit,r))return null;  // no cross-app content accessed
+            if(r.isEmpty()||Rect.intersects(limit,r))return no(Fault.WINDOW);  // no cross-app content accessed
         }
         var title=one(root,"title",id);
         var list=one(root,"recycler",id);
         if(title==null||list==null||title.getText()==null||!TITLES.contains(title.getText().toString())||
-             under(title,list,id)||!limit.contains(box(title))||!limit.contains(box(list))||
-             list.getChildCount()!=3)return null;
+             under(title,list,id))return no(Fault.DIALOG);
+        if(!limit.contains(box(title))||!limit.contains(box(list)))return no(Fault.GEOMETRY);
+        if(list.getChildCount()!=3)return no(Fault.INVENTORY);
         var click=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        if(!under(click,list,id)||!click.isFocused())return null;
+        boolean pending=click==null||(root.equals(click)&&own(click,id)&&click.isFocused());
+        if(!pending&&(!under(click,list,id)||!click.isFocused()))return no(Fault.FOREIGN_FOCUS);
         var safe=new ArrayList<Cell>(3);
         var listBox=box(list);
         for(int i=0;i<3;i++){
             var row=list.getChild(i);
             if(!own(row,id)||!row.isFocusable()||!row.isClickable()||!row.isEnabled()||
-                !list.equals(row.getParent()))return null;
+                !list.equals(row.getParent()))return no(Fault.ROW);
             var label=one(row,"text",id);
-            if(label==null||label.isClickable()||label.isFocusable()||!row.equals(label.getParent()))return null;
+            if(label==null||label.isClickable()||label.isFocusable()||!row.equals(label.getParent()))return no(Fault.ROW);
             var bounds=box(row); var labelBox=box(label);
-            if(bounds.isEmpty()||labelBox.isEmpty()||!listBox.contains(bounds)||!bounds.contains(labelBox))return null;
+            if(bounds.isEmpty()||labelBox.isEmpty()||!listBox.contains(bounds)||!bounds.contains(labelBox))return no(Fault.GEOMETRY);
             int k=Roles.from(label.getText()==null?null:label.getText().toString());
+            if(k<0)return no(Fault.LABEL);
             // Selection is the ROOT state (actual current Track), not the text highlight.
             safe.add(new Cell(row,k,bounds.top,bounds.bottom,row.isSelected(),row.equals(click)&&row.isFocused()));
         }
         var answer=new Focused(new Window(id,root,list,limit),List.copyOf(safe));
-        if(!root.equals(ui.getRootInActiveWindow())||!shape(answer))return null;
-        return answer;
+        if(!root.equals(ui.getRootInActiveWindow()))return no(Fault.UNSTABLE);
+        if(!pending&&focused(answer)<0)return no(Fault.FOREIGN_FOCUS);
+        return pending?waiting(answer):ready(answer);
     }
     private static boolean send(UiAutomation ui,int code) {
         long at=SystemClock.uptimeMillis();
@@ -157,13 +209,12 @@ final class AudioFormatPanel {
         };
         if(target==-2)return REFUSED;
         long end=SystemClock.elapsedRealtime()+2100;
-        var a=read(ui);
-        if(a==null)return REFUSED;
-        SystemClock.sleep(170);
-        var b=read(ui);
-        var c=read(ui);
-        var what=plan(a,b,c,target);
-        if(SystemClock.elapsedRealtime()>=end||what==Decision.DECLINE)return REFUSED;
+        Probe observed=settled(()->read(ui),SystemClock::elapsedRealtime,()->SystemClock.sleep(170),end);
+        if(observed.fault()!=null)return refusal(observed.fault());
+        Focused c=observed.panel();
+        var what=plan(c,c,c,target);
+        if(SystemClock.elapsedRealtime()>=end)return refusal(Fault.DEADLINE);
+        if(what==Decision.DECLINE)return refusal(Fault.UNSTABLE);
         // The numeric readback is private local runner data, not a public receipt or sound claim.
         if(what==Decision.READ_ONLY)return WIRE+chosen(c)+";"+focused(c);
         int key=switch(what){
@@ -172,7 +223,7 @@ final class AudioFormatPanel {
             case DOWN->KeyEvent.KEYCODE_DPAD_DOWN;
             default->-1;
         };
-        if(key<0||!send(ui,key))return REFUSED;
+        if(key<0||!send(ui,key))return refusal(Fault.INPUT);
         // ACK describes only the completed input pair; never claims that selection took effect.
         return switch(what){
             case CENTER->"P06_FORMAT_ENTER_ACK";
