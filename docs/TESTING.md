@@ -855,3 +855,19 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - ✅ **冷快取 2／2**：跨午夜合成節目列、正常播放和 Back；全新程序正常開回同台，實收完整新媒體並再次見節目列，沒有試送或重取 XML。先前「冷啟 XML 和媒體」合併失證已不能代表快取壞；此次確實通過新媒體及冷查 XML 的核對，不宣稱先前具體是哪個輸入失證。
 - ❌ **慢回覆 0／1**：照這次的實際分支，本來已確認 B 節目列及 B 實播位置前進，較後再讀節目列停在 `GUIDE_LATE_LG_SECOND_ROWS_UNWITNESSED`。日誌沒有證實是在明確放出舊回應之前或之後失證，也不以清理期間結束連線充當產品驗收。未驗成舊回覆送達且 B 節目表持續不變，沒有新增整列通過。
 - 已清試簽工作區，未上傳 APK。僅有 [一次性去識別文字工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50560383617/artifacts/17339601593)（GitHub metadata：585 B ZIP，SHA-256 `7aedf28065ec552c1622cc776b85f7704a0d9d5c536e1cd9d7bc26595f885cfa`）。上面按實際 job 日誌記錄，不當 ZIP 內 JSON 已回讀。正式 **31 通過／6 未達標／32 待驗，共 69 列**；Android 9、原生 ARM 或海信實機未驗。
+
+## 2026-12-21 — Android 11 點播線與彈幕管理（ARM64 轉譯、合成媒體）
+
+正式清單暫維持 **32 通過／6 未達標／31 待驗（69 列）**。以下是同一 TV 產品樹的細項，不算 Android 9、海信實機、真實來源或完整聲音驗收。
+
+### V04 點播換線
+
+- [#50705739940](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50705739940)（`573a75f7`）**1/4**：正常片庫同集取得完整合成 H.264，實際 EXO 播放，兩段畫面及獨立播放器時計吻合。返回詳情後未證可操作的分線列，尚未送切線鍵。
+- [#50709278851](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50709278851)（`52c88157`）**尾段 0/3**：新 APK 真開機與安裝；起播主線同集／完整新片段／時計只作前置、不重計首畫面。讀分線列無有效回執（`V04_FLAG_READ_WIRE_UNWITNESSED`），正常換線和備援未驗。
+- [#50712343209](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50712343209)（`a2453e2b`）**尾段 0/3**：只更正測具中 API 30 不支援的 Java 呼叫。真 Android 11、原集 EXO、主線新完整片段與時計再確認，但不重計。這次回來的是有效拒絕 `V04_FLAG_READ_ROOT`，詳情畫面根節點未獲證實，沒有送切線鍵。換線、失效轉備援、最後正常退出仍未證；此碼不是產品換線故障的證據。[單一去識別回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50712343209/artifacts/17400994979)（ZIP 519 B），測試 APK 與工作區清理成功。
+
+### P09 同集彈幕密度與顯示開關
+
+- [#50715045719](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50715045719)（`34925291`）實際 Android 11 ARM64 轉譯開機、正式 TV 測試 APK 與唯讀測具的同次試簽／安裝核對均通過。正常同集開始播放，測具要求的完整合成影片、當輪彈幕查詢與 XML，以及同集時計向前的兩筆無字影格前置已跨過。
+- 管理細項 **0/6**：首個預設「三行頂部＋獨立底部」的正面影格未證（`P09_MGMT_OPTICAL_FULL`），未操作一行、關上部、重開或復原。單一失證碼未區分文字未出、實際幾何／顏色不符、或擷取時間窗不合，不能說產品功能故障。舊跨集 [#50350139634](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50350139634) 的 **5/5** 不變、未重跑。
+- 例行清理與回執校驗／上傳成功。[單一去識別回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/50715045719/artifacts/17402713937)（ZIP 521 B），沒有上傳 APK、畫面或配置。
