@@ -62,7 +62,9 @@ final class FlagStripRead {
         var body=layouts.get(0);
         if(!bounds(body).inside(area(outer))||!role(body,"control",w).isEmpty()||
                 !role(body,"error",w).isEmpty())throw refuse("BODY");
-        var names=role(body,"name",w).stream().filter(n->FlagStrip.SHOW.equals(txt(n))).toList();
+        // Stream.toList() requires API 34; this directly dexed helper runs on API 30.
+        var names=new ArrayList<AccessibilityNodeInfo>();
+        for(var name:role(body,"name",w))if(FlagStrip.SHOW.equals(txt(name)))names.add(name);
         var rows=role(body,"flag",w);
         if(names.size()!=1||rows.size()!=1||!under(names.get(0),body,w)||!bounds(names.get(0)).inside(bounds(body)))throw refuse("TITLE_OR_ROW");
         var row=rows.get(0);
@@ -70,10 +72,12 @@ final class FlagStripRead {
         var focus=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         if(focus==null||!owns(focus,w)||!focus.isFocused()||!under(focus,root,w))throw refuse("INPUT_FOCUS");
         var flat=role(row,"text",w);
-        if(flat.size()!=4||flat.stream().anyMatch(n->!under(n,row,w)))throw refuse("CELL_SET");
-        var boxes=flat.stream().map(n->new FlagStrip.Cell(txt(n),bounds(n),n.isSelected(),
-                    n.equals(focus)&&n.isFocused(),n.isClickable()&&n.isFocusable()))
-                    .sorted(Comparator.comparingInt(n->n.area().l())).toList();
+        if(flat.size()!=4)throw refuse("CELL_SET");
+        for(var cell:flat)if(!under(cell,row,w))throw refuse("CELL_SET");
+        var boxes=new ArrayList<FlagStrip.Cell>(4);
+        for(var n:flat)boxes.add(new FlagStrip.Cell(txt(n),bounds(n),n.isSelected(),
+                n.equals(focus)&&n.isFocused(),n.isClickable()&&n.isFocusable()));
+        boxes.sort(Comparator.comparingInt(n->n.area().l()));
         var shape=FlagStrip.accept(bounds(row),area(outer),boxes);
         if(shape==null)throw refuse("CELL_EVIDENCE");
         if(shape.focused()<0&&under(focus,row,w))throw refuse("ROW_FOCUS");

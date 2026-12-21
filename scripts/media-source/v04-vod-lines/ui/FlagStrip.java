@@ -1,9 +1,13 @@
 package org.fingmi593.wholeproof;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 final class FlagStrip {
-    static final List<String> LABELS=List.of("AtlasPrimary","AtlasAlternate","AtlasUnavailable","AtlasReserve");
+    static final List<String> LABELS=Collections.unmodifiableList(
+            Arrays.asList("AtlasPrimary","AtlasAlternate","AtlasUnavailable","AtlasReserve"));
     static final String SHOW="Atlas Series 593";
     record Area(int l,int t,int r,int b) {
         boolean valid() { return l>=0 && t>=0 && r<=4096 && b<=4096 && l<r && t<b; }
@@ -38,6 +42,6 @@ final class FlagStrip {
             if(cell.focused){if(focus!=-1)return null;focus=i;}
             prev=cell;
         }
-        return curr!=-1 ? new Shape(strip,List.copyOf(cells),curr,focus) : null;
+        return curr!=-1 ? new Shape(strip,Collections.unmodifiableList(new ArrayList<>(cells)),curr,focus) : null;
     }
 }
