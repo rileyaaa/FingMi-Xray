@@ -294,7 +294,8 @@ def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False,
                 "P07_TIMEBAR_SIGN_INPUT_UNAVAILABLE")
         helper_unsigned=p07_unsigned
     if not xray_probe and not hls_only and not stock_only and not (l05_helper or p06_helper or p05_helper or p08_helper or p07_helper):
-        held=media and module("ci-lane")["tv_home_history_view"](A["ROOT"])
+        held=media and (module("ci-lane")["tv_home_history_view"](A["ROOT"])
+                        or module("ci-lane")["tv_a04_single_delete"](A["ROOT"]))
         try:
             if held:
                 require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_JOB")=="android-test"
