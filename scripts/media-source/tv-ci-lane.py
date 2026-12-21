@@ -39,7 +39,7 @@ def xray_probe_marker(raw):
 
 
 def tv_regression_marker(raw):
-    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search(?:-tail)?|tv-external-recent|tv-external-player|tv-external-returns|tv-settings-prefs|tv-category-filters|tv-vod-profiles|tv-vod-skip-auto|tv-vod-skip-manual|tv-vod-playback-tail|tv-vod-manual-redraw|tv-local-sources|tv-local-lines|tv-live-import|tv-live-guide-lifetime|tv-live-guide-late|tv-live-replay-edges|tv-home-history-view|tv-live-channel-journey|tv-live-channel-tail|tv-live-channel-keep|tv-exo-audio-focus|tv-p06-track-pick|tv-p05-mpv-visual|tv-p05-aspect-(?:present|exit)|tv-vod-line-(?:fallback|tail)|tv-dual-subtitles|tv-focused-timebar|tv-comment-management|tv-module-readback|tv-sustained-playback|tv-settings-cache|tv-local-file-picker|tv-local-file-recovery|tv-home-task-recreate)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search(?:-tail)?|tv-external-recent|tv-external-player|tv-external-returns|tv-settings-prefs|tv-category-filters|tv-vod-profiles|tv-vod-skip-auto|tv-vod-skip-manual|tv-vod-playback-tail|tv-vod-manual-redraw|tv-local-sources|tv-local-lines|tv-live-import|tv-live-guide-lifetime|tv-live-guide-late|tv-live-replay-edges|tv-home-history-view|tv-live-channel-journey|tv-live-channel-tail|tv-live-channel-keep|tv-exo-audio-focus|tv-p06-track-pick|tv-p05-mpv-visual|tv-p05-aspect-(?:present|exit)|tv-vod-line-(?:fallback|tail)|tv-dual-subtitles|tv-focused-timebar|tv-comment-management|tv-module-readback|tv-sustained-playback|tv-settings-cache|tv-local-file-picker|tv-local-file-recovery|tv-home-task-recreate|tv-home-apps-reentry)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
     if match is None:
         return False
     try:
@@ -354,6 +354,14 @@ def tv_external_search(folder):
         return False
 
 
+def tv_home_apps_reentry(folder):
+    try:
+        raw=marker_bytes(folder)
+        return tv_regression_marker(raw) and raw.startswith(b"mode=full\nscope=tv-home-apps-reentry\n")
+    except (OSError,ValueError):
+        return False
+
+
 def tv_home_task_recreate(folder):
     try:
         raw=marker_bytes(folder)
@@ -463,7 +471,7 @@ def tv_stock_with_helper_pack(folder):
 
 
 def tv_stock_only_pack(folder):
-    return tv_home_task_recreate(folder) or tv_live_import(folder) or tv_settings_prefs(folder) or tv_category_filters(folder) or tv_module_readback(folder) or tv_sustained_playback(folder)
+    return tv_home_task_recreate(folder) or tv_home_apps_reentry(folder) or tv_live_import(folder) or tv_settings_prefs(folder) or tv_category_filters(folder) or tv_module_readback(folder) or tv_sustained_playback(folder)
 
 
 def tv_external_returns(folder):
@@ -578,7 +586,9 @@ def select_mode(folder, *, record=False):
     raw=marker_bytes(folder)
     if tv_regression_marker(raw):
         if record:
-            if raw.startswith(b"mode=full\nscope=tv-home-task-recreate\n"):
+            if raw.startswith(b"mode=full\nscope=tv-home-apps-reentry\n"):
+                name="TV_TEST_ARM64_HOME_APPS_REENTRY"
+            elif raw.startswith(b"mode=full\nscope=tv-home-task-recreate\n"):
                 name="TV_TEST_ARM64_HOME_TASK_RECREATE"
             elif raw.startswith(b"mode=full\nscope=tv-local-file-recovery\n"):
                 name="TV_TEST_ARM64_EMPTY_LOCAL_RECOVERY"
