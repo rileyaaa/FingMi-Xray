@@ -143,7 +143,7 @@ class Writer:
             if k=="progress":
                 with self.lock:
                     self.count+=1
-                    if self.count>160 or v not in ("continue","end"):
+                    if self.count>224 or v not in ("continue","end"):
                         self.invalid=True;return
                     if set(batch)=={"frame","out_time_us"}:
                         f,u=batch["frame"],batch["out_time_us"]
@@ -157,15 +157,22 @@ class Writer:
             need(not self.invalid and len(live)<=1,"P04_RTMP_ORIGIN_SCOPE")
             return Sample(time.monotonic(),self.frame,self.micros,live,self.phase)
 
+def sender_argv(clip,port):
+    # FFmpeg 6.1's machine progress emits frame= only for filtered video.
+    # Transcode the tiny authored video, not user media; keep the AAC bitstream.
+    return [FFMPEG,"-nostdin","-hide_banner","-loglevel","error","-nostats","-progress","pipe:1",
+      "-stats_period","0.22","-re","-i",str(clip),"-map","0:v:0","-map","0:a:0",
+      "-filter:v","null","-c:v","libx264","-preset","ultrafast","-tune","zerolatency",
+      "-pix_fmt","yuv420p","-g","12","-threads:v","1","-fps_mode","passthrough","-c:a","copy",
+      "-f","flv","-flvflags","no_duration_filesize","-listen","1",origin(port)]
+
 @contextmanager
 def serve(clip,*,host_fixture=False):
     need(host_fixture is True or only_loopback(),"P04_RTMP_ISOLATED_GUEST_ONLY")
     need(clip.is_file() and not clip.is_symlink() and clip.name=="atlas.flv" and
          clip.stat().st_size<=2000000 and clip.read_bytes()[:3]==b"FLV","P04_RTMP_FIXTURE_SCOPE")
     with socket.socket() as s:s.bind(("127.0.0.1",0));port=s.getsockname()[1]
-    proc=sp.Popen([FFMPEG,"-nostdin","-hide_banner","-loglevel","error","-nostats","-progress","pipe:1",
-      "-stats_period","0.22","-re","-i",str(clip),"-c","copy","-f","flv","-flvflags","no_duration_filesize",
-      "-listen","1",origin(port)],stdin=sp.DEVNULL,stderr=sp.DEVNULL,stdout=sp.PIPE,text=True)
+    proc=sp.Popen(sender_argv(clip,port),stdin=sp.DEVNULL,stderr=sp.DEVNULL,stdout=sp.PIPE,text=True)
     writer=Writer(proc,port)
     try:
         until=time.monotonic()+3

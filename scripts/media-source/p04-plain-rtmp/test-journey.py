@@ -40,7 +40,16 @@ class Origin(unittest.TestCase):
                     while time.monotonic()<end and p.poll() is None:
                         if J["new_frames"](before,w.sample(),issued,time.monotonic()):break
                         time.sleep(.04)
-                    else:self.fail("new local frames unwitnessed")
+                    else:
+                        sample=w.sample()
+                        if p.poll() is None:
+                            self.fail("P04_HOST_SENDER_CLOCK_UNWITNESSED")
+                        raw,err=p.communicate(timeout=3)
+                        if p.returncode!=0 or not raw or err:
+                            self.fail("P04_HOST_LOCAL_DECODE_UNWITNESSED")
+                        if not sample.frame:
+                            self.fail("P04_HOST_PROGRESS_NO_VIDEO_FRAME")
+                        self.fail("P04_HOST_SENDER_PROGRESS_UNPAIRED")
                     raw,err=p.communicate(timeout=10)
                     self.assertEqual((p.returncode,err),(0,b""))
                     rows=raw.decode("ascii").splitlines()
@@ -48,9 +57,37 @@ class Origin(unittest.TestCase):
                     self.assertGreater(sum(x.startswith("1,") for x in rows),100)
                     print("P04_REAL_AUTHORED_LOCAL_RTMP 60 decoded H.264 frames and AAC packets; no Android",flush=True)
                 finally:
-                    if p.poll() is None:p.kill();p.communicate(timeout=3)
+                    if p.poll() is None:p.kill()
+                    p.communicate(timeout=3)
             self.assertIsNotNone(w.proc.poll())
             self.assertFalse(w.reader.is_alive())
+    def test_pinned_ffmpeg_6_and_7_progress_branches(self):
+        # n6.1.1 print_report gates video frame= on ost->filter (stream
+        # copy has none); n7.1.1 does not. Replay those bounded wire forms.
+        argv=J["sender_argv"](Path("/synthetic/atlas.flv"),28373)
+        def value(k):return argv[argv.index(k)+1]
+        self.assertEqual((value("-filter:v"),value("-c:v"),value("-threads:v"),value("-c:a")),
+                         ("null","libx264","1","copy"))
+        self.assertNotIn("-c",argv)
+        self.assertEqual(argv[-1],"rtmp://127.0.0.1:28373/app/atlas-qa")
+        S=J["Sample"];initial=S(1.,0,0,("0A",),"PREPARED")
+        for version,filtered,wants in ((6,False,False),(6,True,True),(7,False,True),(7,True,True)):
+            with self.subTest(version=version,filtered=filtered):
+                records=(["frame=24\n"] if version==7 or filtered else [])+["out_time_us=2000231\n","progress=continue\n"]
+                writer=J["Writer"](Reply(stdout=iter(records)),28373)
+                writer.reader.join(1)
+                self.assertFalse(writer.reader.is_alive())
+                outcome=S(3.4,writer.frame,writer.micros,("01",),writer.phase)
+                self.assertIs(J["new_frames"](initial,outcome,1.1,3.5),wants)
+        # Cover an entire 36s fixture at the bounded report cadence: the
+        # final 4s must not become invalid just because 6.1 emits more ticks.
+        traces=[]
+        for i in range(168):
+            traces.extend((f"frame={i*2}\n",f"out_time_us={i*214000}\n","progress=continue\n"))
+        writer=J["Writer"](Reply(stdout=iter(traces)),28373)
+        writer.reader.join(1)
+        self.assertFalse(writer.invalid)
+        self.assertEqual(writer.frame,334)
     def test_only_second_authored_url_and_exact_previews(self):
         mp4,mkv=(Q["fixed"](BASE,s) for s in (Q["MP4"],Q["MKV"]))
         with J["catalog"](V,mp4,mkv,28373,local_route) as (u,j):
