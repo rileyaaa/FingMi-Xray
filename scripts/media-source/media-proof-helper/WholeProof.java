@@ -19,7 +19,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","A04_DETAIL_NORTH","A04_DETAIL_SOUTH","OFFSET_READ_ONLY",
+    static final Set<String> MODES=Set.of("A07_LOCAL_GRID_EARLY","A07_LOCAL_GRID_LATE","FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY","LNAV","LIVE_EXIT_READY","LIVE_LINE_SELECT","LIVE_LINE_READ","LIVE_LINE_SELECT_DPAD","LIVE_LINE_READ_DPAD","LIVE_LINE_SELECT_OPEN","LIVE_LINE_READ_OPEN","LIVE_LINE_SELECT_REMOTE","LIVE_LINE_READ_REMOTE","OWNED_FULLSCREEN","VOD_DETAIL","A04_DETAIL_NORTH","A04_DETAIL_SOUTH","OFFSET_READ_ONLY",
         "V10_OP_OFF","V10_OP_ONE","V10_OP_AUTO","V10_ED_OFF","V10_ED_ONE","V10_ED_AUTO","REPEAT_ARM",RedrawRows.MODE,
         "ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO","ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","P10_OPEN_ENGINE","P10_CLOCK","LG_PLAYER","LG_LIST","LG_ROWS","LG_MIDNIGHT_ROWS","LG_SECOND_LIST","LG_SECOND_ROWS","LR_PAST","BG_CLOCK","NUMERIC_12","QUEUE_NEXT","QUEUE_PREV","PALETTE_EARLY","PALETTE_LATE","GRID_PHASE_EARLY","GRID_PHASE_LATE","GRID_DIAG_EARLY","GRID_DIAG_LATE","COMMENT_TINT","COMMENT_TINT_DETAIL","AV1_CAPS","MPV_HARDWARE_PREPARE","MPV_HARDWARE_READ","VOD_PAGER","ENGINE_SETTING","RENDER_SETTING","STORAGE_EMPTY_EDITOR","SPEED_TOGGLE","SPEED_CLOCK",
         "KP_ADD","KP_REMOVE","KP_HOME_OPEN","KP_CARD_PRESENT","KP_CARD_OPEN","KP_EMPTY");
@@ -1248,6 +1248,53 @@ public final class WholeProof extends Instrumentation {
         }finally{raw.recycle();}
     }
 
+    private record LocalFrame(int window,AccessibilityNodeInfo root,AccessibilityNodeInfo video,Rect box) {}
+    private static LocalFrame localFrame(UiAutomation ui) {
+        var win=foreground(ui);
+        var root=win.root();
+        int window=win.id();
+        if(!"ACTIVE_TARGET".equals(win.status())||window<0||
+                liveGuideShape(root,window,"LG_PLAYER",new String[1])==null)return null;
+        var video=id(root,"video");
+        var widget=id(root,"widget");
+        if(!own(video)||(own(widget)&&!under(widget,video,window)))return null;
+        Rect b=new Rect(),viewport=new Rect();
+        video.getBoundsInScreen(b);root.getBoundsInScreen(viewport);
+        if(!fills(viewport,b))return null;
+        for(var w:ui.getWindows()){
+            if(w.getId()==window)continue;
+            if(w.getType()==AccessibilityWindowInfo.TYPE_APPLICATION&&(w.isActive()||w.isFocused()))return null;
+        }
+        return new LocalFrame(window,root,video,b);
+    }
+
+    private boolean localGrid(UiAutomation ui,boolean early) throws InterruptedException {
+        var anchor=localFrame(ui);
+        if(anchor==null)return false;
+        Thread.sleep(150);
+        if(!anchor.equals(localFrame(ui)))return false;
+        Bitmap raw=ui.takeScreenshot();
+        if(raw==null)return false;
+        try {
+            if(!anchor.equals(localFrame(ui)))return false;
+            Rect box=anchor.box();
+            if(raw.getWidth()>4096||raw.getHeight()>4096||box.left<0||box.top<0||
+                    box.right>raw.getWidth()||box.bottom>raw.getHeight())return false;
+            int w=Math.min(box.width(),box.height()*16/9),h=w*9/16;
+            if(w<160||h<90)return false;
+            int l=box.centerX()-w/2,t=box.centerY()-h/2;
+            Bitmap pic=raw.getConfig()==Bitmap.Config.HARDWARE?raw.copy(Bitmap.Config.ARGB_8888,false):raw;
+            if(pic==null)return false;
+            try {
+                String phase=FrameGrid.phase((x,y)->pic.getPixel(l+(2*x+1)*w/320,
+                                            t+(2*y+1)*h/180),160,90);
+                if(!(early?FrameGrid.FIRST:FrameGrid.SECOND).equals(phase)||!anchor.equals(localFrame(ui)))
+                    return false;
+                mark(mode);return true;
+            } finally {if(pic!=raw)pic.recycle();}
+        } finally {raw.recycle();}
+    }
+
     private boolean readFrameGrid(UiAutomation ui) throws InterruptedException {
         var anchor=ownedVod(ui);
         if(anchor==null){mark("GRID_OWNER_UNWITNESSED");return false;}
@@ -1665,6 +1712,8 @@ public final class WholeProof extends Instrumentation {
             else if(keep)done=keepRead(ui);
             else if("SPEED_TOGGLE".equals(mode))done=openTrack(ui);
             else if(palette)done=readPalette(ui);
+            else if("A07_LOCAL_GRID_EARLY".equals(mode)||"A07_LOCAL_GRID_LATE".equals(mode))
+                done=localGrid(ui,"A07_LOCAL_GRID_EARLY".equals(mode));
             else if(gridPhase)done=readFrameGrid(ui);
             else if("GRID_DIAG_EARLY".equals(mode)||"GRID_DIAG_LATE".equals(mode))done=readFrameDiagnosis(ui);
             else if("COMMENT_TINT".equals(mode)||"COMMENT_TINT_DETAIL".equals(mode))
