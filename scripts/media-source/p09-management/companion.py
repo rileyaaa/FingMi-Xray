@@ -154,9 +154,15 @@ def with_helper(tv,path,sha,*,deadline,cleanup_deadline,cleanup_tv=None,clock=ti
     """Only call after same-job signed companion and stock owner have been verified."""
     need(cleanup_deadline-deadline>=34 and deadline-clock()>=38 and not installed(tv),"P09_MGMT_HELPER_INSTALL_SCOPE")
     apk(path,sha)
-    def command(mode,*,timeout=5):
+    def command(mode,*,timeout=5,slot=None):
         need(mode in MODES and deadline-clock()>timeout+1,"P09_MGMT_PROBE_SCOPED")
-        result=tv["shell"]("am","instrument","-w","-r","-e","mode",mode,COMPONENT,timeout=timeout,check=False)
+        extras=()
+        if slot is not None:
+            need(mode=="P09_MGMT_PIXEL_PAIR" and type(slot) is tuple and len(slot)==2 and
+                 all(type(n) is int and 0<n<10**12 for n in slot) and 250<=slot[1]-slot[0]<=600,
+                 "P09_MGMT_PROBE_SLOT")
+            extras=("-e","cueFrom",str(slot[0]),"-e","cueUntil",str(slot[1]))
+        result=tv["shell"]("am","instrument","-w","-r","-e","mode",mode,*extras,COMPONENT,timeout=timeout,check=False)
         need(clock()<deadline,"P09_MGMT_PROBE_SCOPED")
         return result
     retirement=tv if cleanup_tv is None else cleanup_tv

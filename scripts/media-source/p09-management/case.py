@@ -52,7 +52,8 @@ def exposures(raw):
 PIXEL_REFUSALS={
     "P09_MGMT_PIXEL_SURFACE":"SURFACE", "P09_MGMT_PIXEL_OWNER":"OWNER",
     "P09_MGMT_PIXEL_GEOMETRY":"GEOMETRY", "P09_MGMT_PIXEL_CLOCK":"FRAME_CLOCK",
-    "P09_MGMT_PIXEL_GLYPH":"GLYPH", "P09_MGMT_PIXEL_PAIR_TIME":"PAIR_TIME"
+    "P09_MGMT_PIXEL_GLYPH":"GLYPH", "P09_MGMT_PIXEL_PAIR_TIME":"PAIR_TIME",
+    "P09_MGMT_PIXEL_SLOT":"SLOT_MISSED"
 }
 
 def diagnose(result,raw,accepted,expected):
@@ -71,8 +72,11 @@ def diagnose(result,raw,accepted,expected):
     return "WIRE"
 
 def summarize_facts(facts):
-    table=("CORRELATED_SINGLE","KIND_SEEN_TIME_OR_OWNER_UNWITNESSED","GLYPH","OTHER_KIND",
-           "PAIR_TIME_OR_OWNER","PAIR_TIME","FRAME_CLOCK","GEOMETRY","OWNER","SURFACE","NO_STOCK_CLOCK","WIRE")
+    table=("PAIR_DIFFERENT_CUE","PAIR_NO_ADVANCING_FRAME","CORRELATED_SINGLE_MEDIA_CLOCK",
+           "CORRELATED_SINGLE_OUTSIDE_CUE","CORRELATED_SINGLE_OTHER_KIND","CORRELATED_SINGLE",
+           "KIND_SEEN_TIME_OR_OWNER_UNWITNESSED","OUTSIDE_CUE","GLYPH","OTHER_KIND",
+           "PAIR_TIME_OR_OWNER","SLOT_OUTSIDE","SLOT_MISSED","PAIR_TIME","FRAME_CLOCK","GEOMETRY","OWNER",
+           "SURFACE","NO_CUE_SLOT","NO_STOCK_CLOCK","WIRE")
     # Report the furthest reached event, not its frequency or device data.
     return next((x for x in table if x in facts),"NO_SAMPLE")
 
@@ -117,6 +121,32 @@ def inside_occurrence(sec,expected):
         epoch+=pulse
     return epoch
 
+@dataclass(frozen=True)
+class CueSlot:
+    first_allowed:int
+    last_allowed:int
+    bucket:int
+
+
+def plan_cue_slot(before,g0,expected):
+    # Scheduling, not evidence: use the same playing publication and guest clock
+    # that the independent pair proof will corroborate after both shutters.
+    if (expected not in ("FULL","ONE","TOP_OFF") or type(g0) is not int or
+            type(before.updated) is not int or type(before.position) is not int or
+            before.updated<1 or before.position<0 or not 0<=g0-before.updated<=3000):
+        return None
+    for t in range(F["FIRST"],F["SECONDS"]-F["PULSE_SECONDS"]*F["PULSES"],F["SPACING"]):
+        for i in range(F["PULSES"]):
+            onset=t+i*F["PULSE_SECONDS"]
+            base=before.updated-before.position+1000*onset
+            # First shutter inside 1.15–1.75 s. Leave room for ~1.05 s between
+            # shutters, UI work, and the original maximum publication age.
+            lo=max(base+1150,g0+600);hi=min(base+1750,g0+2800,before.updated+2950)
+            if hi-lo>=250 and hi<10**12:
+                return CueSlot(lo,hi,inside_occurrence(onset+1,expected))
+    return None
+
+
 def against_playback(sec,before,after,t0,t1,owner,expected):
     epoch=inside_occurrence(sec,expected)
     if epoch is None:return None
@@ -154,12 +184,27 @@ def paired_observation(raw,before,after,start,end,owner,expected,codec):
         or any(not 0<=y-x<=2100 or not 0<=x-before.updated<=4400 for _,x,y in measures)):
         return None,"PAIR_TIME_OR_OWNER"
     shots=[]
+    rejects=[]
     for raw_photo,opening,closing in measures:
         p=PHOTO.fullmatch(raw_photo)
-        shots.append(against_playback(int(p[1]),before,after,opening,closing,owner,expected) if p[2]==expected else None)
+        n=int(p[1])
+        if p[2]!=expected:
+            shots.append(None);rejects.append("OTHER_KIND")
+        elif inside_occurrence(n,expected) is None:
+            shots.append(None);rejects.append("OUTSIDE_CUE")
+        else:
+            v=against_playback(n,before,after,opening,closing,owner,expected)
+            shots.append(v);rejects.append("NONE" if v is not None else "MEDIA_CLOCK")
     if two(*shots):return shots[1],"CORRELATED_PAIR"
-    if any(x is not None for x in shots):return None,"CORRELATED_SINGLE"
-    if any(PHOTO.fullmatch(x[0])[2]==expected for x in measures):return None,"KIND_SEEN_TIME_OR_OWNER_UNWITNESSED"
+    if all(x is not None for x in shots):
+        one,last=shots
+        if one.bucket!=last.bucket:return None,"PAIR_DIFFERENT_CUE"
+        if not 1<=last.second-one.second<=2:return None,"PAIR_NO_ADVANCING_FRAME"
+        return None,"PAIR_TIME_OR_OWNER"
+    if any(x is not None for x in shots):
+        return None,"CORRELATED_SINGLE_"+next(x for x in rejects if x!="NONE")
+    if "MEDIA_CLOCK" in rejects:return None,"KIND_SEEN_TIME_OR_OWNER_UNWITNESSED"
+    if "OUTSIDE_CUE" in rejects:return None,"OUTSIDE_CUE"
     return None,"OTHER_KIND"
 
 
@@ -309,7 +354,12 @@ class Stock:
                 return None
             g0=self.c["guest_tick"](self.tv["shell"])
             self.left(8)
-            wire=self.signal(R["PIXEL_PAIR"],timeout=6)
+            slot=plan_cue_slot(before,g0,expected) if expected!="CLEAR" else None
+            if expected!="CLEAR" and slot is None:
+                observations.add("NO_CUE_SLOT")
+                return None
+            kwargs={"slot":(slot.first_allowed,slot.last_allowed)} if slot is not None else {}
+            wire=self.signal(R["PIXEL_PAIR"],timeout=6,**kwargs)
             raw=packet(R["PIXEL_PAIR"],wire)
             g1=self.c["guest_tick"](self.tv["shell"])
             after=self.owned_read(a)
@@ -317,10 +367,16 @@ class Stock:
                 observations.add(diagnose(wire,"",None,expected))
                 return None
             witness,fact=paired_observation(raw,before,after,g0,g1,a,expected,self.c)
+            if slot is not None:
+                opening=exposures(raw)[0][1]
+                if not slot.first_allowed<=opening<=slot.last_allowed or (
+                        witness is not None and witness.bucket!=slot.bucket):
+                    observations.add("SLOT_OUTSIDE")
+                    return None
             observations.add(fact)
             return witness
         stop="P09_MGMT_OPTICAL_"+expected
-        try:return self.capped_wait(one,stop,21)
+        try:return self.capped_wait(one,stop,21 if expected=="CLEAR" else 28)
         except (self.tv["Stop"],R["Stop"]) as exc:
             if str(exc)==stop and expected in ("CLEAR","FULL","ONE","TOP_OFF"):
                 print("P09_MGMT_OPTICS_OBSERVATION_"+expected+"_"+summarize_facts(observations),flush=True)

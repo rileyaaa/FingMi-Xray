@@ -48,7 +48,8 @@ class Fake:
         if args[:3]==("pm","list","instrumentation"):
             return f"instrumentation:{CO} (target={PKG if self.fault!='wrong_target' else 'com.other.demo'})"
         if args[:4]==("am","instrument","-w","-r"):
-            assert args[-1]==CO and args[-2] in H["MODES"]
+            assert args[-1]==CO and args[4:6]==("-e","mode") and args[6] in H["MODES"]
+            if len(args)>8:assert args[6:-1]==("P09_MGMT_PIXEL_PAIR","-e","cueFrom","42050","-e","cueUntil","42650")
             return SimpleNamespace(returncode=0,stdout="")
         raise AssertionError(args)
     def adb(self,*args,timeout,check=True):
@@ -117,6 +118,16 @@ class Cases(unittest.TestCase):
                 self.assertEqual(signal("P09_MGMT_UI").returncode,0)
                 self.assertEqual(signal("P09_MGMT_PIXEL").returncode,0)
                 self.assertEqual(signal("P09_MGMT_PIXEL_PAIR").returncode,0)
+                self.assertEqual(signal("P09_MGMT_PIXEL_PAIR",slot=(42050,42650)).returncode,0)
+                attempts=len(k.trace)
+                for mode,slot in (
+                    ("P09_MGMT_UI",(42050,42650)),("P09_MGMT_PIXEL",(42050,42650)),
+                    ("P09_MGMT_PIXEL_PAIR",(42050,42300-1)),("P09_MGMT_PIXEL_PAIR",(42050,42651)),
+                    ("P09_MGMT_PIXEL_PAIR",(0,500)),("P09_MGMT_PIXEL_PAIR",(True,450)),
+                    ("P09_MGMT_PIXEL_PAIR",("42050;id",42650)),("P09_MGMT_PIXEL_PAIR",(999999999999,10**12)),
+                    ("P09_MGMT_PIXEL_PAIR",[42050,42650])):
+                    with self.assertRaisesRegex(ValueError,"PROBE_SLOT"):signal(mode,slot=slot)
+                self.assertEqual(len(k.trace),attempts)
                 with self.assertRaisesRegex(ValueError,"PROBE_SCOPED"):signal("OTHER_PROBE")
             self.assertFalse(k.active);self.assertIn(("uninstall",PKG),k.trace)
     def test_foreign_bytes_never_uninstalled(self):

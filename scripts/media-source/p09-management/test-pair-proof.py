@@ -50,29 +50,90 @@ faults=[
 ]
 for k in faults:
     assert correlated(**k)[0] is None,k
-assert correlated(raw=PAIR.replace("13_FULL","13_TOP_OFF"))[1]=="CORRELATED_SINGLE"
-assert correlated(raw=PAIR.replace("11_FULL","11_CLEAR"))[1]=="CORRELATED_SINGLE"
+assert correlated(raw=PAIR.replace("13_FULL","13_TOP_OFF"))[1]=="CORRELATED_SINGLE_OTHER_KIND"
+assert correlated(raw=PAIR.replace("11_FULL","11_CLEAR"))[1]=="CORRELATED_SINGLE_OTHER_KIND"
 assert correlated(want="ONE")[1]=="OTHER_KIND"
+assert correlated(raw=PAIR.replace("13_FULL","14_FULL"))[1]=="CORRELATED_SINGLE_OUTSIDE_CUE"
+assert correlated(raw=PAIR.replace("13_FULL","18_FULL"))[1]=="CORRELATED_SINGLE_MEDIA_CLOCK"
+assert correlated(raw="P09_MGMT_PAIR;P09_MGMT_PIXEL_13_FULL,41100,41200;P09_MGMT_PIXEL_16_FULL,43700,43800",
+      before=state(41000,13300),after=state(43920,16220),hi=44000)[1]=="PAIR_DIFFERENT_CUE"
+
 assert correlated(raw=PAIR.replace("42800","43009"))[0] is not None  # post-tick truncation ceiling
-# Run actual Stock.see against the exact protocol, t0/t1 and public ADB boundary.
+# Same host packet, clocks and ordinary ADB boundary used by Stock.see.
+FRESH=state(41000,10100)
+POST=state(43600,12700)
+ALIGNED="P09_MGMT_PAIR;P09_MGMT_PIXEL_11_FULL,42200,42300;P09_MGMT_PIXEL_12_FULL,43350,43400"
+EARLY="P09_MGMT_PAIR;P09_MGMT_PIXEL_10_FULL,41050,41150;P09_MGMT_PIXEL_11_FULL,42200,42300"
+assert correlated(raw=EARLY,before=FRESH,after=POST,lo=41000,hi=43650)[1]=="CORRELATED_SINGLE_OUTSIDE_CUE"
+assert correlated(raw=ALIGNED,before=FRESH,after=POST,lo=41000,hi=43650)[1]=="CORRELATED_PAIR"
+assert C["plan_cue_slot"](FRESH,41000,"FULL")==C["CueSlot"](42050,42650,1)
+assert C["plan_cue_slot"](FRESH,41000,"CLEAR") is None
+assert C["plan_cue_slot"](FRESH,44010,"FULL") is None
+assert C["plan_cue_slot"](FRESH,40990,"FULL") is None
+assert C["plan_cue_slot"](FRESH,None,"FULL") is None
+assert C["plan_cue_slot"](state(41000,188000),41000,"FULL") is None
+assert C["plan_cue_slot"](state(41000,16800),41000,"TOP_OFF") is None
+witness_cases=0
+for sec in (5,10,15,29,34,39,53,149,159):
+    for expected in ("FULL","ONE","TOP_OFF"):
+        for latency in (25,90,170):
+            before=state(100000,1000*sec)
+            slot=C["plan_cue_slot"](before,100000,expected)
+            assert slot is not None and slot.bucket==C["inside_occurrence"](sec+1,expected)
+            for a in (slot.first_allowed,slot.last_allowed):
+                for gap in (1050,1250):
+                    b=a+latency;c=b+gap;d=c+latency
+                    x=f"P09_MGMT_PAIR;P09_MGMT_PIXEL_{sec+(a-100000)//1000}_{expected},{a},{b};P09_MGMT_PIXEL_{sec+(c-100000)//1000}_{expected},{c},{d}"
+                    after=state(d+60,1000*sec+d+60-100000)
+                    assert correlated(raw=x,before=before,after=after,lo=100000,hi=d+100,want=expected)[0] is not None
+                    witness_cases+=1
+assert witness_cases==324
 class Sim:
-    began=False
-    calls=[]
-    ticks=iter((41010,43000))
-    states=iter((BEFORE,AFTER))
-    tv={"shell":lambda *a:None,"Stop":R["Stop"]}
-    c={**K,"guest_tick":lambda sh:next(Sim.ticks)}
+    def __init__(self,before=FRESH,out=ALIGNED):
+        self.calls=[];self.ticks=iter((41000,43650));self.states=iter((before,POST))
+        self.tv={"shell":lambda *a:None,"Stop":R["Stop"]}
+        self.c={**K,"guest_tick":lambda sh:next(self.ticks)}
+        self.out=out
     def left(self,x):assert 0<x<25
-    def owned_read(self,a):return next(Sim.states)
-    def signal(self,mode,*,timeout):
+    def owned_read(self,a):return next(self.states)
+    def signal(self,mode,*,timeout,**opts):
         assert mode==R["PIXEL_PAIR"] and timeout==6
-        self.calls.append(mode)
-        return msg()
+        self.calls.append((mode,opts))
+        return msg(payload=self.out,okay=not self.out=="P09_MGMT_PIXEL_SLOT")
     def capped_wait(self,call,reason,seconds):
-        assert seconds==21 and reason=="P09_MGMT_OPTICAL_FULL"
-        return call()
-s=Sim()
-with redirect_stdout(io.StringIO()) as log:
-    assert C["Stock"].see(s,OWNER,"FULL").second==13
-assert not log.getvalue() and s.calls==[R["PIXEL_PAIR"]]
-print("P09_ONE_SESSION_TWO_FRAME_HOST",9+len(faults)+5,"checks; actual bounded stock reader replay, no Android")
+        assert seconds==28 and reason=="P09_MGMT_OPTICAL_FULL"
+        got=call()
+        if got is None:raise R["Stop"](reason)
+        return got
+
+for before,wire,want,why in (
+    (FRESH,ALIGNED,True,""),(FRESH,EARLY,False,"SLOT_OUTSIDE"),
+    (state(37000,2000),ALIGNED,False,"NO_CUE_SLOT"),
+    (FRESH,ALIGNED.replace("12_FULL","12_TOP_OFF"),False,"CORRELATED_SINGLE_OTHER_KIND"),
+    (FRESH,"P09_MGMT_PIXEL_SLOT",False,"SLOT_MISSED")):
+    sim=Sim(before,wire)
+    with redirect_stdout(io.StringIO()) as log:
+        try:result=C["Stock"].see(sim,OWNER,"FULL")
+        except R["Stop"] as e:
+            assert str(e)=="P09_MGMT_OPTICAL_FULL" and not want
+        else:
+            assert want and result.second==12
+    assert log.getvalue()==("P09_MGMT_OPTICS_OBSERVATION_FULL_"+why+"\n" if why else "")
+    assert sim.calls==([] if why=="NO_CUE_SLOT" else [(R["PIXEL_PAIR"],{"slot":(42050,42650)})])
+
+# Publications are not phase-locked to the picture. Sweep offsets of the
+# independent 3-second state publication and show a bounded cue is reachable.
+cover=0
+for shift in range(0,3000,125):
+    for source_position in range(4500,28500,500):
+        ok=False
+        for step in range(29):
+            now=200000+step*850
+            last=now-((shift+step*850)%3000)
+            s=state(last,source_position+last-200000)
+            if C["plan_cue_slot"](s,now,"FULL"):
+                ok=True;break
+        assert ok,(source_position,shift)
+        cover+=1
+print("P09_CUE_SLOT_HOST",witness_cases,"exact pairs,",cover,"publication-offset paths; 5 scoped Stock paths")
+print("P09_CUE_SLOT_ORIGINAL_CLOCK_REJECTIONS",len(faults),"plus packet/owner and distinct broadcast controls")

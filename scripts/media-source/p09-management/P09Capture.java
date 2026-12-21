@@ -25,29 +25,42 @@ final class P09Capture {
         Anchor start=proof.get();
         AccessibilityNodeInfo root=ui.getRootInActiveWindow();
         if(start==null||root==null||!same(root,ui,start.window()))return "P09_MGMT_PIXEL_SURFACE";
-        return expose(ui,proof,start,root).label();
+        return expose(ui,proof,start,root,0,0).label();
     }
     // Both shutters use the same verified accessibility connection and
     // foreground root. Pictures never outlive this process or leave Android.
     static String pair(UiAutomation ui,Supplier<Anchor> proof) {
+        return pair(ui,proof,0,0);
+    }
+    static String pair(UiAutomation ui,Supplier<Anchor> proof,long lo,long hi) {
+        long ready=SystemClock.elapsedRealtime();
+        boolean timed=lo!=0||hi!=0;
+        if(timed&&(lo<=0||hi-lo<250||hi-lo>600||ready>hi||lo-ready>2800))
+            return "P09_MGMT_PIXEL_SLOT";
         Anchor start=proof.get();
         AccessibilityNodeInfo root=ui.getRootInActiveWindow();
         if(start==null||root==null||!same(root,ui,start.window()))return "P09_MGMT_PIXEL_SURFACE";
-        var first=expose(ui,proof,start,root);
+        if(timed){
+            long left=lo-SystemClock.elapsedRealtime();
+            if(left>0)SystemClock.sleep(left);
+        }
+        var first=expose(ui,proof,start,root,lo,hi);
         if(!first.captured())return first.open()>0?"P09_MGMT_PIXEL_PAIR_TIME":first.label();
         long lag=SystemClock.elapsedRealtime()-first.close();
         if(lag>2100||lag<0)return "P09_MGMT_PIXEL_PAIR_TIME";
         if(lag<1050)SystemClock.sleep(1050-lag);
         if(!start.equals(proof.get())||!same(root,ui,start.window()))return "P09_MGMT_PIXEL_OWNER";
-        var after=expose(ui,proof,start,root);
+        var after=expose(ui,proof,start,root,0,0);
         if(!after.captured())return after.open()>0?"P09_MGMT_PIXEL_PAIR_TIME":after.label();
         long gap=after.open()-first.close();
         if(gap<400||gap>3000||after.close()-first.open()>4200)return "P09_MGMT_PIXEL_PAIR_TIME";
         return "P09_MGMT_PAIR;"+first.wire()+";"+after.wire();
     }
-    private static Exposure expose(UiAutomation ui,Supplier<Anchor> proof,Anchor start,AccessibilityNodeInfo root) {
+    private static Exposure expose(UiAutomation ui,Supplier<Anchor> proof,Anchor start,AccessibilityNodeInfo root,
+                                   long lo,long hi) {
         if(!start.equals(proof.get())||!same(root,ui,start.window()))return refuse("P09_MGMT_PIXEL_OWNER");
         long begin=SystemClock.elapsedRealtime();
+        if(lo!=0&&(begin<lo||begin>hi))return refuse("P09_MGMT_PIXEL_SLOT");
         Bitmap raw=ui.takeScreenshot();
         long end=SystemClock.elapsedRealtime();
         if(raw==null)return refuse("P09_MGMT_PIXEL_SURFACE");

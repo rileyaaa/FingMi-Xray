@@ -94,7 +94,29 @@ public final class CameraProof {
     check(want.equals(out),mode+" "+out);
     check(x.ui.taken.size()==count&&x.ui.taken.stream().allMatch(i->i.released),mode+" images were not recycled");
   }
-  System.out.println("P09_SAME_JAVA_CONNECTION_REAL_FFMPEG 10/10; owner/geometry/schedule, bitmap disposal; framework doubles");
+  int slots=0;
+  for(String mode:List.of("WAIT","ALREADY_IN_SLOT","LATE","INVALID_RANGE","TOO_FAR","LATE_WAKE",
+                          "ROOT_CHANGED_WHILE_WAITING","SHIFTED_OWNER","MISSING_FIRST")){
+    var x=new Scene(a,b);long lo=41600,hi=42200;
+    int count=0;
+    String wanted="P09_MGMT_PIXEL_SLOT";
+    switch(mode){
+      case "WAIT" -> {wanted="P09_MGMT_PAIR;P09_MGMT_PIXEL_11_FULL,41600,41625;P09_MGMT_PIXEL_12_FULL,42675,42700";count=2;}
+      case "ALREADY_IN_SLOT" -> {SystemClock.now=41800;wanted="P09_MGMT_PAIR;P09_MGMT_PIXEL_11_FULL,41800,41825;P09_MGMT_PIXEL_12_FULL,42875,42900";count=2;}
+      case "LATE" -> SystemClock.now=42201;
+      case "INVALID_RANGE" -> hi=41849;
+      case "TOO_FAR" -> {lo=43901;hi=44501;}
+      case "LATE_WAKE" -> SystemClock.wake=()->SystemClock.now+=601;
+      case "ROOT_CHANGED_WHILE_WAITING" -> {SystemClock.wake=()->x.ui.root=new AccessibilityNodeInfo("com.fongmi.android.tv");wanted="P09_MGMT_PIXEL_OWNER";}
+      case "SHIFTED_OWNER" -> {SystemClock.wake=()->x.bounds=new P09Capture.Anchor(2,new Rect(2,0,320,180));wanted="P09_MGMT_PIXEL_OWNER";}
+      case "MISSING_FIRST" -> {x.ui.root=null;wanted="P09_MGMT_PIXEL_SURFACE";}
+    }
+    var out=P09Capture.pair(x.ui,()->x.bounds,lo,hi);
+    check(wanted.equals(out),mode+" "+out);
+    check(x.ui.taken.size()==count&&x.ui.taken.stream().allMatch(i->i.released),mode+" images were not recycled");
+    slots++;
+  }
+  System.out.println("P09_SAME_JAVA_CONNECTION_REAL_FFMPEG 10/10 plus "+slots+" exact guest clock slot cases; bitmap disposal; framework doubles");
  }
 }"""
 }

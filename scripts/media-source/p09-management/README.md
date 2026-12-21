@@ -34,6 +34,16 @@ The host correlates both shutters independently with the same active stock
 MediaSession and outer guest time, and still requires two distinct advancing
 images in the same occurrence. No changed seek, timing tolerance, scoring rule,
 public data or permissions.
+For comment-bearing stages the existing independent playback publication now
+aims the first shutter at a bounded window 1.15–1.75 seconds into one authored
+occurrence. No stock setting, seek or input changes. Both elapsed bounds travel
+as decimal-only internal arguments; the helper refuses a late slot instead of
+taking an unlabelled exposure. The host checks the reported first shutter and
+occurrence against the planned slot as well as all original evidence. Clear
+still uses the original bounded read. Failure logs only fixed buckets for no
+slot, missed slot, wrong kind, expired occurrence, clock or nonadvancing frame.
+The 28s polling ceiling for a comment-bearing stage accommodates a 24s authored
+cycle; the original global deadlines and cleanup reservation remain unchanged.
 
 Normal sequence, with fresh synthetic config and default prefs:
 1. Exact episode, fresh lookup/XML and complete MP4; real clear interval, then 3 top
