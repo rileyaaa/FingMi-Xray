@@ -107,11 +107,22 @@ final class A05EditHold {
     private static String named(AccessibilityNodeInfo n){
         return n==null||n.getText()==null?null:n.getText().toString();
     }
-    static Frame read(UiAutomation ui){
+    static Frame read(UiAutomation ui){return read(ui,false);}
+    private static Frame read(UiAutomation ui,boolean cold){
         var active=ui.getRootInActiveWindow();
         if(active==null||active.getWindowId()<0||!owns(active,active.getWindowId()))return null;
         int window=active.getWindowId();
         var windows=ui.getWindows();
+        if(cold&&(windows==null||windows.isEmpty())){
+            // Only before the first proposed DOWN. With no inventory, read
+            // once more only if the same exact already-owned root returns.
+            // No key, stale root, or fresh window identity is permitted here.
+            SystemClock.sleep(90);
+            var again=ui.getRootInActiveWindow();
+            if(!owns(again,window)||!active.equals(again))return null;
+            active=again;
+            windows=ui.getWindows();
+        }
         if(windows==null||windows.isEmpty()||windows.size()>20)return null;
         var ids=new HashSet<Integer>();
         AccessibilityWindowInfo unique=null;
@@ -154,9 +165,14 @@ final class A05EditHold {
     static String android(UiAutomation ui,String mode){
         if(mode==null||!MODE.contains(mode))return "MODE_REFUSED";
         return run(new Device(){
+            private boolean first=true;
             public long now(){return SystemClock.uptimeMillis();}
             public long threshold(){return ViewConfiguration.getLongPressTimeout();}
-            public Frame read(){return A05EditHold.read(ui);}
+            public Frame read(){
+                boolean opening=first;
+                first=false;
+                return A05EditHold.read(ui,opening);
+            }
             public boolean down(long start){return key(KeyEvent.ACTION_DOWN,start,false);}
             public boolean release(long start,boolean cancel){return key(KeyEvent.ACTION_UP,start,cancel);}
             public void pause(long ms){SystemClock.sleep(ms);}

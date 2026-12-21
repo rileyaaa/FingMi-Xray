@@ -14,14 +14,24 @@ STEPS=J["PROOFS"]
 SHA=re.compile(r"[0-9a-f]{64}")
 P=J["require"]
 EDIT={"Edit","修改"}
-def held_ack(result):
- if result.returncode!=0 or type(result.stdout) is not str or len(result.stdout)>1200:
-  return False
- return result.stdout.splitlines()==[
-  "INSTRUMENTATION_STATUS: probe=EDIT_AND_HELD_RELEASE",
-  "INSTRUMENTATION_STATUS_CODE: 1",
-  "INSTRUMENTATION_RESULT: signal=WITNESSED",
-  "INSTRUMENTATION_CODE: -1"]
+NO_MATCH=frozenset(("PRECHECK_UNWITNESSED","PRECHECK_UNSTABLE","RELEASE_UNWITNESSED",
+ "DOWN_UNWITNESSED","EDIT_WINDOW_UNWITNESSED","EDIT_WINDOW_LATE","EDIT_WINDOW_CHANGED_AFTER_RELEASE",
+ "EDIT_RECHECK_INTERRUPTED","A05_EDIT_HOLD_UNAVAILABLE"))
+def held_status(result):
+ raw=getattr(result,"stdout",None)
+ if getattr(result,"returncode",None)!=0 or type(raw) is not str or len(raw)>1200 or not raw.isascii():
+  return "A05_EDIT_OWNED_HOLD_NOT_PROVEN"
+ lines=raw.splitlines();prefix="INSTRUMENTATION_STATUS: probe="
+ if len(lines)!=4 or not lines[0].startswith(prefix) or lines[1]!="INSTRUMENTATION_STATUS_CODE: 1":
+  return "A05_EDIT_OWNED_HOLD_NOT_PROVEN"
+ label=lines[0][len(prefix):]
+ if label=="EDIT_AND_HELD_RELEASE" and lines[2:]==["INSTRUMENTATION_RESULT: signal=WITNESSED","INSTRUMENTATION_CODE: -1"]:
+  return label
+ if label in NO_MATCH and lines[2:]==["INSTRUMENTATION_RESULT: signal=NO_MATCH","INSTRUMENTATION_CODE: 0"]:
+  return "A05_EDIT_HELD_"+label
+ return "A05_EDIT_OWNED_HOLD_NOT_PROVEN"
+
+def held_ack(result):return held_status(result)=="EDIT_AND_HELD_RELEASE"
 
 class StockDriver:
  def __init__(self,stock,helpers,origin,*,view_tool,clock=time.monotonic):
@@ -48,8 +58,9 @@ class StockDriver:
   # Name of the one approved private test-only UiAutomation mode, no URL argument.
   P(self.view_tool() is True,"A05_EDIT_HELPER_NOT_OWNED")
   receipt=self.stock.sh("am","instrument","-w","-r","-e","mode",MODE,INST,timeout=5,check=False)
-  P(held_ack(receipt) and self.stock.get_pid()==pid and self.view_tool() is True,
-        "A05_EDIT_OWNED_HOLD_NOT_PROVEN")
+  label=held_status(receipt)
+  P(label=="EDIT_AND_HELD_RELEASE",label)
+  P(self.stock.get_pid()==pid and self.view_tool() is True,"A05_EDIT_HELD_OWNER_CHANGED")
   def opened():
    v.phase="EDITOR"
    token=v.token()
