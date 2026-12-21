@@ -101,6 +101,8 @@ def regression_version(mode):
         return CI["A07_LOCAL_VERSION"]
     if LANES["tv_settings_cache"](project):
         return CI["A06_CACHE_VERSION"]
+    if LANES["tv_n02_tls_rejection"](project):
+        return CI["N02_TLS_REJECTION_VERSION"]
     if LANES["tv_sustained_playback"](project):
         return CI["N04_SUSTAINED_VERSION"]
     if LANES["tv_module_readback"](project):
@@ -2380,6 +2382,7 @@ def isolated(root, sdk, pair, *, mode="full"):
     live_import=profile in (CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"])
     home_apps=profile==CI["A03_HOME_APPS_VERSION"]
     home_task=home_apps or profile==CI["A03_HOME_TASK_VERSION"]
+    n02_tls_rejection=profile==CI["N02_TLS_REJECTION_VERSION"]
     prefs_only=profile in (CI["A06_SETTINGS_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"])
     filters_only=profile==CI["V02_FILTERS_VERSION"]
     profiles_only=profile in (CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
@@ -2432,7 +2435,7 @@ def isolated(root, sdk, pair, *, mode="full"):
                 attest_media_checkout(assets)
         except (OSError, ValueError, ET.ParseError):
             raise Stop("MEDIA_FIXTURES_NOT_STAGED") from None
-    elif a05_hist_remove or v09_detail_tail or v09_search_retry or home_task or live_import or prefs_only or filters_only:
+    elif a05_hist_remove or v09_detail_tail or v09_search_retry or home_task or live_import or prefs_only or filters_only or n02_tls_rejection:
         try:
             local_stage=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-local-sources-stage.py")))
             local_apk,local_pin=local_stage["verify"](CI,pair,REPORT.who,stock_only=True)
@@ -2521,8 +2524,8 @@ def isolated(root, sdk, pair, *, mode="full"):
             channel_input=channel["staged"](CI,pair,REPORT.who,local_pin)
         except (OSError,ValueError):
             raise Stop("APK_INPUT_REFUSED") from None
-    if home_task or live_import or prefs_only or filters_only:
-        # Import owns its synthetic clip; preferences do not need any media.
+    if home_task or live_import or prefs_only or filters_only or n02_tls_rejection:
+        # Import and the TLS case own their fixtures; preferences need no media.
         pass
     elif not media and not native and not local_sources:
         make_clip(root)
@@ -2576,6 +2579,10 @@ def isolated(root, sdk, pair, *, mode="full"):
                 import_batch=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-import-batch.py")))
                 failures.extend(import_batch["batch"](CI,dict(globals()),REPORT,
                                                       local_apk,abi,local_pin,root,deadline))
+            elif n02_tls_rejection:
+                base=Path(__file__).resolve().parent
+                tls=runpy.run_path(str(base/"n02-stock-tls/hosted.py"))
+                failures.extend(tls["batch"](CI,MEDIA,dict(globals()),REPORT,local_apk,abi,local_pin,base,deadline))
             elif home_task:
                 path=Path(__file__).resolve().parent/"a03-home-task/hosted.py"
                 task=runpy.run_path(str(path))
@@ -2772,6 +2779,7 @@ def main():
                          p09_management=profile==CI["P09_MANAGEMENT_VERSION"],
                          a08_module=profile==CI["A08_MODULE_VERSION"],
                          n04_sustained=profile==CI["N04_SUSTAINED_VERSION"],
+                         n02_tls_rejection=profile==CI["N02_TLS_REJECTION_VERSION"],
                          a06_cache=profile==CI["A06_CACHE_VERSION"],
                          a07_local=profile==CI["A07_LOCAL_VERSION"],
                          a07_recovery=profile==CI["A07_RECOVERY_TAIL_VERSION"],
@@ -2800,7 +2808,7 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        local_sources=regression_version(opt.mode) in (CI["A03_HOME_TASK_VERSION"],CI["A03_HOME_APPS_VERSION"],CI["A07_RECOVERY_TAIL_VERSION"],CI["A07_LOCAL_VERSION"],CI["A06_CACHE_VERSION"],CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_VERSION"],CI["P05_ASPECT_EXIT_VERSION"],CI["P06_TRACK_PICK_VERSION"],CI["P06_VIEW_AUDIO_VERSION"],CI["P03_RENDER_SWITCH_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["A04_HISTORY_SINGLE_DELETE_VERSION"],CI["V09_SEARCH_RETRY_VERSION"],CI["V09_DETAIL_TAIL_VERSION"],CI["A05_HIST_REMOVE_VERSION"],CI["A05_EDIT_RETURN_VERSION"],CI["P04_PLAIN_RTMP_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+        local_sources=regression_version(opt.mode) in (CI["A03_HOME_TASK_VERSION"],CI["A03_HOME_APPS_VERSION"],CI["A07_RECOVERY_TAIL_VERSION"],CI["A07_LOCAL_VERSION"],CI["A06_CACHE_VERSION"],CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_VERSION"],CI["P05_ASPECT_EXIT_VERSION"],CI["P06_TRACK_PICK_VERSION"],CI["P06_VIEW_AUDIO_VERSION"],CI["P03_RENDER_SWITCH_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["A04_HISTORY_SINGLE_DELETE_VERSION"],CI["V09_SEARCH_RETRY_VERSION"],CI["V09_DETAIL_TAIL_VERSION"],CI["A05_HIST_REMOVE_VERSION"],CI["A05_EDIT_RETURN_VERSION"],CI["P04_PLAIN_RTMP_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"],CI["N02_TLS_REJECTION_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
         pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")

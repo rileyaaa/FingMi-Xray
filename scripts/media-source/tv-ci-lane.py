@@ -39,7 +39,7 @@ def xray_probe_marker(raw):
 
 
 def tv_regression_marker(raw):
-    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search(?:-tail)?|tv-external-recent|tv-external-player|tv-external-returns|tv-settings-prefs|tv-category-filters|tv-vod-profiles|tv-vod-skip-auto|tv-vod-skip-manual|tv-vod-playback-tail|tv-vod-manual-redraw|tv-local-sources|tv-local-lines|tv-live-import|tv-live-guide-lifetime|tv-live-guide-late|tv-live-replay-edges|tv-home-history-view|tv-a04-single-delete|tv-v09-search-retry|tv-v09-detail-tail|tv-a05-hist-remove|tv-a05-edit-rollback|tv-p04-plain-rtmp|tv-live-channel-journey|tv-live-channel-tail|tv-live-channel-keep|tv-exo-audio-focus|tv-p06-track-pick|tv-p06-view-audio|tv-p03-render-switch|tv-p05-mpv-visual|tv-p05-aspect-(?:present|exit)|tv-vod-line-(?:fallback|tail)|tv-dual-subtitles|tv-focused-timebar|tv-comment-management|tv-module-readback|tv-sustained-playback|tv-settings-cache|tv-local-file-picker|tv-local-file-recovery|tv-home-task-recreate|tv-home-apps-reentry)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod|tv-lifecycle|tv-recovery|tv-history|tv-engine|tv-acceptance|tv-followup|tv-return|tv-remote|tv-navigation|tv-coverage|tv-paging|tv-natural|tv-av1-ab|tv-stock-detail|tv-av1-control|tv-continuity|tv-format-evidence|tv-local-replay|tv-visual-followup|tv-settings-subtitle|tv-comments-storage|tv-playback-proof|tv-subtitle-offset|tv-external-search(?:-tail)?|tv-external-recent|tv-external-player|tv-external-returns|tv-settings-prefs|tv-category-filters|tv-vod-profiles|tv-vod-skip-auto|tv-vod-skip-manual|tv-vod-playback-tail|tv-vod-manual-redraw|tv-local-sources|tv-local-lines|tv-live-import|tv-live-guide-lifetime|tv-live-guide-late|tv-live-replay-edges|tv-home-history-view|tv-a04-single-delete|tv-v09-search-retry|tv-v09-detail-tail|tv-a05-hist-remove|tv-a05-edit-rollback|tv-p04-plain-rtmp|tv-live-channel-journey|tv-live-channel-tail|tv-live-channel-keep|tv-exo-audio-focus|tv-p06-track-pick|tv-p06-view-audio|tv-p03-render-switch|tv-p05-mpv-visual|tv-p05-aspect-(?:present|exit)|tv-vod-line-(?:fallback|tail)|tv-dual-subtitles|tv-focused-timebar|tv-comment-management|tv-module-readback|tv-sustained-playback|tv-n02-tls-rejection|tv-settings-cache|tv-local-file-picker|tv-local-file-recovery|tv-home-task-recreate|tv-home-apps-reentry)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
     if match is None:
         return False
     try:
@@ -462,6 +462,14 @@ def tv_settings_cache(folder):
         return False
 
 
+def tv_n02_tls_rejection(folder):
+    try:
+        raw=marker_bytes(folder)
+        return tv_regression_marker(raw) and raw.startswith(b"mode=full\nscope=tv-n02-tls-rejection\n")
+    except ValueError:
+        return False
+
+
 def tv_sustained_playback(folder):
     try:
         raw=marker_bytes(folder)
@@ -539,7 +547,7 @@ def tv_stock_with_helper_pack(folder):
 
 
 def tv_stock_only_pack(folder):
-    return tv_home_task_recreate(folder) or tv_home_apps_reentry(folder) or tv_live_import(folder) or tv_settings_prefs(folder) or tv_category_filters(folder) or tv_module_readback(folder) or tv_sustained_playback(folder) or tv_v09_search_retry(folder) or tv_v09_detail_tail(folder) or tv_a05_hist_remove(folder)
+    return tv_home_task_recreate(folder) or tv_home_apps_reentry(folder) or tv_live_import(folder) or tv_settings_prefs(folder) or tv_category_filters(folder) or tv_module_readback(folder) or tv_sustained_playback(folder) or tv_n02_tls_rejection(folder) or tv_v09_search_retry(folder) or tv_v09_detail_tail(folder) or tv_a05_hist_remove(folder)
 
 
 def tv_external_returns(folder):
@@ -664,6 +672,8 @@ def select_mode(folder, *, record=False):
                 name="TV_TEST_ARM64_LOCAL_FILE_PICKER"
             elif raw.startswith(b"mode=full\nscope=tv-settings-cache\n"):
                 name="TV_TEST_ARM64_GUIDE_CACHE_CLEAR"
+            elif raw.startswith(b"mode=full\nscope=tv-n02-tls-rejection\n"):
+                name="TV_TEST_ARM64_STOCK_TLS_CERTIFICATE_REJECTION"
             elif raw.startswith(b"mode=full\nscope=tv-sustained-playback\n"):
                 name="TV_TEST_ARM64_SUSTAINED_PLAYBACK"
             elif raw.startswith(b"mode=full\nscope=tv-module-readback\n"):
