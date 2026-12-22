@@ -67,7 +67,29 @@ def cold(self,old):
     stop=shell("am","force-stop","--user","0",PKG,timeout=6,check=False)
     require(stop.returncode==0 and isinstance(stop.stdout,str) and not stop.stdout.strip(),
             "A04_SHORT_COLD_STOP_UNWITNESSED")
-    self.tv["wait"](lambda:shell("pidof",PKG,timeout=3)=="","A04_SHORT_COLD_PROCESS_LIVE",8)
+    # For pidof, exit 1 with no output is the ordinary “no match”, not
+    # an ADB failure. Runner's default checked call would raise on it.
+    until=min(self.clock()+8.,self.cut-31.)
+    def stopped():
+        remaining=until-self.clock()
+        require(remaining>0.,"A04_SHORT_COLD_PROCESS_LIVE")
+        try:
+            result=shell("pidof",PKG,timeout=min(3.,remaining),check=False)
+        except Exception as exc:
+            if str(exc)=="ADB_SHELL_TIMEOUT":
+                raise ValueError("A04_SHORT_COLD_PID_READ_TIMEOUT") from None
+            raise
+        require(self.clock()<until,"A04_SHORT_COLD_PROCESS_LIVE")
+        require(type(result.returncode) is int and isinstance(result.stdout,str),
+                "A04_SHORT_COLD_PID_READ_UNWITNESSED")
+        if result.returncode==1 and result.stdout=="":
+            return True
+        # Only the known old PID may legitimately still be exiting. New
+        # callers or ambiguous/transport output must not cause a restart.
+        require(result.returncode==0 and result.stdout in (old[0],old[0]+"\n"),
+                "A04_SHORT_COLD_PID_READ_UNWITNESSED")
+        return False
+    self.tv["wait"](stopped,"A04_SHORT_COLD_PROCESS_LIVE",8)
     self.left(31.)
     start=shell("am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER",
                 "-f","0x10200000","-n",LAUNCH,timeout=15)

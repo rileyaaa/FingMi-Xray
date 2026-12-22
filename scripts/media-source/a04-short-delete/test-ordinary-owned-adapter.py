@@ -1,6 +1,8 @@
 """Use real projected stock keys and exact cold adapter with fake Android."""
 from pathlib import Path
 import runpy
+import subprocess
+import sys
 from types import SimpleNamespace as NS
 import unittest
 D=Path(__file__).resolve().parent
@@ -27,7 +29,8 @@ class Host:
         self.service=lambda evidence:"SERVICE_NOT_LISTED" if evidence=="vanished" else "SERVICE_BOUND"
         self.process_live=PID
         self.fault=fault
-    def clock(self):return 5.
+        self.observed_exit=False;self.latency=0.;self.probes=0
+    def clock(self):return 5.+self.latency
     def left(self,n):assert self.cut-self.clock()>n
     def ready(self,kind):
         assert kind=="HomeActivity"
@@ -60,13 +63,39 @@ class Host:
         raise ValueError(label)
     def command(self,*a,timeout=4,check=True):
         self.flags.append(a)
-        if a==("pidof",PKG):return self.process_live
+        if a==("pidof",PKG):
+            if not self.observed_exit or self.phase=="cold":
+                rc,raw=0,self.process_live+"\n"
+            else:
+                self.probes+=1
+                rc,raw={
+                    "ambiguous":(0,PID+" 1149\n"),
+                    "all-whitespace":(1,"\n"),
+                    "new-before-launch":(0,"4319\n"),
+                    "transport":(1,"adb: closed\n"),
+                    "bad-transport":(255,""),
+                    "unexpected-zero":(0,""),
+                    "stays":(0,PID+"\n"),
+                }.get(self.fault,(1,""))
+                if self.fault=="draining" and self.probes==1:
+                    rc,raw=0,PID+"\n"
+                if self.fault=="late":
+                    self.latency+=8.
+                if self.fault=="timeout":
+                    raise ValueError("ADB_SHELL_TIMEOUT")
+            # Exact Runner semantics: checked mode throws for a normal
+            # empty-result status; raw mode preserves status and output.
+            if check:
+                if rc:raise ValueError("ADB_SHELL_RC"+str(rc))
+                return raw.strip()
+            return NS(returncode=rc,stdout=raw)
         if a==("dumpsys","media_session"):return "active" if self.fault=="playback" else "empty"
         if a==("dumpsys","activity","services",PKG+"/.service.PlaybackService"):return "vanished"
         if a==("am","force-stop","--user","0",PKG):
             assert self.phase=="quiet" and check is False
             if self.fault=="stop":return NS(returncode=1,stdout="")
             self.process_live=""
+            self.observed_exit=True
             return NS(returncode=0,stdout="")
         if a==("am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER",
                "-f","0x10200000","-n",M["LAUNCH"]):
@@ -85,6 +114,35 @@ class Adapter(unittest.TestCase):
         self.assertEqual(sum(a[:2]==("am","force-stop") for a in h.flags),1)
         self.assertEqual(sum(a[:2]==("am","start") for a in h.flags),1)
         self.assertFalse(any(a[0]=="pm" for a in h.flags))
+    def test_real_child_preserves_empty_nonzero_status(self):
+        h=Host()
+        def local(*args,**opts):
+            if args==("pidof",PKG) and h.observed_exit and h.phase!="cold":
+                r=subprocess.run((sys.executable,"-I","-B","-c","raise SystemExit(1)"),capture_output=True,
+                                 text=True,timeout=opts["timeout"],check=False)
+                self.assertEqual((r.returncode,r.stdout,r.stderr),(1,"",""))
+                self.assertIs(opts["check"],False)
+                return r
+            return h.command(*args,**opts)
+        h.tv["shell"]=local
+        self.assertTrue(Class.run.__globals__["owned_history"](h,h.window,h.home,h.hold,h.note))
+        self.assertEqual(h.result,list(SEQ))
+    def test_old_pid_may_be_pending_but_not_counted_as_gone(self):
+        h=Host("draining")
+        self.assertTrue(Class.run.__globals__["owned_history"](h,h.window,h.home,h.hold,h.note))
+        self.assertEqual(h.probes,2)
+        self.assertEqual(h.result,list(SEQ))
+    def test_wrong_status_output_or_later_pid_cannot_restart(self):
+        for fault in ("ambiguous","transport","bad-transport","unexpected-zero",
+                      "all-whitespace","new-before-launch","stays","late","timeout"):
+            with self.subTest(fault=fault):
+                h=Host(fault)
+                expected={"late":"PROCESS_LIVE","stays":"PROCESS_LIVE","timeout":"PID_READ_TIMEOUT"}
+                with self.assertRaisesRegex(ValueError,"A04_SHORT_COLD_"+expected.get(fault,"PID_READ_UNWITNESSED")):
+                    Class.run.__globals__["owned_history"](h,h.window,h.home,h.hold,h.note)
+                self.assertEqual(sum(a[:2]==("am","force-stop") for a in h.flags),1)
+                self.assertFalse(any(a[:2]==("am","start") for a in h.flags))
+                self.assertEqual(h.result,[SEQ[0]])
     def test_already_playing_no_force_stop(self):
         h=Host("playback")
         with self.assertRaisesRegex(ValueError,"A04_SHORT_COLD_PRIOR_PLAYBACK"):
