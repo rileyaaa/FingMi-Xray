@@ -79,4 +79,63 @@ class Guards(unittest.TestCase):
                 d=Fake(f)
                 with self.assertRaisesRegex(ValueError,r):d.run()
                 self.assertEqual((d.keys,d.reopened,d.notes),(["DPAD_CENTER","BACK"],1,[P[0]]))
+class FocusAfterRemoval(Fake):
+    def __init__(self,mode):
+        self.variant=mode
+        self.noted=[]
+        super().__init__(None)
+    def snap(self):
+        owner,nodes=super().snap()
+        if self.mode=="cold" and self.variant=="owned toolbar":
+            for n in nodes:n.set("focused","false")
+            title=V["resource"](nodes,"title")
+            title.set("focusable","true");title.set("focused","true")
+            return owner,nodes
+        if self.mode not in ("after","quiet"):
+            return owner,nodes
+        if self.variant=="timeout":
+            raise RuntimeError("ADB_SHELL_TIMEOUT")
+        for n in nodes:n.set("focused","false")
+        grid=V["resource"](nodes,"recycler")
+        if self.variant=="history descendant":
+            found=next(n for n in nodes if V["belongs"](n,"name") and n.get("text")==N[1])
+            found.set("focused","true");found.set("focusable","true")
+            return owner,nodes
+        if self.variant=="outside":
+            n=F["node"](F["ET"].Element("overlay"),box="[5,400][50,430]",focused="true",focusable="true")
+            return owner,(*nodes,n)
+        r=F["node"](grid,"row_content",box="[30,410][970,530]",**{"class":V["MENU_ROW"]})
+        card=F["node"](r,box="[45,415][225,523]",clickable="true",focusable="true",focused="true")
+        F["node"](card,"name","Atlas Unwatched Recommendation","[50,490][210,511]")
+        if self.variant=="foreign":card.set("package","org.example.fixture")
+        if self.variant=="invisible":card.set("visible-to-user","false")
+        return owner,(*nodes,*r.iter("node"))
+    def execute(self,entry=O,proof=Q,observer=True):
+        supplies={"observe":self.noted.append} if observer else {}
+        prior=self.initial
+        return entry["execute"](proof,V,(prior[0],proof["read"](V,prior[1])),self.snap,self.key,self.cold,
+            self.notes.append,deadline=120.,wait=self.wait,clock=lambda:self.t,
+            scratch_only=True,fresh_media_released=True,**supplies)
+
+class PassiveWitness(unittest.TestCase):
+    def test_recycler_selects_another_owned_row_after_only_one_synthetic_deletion(self):
+        t=FocusAfterRemoval("valid")
+        self.assertTrue(t.execute())
+        self.assertEqual((t.keys,t.reopened,t.notes),(["DPAD_CENTER","BACK"],1,list(P)))
+        self.assertEqual(t.noted,["CENTER_ACK","EXACT_WARM_SURVIVOR_IN_EDITOR",
+            "BACK_ACK","EXACT_WARM_SURVIVOR_AFTER_BACK","NEW_OWNED_HOME","EXACT_COLD_SURVIVOR"])
+    def test_unowned_or_invalid_focus_is_not_used_for_back(self):
+        for case in ("foreign","invisible","outside","history descendant"):
+            with self.subTest(case=case):
+                t=FocusAfterRemoval(case)
+                with self.assertRaisesRegex(ValueError,"A04_ONE_ENTRY_NOT_WITNESSED"):t.execute()
+                self.assertEqual((t.keys,t.reopened,t.notes,t.noted),(["DPAD_CENTER"],0,[],["CENTER_ACK"]))
+    def test_normal_cold_home_can_focus_verified_toolbar(self):
+        t=FocusAfterRemoval("owned toolbar")
+        self.assertTrue(t.execute())
+        self.assertEqual((t.keys,t.reopened,t.notes),(["DPAD_CENTER","BACK"],1,list(P)))
+    def test_earlier_short_confirmation_never_repeated_after_capture_timeout(self):
+        t=FocusAfterRemoval("timeout")
+        with self.assertRaisesRegex(ValueError,"A04_SHORT_IN_EDITOR_UI_TIMEOUT"):t.execute()
+        self.assertEqual((t.keys,t.reopened,t.notes,t.noted),(["DPAD_CENTER"],0,[],["CENTER_ACK"]))
 if __name__=="__main__":unittest.main(verbosity=2)

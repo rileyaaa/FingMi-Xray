@@ -27,6 +27,20 @@ def project(stock):
     reader=replace(reader,"[0,0],[1,1]","[0],[1]")
     reader=replace(reader,"delete_markers==[1,1]","delete_markers==[1]")
     reader=replace(reader,'    if vod["bounds"](picked[0])[2]>vod["bounds"](picked[1])[0]:return None\n','')
+    # After removing the selected card, the ordinary Leanback grid may
+    # move input focus to another owned row. For passive survivor reading
+    # only, don't equate that with a missing History. Never allow an
+    # unrelated window, hidden/disabled control or another History child.
+    reader=replace(reader,
+        '    if bar is None and any(n not in picked for n in selected):return None',
+        """    outsiders=[n for n in selected if n not in picked]
+    for n in outsiders:
+        if (n.get("package")!=vod["PKG"] or not vod["visible"](n) or
+                any(n.get(flag)!="true" for flag in ("enabled","focusable","focused")) or
+                n in set(row.iter("node"))):return None
+        in_grid=n in set(grid.iter("node")) and vod["in_rect"](vod["bounds"](grid),vod["bounds"](n))
+        in_bar=toolbar is not None and n in set(toolbar.iter("node")) and vod["in_rect"](bar,vod["bounds"](n))
+        if not (in_grid or in_bar):return None""")
     return src+reader
 
 def read_one(stock):
@@ -38,7 +52,7 @@ def read_one(stock):
     finally:del sys.modules[module.__name__]
     return module.__dict__
 
-def execute(q,vod,before,snap,key,reopen,phase,*,fresh_media_released,scratch_only,deadline,wait,clock=time.monotonic):
+def execute(q,vod,before,snap,key,reopen,phase,*,fresh_media_released,scratch_only,deadline,wait,clock=time.monotonic,observe=lambda _tag:None):
     """No guest actions before exact normal history ownership. Reopen requires a new process, not clearing."""
     require(scratch_only is True and fresh_media_released is True and type(deadline) is float
             and math.isfinite(deadline) and 95<=deadline-clock()<=1120 and type(before) is tuple
@@ -49,9 +63,15 @@ def execute(q,vod,before,snap,key,reopen,phase,*,fresh_media_released,scratch_on
             "A04_ONE_ENTRY_EDITOR")
     removal=s.focus
     survivor=tuple(x for x in q["NAMES"] if x!=removal)
+    stage="BEFORE_CENTER"
     def row(owner,*,full):
         if deadline-clock()<5.:raise ValueError("A04_ONE_ENTRY_ACTIVE_CUT")
-        out=snap()
+        try:
+            out=snap()
+        except Exception as exc:
+            if str(exc)=="ADB_SHELL_TIMEOUT":
+                raise ValueError("A04_SHORT_"+stage+"_UI_TIMEOUT") from None
+            raise
         require(out is not None and out[0]==owner,"A04_ONE_ENTRY_OWNER_CHANGED")
         nodes=out[1]
         if full:return q["read"](vod,nodes)
@@ -59,7 +79,14 @@ def execute(q,vod,before,snap,key,reopen,phase,*,fresh_media_released,scratch_on
             return None
         return q["one_survivor"](vod,nodes,survivor)
     require(row(old,full=True)==s and row(old,full=True)==s,"A04_ONE_ENTRY_EDITOR_CHANGED")
-    key("DPAD_CENTER")
+    try:
+        key("DPAD_CENTER")
+    except Exception as exc:
+        if str(exc)=="ADB_SHELL_TIMEOUT":
+            raise ValueError("A04_SHORT_CENTER_ACK_UNWITNESSED") from None
+        raise
+    observe("CENTER_ACK")
+    stage="IN_EDITOR"
     def stable(owner,*,deleted_badge,code):
         last=None
         def two():
@@ -78,15 +105,22 @@ def execute(q,vod,before,snap,key,reopen,phase,*,fresh_media_released,scratch_on
     # do not long-click the remaining card (that is a different bulk operation).
     require(len(after.cells)==1 and after.grid_id==s.grid_id and after.grid_kind==s.grid_kind,
             "A04_ONE_ENTRY_WRONG_LIST")
+    observe("EXACT_WARM_SURVIVOR_IN_EDITOR")
     key("BACK")
+    observe("BACK_ACK")
+    stage="AFTER_BACK"
     stable(old,deleted_badge=False,code="A04_ONE_ENTRY_EDITOR_NOT_RELEASED")
+    observe("EXACT_WARM_SURVIVOR_AFTER_BACK")
     phase(STEPS[0])
     require(deadline-clock()>=37.,"A04_ONE_ENTRY_REOPEN_BUDGET")
     new=reopen(old)
     require(type(new) is tuple and len(new)==len(old) and isinstance(new[0],str) and new[0].isdigit() and
             new[0]!=old[0],"A04_ONE_ENTRY_NOT_A_COLD_PROCESS")
+    observe("NEW_OWNED_HOME")
+    stage="COLD_HOME"
     again=stable(new,deleted_badge=False,code="A04_ONE_ENTRY_NOT_PERSISTED")
     require(len(again.cells)==1 and again.grid_id==s.grid_id and again.grid_kind==s.grid_kind and
             deadline-clock()>0,"A04_ONE_ENTRY_COLD_LIST_CHANGED")
+    observe("EXACT_COLD_SURVIVOR")
     phase(STEPS[1])
     return True

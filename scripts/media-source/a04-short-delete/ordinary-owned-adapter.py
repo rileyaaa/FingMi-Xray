@@ -100,5 +100,10 @@ def run(q,self,initial,home,long_ok,phase):
         return (owner,s.nodes) if s is not None and self.pid==owner[0] else None
     def reopen(old):
         expect=cold(self,old);live[0]=expect;return expect
+    def observation(flag):
+        require(flag in ("CENTER_ACK","EXACT_WARM_SURVIVOR_IN_EDITOR","BACK_ACK",
+                         "EXACT_WARM_SURVIVOR_AFTER_BACK","NEW_OWNED_HOME","EXACT_COLD_SURVIVOR"),
+                "A04_SHORT_OBSERVATION_SCOPE")
+        print("A04_SHORT_OBSERVATION_ONLY",flag,flush=True)
     return A["execute"](q,self.v,before,snap,plain_key,reopen,phase,scratch_only=True,fresh_media_released=True,
-                        deadline=self.cut,wait=self.tv["wait"],clock=self.clock)
+                        deadline=self.cut,wait=self.tv["wait"],clock=self.clock,observe=observation)
