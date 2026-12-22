@@ -13,7 +13,7 @@ MODE="PV_MODE_EXIT_SEED"
 WIRE=("INSTRUMENTATION_STATUS: probe=P05_EXIT_FOCUS_SEEDED_UNSCORED",
       "INSTRUMENTATION_STATUS_CODE: 1","INSTRUMENTATION_RESULT: signal=WITNESSED",
       "INSTRUMENTATION_CODE: -1")
-EPISODE="Atlas fixture"
+TITLE,EPISODE=W["FIXTURE_TITLE"],W["FIXTURE_EPISODE"]
 
 def bounded(op,now,until):
     def call(*args,timeout=4,**kw):
@@ -28,7 +28,8 @@ def owned_exit(tv,vod,release,controls,io,anchor,*,clock=time.monotonic,sleep=ti
     sh=bounded(tv["shell"],clock,end)
     control=bounded(controls,clock,end)
     pid=io.pid
-    if end-clock()<43 or type(pid) is not int or pid<1 or vod["SHOW"]!=EPISODE:
+    if (end-clock()<43 or type(pid) is not int or pid<1 or vod["SHOW"]!=TITLE
+            or tuple(vod["EPISODES"][1:2])!=(EPISODE,)):
         raise NotWitnessed("P05_EXIT_SEED_TIME_OR_IDENTITY_NOT_RUN")
     if anchor is None or anchor.owner is None or anchor.owner[0]!=pid or anchor.title!="TITLE_MATCH" or not anchor.record_tag:
         raise NotWitnessed("P05_EXIT_SEED_IDENTITY_UNWITNESSED")
@@ -78,7 +79,7 @@ def owned_exit(tv,vod,release,controls,io,anchor,*,clock=time.monotonic,sleep=ti
             actual=control("VOD_DETAIL",timeout=5)
             detail=getattr(actual,"detail",None) if actual else None
             current=(Surface(pid,token,activity,"OWNED_DETAIL",EPISODE)
-                     if detail and vod["EPISODES"][1] in detail.order else None)
+                     if detail and EPISODE in detail.order else None)
         else:
             current=Surface(pid,token,activity,"OWNED_DETAIL",EPISODE)
         # An entry snapshot is usable only with a live same-PID window on BOTH sides.

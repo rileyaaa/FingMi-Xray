@@ -1,9 +1,15 @@
 from pathlib import Path
 from types import SimpleNamespace as Obj
-import re,runpy,sys,unittest
+import hashlib,runpy,sys,unittest
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import tail_adapter as a
-R=runpy.run_path(str(Path(__file__).resolve().parent.parent/"v06-profile/session-release.py"))
+ROOT=Path(__file__).resolve().parent.parent
+fixture=ROOT/"tv-ci-vod.py"
+raw=fixture.read_bytes()
+assert hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()=="b19c2649afbb11804241f8d5191d5e21d24626e8"
+VOD=runpy.run_path(str(fixture))
+assert VOD["SHOW"]=="Atlas Series 593" and VOD["EPISODES"][1]=="Atlas Episode Two"
+R=runpy.run_path(str(ROOT/"v06-profile/session-release.py"))
 EMPTY="\n".join((R["PREFIX"],"","0 sessions listeners.","Global priority session is null",
                   "User Records:","Record for full_user=0",
                   *tuple(x+("0 listener(s)" if x.endswith("added ") else "null") for x in R["USER_FIELDS"]),
@@ -30,12 +36,13 @@ def fakes(fault=""):
         if args==("dumpsys","window"):
             if x.n<2:
                 current="VideoActivity"
-                token="token-video"
+                token="ab05"
             else:
                 current="HomeActivity" if fault!="bad-catalog" else "Another"
-                token="token-catalog"
-            if fault=="double-window":return f"mCurrentFocus={current} {token}\nmCurrentFocus={current} {token}"
-            return f"mCurrentFocus={current} {token}"
+                token="cd07"
+            window="mCurrentFocus=Window{"+token+" u0 "+a.PACKAGE+"/.ui.activity."+current+"}"
+            if fault=="double-window":return window+"\n"+window
+            return window
         if args[:2]==("am","instrument"):
             x.seed+=1
             return Obj(returncode=0,stdout="\n".join(a.WIRE) if fault!="seed" else "unexpected")
@@ -53,9 +60,10 @@ def fakes(fault=""):
         x.views.append(mode)
         assert mode in ("OWNED_FULLSCREEN","VOD_DETAIL") # never the repeat ENGINE_CHECK_EXO or old aspect capture
         if mode=="OWNED_FULLSCREEN":return x.n==0 and fault!="initial"
-        return Obj(detail=Obj(order=("Episode 1","Episode 2","Episode 3"))) if x.n==1 and fault!="detail" else None
-    parse={v:re.compile(r"mCurrentFocus="+v+" ([a-z-]+)") for v in ("VideoActivity","HomeActivity","VodActivity")}
-    vod={"SHOW":a.EPISODE,"CATALOG_WINDOWS":parse,"EPISODES":("Episode 1","Episode 2","Episode 3")}
+        return Obj(detail=Obj(order=VOD["EPISODES"])) if x.n==1 and fault!="detail" else None
+    vod=dict(VOD)
+    if fault=="other-show":vod["SHOW"]="Former fixture"
+    if fault=="other-episode":vod["EPISODES"]=(VOD["EPISODES"][0],VOD["EPISODES"][2],VOD["EPISODES"][1])
     io=Obj(pid=321,deadline=58.,sample=lambda:P)
     return x,lambda:a.owned_exit({"shell":cmd},vod,R,
                                 ctrl,io,P,clock=lambda:x.t,sleep=pause)
@@ -71,6 +79,11 @@ class Test(unittest.TestCase):
                 x,run=fakes(kind)
                 with self.assertRaisesRegex(a.NotWitnessed,reason):run()
                 self.assertEqual(x.n,0)
+    def test_other_stock_show_or_second_episode_refused_before_helper_or_keys(self):
+        for fault in ("other-show","other-episode"):
+            x,run=fakes(fault)
+            with self.assertRaisesRegex(a.NotWitnessed,"^P05_EXIT_SEED_TIME_OR_IDENTITY_NOT_RUN$"):run()
+            self.assertEqual((x.ops,x.n,x.seed,x.releases),([],0,0,0))
     def test_no_ordinary_back_replay_or_false_empty(self):
         for kind,reason,keys in (("key","DISPATCH",1),("detail","DETAIL",1),("bad-catalog","CATALOG",2),
                                  ("session","RELEASE_DOUBLE",2),("retained","RELEASE_DOUBLE",2),("service","RELEASE_DOUBLE",2)):

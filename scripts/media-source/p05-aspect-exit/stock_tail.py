@@ -103,6 +103,6 @@ def normal(tv,proof,controls,report,*,scope,apk_sha,helper_sha,base,base_mp4,dea
         anchor=io.sample()
         require(codec["scope"](anchor,io.pid) and anchor.owner[1]==p,"P05_EXIT_BEGUN_SAME_EXO_SCOPE")
         return T["owned_exit"](tv,vod,release,controls,io,anchor)
-    owned_tv=ROUTE["attach"](tv,base,deadline)
-    return dispatch(fmt,owned_tv,vod,proof,codec,engine,base_mp4,controls,report,
+    scoped_engine=ROUTE["engine_only"](tv,engine,base,deadline)
+    return dispatch(fmt,tv,vod,proof,codec,scoped_engine,base_mp4,controls,report,
                     frame_callback=tail,version=version,deadline=deadline,source_fixtures=base/"fixtures")

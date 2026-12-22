@@ -5,11 +5,11 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from exit_witness import *
 
-F=Surface(321,"original-window","VideoActivity","OWNED_FULLSCREEN","Atlas fixture")
-D=Surface(321,"original-window","VideoActivity","OWNED_DETAIL","Atlas fixture")
+F=Surface(321,"original-window","VideoActivity","OWNED_FULLSCREEN",FIXTURE_EPISODE)
+D=Surface(321,"original-window","VideoActivity","OWNED_DETAIL",FIXTURE_EPISODE)
 H=Surface(321,"catalog-window","HomeActivity","OWNED_CATALOG")
 V=replace(H,activity="VodActivity")
-P=Playback(321,"media-session","Atlas fixture","EXO",True,1000,4500)
+P=Playback(321,"media-session",FIXTURE_EPISODE,"EXO",True,1000,4500)
 class Fixture:
     def __init__(self,opts=None):
         self.opts=opts or {};self.t=0.;self.n=0;self.shots=0;self.release=0;self.last_step=0

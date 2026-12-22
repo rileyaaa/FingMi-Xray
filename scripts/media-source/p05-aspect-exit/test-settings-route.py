@@ -125,6 +125,44 @@ class Checks(unittest.TestCase):
                 self.assertEqual(sum(p=="SettingActivity" and k=="DPAD_DOWN" for p,k,_ in d.keys),allow_down)
                 self.assertFalse(any(k in ("TAP_SWALLOWED","BACK") for _,k,_ in d.keys))
                 self.assertEqual(d.xml,{})
+    def test_exact_engine_and_distinct_later_catalog_settings_share_no_guard(self):
+        d=Device()
+        raw=d.tv()
+        seen=[]
+        raw.update(settings=lambda:seen.append("catalog settings"),
+                   open_option=lambda name:seen.append(("catalog option",name)))
+        with patch.object(time,"monotonic",d.mono):
+            # Existing shared preflight is exact pinned source. The later
+            # settings entry is the actual source of the additional call,
+            # not a second trigger or another EXO request.
+            fmt=runpy.run_path(str(B/"tv-ci-format-pair.py"))
+            trace=[]
+            g=ROUTE["engine_only"](raw,ENG,B,d.now+400.)
+            fmt["setting_preflight"](raw,VOD,g,d.control,"P05_H264_ASPECT_EXIT","EXO",trace.append)
+            self.assertEqual(trace,["FRESH_PROCESS_USER_ENGINE_SETTING_VERIFIED"])
+            self.assertEqual(d.reads,1)
+            self.assertEqual(d.page,"HomeActivity")
+            raw["settings"]()
+            raw["open_option"]("vod")
+            self.assertEqual(seen,["catalog settings",("catalog option","vod")])
+            with self.assertRaisesRegex(ValueError,"^P05_EXIT_ENGINE_PREFLIGHT_SCOPE$"):
+                g["choose"](raw,VOD,d.control,"EXO")
+            self.assertEqual(d.reads,1)
+        self.assertNotIn("TAP_SWALLOWED",[k for _,k,_ in d.keys])
+
+    def test_baseline_leaked_one_use_settings_wrapper_into_catalog(self):
+        d=Device()
+        raw=d.tv()
+        fmt=runpy.run_path(str(B/"tv-ci-format-pair.py"))
+        with patch.object(time,"monotonic",d.mono):
+            wrong=ROUTE["attach"](raw,B,d.now+400.)
+            trace=[]
+            fmt["setting_preflight"](wrong,VOD,ENG,d.control,"P05_H264_ASPECT_EXIT","EXO",trace.append)
+            self.assertEqual(trace,["FRESH_PROCESS_USER_ENGINE_SETTING_VERIFIED"])
+            self.assertEqual(d.reads,1)
+            with self.assertRaisesRegex(ValueError,"^P05_EXIT_SETTINGS_CALL_ORDER$"):
+                wrong["settings"]()
+
     def test_scope_and_budget_refuse_before_side_effect(self):
         d=Device()
         with patch.object(time,"monotonic",d.mono):

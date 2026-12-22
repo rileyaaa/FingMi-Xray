@@ -78,3 +78,17 @@ def attach(tv,base,deadline):
         action("PLAYER",lambda:driver.click(lambda n:pref["rid"](n,"player"),
                cls="SettingActivity",anchor=parent))
     return {**tv,"settings":settings,"open_option":open_option}
+
+
+def engine_only(tv,engine,base,deadline):
+    # Protect only the one normal EXO preference read. The VOD setup
+    # later deliberately opens Settings again for its source. That second
+    # use must keep its original independent scoped settings callbacks.
+    entered=False
+    original=engine["choose"]
+    def choose(value,vod,controls,mode):
+        nonlocal entered
+        need(value is tv and mode=="EXO" and not entered,"P05_EXIT_ENGINE_PREFLIGHT_SCOPE")
+        entered=True
+        return original(attach(value,base,deadline),vod,controls,mode)
+    return {**engine,"choose":choose}

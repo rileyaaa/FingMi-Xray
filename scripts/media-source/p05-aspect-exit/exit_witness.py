@@ -4,6 +4,8 @@ import re
 
 ONLY_PHASE="NORMAL_BACK_AND_RELEASE"
 START="P05_EXIT_SEED_READY_UNSCORED"
+FIXTURE_TITLE="Atlas Series 593"
+FIXTURE_EPISODE="Atlas Episode Two"
 
 @dataclass(frozen=True)
 class Surface:
@@ -49,7 +51,7 @@ def finish(io,selected:Surface,playing:Playback,*,deadline):
         return (type(p) is Playback and p.pid==pid and p.record==playing.record and p.episode==episode
                 and p.engine=="EXO" and p.playing is True and type(p.published) is int
                 and type(p.position) is int and p.published>0 and 0<=p.position<144_000)
-    need(type(pid) is int and pid>0 and episode=="Atlas fixture" and valid(selected)
+    need(type(pid) is int and pid>0 and episode==FIXTURE_EPISODE and valid(selected)
          and selected.activity=="VideoActivity" and selected.kind=="OWNED_FULLSCREEN" and player(playing),
          "P05_EXIT_SEED_IDENTITY_UNWITNESSED")
     need(tick()+35<=deadline,"P05_EXIT_MINIMUM_TIME_NOT_RUN")
