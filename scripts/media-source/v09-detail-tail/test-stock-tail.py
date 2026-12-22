@@ -82,4 +82,6 @@ class Tests(unittest.TestCase):
     with self.subTest(mode=mode):
      f=Fake(mode,("HomeActivity","c8"))
      with self.assertRaisesRegex(ValueError,"V09_TAIL_.*"+label):S["release"](f,"c8",f.j,now=f.now)
-if __name__=="__main__":unittest.main(verbosity=2)
+if __name__=="__main__":
+ SnapshotTests=runpy.run_path(str(D/"test-owned-snapshot.py"))["Tests"]
+ unittest.main(verbosity=2)

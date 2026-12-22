@@ -6,6 +6,7 @@ BASE=D.parent
 PIN="bac2559a56c85efbfbacd5aa7d5987b41bef1c28501198a1166ce80ad9f5c025"
 CLIP=BASE/"p07-focused/timebar-stock.mp4"
 M=runpy.run_path(str(D/"detail-tail.py"))
+UI=runpy.run_path(str(D/"owned-snapshot.py"))
 PKG=M["N"]["PKG"]; ABI="arm64-v8a"
 TITLE=M["F"]["DETAILS"]["south"][0]
 EPISODES=M["F"]["DETAILS"]["south"][2]
@@ -103,7 +104,7 @@ def run(tv,vod,provision,report,abi,apk_hash,deadline,*,same_install,reverse):
       and same_install(sh,apk_hash) and adb("reverse","--list",timeout=4)=="","V09_TAIL_STOCK_SCOPE")
  pid=sh("pidof",PKG,timeout=3)
  need(type(pid) is str and re.fullmatch(r"[1-9][0-9]{0,7}",pid),"V09_TAIL_STOCK_PID")
- driver=M["N"]["Normal"](tv,vod,int(pid),deadline)
+ driver=UI["reader"](M["N"])(tv,vod,int(pid),deadline)
  raw=checked_clip()
  with M["fixture"](vod["synthetic_poster"](),raw) as (origin,j):
   with reverse(tv,int(origin.rsplit(":",1)[1])):
