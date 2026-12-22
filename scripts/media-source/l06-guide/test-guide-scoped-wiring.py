@@ -50,7 +50,10 @@ class Wire(unittest.TestCase):
             p=Path(tmp);script=p/"scripts/media-source/tv-emulator-test.py"
             scope["__file__"]=str(script)
             self.marker(p,"tv-live-guide-lifetime")
-            self.assertEqual(scope["regression_version"]("full"),55)
+            self.assertEqual(scope["regression_version"]("full"),CI["GUIDE_LOGO_RENDER_VERSION"])
+            self.assertEqual(tuple(CI["expected_abis"](CI["GUIDE_LOGO_RENDER_VERSION"])),(ABI,))
+            self.assertEqual(CI["GUIDE_LOGO_RENDER_STEPS"],{"L06_TWO_FOCUSED_LOGOS":
+                ("L06_OWNED_TWO_FOCUSED_ROW_LOGOS_VISIBLE",)})
             self.assertTrue(LANES["tv_stock_with_helper_pack"](p))
             self.assertFalse(LANES["tv_stock_only_pack"](p))
             self.assertFalse(LANES["xray_probe"](p))
@@ -126,6 +129,14 @@ class Wire(unittest.TestCase):
         self.assertIn("local_apk, abi, local_pin",executed)
         for old in ("xray[","media_batch(","import_batch[","local_batch[","pins[abi]"):
             self.assertNotIn(old,executed)
+        logo=[n for n in ast.walk(main) if isinstance(n,ast.If) and isinstance(n.test,ast.Name)
+              and n.test.id=="guide_logo_render"]
+        self.assertEqual(len(logo),1)
+        narrowed=ast.unparse(ast.Module(body=logo[0].body,type_ignores=[]))
+        self.assertIn("l06-ordinary-logo-stage.py",narrowed)
+        self.assertIn("local_apk, abi, local_pin",narrowed)
+        for old in ("xray[","media_batch(","import_batch[","local_batch[","pins[abi]"):
+            self.assertNotIn(old,narrowed)
         self.assertEqual(CI["expected_abis"](CI["GUIDE_LIFETIME_VERSION"]),(ABI,))
         build=next(n for n in blocks() if "--package-guava" in n)
         self.assertIn("live-guide-lifetime",build)
@@ -172,5 +183,27 @@ class Wire(unittest.TestCase):
             result=record.export(p/"deliverable","success")
             self.assertEqual(result["final"],"VERIFIED_TV_ARM64_GUIDE_LIFETIME")
             self.assertEqual(tuple(v.name for v in (p/"deliverable").iterdir()),("receipt.json",))
+
+    def test_new_logo_receipt_can_only_pass_after_finite_fact(self):
+        case="L06_TWO_FOCUSED_LOGOS"
+        step="L06_OWNED_TWO_FOCUSED_ROW_LOGOS_VISIBLE"
+        with TemporaryDirectory(prefix="l06-visible-receipt-") as tmp:
+            p=Path(tmp)
+            r=CI["Receipt"](p/"checkpoint",WHO)
+            r.start(regression=True,guide_logo_render=True)
+            for phase in ("RUNNER_READY","AVD_READY","ANDROID_READY"):
+                r.advance(phase)
+            r.install(ABI,"STARTED");r.install(ABI,"VERIFIED",apk_sha256=SHA)
+            r.case(ABI,case,"STARTED")
+            with self.assertRaises(ValueError):
+                r.local_phase(ABI,case,"MATCHING_LOGO_BODY_NOT_PIXEL_PROOF")
+            with self.assertRaises(ValueError):r.case(ABI,case,"VERIFIED")
+            r.local_phase(ABI,case,step);r.case(ABI,case,"VERIFIED");r.finish()
+            dest=p/"verified"
+            q=r.export(dest,"success")
+            self.assertEqual(q["final"],"VERIFIED_TV_ARM64_DUAL_LOGOS")
+            self.assertEqual(q["identity"],WHO)
+            self.assertLess((dest/"receipt.json").stat().st_size,8192)
+            self.assertEqual(r.export(p/"failure","failure")["final"],"INCOMPLETE")
 
 if __name__=="__main__":unittest.main(verbosity=2)
