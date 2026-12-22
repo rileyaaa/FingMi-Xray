@@ -50,19 +50,22 @@ def control(d,expected,*,write,deadline,clock):
     need(type(frozen) is Pub and d.full() is True,"P05_PILOT_STILL_OWNED_PAUSED")
     send("MENU","OPEN_RAIL")
     owner,xml=d.read_rail()
+    observed=clock()
     need(owner.pid==old.pid and owner.activity_record==old.activity and owner.wms_window==old.window
          and owner.video_session==old.record and owner.title==old.title and owner.state=="PAUSED",
          "P05_PILOT_RAIL_OWNER")
-    P["read"](owner,xml)
     def dispatch(k):
         send("DPAD_"+k,"OWNED_SCALE_WRITE" if k=="CENTER" else "OWNED_RAIL_NAVIGATION")
         return True
-    outcome=P["probe"](owner,expected,change=write,sample=d.read_rail,key=dispatch,wait=d.wait,
-                       deadline=min(deadline-13.,clock()+35.),clock=clock)
+    outcome,ready=P["probe"](owner,expected,change=write,sample=d.read_rail,key=dispatch,wait=d.wait,
+                       deadline=min(deadline-13.,clock()+35.),clock=clock,
+                       initial_witness=(owner,xml,observed),with_rail=True)
     need(outcome==("Fill" if write else expected),"P05_PILOT_SCALE_UNWITNESSED")
     if d.full() is not True:
-        p,q=d.read_rail(),d.read_rail()
-        need(p==q and p[0]==owner and same(d.session()),"P05_PILOT_RAIL_EXIT_OWNER")
+        # ready has two equal post-key owned samples. The actor performs
+        # another fresh independent focus/label check before closing.
+        need(type(ready) is P["Rail"] and ready.owner==owner and same(d.session()),
+             "P05_PILOT_RAIL_EXIT_OWNER")
         send("MENU","CLOSE_RAIL")
     note=d.session()
     need(same(note) and note.state=="PAUSED" and d.full() is True,"P05_PILOT_RESUME_OWNER")

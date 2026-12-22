@@ -55,7 +55,8 @@ def read(owner,xml):
     need(1<=len(nodes)<=1100 and all(n.get("package")==PREFIX for n in nodes),"P05_COLD_UI_PACKAGE")
     fromid=lambda n,role:n.get("resource-id")==PREFIX+":id/"+role
     action=[n for n in nodes if fromid(n,"action")]
-    need(len(action)==1,"P05_COLD_ACTION_ROLE")
+    need(bool(action),"P05_COLD_ACTION_ABSENT")
+    need(len(action)==1,"P05_COLD_ACTION_DUPLICATE")
     strip=action[0];outer=rect(strip)
     need(outer is not None and outer[2]-outer[0]>=80,"P05_COLD_ACTION_GEOMETRY")
     focus=[n for n in nodes if n.get("focused")=="true"]
@@ -68,7 +69,7 @@ def read(owner,xml):
         if r is None or n.get("visible-to-user")=="false":continue
         need(last<i and outer[0]<=edge<=r[0]<r[2]<=outer[2]
              and outer[1]<=r[1]<r[3]<=outer[3],"P05_COLD_ACTION_GEOMETRY")
-        need(n.get("clickable")=="true" and n.get("focusable")=="true","P05_COLD_ACTION_ROLE")
+        need(n.get("clickable")=="true" and n.get("focusable")=="true","P05_COLD_ACTION_NOT_ACTIONABLE")
         children.append(Leaf(name,r,n is focus[0],n.get("enabled")=="true",n.get("text","")))
         last=i;edge=r[2]
     need(1<=len(children)<=len(ORDER) and sum(bool(n.input_focus and n.enabled) for n in children)==1,
@@ -88,7 +89,8 @@ def pick(rail,mode):
     need(dest.enabled and (target-ORDER.index(dest.role))*direction>=0,"P05_COLD_ADJACENT_SCALE")
     return ("RIGHT" if direction==1 else "LEFT",dest.role)
 
-def probe(initial,expected,*,change,sample,key,wait,deadline,clock):
+def probe(initial,expected,*,change,sample,key,wait,deadline,clock,
+          initial_witness=None, with_rail=False):
     """Plan one relay at a time; after cold recognition no Scale CENTER is allowed.
 
     'sample' must deliver real owned WMS/root and paused-session read alongside
@@ -102,8 +104,9 @@ def probe(initial,expected,*,change,sample,key,wait,deadline,clock):
         who,xml=sample()
         need(who==initial and clock()<deadline,"P05_COLD_OWNER_CHANGED")
         return read(who,xml)
-    def stable():
-        a,b=one(),one()
+    need(type(with_rail) is bool,"P05_COLD_PROBE_SCOPE")
+    def stable(first=None):
+        a,b=(one() if first is None else first),one()
         need(a==b and clock()<deadline,"P05_COLD_UI_CHANGED")
         return b
     def transition(before,next,mode):
@@ -115,21 +118,31 @@ def probe(initial,expected,*,change,sample,key,wait,deadline,clock):
         return wait(got,"P05_COLD_KEY_EFFECT_UNWITNESSED",min(5.,deadline-clock()))
     def next_leaf(rail):
         return next(x for x in rail.children if x.input_focus)
+    first=None
+    if initial_witness is not None:
+        need(type(initial_witness) is tuple and len(initial_witness)==3,"P05_COLD_FIRST_SEAL")
+        who,xml,observed=initial_witness
+        need(who==initial and type(observed) is float and 0<=clock()-observed<=.65,
+             "P05_COLD_FIRST_SEAL")
+        first=read(who,xml)
+    ui=stable(first)
     count=0
     while count<min(15,len(ORDER)):
-        ui=stable()
         step=pick(ui,expected)
         if step is None:
-            if not change:return expected
+            if not change:return (expected,ui) if with_rail else expected
             need(expected=="Original" and clock()<deadline,"P05_COLD_CHANGE_SCOPE")
             need(key("CENTER") is True,"P05_COLD_KEY_ACK")
             after=transition(ui,"scale","Fill")
             need(type(after) is Rail and clock()<deadline,"P05_COLD_KEY_EFFECT_UNWITNESSED")
-            return "Fill"
+            return ("Fill",after) if with_rail else "Fill"
         key_name,dest=step
         need(clock()<deadline and key(key_name) is True,"P05_COLD_KEY_ACK")
         after=transition(ui,dest,None)
         need(type(after) is Rail and clock()<deadline,"P05_COLD_KEY_EFFECT_UNWITNESSED")
+        # transition has already taken two matching, post-key owned reads.
+        # Actor.key still reads fresh actual focus before any physical key.
+        ui=after
         count+=1
     raise ValueError("P05_COLD_UI_LIMIT")
 
