@@ -880,6 +880,73 @@ import java.util.function.BooleanSupplier;""")
     return src
 
 
+def live_guide_cache_owner(src):
+    # The response can already be decoded when the active guide's HTTP
+    # client is retired. Let the owner linearize only the short cache write.
+    src = one(src, """    public static void getPlaybackEpg(Channel item, ZoneId zoneId, okhttp3.Call.Factory calls, Consumer<Epg> publish) {
+        LocalDate date = LocalDate.now(zoneId);""",
+        """    public static void getPlaybackEpg(Channel item, ZoneId zoneId, okhttp3.Call.Factory calls, Consumer<Epg> publish) {
+        getPlaybackEpg(item, zoneId, calls, publish, Runnable::run);
+    }
+
+    public static void getPlaybackEpg(Channel item, ZoneId zoneId, okhttp3.Call.Factory calls,
+                                      Consumer<Epg> publish, Consumer<Runnable> commit) {
+        LocalDate date = LocalDate.now(zoneId);""")
+    src = one(src, "            fetchEpgDay(item, zoneId, date.plusDays(offset), calls);",
+        "            fetchEpgDay(item, zoneId, date.plusDays(offset), calls, commit);")
+    src = one(src, """    private static void fetchEpgDay(Channel item, ZoneId zoneId, LocalDate dayDate, okhttp3.Call.Factory calls) {
+        String date = dayDate.format(Formatters.DATE);""",
+        """    private static void fetchEpgDay(Channel item, ZoneId zoneId, LocalDate dayDate, okhttp3.Call.Factory calls) {
+        fetchEpgDay(item, zoneId, dayDate, calls, Runnable::run);
+    }
+
+    private static void fetchEpgDay(Channel item, ZoneId zoneId, LocalDate dayDate,
+                                    okhttp3.Call.Factory calls, Consumer<Runnable> commit) {
+        String date = dayDate.format(Formatters.DATE);""")
+    return one(src, """        // The source or cached day can change while the response is in flight.
+        synchronized (item) {
+            if (!source.equals(item.getEpg()) || !key.equals(item.getTvgId())) return;
+            // An in-flight response may fill an empty day, never replace existing programmes.
+            for (Epg cached : item.getDataList()) {
+                if (!cached.equal(date)) continue;
+                if (!key.equals(cached.getKey()) || !cached.getList().isEmpty() || day.getList().isEmpty()) return;
+            }
+            item.setData(day);
+        }""",
+        """        // Recheck source and cached day only after the guide owner has
+        // admitted this short write. HTTP reads and decoding stay outside.
+        commit.accept(() -> {
+            synchronized (item) {
+                if (!source.equals(item.getEpg()) || !key.equals(item.getTvgId())) return;
+                // An in-flight response may fill an empty day, never replace existing programmes.
+                for (Epg cached : item.getDataList()) {
+                    if (!cached.equal(date)) continue;
+                    if (!key.equals(cached.getKey()) || !cached.getList().isEmpty() || day.getList().isEmpty()) return;
+                }
+                item.setData(day);
+            }
+        });""")
+
+
+def live_guide_view_owner(src):
+    src = one(src, """            LiveApi.getPlaybackEpg(item, zone, owner, update -> App.post(() -> {
+                if (guideTicket == ticket && ticket.isCurrent() && playbackEpg == owner) epg.setValue(update);
+            }));""",
+        """            LiveApi.getPlaybackEpg(item, zone, owner, update -> App.post(() -> {
+                if (guideTicket == ticket && ticket.isCurrent() && playbackEpg == owner) epg.setValue(update);
+            }), owner::commit);""")
+    return one(src, """        synchronized void close() {
+            closed = true;
+            for (var call : calls) call.cancel();""",
+        """        synchronized void commit(Runnable action) {
+            if (!closed && !Thread.currentThread().isInterrupted()) action.run();
+        }
+
+        synchronized void close() {
+            closed = true;
+            for (var call : calls) call.cancel();""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -890,6 +957,8 @@ def stage(dest):
                app / "api/config/BaseConfig.java": vod_commit_base,
                app / "api/config/VodConfig.java": vod_selection,
                app / "api/config/LiveConfig.java": live_config,
+               app / "api/LiveApi.java": live_guide_cache_owner,
+               app / "model/LiveViewModel.java": live_guide_view_owner,
                app / "api/config/WallConfig.java": wall_config,
                app / "player/extractor/Strm.java": local_strm,
                app / "model/ModuleViewModel.java": module_health,

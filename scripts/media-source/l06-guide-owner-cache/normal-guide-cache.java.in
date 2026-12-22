@@ -1,0 +1,159 @@
+import java.net.*;import java.net.http.*;import java.io.*;import java.time.*;import java.time.format.*;
+import java.util.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;import java.util.function.*;
+import com.sun.net.httpserver.HttpServer;
+class GuideCache {
+ static final ZoneId Z=ZoneId.of("Asia/Taipei");
+ static final String DAY=LocalDate.now(Z).toString();
+ static class Formatters {static final DateTimeFormatter DATE=DateTimeFormatter.ISO_LOCAL_DATE;}
+ record EpgData(String title){}
+ record Epg(String key,String date,List<EpgData> rows){
+  Epg(){this("","",List.of());} String getKey(){return key;} List<EpgData> getList(){return rows;}
+  int getInRange(){return rows.isEmpty()?-1:0;} boolean equal(String d){return d.equals(date);}
+  Epg selected(){return this;}
+  static Epg objectFrom(String b,String k,String d,ZoneId t){
+   require(t.equals(Z),"normal timezone");
+   if(b.equals("Earlier programme")){
+    gate.oldBody.countDown();blocked(gate.decodeOld);
+   }else if(!b.equals("Current programme"))return new Epg();
+   return new Epg(k,d,List.of(new EpgData(b)));
+  }
+ }
+ static class Channel{
+  String url;final List<Epg> days=new ArrayList<>();
+  Channel(String u){url=u;} String getEpg(){return url;} String getTvgId(){return "FixtureA";}
+  List<Epg> getDataList(){return days;} Epg getData(ZoneId z){return days.stream().filter(x->x.equal(DAY)).findFirst().orElseGet(Epg::new);}
+  void setData(Epg e){days.removeIf(x->x.equal(e.date()));days.add(e);}
+  synchronized String title(){return getData(Z).rows().stream().findFirst().map(EpgData::title).orElse("");}
+ }
+ static class OkHttp {static String string(String n){throw new AssertionError("wrong fixture client");}}
+ static class okhttp3 {
+  record Request(URI url) {
+   static class Builder{URI u;Builder url(String s){u=URI.create(s);return this;}Request build(){return new Request(u);}}
+  }
+  record Body(String string){}
+  record Response(int status,Body body) implements AutoCloseable{
+   boolean isSuccessful(){return status>=200&&status<300;}public void close(){}
+  }
+  interface Call {Response execute() throws IOException;void cancel();interface Factory{Call newCall(Request q);}}
+ }
+ static final HttpClient CLIENT=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+ static class Factory implements okhttp3.Call.Factory{
+  public okhttp3.Call newCall(okhttp3.Request request){
+   URI u=request.url();
+   require(u.getHost().equals("127.0.0.1")&&u.getPort()==gate.port&&"http".equals(u.getScheme()),"synthetic origin");
+   return new okhttp3.Call(){
+    final AtomicBoolean canceled=new AtomicBoolean();
+    public okhttp3.Response execute()throws IOException{
+     if(canceled.get())throw new IOException("retired");
+     try{
+      var reply=CLIENT.send(HttpRequest.newBuilder(u).timeout(Duration.ofSeconds(4)).GET().build(),HttpResponse.BodyHandlers.ofString());
+      return new okhttp3.Response(reply.statusCode(),new okhttp3.Body(reply.body()));
+     }catch(InterruptedException e){Thread.currentThread().interrupt();throw new IOException(e);}
+    }
+    public void cancel(){canceled.set(true);}
+   };
+  }
+ }
+ GUIDE_OWNER
+ GUIDE_API
+ static class Fixture implements AutoCloseable{
+  final CountDownLatch oldBody=new CountDownLatch(1),decodeOld=new CountDownLatch(1),
+      newSeen=new CountDownLatch(1),replyNew=new CountDownLatch(1);
+  final AtomicInteger count=new AtomicInteger();final HttpServer s;final int port;
+  final ExecutorService workers=Executors.newCachedThreadPool();
+  Fixture()throws Exception{
+   s=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);port=s.getAddress().getPort();
+   s.createContext("/tv593/guide/",ex->{
+    try{
+     if(!ex.getRequestMethod().equals("GET")||!ex.getRequestURI().getPath().equals("/tv593/guide/"+DAY)){
+      ex.sendResponseHeaders(404,-1);return;
+     }
+     int n=count.incrementAndGet();require(n<=2,"no repeated same-day GET");
+     if(n==2){newSeen.countDown();blocked(replyNew);}
+     byte[] body=(n==1?"Earlier programme":"Current programme").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+     ex.sendResponseHeaders(200,body.length);ex.getResponseBody().write(body);
+    }finally{ex.close();}
+   });
+   s.setExecutor(workers);s.start();
+  }
+  String source(){return "http://127.0.0.1:"+port+"/tv593/guide/{date}";}
+  public void close()throws Exception{
+   decodeOld.countDown();replyNew.countDown();s.stop(0);workers.shutdownNow();
+   require(workers.awaitTermination(3,TimeUnit.SECONDS),"loopback cleanup");
+  }
+ }
+ static volatile Fixture gate;
+ static void require(boolean p,String why){if(!p)throw new AssertionError(why);}
+ static void bound(CountDownLatch x)throws InterruptedException{require(x.await(5,TimeUnit.SECONDS),"fixture deadline");}
+ static void blocked(CountDownLatch x){
+  boolean interrupted=false;
+  try{for(;;){try{bound(x);return;}catch(InterruptedException e){interrupted=true;}}}
+  finally{if(interrupted)Thread.currentThread().interrupt();}
+ }
+ static Thread start(Channel item,GuideCalls owner,List<String> seen,AtomicReference<Throwable> err){
+  Thread worker=new Thread(()->{
+   try{ CALL_GUIDE }
+   catch(Throwable e){err.compareAndSet(null,e);}
+  },"synthetic-epg-worker");
+  worker.setDaemon(true);
+  worker.start();
+  return worker;
+ }
+ static void join(Thread t,AtomicReference<Throwable> err)throws Exception{
+  t.join(5500);require(!t.isAlive(),"bounded worker job");
+  if(err.get()!=null)throw new RuntimeException(err.get());
+ }
+ static void overlap(boolean fixed,boolean interrupt)throws Exception{
+  try(Fixture x=new Fixture()){
+   gate=x;Channel item=new Channel(x.source());GuideCalls older=new GuideCalls(new Factory()),newer=new GuideCalls(new Factory());
+   AtomicReference<Throwable> err=new AtomicReference<>();var active=new CopyOnWriteArrayList<String>();
+   Thread a=start(item,older,new CopyOnWriteArrayList<>(),err);
+   bound(x.oldBody);older.close();if(interrupt)a.interrupt();
+   Thread b=start(item,newer,active,err);bound(x.newSeen);
+   x.decodeOld.countDown();join(a,err);
+   require(item.title().equals(fixed?"":"Earlier programme"),"closed owner cannot write before active body");
+   x.replyNew.countDown();join(b,err);newer.close();
+   require(item.title().equals(fixed?"Current programme":"Earlier programme"),"latest normal guide");
+   require(!active.isEmpty()&&active.get(active.size()-1).equals(item.title())&&x.count.get()==2,"published from actual cache");
+   System.out.println("L06_GUIDE_CACHE_"+(fixed?"NEW":"OLD")+" after "+(interrupt?"close+interrupt":"close")+" -> "+(fixed?"current":"retired")+" programme");
+  }
+ }
+ static void stillValid(boolean same)throws Exception{
+  try(Fixture x=new Fixture()){
+   gate=x;Channel item=new Channel(x.source());GuideCalls owner=new GuideCalls(new Factory());
+   AtomicReference<Throwable> err=new AtomicReference<>();var out=new CopyOnWriteArrayList<String>();
+   Thread t=start(item,owner,out,err);bound(x.oldBody);
+   if(!same)synchronized(item){item.url="";}
+   x.decodeOld.countDown();join(t,err);owner.close();
+   require(item.title().equals(same?"Earlier programme":""),"ordinary valid load or source change");
+   require(same!=out.isEmpty()&&x.count.get()==1,"normal update and cache retention");
+  }
+ }
+ static void alreadyCached(boolean legacy)throws Exception{
+  try(Fixture x=new Fixture()){
+   gate=x;
+   Channel item=new Channel(x.source());
+   item.setData(new Epg("FixtureA",DAY,List.of(new EpgData("Cached programme"))));
+   GuideCalls owner=new GuideCalls(new Factory());
+   if(legacy){
+    Epg value=getEpg(item,Z,owner);
+    require(value.getList().get(0).title().equals("Cached programme"),"ordinary legacy read unchanged");
+   }else{
+    List<String> out=new ArrayList<>();
+    CACHED_GUIDE
+    require(out.equals(List.of("Cached programme")),"existing owned cache still publishes");
+   }
+   owner.close();
+   require(item.title().equals("Cached programme")&&x.count.get()==0,"cached day not fetched or replaced");
+  }
+ }
+ SYNCHRONISED_COMMIT_TEST
+ public static void main(String[] a)throws Exception {
+  boolean fixed=a[0].equals("candidate");
+  overlap(fixed,false);overlap(fixed,true);stillValid(true);stillValid(false);
+  alreadyCached(false);alreadyCached(true);
+  SYNCHRONISED_COMMIT_CHECK
+  System.out.println("L06_EXACT_NORMAL_GUIDE_CACHE "+a[0]+" "+(fixed?"7/7":"6/6")+
+      "; real loopback, modeled decode interleave; no Android");
+ }
+}
