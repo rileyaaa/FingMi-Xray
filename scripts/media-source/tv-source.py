@@ -645,6 +645,127 @@ def live_config(src):
     return one(src, before, after)
 
 
+def vod_commit_base(src):
+    # TV VOD edits retain a row ID until the new catalogue has loaded. The
+    # prior and current Config can therefore be equal by ID even after a
+    # selection change. Serialize persisted selection with the normal load
+    # lock; callbacks still run outside it. No other source type is changed.
+    before = """        if (config.equals(this.config)) config.update();
+        String notice = showNotice == null ? config.getNotice() : null;"""
+    after = """        if (config.getType() == VOD) {
+            synchronized (loadLock) {
+                if (Thread.currentThread().isInterrupted() || !current.getAsBoolean()) return;
+                if (config.equals(this.config)) config.update();
+            }
+        } else if (config.equals(this.config)) config.update();
+        String notice = showNotice == null ? config.getNotice() : null;"""
+    return one(src, before, after)
+
+
+def vod_selection(src):
+    # submitLoad already calls noticeLoad while holding loadLock. Never
+    # hold noticeLock while trying to obtain it in the opposite order.
+    before = """        synchronized (noticeLock) {
+            invalidateLoadSelection();
+            this.config = config;
+            noticeInvalidatedThrough = ++noticeOrder;
+        }
+        return this;"""
+    after = """        changeLoadSelection(() -> {
+            synchronized (noticeLock) {
+                this.config = config;
+                noticeInvalidatedThrough = ++noticeOrder;
+            }
+        });
+        return this;"""
+    src = one(src, before, after)
+    src = one(src, """    private VodConfig clear(boolean exiting) {
+        invalidateLoadSelection();
+        ads = null;
+        doh = null;
+        home = null;
+        wall = null;
+        parse = null;
+        sites = null;
+        flags = null;
+        rules = null;
+        parses = null;
+        if (exiting) BaseLoader.get().destroy();""","""    private VodConfig clear(boolean exiting) {
+        // Retire the selection before returning, even if no replacement
+        // will be loaded. Keep runtime disposal outside the load monitor.
+        changeLoadSelection(() -> {
+            ads = null;
+            doh = null;
+            home = null;
+            wall = null;
+            parse = null;
+            sites = null;
+            flags = null;
+            rules = null;
+            parses = null;
+        });
+        if (exiting) BaseLoader.get().destroy();""")
+
+    # The recursive direct-catalogue branch changes the selected Config
+    # before the normal durable completion. Keep each already-prepared
+    # selection/write under its owner; neither network fetch nor runtime
+    # work belongs inside the load monitor.
+    src = one(src, """    protected void load(Config config) throws Throwable {
+        // A successful synchronous load can supersede an older queued async notice.""",
+        """    protected void load(Config config) throws Throwable {
+        BooleanSupplier owner = loadOwner();
+        if (this.config != config || !owner.getAsBoolean()) return;
+        loadSynchronously(config, owner);
+    }
+
+    @Override
+    protected void loadSynchronously(Config config, BooleanSupplier current) throws Throwable {
+        // A successful synchronous load can supersede an older queued async notice.""")
+    src = one(src, "        readConfig(config);", "        readConfig(config, current);")
+    src = one(src, "ParsedNotice result = readConfig(input);", "ParsedNotice result = readConfig(input, isCurrent);")
+    src = one(src, "private ParsedNotice readConfig(Config config) throws Throwable {",
+                  "private ParsedNotice readConfig(Config config, BooleanSupplier current) throws Throwable {")
+    src = one(src, "return checkJson(config, Json.parse(json).getAsJsonObject(), loaded);",
+                  "return checkJson(config, Json.parse(json).getAsJsonObject(), loaded, current);")
+    src = one(src, "private ParsedNotice checkJson(Config config, JsonObject object, NodeRuntimeApi.LoadedConfig loaded) throws Throwable {",
+                  "private ParsedNotice checkJson(Config config, JsonObject object, NodeRuntimeApi.LoadedConfig loaded, BooleanSupplier current) throws Throwable {")
+    src = one(src, "return parseDepot(config, items);",
+                  "return parseDepot(config, items, current, loaded == null);")
+    return one(src, """    private ParsedNotice parseDepot(Config config, List<Depot> items) throws Throwable {
+        List<Config> configs = new ArrayList<>();
+        for (Depot item : items) configs.add(Config.find(item, VOD));
+        Config child = configs.get(0);
+        synchronized (noticeLock) {
+            this.config = child;
+        }
+        ParsedNotice result = readConfig(child);
+        Config.delete(config.getUrl());
+        return result;
+    }""", """    private ParsedNotice parseDepot(Config config, List<Depot> items, BooleanSupplier current, boolean direct) throws Throwable {
+        List<Config> configs = new ArrayList<>();
+        for (Depot item : items) configs.add(direct ? publishLoad(current, () -> Config.find(item, VOD)) : Config.find(item, VOD));
+        Config child = configs.get(0);
+        Runnable selectChild = () -> {
+            synchronized (noticeLock) {
+                this.config = child;
+            }
+        };
+        if (direct) publishLoad(current, () -> {
+            selectChild.run();
+            return null;
+        });
+        else selectChild.run();
+        ParsedNotice result = readConfig(child, current);
+        if (direct) publishLoad(current, () -> {
+            Config.delete(config.getUrl());
+            return null;
+        });
+        else Config.delete(config.getUrl());
+        return result;
+    }""")
+
+
+
 def wall_config(src):
     # Leanback-only workspace: do not publish a new file or type until decode
     # and preview creation succeeded for the current selection.
@@ -766,6 +887,8 @@ def stage(dest):
     original = REPO / "app/src/main/java"
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
+               app / "api/config/BaseConfig.java": vod_commit_base,
+               app / "api/config/VodConfig.java": vod_selection,
                app / "api/config/LiveConfig.java": live_config,
                app / "api/config/WallConfig.java": wall_config,
                app / "player/extractor/Strm.java": local_strm,
