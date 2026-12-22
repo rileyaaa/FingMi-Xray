@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib,math,re,runpy,sys,time,types
 D=Path(__file__).resolve().parent
 F=runpy.run_path(str(D/"fixture.py"))
+WIRE=runpy.run_path(str(D/"snapshot-wire.py"))
 SCOPE="tv-p03-render-switch"
 CASE="P03_ENGINE_RENDER_SWITCH"
 STEPS=("P03_MPV_COMPOSED_FRAMES_REBUILT","P03_EXO_COMPOSED_FRAMES_REBUILT","P03_SCREEN_SWITCH_NORMAL_EXIT")
@@ -81,16 +82,22 @@ def screen_pair(point,view,tick,wait,codec,anchor,pid,uid):
         if type(a) is not int or not 0<=a-before.updated<=3800:return None
         mode=phase_range(before.position+a-before.updated-650,before.position+a-before.updated+1500)
         if mode is None or mode in found:return None
-        shown=view(mode,timeout=4)
+        shot=view(mode,timeout=4)
         b=tick()
         after=point()
         if after is None:return None
         need(owned(after),"P03_RENDER_OWNER_CHANGED")
-        if not (shown and type(b) is int and 0<=b-a<=3000 and codec["same"](before,after) and
+        if not (type(shot) is WIRE["Exposure"] and shot.phase==mode and
+                type(shot.opened) is int and type(shot.closed) is int and
+                type(b) is int and 0<=b-a<=3000 and a<=shot.opened<=shot.closed<=b+9 and
+                shot.closed-shot.opened<=1800 and codec["same"](before,after) and
                 before.updated<=after.updated<=b+30 and
                 (after.updated>before.updated or after.position==before.position) and abs((after.position-before.position)-
                 (after.updated-before.updated))<=750):return None
-        if phase_range(before.position+a-before.updated-650,before.position+b-before.updated+675)!=mode:
+        # The independent publication brackets the actual shutter, not
+        # bitmap classification/IPC time. Keep the full host command cap.
+        if phase_range(before.position+shot.opened-before.updated-650,
+                       before.position+shot.closed-before.updated+675)!=mode:
             return None
         if found:
             old=next(iter(found.values()))
@@ -141,7 +148,7 @@ def run(tv,proof,controls,report,*,scope,apk_sha,helper_sha,base,base_mp4,deadli
             safe_cut(timeout+7)
             need(mode in ("GRID_PHASE_EARLY","GRID_PHASE_LATE"),"P03_RENDER_FRAME_MODE")
             owner.verify(tv,"P03_RENDER_FRAME_WINDOW_CHANGED")
-            data=controls(mode,timeout=timeout)
+            data=controls(WIRE["MODES"][mode],timeout=timeout)
             owner.verify(tv,"P03_RENDER_FRAME_WINDOW_CHANGED")
             return data
         result=screen_pair(point,visual,lambda:codec["guest_tick"](sh),wait,codec,anchor,int(owner.pid),uid)

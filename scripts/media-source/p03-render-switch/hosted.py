@@ -28,7 +28,10 @@ def projected(base):
         ("ACTIVE=475.","ACTIVE=435."),
         ('TRACE_MODES=frozenset(("OWNED_FULLSCREEN","VOD_DETAIL","ENGINE_SETTING","ENGINE_CHECK_EXO"))',
          'TRACE_MODES=frozenset(("OWNED_FULLSCREEN","VOD_DETAIL","ENGINE_SWITCH_MPV","ENGINE_SWITCH_EXO",'
-         '"ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","GRID_PHASE_EARLY","GRID_PHASE_LATE"))'),
+         '"ENGINE_CHECK_MPV","ENGINE_CHECK_EXO","P03_TIMED_GRID_EARLY","P03_TIMED_GRID_LATE"))'),
+        ('return media["parse_control_output"](mode,response)',
+         'return SCALE["WIRE"]["packet"](mode,response) if mode in SCALE["WIRE"]["MODES"].values() '
+         'else media["parse_control_output"](mode,response)'),
         ("P05_OWNED_ASPECT_COMPLETE","P03_RENDER_SWITCH_COMPLETE"),
         ('r"P05_[A-Z0-9_]{1,72}"','r"(?:P05|P03|TV_ENGINE)_[A-Z0-9_]{1,72}"'),
     ):

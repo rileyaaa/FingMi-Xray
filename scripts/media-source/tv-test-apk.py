@@ -421,7 +421,8 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
     p06_view_proof=p06_track_pick and module("ci-lane")["tv_p06_view_audio"](A["ROOT"])
     a05_edit_return=local_sources and module("ci-lane")["tv_a05_edit_return"](A["ROOT"])
     p05_aspect=local_sources and module("ci-lane")["tv_p05_aspect"](A["ROOT"])
-    p05_helper=local_sources and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or p05_aspect or p05_aspect_exit or p06_track_pick or v04_lines or a05_edit_return)
+    p03_render=local_sources and module("ci-lane")["tv_p03_render_switch"](A["ROOT"])
+    p05_helper=local_sources and (module("ci-lane")["tv_p05_owned_visual"](A["ROOT"]) or p05_aspect or p05_aspect_exit or p06_track_pick or v04_lines or a05_edit_return or p03_render)
     p08_helper=local_sources and module("ci-lane")["tv_dual_subtitles"](A["ROOT"])
     p07_helper=local_sources and module("ci-lane")["tv_focused_timebar"](A["ROOT"])
     require(sum((bool(l05_helper),bool(p06_helper),bool(p05_helper),bool(p08_helper),bool(p07_helper)))<=1,"TEST_HELPER_SELECTION_CONFLICT")
@@ -499,6 +500,9 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                     scope=audio["VIEW_SCOPE"] if p06_view_proof else audio["SCOPE"]
                     p05_unsigned=audio["build"](gate,sdk,work,base=HERE,builder=HERE/"tv-ci-media-helper.py",
                                                source=HERE/"media-proof-helper",scope=scope)
+                elif p03_render:
+                    render=runpy.run_path(str(HERE/"p03-render-switch/project-helper.py"))
+                    p05_unsigned=render["build"](gate,sdk,work,base=HERE,scope=render["SCOPE"])
                 elif p05_aspect_exit:
                     tail=runpy.run_path(str(HERE/"p05-aspect-exit/project_tail.py"))
                     p05_unsigned=tail["build"](gate,sdk,work,base=HERE,builder=HERE/"tv-ci-media-helper.py",
@@ -514,10 +518,10 @@ def assemble(root, sdk, *, media=False, hls_only=False, xray_probe=False, p10_te
                 elif p06_view_proof and code in {"P06_COMPACT_PANEL_PIN","P06_COMPACT_GRAFT",
                                                 "P06_COMPACT_DEX_SCOPE","P06_SELECT_DEX_MARKERS"}:
                     pass
-                elif not re.fullmatch(r"(?:P05|V04|A05_EDIT_HELPER)_[A-Z0-9_]{1,68}",code):
+                elif not re.fullmatch(r"(?:P05|V04|A05_EDIT_HELPER|P03_RENDER_HELPER)_[A-Z0-9_]{1,68}",code):
                     code="P05_HELPER_BUILD_UNCLASSIFIED"
                 raise SystemExit(code) from None
-            print("V04_HELPER_UNSIGNED_VERIFIED" if v04_lines else "A05_EDIT_HELPER_UNSIGNED_VERIFIED" if a05_edit_return else "P06_TRACK_PICK_HELPER_UNSIGNED_VERIFIED" if p06_track_pick else "P05_HELPER_UNSIGNED_VERIFIED",flush=True)
+            print("V04_HELPER_UNSIGNED_VERIFIED" if v04_lines else "A05_EDIT_HELPER_UNSIGNED_VERIFIED" if a05_edit_return else "P06_TRACK_PICK_HELPER_UNSIGNED_VERIFIED" if p06_track_pick else "P03_RENDER_HELPER_UNSIGNED_VERIFIED" if p03_render else "P05_HELPER_UNSIGNED_VERIFIED",flush=True)
         p08_unsigned=None
         if p08_helper:
             require(who["attempt"]=="1", "P08_DUAL_SIGN_SCOPE")
