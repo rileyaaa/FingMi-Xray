@@ -30,6 +30,7 @@ JAXB_RUNTIME_COORD = "org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.j
 JAXB_RUNTIME_POM = "org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.pom"
 GUAVA_COORD = "com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.jar"
 JAVAPOET_COORD = "com/squareup/javapoet/1.13.0/javapoet-1.13.0.jar"
+JUNIVERSALCHARDET_COORD = "com/googlecode/juniversalchardet/juniversalchardet/1.0.3/juniversalchardet-1.0.3.jar"
 MAVEN_ONLY = {
     JAXB_RUNTIME_POM: ("jaxb-runtime-2.3.2.pom", 5573, "9448a5ad7fa68a6083dfbe4f42c8c83e082b9202a105401fc68e944c26548b34"),
     JAXB_API_POM: ("jakarta.xml.bind-api-2.3.2.pom", 15997, "b537b388dbab4cc0690b9d2fb0c74124d672531734567acf6e53130eab131ad6"),
@@ -41,6 +42,8 @@ MAVEN_ONLY = {
         ("slf4j-bom-2.0.18.pom", 7874, "9219aab601575126c4e66e1331eb2b0c6c17a330ac4d5a07e3cd11d580a0c12d"),
 }
 CHECKOUT = {
+    JUNIVERSALCHARDET_COORD: ("juniversalchardet-1.0.3.jar", 220813,
+                            "757bfe906193b8b651e79dc26cd67d6b55d0770a2cdfb0381591504f779d4a76"),
     JAVAPOET_COORD: ("javapoet-1.13.0.jar", 106068,
                     "4c7517e848a71b36d069d12bb3bf46a70fd4cda3105d822b0ed2e19c00b69291"),
     JAXB_RUNTIME_COORD: ("jaxb-runtime-2.3.2.jar", 1013367, "e6e0a1e89fb6ff786279e6a0082d5cef52dc2ebe67053d041800737652b4fd1b"),
@@ -145,6 +148,10 @@ JAXB_RIGHTS = {
 JAVAPOET_LICENSE = (11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30")
 
 
+JUNIVERSALCHARDET_LICENSE = (25755, "53692a2ed6c6a2c6ec9b32dd0b820dfae91e0a1fcdf625ca9ed0bdf8705fcc4f")
+JUNIVERSALCHARDET_SOURCE = (375425, "3ef0e115548ca24c5a61945ba84078e2b8aa5eac5933c0af0f601fcc2be6e1ae")
+
+
 class Refused(ValueError):
     pass
 
@@ -167,6 +174,26 @@ def verify_notices(folder, notices, refused):
                 raise Refused(refused)
         except OSError:
             raise Refused(refused) from None
+
+
+def juniversalchardet_rights(folder):
+    reason = "JUNIVERSALCHARDET_CHECKOUT_SOURCE_OR_LICENSE_REFUSED"
+    verify_notices(folder, {"LICENSE.txt":JUNIVERSALCHARDET_LICENSE}, reason)
+    path = folder / "juniversalchardet-1.0.3-source.tar.gz"
+    size, pin = JUNIVERSALCHARDET_SOURCE
+    try:
+        if path.resolve() != path:
+            raise Refused(reason)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        with os.fdopen(fd, "rb") as f:
+            info = os.fstat(f.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size != size:
+                raise Refused(reason)
+            data = f.read(size + 1)
+        if len(data) != size or hashlib.sha256(data).hexdigest() != pin:
+            raise Refused(reason)
+    except (OSError, RuntimeError):
+        raise Refused(reason) from None
 
 
 def javapoet_notices(folder, data):
@@ -327,6 +354,8 @@ def read_checkout(root, pin, size=None, *, coordinate=COORD):
             jaxb_notices(path.parent,data,coordinate)
         if coordinate == ISTACK_COORD:
             verify_notices(path.parent, ISTACK_RIGHTS, "ISTACK_CHECKOUT_NOTICE_REFUSED")
+        if coordinate == JUNIVERSALCHARDET_COORD:
+            juniversalchardet_rights(path.parent)
         if coordinate == JAVAPOET_COORD:
             javapoet_notices(path.parent,data)
         if coordinate == COMMONS_IO_COORD:

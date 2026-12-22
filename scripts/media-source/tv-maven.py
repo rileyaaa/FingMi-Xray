@@ -166,6 +166,8 @@ def layout(seed, output, inventory, fetch=False):
                     print("ACTIVATION_PINNED_CHECKOUT MAVEN", len(body), pin, flush=True)
                 if coord == JUPNP["OKHTTP_COORD"]:
                     print("OKHTTP_PINNED_CHECKOUT MAVEN", len(body), pin, flush=True)
+                if coord == JUPNP["JUNIVERSALCHARDET_COORD"]:
+                    print("JUNIVERSALCHARDET_PINNED_CHECKOUT MAVEN", path.rsplit("/", 1)[-1], len(body), pin, flush=True)
             elif local.exists() or local.is_symlink() or not fetch:
                 body = read(local, pin)
             elif (ROOT / "m2" / path).is_file():
