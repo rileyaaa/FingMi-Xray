@@ -1,0 +1,255 @@
+import java.util.*;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import com.sun.net.httpserver.HttpServer;
+import com.sun.net.httpserver.HttpExchange;
+import java.util.concurrent.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
+class DepotCatalogueHttp {
+    static void need(boolean ok,String why){if(!ok)throw new AssertionError(why);}
+    static class Config {
+        static final List<String> deleted=new ArrayList<>(),registered=new ArrayList<>();
+        final String url;
+        Config(String value){url=value;}
+        String getUrl(){return url;}
+        String getName(){return url;}
+        static List<Config> getAll(int type){return List.of();}
+        static Config find(Depot d,int type){need(type==0,"expected VOD");registered.add(d.url);return new Config(d.url);}
+        static void delete(String url){deleted.add(url);}
+    }
+    record Depot(String url){
+        static List<Depot> arrayFrom(String s){
+            need(s.equals("routes:child-b,alt-b"),"unexpected synthetic JSON");
+            return List.of(new Depot("child-b"),new Depot("alt-b"));
+        }
+    }
+    static final class UrlUtil {static String convert(String s){return s;}}
+    static final class Json {
+        static JsonObject parse(String s){return new JsonObject(s);}
+    }
+    static final class JsonObject {
+        final String text;
+        JsonObject(String s){text=s;}
+        JsonObject getAsJsonObject(){return this;}
+        boolean has(String k){return k.equals("urls")&&text.equals("depot-b");}
+        JsonObject get(String k){throw new AssertionError("unexpected catalog error");}
+        String getAsString(){return text;}
+        JsonObject getAsJsonArray(String k){
+            need(has(k),"only known synthetic Depot list");
+            return new JsonObject("routes:child-b,alt-b");
+        }
+        public String toString(){return text;}
+    }
+    // Redirect only the normal HTTP/catalog input to a synthetic fixture.
+    // The protected/native route is never selected nor executed.
+    static final class Decoder {
+        static final ThreadLocal<VodConfig> synthetic=new ThreadLocal<>();
+        static String getJson(String input,String tag)throws Exception {
+            var f=synthetic.get();
+            need(f!=null&&tag.equals("vod"),"no session owned by test");
+            return f.wire.fetch(input);
+        }
+    }
+    static final Set<String> PATHS=Set.of("normal-b","depot-b","child-b");
+    record Wire(VodConfig context,HttpServer server,ExecutorService threads,List<String> marks) implements AutoCloseable {
+        static Wire open(VodConfig owner) throws IOException {
+            var address=new InetSocketAddress(InetAddress.getByName("127.0.0.1"),0);
+            var srv=HttpServer.create(address,0);
+            var tasks=Executors.newFixedThreadPool(2);
+            var out=new Wire(owner,srv,tasks,Collections.synchronizedList(new ArrayList<>()));
+            srv.setExecutor(tasks);srv.createContext("/",out::send);srv.start();return out;
+        }
+        void send(HttpExchange c)throws IOException{
+            try(c){
+                String name=c.getRequestURI().getRawPath().substring(1);
+                if(!PATHS.contains(name)||c.getRequestURI().getRawQuery()!=null||
+                   !c.getRequestMethod().equals("GET")||!c.getRemoteAddress().getAddress().isLoopbackAddress()){
+                    c.sendResponseHeaders(404,-1);
+                    throw new AssertionError("only authored loopback fixture");
+                }
+                marks.add("request:"+name);
+                if(name.equals(context.waitFor)){
+                    context.reached.countDown();
+                    try {
+                        if(!context.allow.await(3,TimeUnit.SECONDS)){
+                            c.sendResponseHeaders(504,-1);
+                            return;
+                        }
+                    }catch(InterruptedException interrupted){Thread.currentThread().interrupt();return;}
+                }
+                String json=name.equals("depot-b")?"{\"urls\":[\"child-b\",\"alt-b\"]}":
+                    "{\"fixture\":\""+name+"\"}";
+                byte[] body=json.getBytes(StandardCharsets.US_ASCII);
+                c.getResponseHeaders().set("Content-Type","application/json");
+                c.sendResponseHeaders(200,body.length);
+                try(var f=c.getResponseBody()){f.write(body);}
+                marks.add("served:"+name);
+            }
+        }
+        String fetch(String name)throws IOException{
+            need(PATHS.contains(name),"authored named route");
+            URI uri=URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/"+name);
+            var c=(HttpURLConnection)uri.toURL().openConnection(Proxy.NO_PROXY);
+            c.setInstanceFollowRedirects(false);c.setConnectTimeout(2000);c.setReadTimeout(3200);
+            try {
+                need(c.getResponseCode()==200&&"application/json".equals(c.getContentType()),"exact normal response");
+                String raw;
+                try(var in=c.getInputStream()){
+                    byte[] b=in.readNBytes(257);
+                    need(b.length>4&&b.length<=256&&b.length==c.getContentLength(),"whole normal response");
+                    raw=new String(b,StandardCharsets.US_ASCII);
+                }
+                if(name.equals("depot-b"))need(raw.equals("{\"urls\":[\"child-b\",\"alt-b\"]}"),"wrong Depot bytes");
+                else need(raw.equals("{\"fixture\":\""+name+"\"}"),"wrong direct bytes");
+                marks.add("read:"+name);
+                return name;
+            }finally{c.disconnect();}
+        }
+        void attest(List<String> expected) throws InterruptedException {
+            // A client can receive the final byte just before the handler
+            // records its closed write. Wait briefly for that server ACK.
+            long end=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(500);
+            List<String> stable;
+            while(true){
+                synchronized(marks){stable=List.copyOf(marks);}
+                if(stable.stream().filter(x->x.startsWith("served:")).count()>=expected.size()||
+                        System.nanoTime()>=end)break;
+                Thread.sleep(5);
+            }
+            for(String name:PATHS){
+                var e=expected.contains(name)?1:0;
+                for(String op:List.of("request:","served:","read:"))
+                    need(Collections.frequency(stable,op+name)==e,"wire mismatched stage "+op+name);
+            }
+        }
+        public void close(){server.stop(0);threads.shutdownNow();}
+    }
+    static final class NodeRuntimeApi {
+        record LoadedConfig(String json){}
+    }
+    static final class NodeRuntime {
+        static final NodeRuntime value=new NodeRuntime();
+        static NodeRuntime get(){return value;}
+        static boolean isConfig(String s){
+            need(List.of("normal-b","depot-b","child-b","current-c").contains(s),"outside synthetic catalogue");
+            return false;
+        }
+        void clear(){}
+        void prune(NodeRuntimeApi.LoadedConfig l,List<String> urls,String url){need(l==null,"must be ordinary catalogue");}
+        void accept(NodeRuntimeApi.LoadedConfig l){throw new AssertionError("not part of this test");}
+        void fail(NodeRuntimeApi.LoadedConfig l){throw new AssertionError("not part of this test");}
+        NodeRuntimeApi.LoadedConfig loadConfig(String url){throw new AssertionError("not part of this test");}
+    }
+    record ParsedNotice(String text){}
+    static final class Notify {
+        static final List<String> shown=new ArrayList<>();
+        static void show(String msg){shown.add(msg);}
+    }
+    static class BaseConfig {
+        static final int VOD=0;
+        protected volatile Config config;
+        private volatile Object loadSelection=new Object();
+        private final Object loadLock=new Object();
+        @FunctionalInterface interface NoticeLoad {Runnable load(Config input,BooleanSupplier isCurrent) throws Throwable;}
+        protected NoticeLoad noticeLoad(){throw new AssertionError();}
+        protected void load(Config config)throws Throwable{throw new AssertionError();}
+        protected void loadSynchronously(Config config,BooleanSupplier current)throws Throwable{load(config);}
+        protected BooleanSupplier loadOwner(){return owner();}
+        BooleanSupplier owner(){
+            var ident=loadSelection;
+            return ()->loadSelection==ident;
+        }
+        @@BASE@@
+    }
+    static final class VodConfig extends BaseConfig {
+        private final Object noticeLock=new Object();
+        long noticeInvalidatedThrough,noticeOrder;
+        String waitFor;
+        Wire wire;
+        final CountDownLatch reached=new CountDownLatch(1),allow=new CountDownLatch(1);
+        static final String TAG="vod";
+        private ParsedNotice parseConfig(Config input,JsonObject data){
+            return new ParsedNotice("ordinary "+input.url);
+        }
+        @@VOD@@
+    }
+    static void started(String label,String waitFor,boolean typed) throws Throwable {
+        var target=new VodConfig();target.waitFor=waitFor;
+        Notify.shown.clear();Config.deleted.clear();Config.registered.clear();
+        var B=new Config(label);
+        target.config(B);
+        var old=target.owner();var task=target.noticeLoad();
+        var worker=Executors.newSingleThreadExecutor();
+        try(Wire v=Wire.open(target)){
+            target.wire=v;
+            Future<Runnable> f=worker.submit(()->{
+                Decoder.synthetic.set(target);
+                try{return task.load(B,old);}
+                catch(Throwable e){throw new ExecutionException(e);}
+                finally{Decoder.synthetic.remove();}
+            });
+            if(waitFor!=null){
+                need(target.reached.await(3,TimeUnit.SECONDS),"ordinary response did not enter");
+                if(waitFor.equals("child-b"))need(target.config.url.equals("child-b"),"initial child wasn't selected");
+                target.config(new Config("current-c"));
+                need(!old.getAsBoolean(),"older worker still owner");
+                target.allow.countDown();
+            }
+            boolean retired=false;
+            try{f.get(3,TimeUnit.SECONDS).run();}
+            catch(ExecutionException bad){
+                if(bad.getCause()!=null&&bad.getCause().getCause() instanceof CancellationException)retired=true;else throw bad;
+            }
+            if(waitFor==null){
+                need(!retired&&target.config.url.equals("child-b")&&
+                    Config.registered.equals(List.of("child-b","alt-b"))&&Config.deleted.equals(List.of("depot-b"))&&
+                    Notify.shown.equals(List.of("ordinary child-b")),"normal Depot order/notice/history changed");
+                System.out.println("DEPOT_SAME_OWNER_NORMAL_BOTH_LISTED");
+            }else {
+                need(Notify.shown.isEmpty(),"retired notice not suppressed");
+                if(waitFor.equals("depot-b")){
+                    if(typed)need(retired&&target.config.url.equals("current-c")&&Config.registered.isEmpty()&&Config.deleted.isEmpty(),
+                                  "stale Depot wrote a child, touched rows, or swallowed owner invalidation");
+                    else need(!retired&&target.config.url.equals("child-b")&&Config.deleted.equals(List.of("depot-b")),
+                              "old late Depot assignment and delete not reproduced");
+                    System.out.println(typed?"DEPOT_STALE_NO_CHILD_PUBLISH_OR_WRITE":"DEPOT_STALE_OVERWROTE_C_AND_DELETED_OLD_ROW");
+                }else if(waitFor.equals("child-b")) {
+                    need(target.config.url.equals("current-c")&&
+                         Config.registered.equals(List.of("child-b","alt-b")),"stale child must not replace C");
+                    need(typed ? retired&&Config.deleted.isEmpty() : !retired&&Config.deleted.equals(List.of("depot-b")),
+                         "late child return incorrectly changed source history");
+                    System.out.println(typed?"DEPOT_CHILD_RETIRED_BEFORE_HISTORY_DELETE":"DEPOT_CHILD_STALE_HISTORY_DELETE");
+                }else{
+                    need(target.config.url.equals("current-c")&&!retired&&Config.registered.isEmpty()&&Config.deleted.isEmpty(),
+                         "ordinary direct control unexpectedly reassigned a config");
+                    System.out.println("DIRECT_CONTROL_DID_NOT_REASSIGN_CONFIG_OBJECT");
+                }
+            }
+            v.attest(label.equals("normal-b")?List.of("normal-b"):
+                      typed&&"depot-b".equals(waitFor)?List.of("depot-b"):List.of("depot-b","child-b"));
+        }finally{worker.shutdownNow();}
+    }
+    public static void main(String[] args)throws Throwable{
+        boolean typed=args[0].equals("direct-owner");
+        started("depot-b",null,typed);
+        started("depot-b","depot-b",typed);
+        started("depot-b","child-b",typed);
+        started("normal-b","normal-b",typed);
+        var selected=new VodConfig(); var source=new Config("depot-b");
+        selected.config(source);Config.registered.clear();Config.deleted.clear();Notify.shown.clear();
+        Decoder.synthetic.set(selected);
+        try(Wire v=Wire.open(selected)){
+            selected.wire=v;
+            selected.loadSynchronously(source,selected.owner());
+            v.attest(List.of("depot-b","child-b"));
+        }finally{Decoder.synthetic.remove();}
+        need(selected.config.url.equals("child-b")&&Config.deleted.equals(List.of("depot-b"))&&
+              Config.registered.equals(List.of("child-b","alt-b"))&&Notify.shown.isEmpty(),
+              "same owner sync child didn't survive normal initialization");
+        System.out.println("DEPOT_SYNCHRONOUS_CURRENT_CHILD_RETAINED");
+        System.out.println("A05_DEPOT_REAL_HTTP "+args[0]+" 5/5; exact catalogue/ownership, real localhost responses, no Android");
+    }
+}

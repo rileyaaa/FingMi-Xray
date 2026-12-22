@@ -1,0 +1,220 @@
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.BooleanSupplier;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+class SourceCommitOrder {
+    static final class App {
+        static final ConcurrentLinkedQueue<Runnable> UI=new ConcurrentLinkedQueue<>();
+        static void post(Runnable r){UI.add(r);}
+        static void drain(){Runnable r;while((r=UI.poll())!=null)r.run();}
+    }
+    static final class Notify { static void show(String n) {} }
+    static final class Callback {
+        int called;
+        void success(){called++;}
+    }
+    static final class Store {
+        final AtomicReference<String> accepted=new AtomicReference<>("known-a");
+        final AtomicReference<String> preference=new AtomicReference<>("known-a");
+        final AtomicLong wroteAt=new AtomicLong(400);
+        final ConcurrentLinkedQueue<String> writes=new ConcurrentLinkedQueue<>();
+        void putRow(Config row){writes.add(row.label+"@"+row.row+"@"+row.when);accepted.set(row.label);}
+    }
+    static final class Prefers {
+        static final ThreadLocal<Store> DB=new ThreadLocal<>();
+        static void put(String key,String label){
+            truth("config_0".equals(key),"ordinary VOD preference key");
+            DB.get().preference.set(label);
+        }
+    }
+    static class Config {
+        final String label; final int row; final Store db;
+        long when;
+        CountDownLatch checking,proceed;
+        Config(Store db,String label,int row){this.db=db;this.label=label;this.row=row;}
+        int getId(){return row;}
+        int getType(){return 0;}
+        String getNotice(){return null;}
+        String getUrl(){return label;}
+        boolean isEmpty(){return label.isEmpty();}
+        void setTime(long value){when=value;}
+        Config save(){db.putRow(this);return this;}
+        Config persist(){Prefers.DB.set(db);try{return update();}finally{Prefers.DB.remove();}}
+        @@ROW@@
+        /** The real entities compare by row ID. An executor may suspend
+            between the successful equality check and the following write. */
+        public boolean equals(Object other){
+            boolean ok=(other instanceof Config found&&row==found.row);
+            if(checking!=null){checking.countDown();await(proceed);}
+            return ok;
+        }
+        public int hashCode(){return row;}
+    }
+    static class BaseConfig {
+        public static final int VOD=0;
+        private final AtomicInteger taskId=new AtomicInteger(0);
+        private final Object loadLock=new Object();
+        protected volatile Config config;
+        private volatile Object loadSelection=new Object();
+        private volatile int completedLoadId;
+        private volatile Object completedSelection;
+        record Ticket(int id,Object selection,Config config,BooleanSupplier current){}
+        Ticket take(){
+            synchronized(loadLock){
+                int id=taskId.incrementAndGet();
+                Object selected=loadSelection;
+                return new Ticket(id,selected,config,()->taskId.get()==id&&loadSelection==selected);
+            }
+        }
+        void finish(Ticket t, Callback result){
+            completeLoad(t.id(),t.selection(),t.config(),result,null,t.current());
+        }
+        void submitThenInspect(Runnable bound,CountDownLatch held) {
+            synchronized(loadLock){held.countDown();bound.run();}
+        }
+        // These exact methods are extracted from the pinned product source.
+        @@BASE@@
+    }
+    static final class BaseLoader {
+        static final BaseLoader instance=new BaseLoader();
+        final AtomicInteger clears=new AtomicInteger();
+        final AtomicInteger destroys=new AtomicInteger();
+        static BaseLoader get(){return instance;}
+        void clear(){clears.incrementAndGet();}
+        void destroy(){destroys.incrementAndGet();}
+    }
+    static final class RuleConfig {
+        static final RuleConfig instance=new RuleConfig();
+        final AtomicInteger invalidations=new AtomicInteger();
+        static RuleConfig get(){return instance;}
+        void invalidate(){invalidations.incrementAndGet();}
+    }
+    static final class VodConfig extends BaseConfig {
+        final Object noticeLock=new Object();
+        long noticeOrder,noticeInvalidatedThrough;
+        Object ads=new Object(),doh=new Object(),home=new Object(),wall=new Object(),parse=new Object(),
+            sites=new Object(),flags=new Object(),rules=new Object(),parses=new Object();
+        boolean cleared(){return ads==null&&doh==null&&home==null&&wall==null&&parse==null&&
+            sites==null&&flags==null&&rules==null&&parses==null;}
+        @@VOD@@
+    }
+    static void truth(boolean ok,String message){if(!ok)throw new AssertionError(message);}
+    static void await(CountDownLatch l){
+        try{truth(l.await(3,TimeUnit.SECONDS),"fixture latch timeout");}
+        catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError();}
+    }
+    static Thread go(Runnable r){
+        var t=new Thread(r);t.setDaemon(true);t.start();return t;
+    }
+    static void done(Thread t){
+        try{t.join(3000);truth(!t.isAlive(),"unexpected fixture lock ordering");}
+        catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError();}
+    }
+    static String snapshot(Store s){return s.writes.isEmpty()?"NONE":String.join(",",s.writes);}
+    static void scheduled(boolean guarded,boolean sameId,boolean cancel){
+        var db=new Store(); var loader=new VodConfig();
+        var b=new Config(db,"known-b",27); var c=new Config(db,"known-c",sameId?27:45);
+        loader.config(b);var old=loader.take();var stale=new Callback();var current=new Callback();
+        // The real outer worker already checked this. Yield before entering
+        // completeLoad. No forged config and no user permission boundary.
+        truth(old.current().getAsBoolean(),"old state must be admissible before yielding");
+        var ready=new CountDownLatch(1);var go=new CountDownLatch(1);
+        var worker=go(()->{ready.countDown();await(go);loader.finish(old,stale);});
+        await(ready);
+        loader.config(c);
+        var next=loader.take();
+        if(!cancel)loader.finish(next,current);
+        App.drain();
+        go.countDown();done(worker);App.drain();
+        String expected=guarded||!sameId?(cancel?"known-a":"known-c"):"known-b";
+        truth(db.accepted.get().equals(expected)&&db.preference.get().equals(expected),db.accepted.get()+" expected "+expected);
+        truth(stale.called==0&&current.called==(cancel?0:1),"wrong callback gained ownership");
+        System.out.println("ORDER A05 "+(cancel?"replacement-failed":sameId?"same-row-replacement":"different-row-replacement")+" "+expected+" "+snapshot(db));
+    }
+    static void persistenceOverlap(boolean guarded){
+        var db=new Store(); var model=new VodConfig();
+        var b=new Config(db,"known-b",27); var c=new Config(db,"known-c",27);
+        model.config(b); var t=model.take();
+        var oldEntered=new CountDownLatch(1);var oldProceed=new CountDownLatch(1);
+        b.checking=oldEntered;b.proceed=oldProceed;
+        var accepted=new Callback();var peer=new Callback();var nextDone=new CountDownLatch(1);
+        var old=go(()->model.finish(t,accepted));await(oldEntered);
+        var other=go(()->{model.config(c);model.finish(model.take(),peer);nextDone.countDown();});
+        if(guarded){
+            long cut=System.nanoTime()+TimeUnit.SECONDS.toNanos(1);
+            while(other.getState()!=Thread.State.BLOCKED&&System.nanoTime()<cut)Thread.onSpinWait();
+            truth(other.getState()==Thread.State.BLOCKED&&nextDone.getCount()==1,"selection must serialize with the publication");
+        }else await(nextDone);
+        oldProceed.countDown();done(old);done(other);App.drain();
+        var want=guarded?"known-c":"known-b";
+        truth(db.accepted.get().equals(want)&&db.preference.get().equals(want),"old DB write overtook replacement");
+        truth(peer.called==1&&accepted.called==0,"retired callback not suppressed");
+        System.out.println("ORDER A05 overlapped/"+(guarded?"serialized":"unsynchronized")+" "+want+" "+snapshot(db));
+    }
+    static void consistentLockOrder(boolean guarded) {
+        var model=new VodConfig();var db=new Store();
+        var held=new CountDownLatch(1);var go=new CountDownLatch(1);
+        var submit=go(()->model.submitThenInspect(()->{await(go);synchronized(model.noticeLock){model.noticeOrder++;}},held));
+        await(held);
+        var select=go(()->model.config(new Config(db,"known-c",27)));
+        if (guarded) {
+            long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(1);
+            while (select.getState()!=Thread.State.BLOCKED&&System.nanoTime()<until) Thread.onSpinWait();
+            truth(select.getState()==Thread.State.BLOCKED,"ensure load/notice lock contenders really overlap");
+        }
+        go.countDown();
+        done(submit);done(select);
+        truth(model.config.label.equals("known-c"),"new selection was lost");
+        System.out.println("ORDER A05 TV-lock-order verified");
+    }
+    static void afterExplicitClear(boolean guarded,boolean exiting){
+        var db=new Store(); var model=new VodConfig();
+        var b=new Config(db,"known-b",27);
+        model.config(b);var old=model.take();var observed=new Callback();
+        var prepared=new CountDownLatch(1);var unpark=new CountDownLatch(1);
+        var worker=go(()->{truth(old.current().getAsBoolean(),"old passed outer check");
+            prepared.countDown();await(unpark);model.finish(old,observed);});
+        await(prepared);
+        int before=(exiting?BaseLoader.get().destroys:BaseLoader.get().clears).get();
+        int invalidated=RuleConfig.get().invalidations.get();
+        if(exiting)model.destroy();else model.clear();
+        truth(model.cleared()&&!old.current().getAsBoolean(),"clear must retire source");
+        truth((exiting?BaseLoader.get().destroys:BaseLoader.get().clears).get()==before+1 &&
+            RuleConfig.get().invalidations.get()==invalidated+1,"normal runtime cleanup reached once");
+        unpark.countDown();done(worker);App.drain();
+        var want=guarded?"known-a":"known-b";
+        truth(db.accepted.get().equals(want)&&db.preference.get().equals(want)&&observed.called==0,
+            "old source became cold default after clear");
+        System.out.println("ORDER A05 late-after-"+(exiting?"destroy":"clear")+" "+want+" "+snapshot(db));
+    }
+    static void duringCommitClear(boolean guarded) {
+        var db=new Store();var model=new VodConfig();
+        var b=new Config(db,"known-b",27);
+        model.config(b);var old=model.take();var cb=new Callback();
+        b.checking=new CountDownLatch(1);b.proceed=new CountDownLatch(1);
+        var writer=go(()->model.finish(old,cb));await(b.checking);
+        var clearBegan=new CountDownLatch(1);var clearReturned=new CountDownLatch(1);
+        var commitSeenAtClear=new AtomicBoolean();
+        var ui=go(()->{clearBegan.countDown();model.clear();commitSeenAtClear.set(db.accepted.get().equals("known-b"));
+            clearReturned.countDown();});
+        await(clearBegan);
+        if(guarded){
+            long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(1);
+            while(ui.getState()!=Thread.State.BLOCKED&&System.nanoTime()<until)Thread.onSpinWait();
+            truth(ui.getState()==Thread.State.BLOCKED&&clearReturned.getCount()==1,"clear must serialize");
+        } else await(clearReturned);
+        b.proceed.countDown();done(writer);done(ui);App.drain();
+        truth(model.cleared()&&commitSeenAtClear.get()==guarded&&cb.called==0,
+            "clear overlap was not linearized");
+        truth(db.accepted.get().equals("known-b")&&db.preference.get().equals("known-b"),"commit incorrectly undone");
+        System.out.println("ORDER A05 in-progress-clear-"+(guarded?"serialized":"unserialized")+" known-b "+snapshot(db));
+    }
+    public static void main(String[] args) {
+        boolean guarded=args[0].equals("guarded");
+        scheduled(guarded,true,false);scheduled(guarded,true,true);scheduled(guarded,false,false);
+        persistenceOverlap(guarded);
+        consistentLockOrder(guarded);
+        afterExplicitClear(guarded,false);afterExplicitClear(guarded,true);duringCommitClear(guarded);
+    }
+}
