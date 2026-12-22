@@ -6,7 +6,7 @@ HERE=Path(__file__).resolve().parent
 SCOPE="tv-a05-edit-rollback"
 MODE="A05_STAGE_VOD_EDIT"
 SOURCE="A05EditHold.java"
-MODE_PIN="f597b674ea0f60ce9d46bee6dc2d943a75b45a2b" # existing public source/size guards
+MODE_PIN="6f6990ef8bca7d99c15a50225a079401245efe7e" # existing public source/size guards
 def blob(raw):
  return hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()
 def need(ok,m):

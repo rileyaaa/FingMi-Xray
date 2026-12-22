@@ -20,11 +20,16 @@ final class A05EditHold {
     private static final Set<String> EDIT=Set.of("Edit","修改");
     private static final Set<String> MODE=Set.of("A05_STAGE_VOD_EDIT");
     record Frame(boolean edit,int window,Object shape,String localSource) {}
+    private enum Miss {
+        ROOT, SETTLE_ROOT_CHANGED, WINDOW_LIST, WINDOW_FOCUS, WINDOW_ROOT, WINDOW_BOUNDS,
+        OCCLUDER, ROW_ROLE, ROW_INPUT_FOCUS, EDIT_ROLE, SOURCE_VALUE, SOURCE_BOUNDS, ROOT_CHANGED
+    }
     private record Shape(AccessibilityNodeInfo root,AccessibilityNodeInfo control,AccessibilityNodeInfo field,Rect bounds){}
     interface Device {
         long now();
         long threshold();
         Frame read();
+        default String blockedBeforeDown(){return "PRECHECK_UNWITNESSED";}
         boolean down(long start);
         boolean release(long start,boolean cancel);
         void pause(long ms) throws InterruptedException;
@@ -37,7 +42,8 @@ final class A05EditHold {
     static String run(Device dev){
         long init=dev.now(), timeout=dev.threshold();
         Frame initial=dev.read();
-        if(initial==null||initial.edit()||initial.window()<0||initial.shape()==null||
+        if(initial==null)return dev.blockedBeforeDown();
+        if(initial.edit()||initial.window()<0||initial.shape()==null||
               !local(initial.localSource())||timeout<300||timeout>1200)return "PRECHECK_UNWITNESSED";
         Frame again=dev.read();
         if(!initial.equals(again)||dev.now()<init||dev.now()-init>235)return "PRECHECK_UNSTABLE";
@@ -107,39 +113,45 @@ final class A05EditHold {
     private static String named(AccessibilityNodeInfo n){
         return n==null||n.getText()==null?null:n.getText().toString();
     }
-    static Frame read(UiAutomation ui){return read(ui,false);}
-    private static Frame read(UiAutomation ui,boolean cold){
+    static Frame read(UiAutomation ui){return read(ui,false,ignore->{});}
+    private static Frame no(java.util.function.Consumer<Miss> retain,Miss cause){
+        retain.accept(cause);
+        return null;
+    }
+    private static Frame read(UiAutomation ui,boolean cold,java.util.function.Consumer<Miss> retain){
         var active=ui.getRootInActiveWindow();
-        if(active==null||active.getWindowId()<0||!owns(active,active.getWindowId()))return null;
+        if(active==null||active.getWindowId()<0||!owns(active,active.getWindowId()))return no(retain,Miss.ROOT);
         int window=active.getWindowId();
         var windows=ui.getWindows();
-        if(cold&&(windows==null||windows.isEmpty())){
-            // Only before the first proposed DOWN. With no inventory, read
-            // once more only if the same exact already-owned root returns.
-            // No key, stale root, or fresh window identity is permitted here.
-            SystemClock.sleep(90);
+        // Registration can expose the exact active Settings root before
+        // publishing the window inventory. Poll only for that same root
+        // and only while the inventory is absent, before any held key.
+        // Three 55ms waits are covered by the original 235ms precheck.
+        for(int tries=0;cold&&(windows==null||windows.isEmpty())&&tries<3;tries++){
+            SystemClock.sleep(55);
             var again=ui.getRootInActiveWindow();
-            if(!owns(again,window)||!active.equals(again))return null;
+            if(!owns(again,window)||!active.equals(again))return no(retain,Miss.SETTLE_ROOT_CHANGED);
             active=again;
             windows=ui.getWindows();
         }
-        if(windows==null||windows.isEmpty()||windows.size()>20)return null;
+        if(windows==null||windows.isEmpty()||windows.size()>20)return no(retain,Miss.WINDOW_LIST);
         var ids=new HashSet<Integer>();
         AccessibilityWindowInfo unique=null;
         for(var w:windows){
-            if(w==null||w.getDisplayId()!=Display.DEFAULT_DISPLAY||!ids.add(w.getId()))return null;
+            if(w==null||w.getDisplayId()!=Display.DEFAULT_DISPLAY||!ids.add(w.getId()))return no(retain,Miss.WINDOW_LIST);
             if(w.isActive()||w.isFocused()){
                 if(unique!=null||window!=w.getId()||!w.isActive()||!w.isFocused()||
-                   w.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)return null;
+                   w.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)return no(retain,Miss.WINDOW_FOCUS);
                 unique=w;
             }
         }
-        if(unique==null||!active.equals(unique.getRoot()))return null;
+        if(unique==null)return no(retain,Miss.WINDOW_FOCUS);
+        if(!active.equals(unique.getRoot()))return no(retain,Miss.WINDOW_ROOT);
         var area=new Rect();unique.getBoundsInScreen(area);
-        if(area.width()<160||area.height()<110||area.width()>4096||area.height()>4096)return null;
+        if(area.width()<160||area.height()<110||area.width()>4096||area.height()>4096)return no(retain,Miss.WINDOW_BOUNDS);
         for(var w:windows)if(w.getId()!=window&&w.getLayer()>=unique.getLayer()){
             var r=new Rect();w.getBoundsInScreen(r);
-            if(r.isEmpty()||Rect.intersects(area,r))return null;
+            if(r.isEmpty()||Rect.intersects(area,r))return no(retain,Miss.OCCLUDER);
         }
         var row=one(active,"vod",window);
         var address=one(active,"vodUrl",window);
@@ -157,21 +169,30 @@ final class A05EditHold {
               &&confirm.isEnabled()&&confirm.isFocusable()&&confirm.isClickable()&&field.isEnabled()
               &&"android.widget.EditText".contentEquals(String.valueOf(field.getClassName()))){
             edited=true;control=confirm;url=named(field);
-        }else return null;
-        if(!local(url)||!area.contains(bounds(control))||!area.contains(bounds(field))||
-           !active.equals(ui.getRootInActiveWindow()))return null;
+        }else {
+            if(row!=null&&address!=null&&confirm==null&&under(address,row,window))
+                return no(retain,Miss.ROW_INPUT_FOCUS);
+            return no(retain,confirm==null?Miss.ROW_ROLE:Miss.EDIT_ROLE);
+        }
+        if(!local(url))return no(retain,Miss.SOURCE_VALUE);
+        if(!area.contains(bounds(control))||!area.contains(bounds(field)))return no(retain,Miss.SOURCE_BOUNDS);
+        if(!active.equals(ui.getRootInActiveWindow()))return no(retain,Miss.ROOT_CHANGED);
         return new Frame(edited,window,new Shape(active,control,field,area),url);
     }
     static String android(UiAutomation ui,String mode){
         if(mode==null||!MODE.contains(mode))return "MODE_REFUSED";
         return run(new Device(){
             private boolean first=true;
+            private Miss firstMiss;
             public long now(){return SystemClock.uptimeMillis();}
             public long threshold(){return ViewConfiguration.getLongPressTimeout();}
             public Frame read(){
                 boolean opening=first;
                 first=false;
-                return A05EditHold.read(ui,opening);
+                return A05EditHold.read(ui,opening,note->{if(opening)firstMiss=note;});
+            }
+            public String blockedBeforeDown(){
+                return firstMiss==null?"PRECHECK_UNWITNESSED":"PRECHECK_"+firstMiss.name();
             }
             public boolean down(long start){return key(KeyEvent.ACTION_DOWN,start,false);}
             public boolean release(long start,boolean cancel){return key(KeyEvent.ACTION_UP,start,cancel);}
