@@ -100,7 +100,7 @@ def proceed(root,mode):
     out=root/"out";checked=record.export(out,"success")
     leaf=out/"receipt.json"
     assert list(out.iterdir())==[leaf] and 0<leaf.stat().st_size<=8192
-    assert (checked["final"]=="VERIFIED_TV_ARM64_P04_PLAIN_RTMP")== (mode=="normal"),mode
+    assert (checked["final"]=="VERIFIED_TV_ARM64_P04_RTMP_COMPOSED")== (mode=="normal"),mode
     facts=tuple(checked["tests"][ABI]["proof"].get(CASE,()))
     assert (STEPS[-1] in facts)==(mode=="normal"),mode
     if mode in ("cleanup","late","no-release"):assert facts==STEPS[:2]
@@ -131,5 +131,5 @@ class Scope(unittest.TestCase):
                      "out-of-scope-net","budget","bad-helper","foreign-target"):
             with self.subTest(mode=mode),tempfile.TemporaryDirectory() as t:
                 size=proceed(Path(t),mode)
-                if mode=="normal":print("P04_V88_HOSTED_FAKE_ANDROID 3/3",size,"B single bounded JSON")
+                if mode=="normal":print("P04_V93_HOSTED_FAKE_ANDROID 3/3",size,"B single bounded JSON")
 if __name__=="__main__":unittest.main(verbosity=2)

@@ -15,10 +15,14 @@ import time
 D=Path(__file__).resolve().parent
 R=D.parent
 T=runpy.run_path(str(D/"transport-control.py"))
+VISION=runpy.run_path(str(D/"visual.py"))
+VO=runpy.run_path(str(D/"visual-journey.py"))
 APP="com.fongmi.android.tv"
 CASE="P04_DIRECT_RTMP"
 STEPS=("RTMP_SECOND_EPISODE_NORMAL_REMOTE","RTMP_FRESH_ORIGIN_AND_STOCK_POSITION_ADVANCED",
        "RTMP_NORMAL_BACK_AND_RELEASE")
+VISUAL_CASE="P04_RTMP_COMPOSED"
+VISUAL_STEPS=(STEPS[0],"RTMP_FRESH_ORIGIN_AND_OWNED_COMPOSED_PHASES",STEPS[2])
 FFMPEG="/usr/bin/ffmpeg"
 A05_PIN="f09b421f403718590da3e94e70c6787e0d2994bb"
 STREAM_EP=1
@@ -341,8 +345,9 @@ class StockClockObservation:
         return self.best[1]
 
 
-def exercise(tv,vod,proof,controls,writer,location,journal,released,mark,owns,deadline,*,comparison=False):
+def exercise(tv,vod,proof,controls,writer,location,journal,released,mark,owns,deadline,*,comparison=False,visual=False):
     req=tv["require"];sh=tv["shell"]
+    req(not(visual and comparison),"P04_RTMP_VISUAL_SCOPE")
     gate=journal.untouched_media_gate(vod["MEDIA"][0]) if comparison else None
     owner=input_catalog(tv,vod,location,journal,deadline,owns)
     inspect,key=vod["direct_detail"](tv,owner,controls)
@@ -362,7 +367,7 @@ def exercise(tv,vod,proof,controls,writer,location,journal,released,mark,owns,de
     req(before.phase=="PREPARED" and before.connections==("0A",) and before.frame==before.micros==0,
         "P04_RTMP_EARLY_ORIGIN_CONNECTION")
     issued=time.monotonic()
-    req(issued+29<=deadline,"P04_RTMP_ACTIVATION_BUDGET")
+    req(issued+(39 if visual else 29)<=deadline,"P04_RTMP_ACTIVATION_BUDGET")
     key("DPAD_CENTER")
     mark(STEPS[0])
     connected=flowed=False
@@ -373,27 +378,39 @@ def exercise(tv,vod,proof,controls,writer,location,journal,released,mark,owns,de
         result=new_frames(before,sample,issued,time.monotonic())
         flowed=flowed or result
         return result
-    observation=StockClockObservation(vod,proof,label,owner.pid)
-    try:
-        observation.wait(tv,owner,post_key_frames,time.monotonic)
-    except tv["Stop"] as exc:
-        if str(exc)!="VOD_EPISODE_NOT_ADVANCING":raise
-        # Only fixed evidence from this owned local child. A wire-side frame
-        # counter cannot substitute for advancing the stock player's clock.
-        raise ValueError(observation.reason() if flowed else
-                         "P04_RTMP_CONNECTED_FRAMES_UNWITNESSED" if connected else
-                         "P04_RTMP_LOCAL_CONNECTION_UNWITNESSED") from None
-    mark(STEPS[1])
-    owner.verify(tv,"P04_RTMP_EXIT_WINDOW_CHANGED")
-    view=tv["wait"](inspect,"P04_RTMP_EXIT_DETAIL_NOT_READY",4)
-    req(inspect()==view and label in view.order and time.monotonic()-issued<27. and
-        writer.sample().connections==("01",) and time.monotonic()+11<=deadline,"P04_RTMP_NORMAL_BACK_NOT_ADMITTED")
+    if visual:
+        active=VO["open_once"](tv,vod,proof,T,VISION,owner,controls,inspect,key,writer,post_key_frames,issued)
+        req(VISION["read"](tv,vod,proof,T,owner,controls,writer,before,new_frames,issued,deadline,
+                           owner_record=active) is True,"P04_RTMP_VISUAL_OWNED_NOT_WITNESSED")
+        mark(VISUAL_STEPS[1])
+        VO["first_back"](tv,vod,proof,T,VISION,owner,controls,inspect,key,writer,active,issued,deadline)
+        sample=writer.sample()
+        req(sample.connections==("01",) and sample.phase=="STREAMING" and
+            sample.micros<=29_000_000 and time.monotonic()<min(issued+30,deadline-10),
+            "P04_RTMP_VISUAL_SECOND_BACK_UNWITNESSED")
+    else:
+        observation=StockClockObservation(vod,proof,label,owner.pid)
+        try:
+            observation.wait(tv,owner,post_key_frames,time.monotonic)
+        except tv["Stop"] as exc:
+            if str(exc)!="VOD_EPISODE_NOT_ADVANCING":raise
+            # Only fixed evidence from this owned local child. A wire-side frame
+            # counter cannot substitute for advancing the stock player's clock.
+            raise ValueError(observation.reason() if flowed else
+                             "P04_RTMP_CONNECTED_FRAMES_UNWITNESSED" if connected else
+                             "P04_RTMP_LOCAL_CONNECTION_UNWITNESSED") from None
+        mark(STEPS[1])
+        owner.verify(tv,"P04_RTMP_EXIT_WINDOW_CHANGED")
+        view=tv["wait"](inspect,"P04_RTMP_EXIT_DETAIL_NOT_READY",4)
+        req(inspect()==view and label in view.order and time.monotonic()-issued<27. and
+            writer.sample().connections==("01",) and time.monotonic()+11<=deadline,"P04_RTMP_NORMAL_BACK_NOT_ADMITTED")
     key("BACK")
+    stop_deadline=min(deadline,issued+35.8) if visual else deadline
     pairs=released["Pair"]();anchored=None
     def stopped():
         nonlocal anchored
         now=time.monotonic()
-        if now>=deadline or sh("pidof",APP,timeout=3)!=owner.pid:return False
+        if now>=stop_deadline or sh("pidof",APP,timeout=3)!=owner.pid:return False
         locations=tuple((k,w) for k in ("HomeActivity","VodActivity") if (w:=vod["current_window"](tv,k)) and w!=owner.window)
         if len(locations)!=1 or (anchored is not None and anchored!=locations):
             anchored=None;return pairs.observe("WINDOW_NOT_RETURNED",now,lambda _:True)
@@ -402,7 +419,7 @@ def exercise(tv,vod,proof,controls,writer,location,journal,released,mark,owns,de
         service=released["service_status"](sh("dumpsys","activity","services",released["COMPONENT"],timeout=4))
         place=tuple((k,vod["current_window"](tv,k)) for k,_ in anchored)
         ok=(place==anchored and sh("pidof",APP,timeout=3)==owner.pid and
-            session==service=="RELEASED" and not writer.sample().connections and time.monotonic()<deadline)
+            session==service=="RELEASED" and not writer.sample().connections and time.monotonic()<stop_deadline)
         return pairs.observe("RELEASED" if ok else "RELEASE_UNWITNESSED",time.monotonic(),
                              lambda _:writer.sample().connections!=())
     tv["wait"](stopped,"P04_RTMP_DID_NOT_RELEASE",9)

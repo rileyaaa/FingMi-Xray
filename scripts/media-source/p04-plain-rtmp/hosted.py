@@ -11,7 +11,7 @@ C=runpy.run_path(str(R/"p05-visual/hosted.py"))
 ST=runpy.run_path(str(R/"tv-ci-local-sources-stage.py"))
 I=runpy.run_path(str(R/"tv-ci-streamed-install.py"))
 ABI,APP,HELPER="arm64-v8a",J["APP"],C["HELPER"]
-CASE,STEPS=J["CASE"],J["STEPS"]
+CASE,STEPS=J["VISUAL_CASE"],J["VISUAL_STEPS"]
 NAME="tv-p04-plain-rtmp"
 SHA=re.compile(r"[0-9a-f]{64}")
 MP4=("p07-focused/timebar-stock.mp4",24246,"bac2559a56c85efbfbacd5aa7d5987b41bef1c28501198a1166ce80ad9f5c025")
@@ -64,13 +64,12 @@ def runtime(tv,bare_adb,media,data,controls,owns,mark,deadline):
     scoped=C["capped_tv"](tv,sh,adb,early,time.monotonic)
     route=J["Routes"](adb,C["cap"](bare_adb,deadline-5.,time.monotonic),time.monotonic,early,deadline-5.)
     with TemporaryDirectory(prefix="p04-plain-rtmp-") as name:
-        clip=J["create"](Path(name))
-        comparator=J["T"]["render"](J,clip)
+        clip=J["VISION"]["make"](Path(name))
         try:
             controls_at=lambda mode,*,timeout: controls(mode,timeout=min(timeout,max(0.,early-time.monotonic())))
             with J["serve"](clip) as writer, route.route(writer.port), \
-                 J["catalog"](vod,data.mp4,data.mkv,writer.port,route.route,comparison=comparator) as (origin,ledger):
-                played=J["exercise"](scoped,vod,proof,controls_at,writer,origin,ledger,release,mark,owns,early,comparison=True)
+                 J["catalog"](vod,data.mp4,data.mkv,writer.port,route.route) as (origin,ledger):
+                played=J["exercise"](scoped,vod,proof,controls_at,writer,origin,ledger,release,mark,owns,early,visual=True)
         finally:
             route.finish()
     return played is True and time.monotonic()<deadline and owns(tv["shell"])
@@ -123,7 +122,7 @@ def batch(ci,media,runner,report,apk,abi,pin,data,deadline,*,clock=time.monotoni
         def owns(s):
             return uid(s,APP)==owner and installed(s,APP)==pin
         def controls(mode,*,timeout):
-            need(mode=="VOD_DETAIL" and timeout>=1 and owned_clock(),"P04_RTMP_CONTROL_SCOPE")
+            need(mode in ("VOD_DETAIL","OWNED_FULLSCREEN",*J["VISION"]["WINDOW_MODES"]) and timeout>=1 and owned_clock(),"P04_RTMP_CONTROL_SCOPE")
             result=sh("am","instrument","-w","-r","-e","mode",mode,instrument,timeout=timeout,check=False)
             return media["parse_control_output"](mode,result)
         def owned_clock():
@@ -136,7 +135,7 @@ def batch(ci,media,runner,report,apk,abi,pin,data,deadline,*,clock=time.monotoni
         reason="P04_RTMP_NORMAL_ROUTE" if success else "P04_RTMP_ROUTE_UNWITNESSED"
     except caught as exc:
         code=str(exc)
-        reason=code if re.fullmatch(r"(?:P04_RTMP|VOD|A05)_[A-Z0-9_]{1,63}",code) else "P04_RTMP_OWNED_ROUTE_UNWITNESSED"
+        reason=code if re.fullmatch(r"(?:P04_RTMP|P04_VISUAL|VOD|A05)_[A-Z0-9_]{1,63}",code) else "P04_RTMP_OWNED_ROUTE_UNWITNESSED"
     finally:
         endsh,endadb=C["cap"](runner["shell"],final,clock),C["cap"](rawadb,final,clock)
         clean=True

@@ -431,4 +431,8 @@ class Playback(unittest.TestCase):
             self.assertEqual(g.proof,[J["STEPS"][0]])
             self.assertEqual(g.keys,["DPAD_CENTER"])
 
-if __name__=="__main__":unittest.main(verbosity=2)
+if __name__=="__main__":
+    # Preserve the same CI preflight command; the stock-only optical tail
+    # reuses its normal fake window/media boundary but performs no app I/O.
+    OpticalTail=runpy.run_path(str(P/"test-optical-tail.py"))["Tests"]
+    unittest.main(verbosity=2)
