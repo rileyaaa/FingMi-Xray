@@ -42,7 +42,7 @@ def rect(n):
     return (x,y,r,b) if x<r and y<b else None
 
 def read(owner,xml):
-    need(type(owner) is Owner and owner.pid>0 and owner.state=="PAUSED"
+    need(type(owner) is Owner and owner.pid>0 and owner.state in ("PAUSED","PLAYING")
          and all(type(y) is str and 0<len(y)<=128 for y in (owner.title,owner.root,owner.wms_window,
                                                             owner.video_session,owner.activity_record))
          and type(xml) is str and 20<=len(xml)<=130000 and "<!" not in xml,"P05_COLD_OWNER_OR_UI")
@@ -93,7 +93,7 @@ def probe(initial,expected,*,change,sample,key,wait,deadline,clock,
           initial_witness=None, with_rail=False):
     """Plan one relay at a time; after cold recognition no Scale CENTER is allowed.
 
-    'sample' must deliver real owned WMS/root and paused-session read alongside
+    'sample' must deliver real owned WMS/root and matching session read alongside
     the live UI XML. There is no command sender or device access in this module.
     Caller opens the ordinary rail once using its separately verified stock gate.
     """
@@ -141,7 +141,7 @@ def probe(initial,expected,*,change,sample,key,wait,deadline,clock,
         after=transition(ui,dest,None)
         need(type(after) is Rail and clock()<deadline,"P05_COLD_KEY_EFFECT_UNWITNESSED")
         # transition has already taken two matching, post-key owned reads.
-        # Actor.key still reads fresh actual focus before any physical key.
+        # Actor.key still requires this focus evidence and current owner.
         ui=after
         count+=1
     raise ValueError("P05_COLD_UI_LIMIT")

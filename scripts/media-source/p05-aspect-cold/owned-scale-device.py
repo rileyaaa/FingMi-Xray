@@ -13,6 +13,9 @@ R=run_path(str(D/"scoped-rail-read.py"))
 GEOM=run_path(str(D/"paused-viewport.py"))
 SHUTTER=run_path(str(D/"owned-shutter.py"))
 APP="com.fongmi.android.tv"
+# Exact stock VideoActivity sets Constant.INTERVAL_HIDE to five seconds.
+# Leave the final 280 ms unused before attempting any post-MENU command.
+RAIL_ACTIVE=4.72
 
 def need(ok,why):
     if not ok:raise ValueError(why)
@@ -61,6 +64,8 @@ class Actor:
         self.nonce=secrets.token_hex(8)
         self.installed=installed
         self.snapshot=None; self.scale_keys=0;self.geo_owner=None;self.read_cut=None
+        self.last_rail=None
+        self.rail_cut=None
     def shell(self,*a,timeout=3,**kw):
         left=self.active-self.clock()
         need(left>.20,"P05_ACTOR_TIMEOUT")
@@ -97,8 +102,12 @@ class Actor:
         return self.read_cut()
     def read_rail(self):
         # Compare only typed observed fields, not a replacement process/window.
-        a,x=self.read()
-        return adapt_owner(a,R["K"]["Owner"],PILOT["P"]["Owner"]),x
+        need(self.rail_cut is not None and self.clock()<self.rail_cut,"P05_RAIL_AUTO_HIDE_BOUND")
+        a,x=self.read_cut("PLAYING")
+        seen=self.clock()
+        need(seen<self.rail_cut,"P05_RAIL_AUTO_HIDE_BOUND")
+        self.last_rail=(adapt_owner(a,R["K"]["Owner"],PILOT["P"]["Owner"]),x,seen)
+        return self.last_rail[:2]
     def get_display(self):
         physical=self.shell("wm","size",timeout=2)
         views=self.shell("dumpsys","window","displays",timeout=3)
@@ -115,39 +124,63 @@ class Actor:
         # This is a semantic layout fingerprint, not an accessibility root ID.
         self.geo_owner=SHUTTER["Owner"](self.scope.pid,self.scope.uid,self.scope.wms,
                     int(extent.owner.root,16),self.scope.record,self.scope.episode,self.scope.engine)
+    def anchor_viewport(self):
+        need(self.viewport is None and self.session().state=="PAUSED","P05_ACTOR_PAUSED_VIEWPORT")
+        self.get_viewport_while_paused()
+        return self.geo_owner is not None
+
     def key(self,code,context):
         valid={
             "FULLSCREEN_PAUSE":("DPAD_CENTER",),"OPEN_RAIL":("MENU",),
             "OWNED_RAIL_NAVIGATION":("DPAD_LEFT","DPAD_RIGHT"),"OWNED_SCALE_WRITE":("DPAD_CENTER",),
-            "CLOSE_RAIL":("MENU",),"FULLSCREEN_RESUME":("DPAD_CENTER",),
+            "FULLSCREEN_RESUME":("DPAD_CENTER",),
         }
         need(context in valid and code in valid[context] and self.window(),"P05_ACTOR_KEY_SCOPE")
-        want="PLAYING" if context=="FULLSCREEN_PAUSE" else "PAUSED"
+        want="PAUSED" if context=="FULLSCREEN_RESUME" else "PLAYING"
         p=self.session()
         need(p.state==want,"P05_ACTOR_KEY_PLAYBACK_STATE")
         if context=="OPEN_RAIL":
-            self.get_viewport_while_paused()
+            need(self.viewport is not None and self.geo_owner is not None and self.full(),
+                 "P05_ACTOR_OBSERVED_FULLSCREEN_REQUIRED")
         elif context in ("FULLSCREEN_PAUSE","FULLSCREEN_RESUME"):
             need(self.full(),"P05_ACTOR_KEY_FULLSCREEN")
         last=None
-        if context in ("OWNED_SCALE_WRITE","OWNED_RAIL_NAVIGATION","CLOSE_RAIL"):
-            # No blind direction or re-acquired rail. Final bounded owned read;
-            # a change to a different owner/label aborts rather than re-sending.
-            person,xml=self.read_rail()
-            last=self.clock()
+        if context in ("OWNED_SCALE_WRITE","OWNED_RAIL_NAVIGATION"):
+            # Use the newest of the stable ordered observations just made by
+            # the planner. A redundant full wait-for-idle here can outlive the
+            # stock 5s rail and send a media key instead of a control key.
+            need(self.last_rail is not None and self.rail_cut is not None
+                 and self.clock()<self.rail_cut,"P05_RAIL_AUTO_HIDE_BOUND")
+            person,xml,last=self.last_rail
+            need((person.pid,person.wms_window,person.activity_record,person.video_session,person.title,person.state)==
+                 (p.pid,p.window,p.activity,p.record,p.title,p.state),"P05_ACTOR_KEY_OWNER_CHANGED")
             rail=PILOT["P"]["read"](person,xml)
             if context=="OWNED_SCALE_WRITE":
                 need(self.scale_keys==0 and self.allow_write and
                      PILOT["P"]["pick"](rail,"Original") is None,"P05_ACTOR_KEY_NOT_OWNED_SCALE")
                 self.scale_keys+=1
-            elif context=="OWNED_RAIL_NAVIGATION":
+            else:
                 step=PILOT["P"]["pick"](rail,self.expected)
                 need(step is not None and code=="DPAD_"+step[0],"P05_ACTOR_KEY_NOT_ADJACENT")
-            else:
-                label="Fill" if self.allow_write else self.expected
-                need(PILOT["P"]["pick"](rail,label) is None,"P05_ACTOR_KEY_NOT_OWNED_SCALE")
         need(self.window() and (last is None or self.clock()-last<=1.6),"P05_ACTOR_KEY_OWNER_CHANGED")
-        self.vod["dpad_key"](self.base_tv,code,"P05_ACTOR_KEY_UNACKNOWLEDGED")
+        started=self.clock()
+        self.last_rail=None
+        if last is None:
+            self.vod["dpad_key"](self.base_tv,code,"P05_ACTOR_KEY_UNACKNOWLEDGED")
+        else:
+            # Constant.INTERVAL_HIDE is 5s in stock; keep extra time unused
+            # and cap the actual handoff, not just the last XML parse.
+            stop=self.rail_cut
+            need(stop-started>=.30,"P05_RAIL_AUTO_HIDE_BOUND")
+            def timely(*a,timeout=6,**opts):
+                left=stop-self.clock()
+                need(left>=.28 and self.clock()-last<=1.6,"P05_RAIL_AUTO_HIDE_BOUND")
+                r=self.shell(*a,timeout=min(timeout,left-.10),**opts)
+                need(self.clock()<stop,"P05_RAIL_AUTO_HIDE_BOUND")
+                return r
+            self.vod["dpad_key"]({**self.base_tv,"shell":timely},code,"P05_ACTOR_KEY_UNACKNOWLEDGED")
+        if context in ("OPEN_RAIL","OWNED_RAIL_NAVIGATION","OWNED_SCALE_WRITE"):
+            self.rail_cut=started+RAIL_ACTIVE
         return True
     def wait(self,fn,why,seconds):
         end=min(self.active,self.clock()+seconds)

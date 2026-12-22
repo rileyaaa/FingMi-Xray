@@ -30,18 +30,19 @@ def scoped_reader(tv,vod,proof,*,apk,pid,uid,episode,nonce,installed,limit,relea
         return r
     need(callable(installed) and installed(bounded,PKG)==apk,"P05_RAIL_WRONG_INSTALL")
     v={**tv,"shell":bounded}
-    def identity():
+    def identity(state):
         before=bounded("pidof",PKG)
         window=vod["current_window"](v,"VideoActivity")
         records=RESUMED.findall(bounded("dumpsys","activity","activities",timeout=4))
-        r=vod["observed_episode"](bounded("dumpsys","media_session",timeout=4),episode,proof,paused=True)
+        r=vod["observed_episode"](bounded("dumpsys","media_session",timeout=4),episode,proof,paused=state=="PAUSED")
         after=bounded("pidof",PKG)
         need(type(before) is str and before==after==str(pid) and isinstance(window,str)
              and windowsafe(window) and len(records)==1 and r is not None and
              r.owner==(pid,uid,0) and isinstance(r.record_tag,str) and bool(r.record_tag) and r.active is True
-             and type(r.position) is int and type(r.updated) is int and r.position>=0,
+             and r.status==state and (state=="PAUSED" or r.speed==1.)
+             and type(r.position) is int and type(r.updated) is int and r.position>=0 and r.updated>0,
              "P05_RAIL_UNOWNED")
-        return records[0],window,r.record_tag,r.position
+        return records[0],window,r.record_tag,r.position,r.updated
     def windowsafe(x):return re.fullmatch(r"[A-Za-z0-9]{1,20}",x) is not None
     def path_ok_not_existing(f):
         for flag in ("-e","-L"):
@@ -60,9 +61,11 @@ def scoped_reader(tv,vod,proof,*,apk,pid,uid,episode,nonce,installed,limit,relea
         # are checked before and after; actual eligibility also needs the
         # strict role graph and focus from the current XML.
         return sha256(repr(strict).encode()).hexdigest()[:16]
-    def sample():
+    def sample(state="PAUSED"):
         nonlocal count
-        before=identity()
+        need(state in ("PAUSED","PLAYING"),"P05_RAIL_PLAYER_STATE")
+        began=clock()
+        before=identity(state)
         need(count<16,"P05_RAIL_SAMPLE_BOUND")
         count+=1
         tmp="/data/local/tmp/atlas-p05-scale-"+nonce+"-"+str(count)+".xml"
@@ -77,10 +80,21 @@ def scoped_reader(tv,vod,proof,*,apk,pid,uid,episode,nonce,installed,limit,relea
             need(r.returncode==0,"P05_RAIL_XML_UNWITNESSED")
             xml=r.stdout
             shape=parse_shape(xml)
-            after=identity()
-            need(before[:3]==after[:3] and abs(before[3]-after[3])<=160,
-                 "P05_RAIL_OWNER_CHANGED")
-            return K["Owner"](after[0],after[1],shape,after[2],pid,episode,"PAUSED"),xml
+            after=identity(state)
+            need(before[:3]==after[:3],"P05_RAIL_OWNER_CHANGED")
+            delta=after[3]-before[3]
+            publication=after[4]-before[4]
+            if state=="PAUSED":
+                need(abs(delta)<=160 and publication>=0,"P05_RAIL_OWNER_CHANGED")
+            else:
+                span=(clock()-began)*1000.
+                # Require a continuous 1x publication on this exact player.
+                # Repeated publications are usable only at the identical position.
+                need((publication==delta==0) or
+                     (0<publication<=span+1250 and 0<=delta and
+                      abs(delta-publication)<=max(300.,.28*publication)),
+                     "P05_RAIL_PLAYING_PUBLICATION")
+            return K["Owner"](after[0],after[1],shape,after[2],pid,episode,state),xml
         finally:
             if have:
                 clean=bounded("rm","-f",tmp,timeout=3,check=False,finish=release_limit)
