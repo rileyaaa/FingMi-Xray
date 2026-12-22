@@ -104,4 +104,6 @@ class Verify(unittest.TestCase):
     def test_only_selected_case_and_scoped_cleanup(self):
         for which in ("pass","partial","bad_final","budget"):
             with self.subTest(which=which):self.batch(which)
-if __name__=="__main__":unittest.main(verbosity=2)
+if __name__=="__main__":
+    AvdProfileTests=runpy.run_path(str(D/"test-avd-profile.py"))["ProfileTests"]
+    unittest.main(verbosity=2)

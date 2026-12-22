@@ -398,6 +398,13 @@ def prepare(root, sdk, *, mode="full"):
         body = re.sub(r"(?m)^hw\.keyboard\s*=.*$", "", config.read_text())
         config.write_text(body + "\nhw.keyboard=yes\n")
     require(shutil.disk_usage(root).free >= 5 * GIB, "AVD_DISK_AFTER_SDK")
+    if display_profile==CI["A06_CARD_LAYOUT_VERSION"]:
+        a06=runpy.run_path(str(Path(__file__).resolve().parent/"a06-card-layout/avd-profile.py"))
+        try:
+            intended=a06["prepare"](root,AVD)
+        except (OSError,ValueError):
+            raise Stop("A06_AVD_PROFILE_PREPARE_UNWITNESSED") from None
+        print("A06_CARD_DISPLAY_PLAN",*intended)
     print("PASS AVD preflight API30 Google APIs x86_64 revision", rev[1])
 
 
@@ -2677,6 +2684,13 @@ def isolated(root, sdk, pair, *, mode="full"):
                 label = str(exc)
                 raise Stop(label if label in display["NAMES"] else "DUAL_DISPLAY_CONFIG_REFUSED") from None
             print("L06_GUIDE_DISPLAY_PHYSICAL" if guide_logo_render else "P09_DISPLAY_PHYSICAL" if p09_management else "V04_DISPLAY_PHYSICAL" if v04_lines else "P05_ASPECT_DISPLAY_PHYSICAL" if p05_aspect else "DUAL_DISPLAY_PHYSICAL", *physical)
+        if profile==CI["A06_CARD_LAYOUT_VERSION"]:
+            a06=runpy.run_path(str(Path(__file__).resolve().parent/"a06-card-layout/avd-profile.py"))
+            try:
+                actual=a06["readback"](root,AVD,shell)
+            except (OSError,ValueError):
+                raise Stop("A06_AVD_PROFILE_PHYSICAL_UNWITNESSED") from None
+            print("A06_CARD_DISPLAY_PHYSICAL",*actual)
         if REPORT is not None:
             REPORT.advance("ANDROID_READY")
         shell("wm", "dismiss-keyguard")

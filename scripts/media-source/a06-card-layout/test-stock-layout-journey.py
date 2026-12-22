@@ -14,9 +14,12 @@ PREFS=J["modules"](P.parent)["a06-settings/settings-persistence.py"]
 PKG=PREFS["PKG"]
 names=("Small","Medium","Large","Extra")
 
-def cfg(kind,focused,home_title,index):
+def cfg(kind,focused,home_title,index,screen=(1280,720)):
     r=E.Element("hierarchy")
-    def elem(parent,cls,box,role="",**extra):
+    hd=screen==(1920,1080)
+    assert screen in ((1280,720),(1920,1080))
+    def elem(parent,cls,box,role="",*,exact=False,**extra):
+        if hd and not exact:box=tuple((v*3)//2 for v in box)
         props={"package":PKG,"enabled":"true","class":cls,"bounds":f"[{box[0]},{box[1]}][{box[2]},{box[3]}]",**extra}
         if role:props["resource-id"]=PKG+":id/"+role
         return E.SubElement(parent,"node",props)
@@ -37,19 +40,22 @@ def cfg(kind,focused,home_title,index):
                 clickable="true",focusable="true",focused=str(i==4 and focused=="settings").lower())
             elem(item,"android.widget.TextView",(x+4,125,x+120,154),"text",text=n)
         row=elem(grid,"androidx.leanback.widget.HorizontalGridView",(20,195,1260,697),"row_content")
-        w,h=F["design"]((1280,720),320,index)
+        # 1080p physical samples use the independently run exact Java
+        # Product/AutoSize projection, not the evidence parser's predictor.
+        w,h=((233,310),(277,369),(339,452),(432,576))[index] if hd else F["design"](screen,320,index)
+        anchor,y,gap,caption=(63,408,48,42) if hd else (42,202,32,26)
         for i,label in enumerate(C["ITEMS"]):
-            x=42+i*(w+32)
-            item=elem(row,"android.widget.FrameLayout",(x,202,x+w,202+h+26),
+            x=anchor+i*(w+gap)
+            item=elem(row,"android.widget.FrameLayout",(x,y,x+w,y+h+caption),exact=True,
                 clickable="true",focusable="true",focused="false")
-            elem(item,"com.google.android.material.imageview.ShapeableImageView",(x,202,x+w,202+h),"image")
-            elem(item,"android.widget.TextView",(x,202+h,x+w,202+h+26),"name",text=label)
+            elem(item,"com.google.android.material.imageview.ShapeableImageView",(x,y,x+w,y+h),"image",exact=True)
+            elem(item,"android.widget.TextView",(x,y+h,x+w,y+h+caption),"name",exact=True,text=label)
     return E.tostring(r,encoding="unicode")
 
 open_url=build_opener(ProxyHandler({}))
 class Device:
-    def __init__(self,origin,bad=None):
-        self.t0=time.monotonic();self.origin=origin;self.bad=bad
+    def __init__(self,origin,bad=None,screen=(1280,720)):
+        self.t0=time.monotonic();self.origin=origin;self.bad=bad;self.screen=screen
         self.pid=201010;self.scene="HomeActivity";self.title="FongMi-Xray"
         self.i=2;self.hot=0;self.warm=0;self.commands=[];self.cleanup=[]
         self.focus="settings";self.inflight={};self.arm=-1;self.size_keys=0
@@ -80,15 +86,17 @@ class Device:
         if a==("sh","-c",A["W"]["COMMAND"]):
             w=hex(self.pid+int(self.scene=="SettingActivity"))[2:]
             w="ccffee" if self.bad=="focus" and self.i==3 else w
-            aw=1260 if self.bad=="display" and self.i==3 else 1280
-            ah=696 if self.bad=="vertical" and self.i==3 else 720
-            return Q["packet"](app=(aw,ah),focus=(w,PKG,".ui.activity."+self.scene))
+            width,height=self.screen
+            aw=width-20 if self.bad=="display" and self.i==3 else width
+            ah=height-24 if self.bad=="vertical" and self.i==3 else height
+            return Q["packet"](physical=(height,width),current=self.screen,app=(aw,ah),
+                               focus=(w,PKG,".ui.activity."+self.scene))
         if a==("dumpsys","activity","activities"):
             return "    mResumedActivity: a "+PKG+"/.ui.activity.HomeActivity"
         if a[:2]==("uiautomator","dump"):
             assert a[2].startswith("/data/local/tmp/atlas593-a06-") and not self.inflight
             index=2 if self.bad=="size" and self.i==3 and self.scene=="HomeActivity" else self.i
-            self.inflight[a[2]]=cfg(self.scene,self.focus,self.title,index)
+            self.inflight[a[2]]=cfg(self.scene,self.focus,self.title,index,self.screen)
             return NS(returncode=0,stdout="UI hierchary dumped to: "+a[2])
         if a[0]=="cat":return NS(returncode=0,stdout=self.inflight[a[1]])
         if a[:2]==("rm","-f"):
@@ -139,3 +147,13 @@ for bad,expected in ((None,J["PHASES"]),("low","A06_LAYOUT_JOURNEY_NOT_RUN"),
         if bad in (None,"vertical"):
             assert d.i==2 and d.hot==2 and d.size_keys==4 and d.scene=="HomeActivity" and len(d.cleanup)>20
 print("A06_STOCK_LAYOUT_JOURNEY 10/10; real local catalogue, exact Settings parser and owned D-pad lifecycle, no Android")
+
+for bad,expected in ((None,J["PHASES"]),("size","A06_CARD_GEOMETRY"),("display","A06_LAYOUT_WMS_INCOMPATIBLE_APP_VIEWPORT")):
+    with C["fixture"]() as (origin,ledger):
+        dev=Device(origin,bad,(1920,1080))
+        try:result=dev.run(ledger)
+        except ValueError as err:result=str(err)
+        assert result==expected,(bad,result,expected)
+        assert not dev.inflight
+        if bad is None:assert dev.size_keys==4 and dev.hot==2 and dev.i==2
+print("A06_STOCK_1080P_CARD_JOURNEY_HOST 3/3; exact Product dimensions, local HTTP and fake Android")
