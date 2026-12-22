@@ -90,7 +90,7 @@ def view_once(tv,vod,engine,codec,controls,emit,*,scope,ci,apk_sha,helper_sha,me
                         return False
                     result=own.exit(original,entry.deadline)
                     print("P06_VIEW_STANDARD_BACK",O["exit_reason"](result),flush=True)
-                    return result=="HOME_RELEASED"
+                    return result in ("DIRECT_HOME_RELEASED","COMPACT_HOME_RELEASED")
             valid=J["run"](Device(),append,asset_time_ms=155000,deadline=entry.deadline,entry="view-asset",
                        note=lambda stage,reason:print("P06_VIEW_PANEL",stage,reason,flush=True))
     need(valid is True and tuple(stages)==J["STEP"] and now()<deadline,"P06_VIEW_CLEAN_EXIT")

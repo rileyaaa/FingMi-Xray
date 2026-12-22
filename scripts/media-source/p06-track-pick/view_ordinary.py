@@ -5,7 +5,7 @@ import runpy
 HERE=Path(__file__).resolve().parent
 P=runpy.run_path(str(HERE/"private_snapshot.py"))
 E=runpy.run_path(str(HERE/"compact_entry.py"))
-B=runpy.run_path(str(HERE/"compact_owner.py"))
+B=runpy.run_path(str(HERE/"compact_release.py"))
 
 class Ordinary:
     def __init__(self,entry,controls):
@@ -38,22 +38,37 @@ class Ordinary:
                          timeout=min(4.,until-self.clock()),check=False)
         if self.clock()>=until or not self.same_player(a):return "OWNER_CHANGED"
         return E["compact_packet"](reply)
+    def post_back_focus(self,a,until):
+        # Separate exact entrance and after-first-Back admission. The original
+        # entrance helper still rejects any preceding key. This branch uses
+        # the same pre-existing read-only mode and unchanged helper signature.
+        if (self.keys[-1:]!=["BACK"] or self.keys.count("BACK")!=1
+                or until<=self.clock()+4 or not self.same_player(a) or until<=self.clock()+3):
+            return "OWNER_CHANGED"
+        component="org.fingmi593.wholeproof/.WholeProof"
+        raw=self.e.cmd("am","instrument","-w","-r","-e","mode",E["MODE"],component,
+                       timeout=min(4.,until-self.clock()),check=False)
+        if self.clock()>=until or not self.same_player(a):
+            return "OWNER_CHANGED"
+        return E["compact_packet"](raw)
     def private_xml(self,until):
         cap=self.e.deadline
         read=min(self.clock()+16,cap-13,until)
         if read-self.clock()<4:return None
         return P["sample"](self.e.tv["shell"],self.now_own,read,cleanup_deadline=min(cap-1,read+12),now=self.clock)
-    def key(self,a,key):
+    def key(self,a,key,until=None):
         if not self.same_player(a):return False
-        s=self.e.cmd("input","dpad","keyevent","KEYCODE_"+key,timeout=4,check=False)
+        timeout=4. if until is None else min(4.,until-self.clock())
+        if timeout<.25:return False
+        s=self.e.cmd("input","dpad","keyevent","KEYCODE_"+key,timeout=timeout,check=False)
         self.keys.append(key)
         return s.returncode==0 and s.stdout==""
     def center(self,a):
         if "DPAD_CENTER" in self.keys or "BACK" in self.keys:return False
         return self.key(a,"DPAD_CENTER")
-    def back(self,a):
+    def back(self,a,until=None):
         if self.keys.count("BACK")>=2:return False
-        return self.key(a,"BACK")
+        return self.key(a,"BACK",until)
     def confirm_fullscreen(self,a,deadline):
         until=min(deadline-1,self.clock()+7)
         while self.clock()<until:
@@ -80,14 +95,19 @@ class Ordinary:
     def enter(self,a,deadline):
         return E["enter"](self,a,deadline)
     def exit(self,a,deadline):
-        return B["layered"](self,a,deadline)
+        def bounded(stage,operation,*args):
+            try:return operation(*args)
+            except self.e.tv["Stop"] as exc:
+                if str(exc)!="ADB_SHELL_TIMEOUT":raise
+                raise ValueError("P06_VIEW_EXIT_"+stage+"_ADB_TIMEOUT") from None
+        return B["walk"](self,a,deadline,step=bounded)
 
 ARRIVED=frozenset(("ALREADY_FULL","VIEW_FULLSCREEN_WITNESSED"))
 ENTRY_REASONS=frozenset(("BEFORE_FULL_OWNER","FULL_OWNER_CHANGED","VIEW_COMPACT_FOCUS_UNWITNESSED",
                          "VIEW_COMPACT_FOCUS_CHANGED","VIEW_COMPACT_PREKEY_CHANGED",
                          "VIEW_CENTER_ACK_UNWITNESSED","VIEW_FULLSCREEN_NOT_WITNESSED","FULLSCREEN_HELPER_UNAVAILABLE",
                          *("COMPACT_DIRECT_"+x for x in (*E["REFUSALS"],"PROTOCOL"))))
-EXIT_REASONS=frozenset(("NOT_ARMED","FIRST_ACK_UNWITNESSED","HOME_RELEASED","DETAIL_CHANGED",
+EXIT_REASONS=frozenset(("NOT_ARMED","FIRST_ACK_UNWITNESSED","DIRECT_HOME_RELEASED","COMPACT_HOME_RELEASED","DETAIL_CHANGED",
                         "SECOND_ACK_UNWITNESSED","SECOND_RELEASE_UNWITNESSED","DETAIL_UNWITNESSED"))
 def entry_reason(code):
     return "P06_"+code if code in ENTRY_REASONS and code.startswith("VIEW_") else ("P06_VIEW_"+code if code in ENTRY_REASONS else "P06_VIEW_SURFACE_REFUSED")

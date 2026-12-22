@@ -24,7 +24,7 @@ class Scenario:
         self.removed=False;self.reversed=False;self.body=None
         self.surface="FULL" if self.fault=="already_full" else "COMPACT"
         self.xml_path=None;self.exit_count=0;self.reads=0
-        self.empty_refusals=0;self.audio_actions=0
+        self.empty_refusals=0;self.audio_actions=0;self.compact_reads=0
     @contextmanager
     def reverse(self,_tv,port):
         assert not self.reversed
@@ -85,8 +85,11 @@ class Scenario:
             self.modal=None
             return SimpleNamespace(returncode=0,stdout="")
         if args[:6]==("am","instrument","-w","-r","-e","mode") and args[-2]=="P06_COMPACT_READ_ONLY":
-            assert self.modal is None and self.device.video and self.surface=="COMPACT" and not check
-            status="NO_INPUT_FOCUS" if self.fault=="wrong_compact_focus" else "FOCUSED"
+            assert self.modal is None and self.device.video and not check
+            self.compact_reads+=1
+            status=("GEOMETRY" if self.surface!="COMPACT" else
+                    "TITLE" if self.exit_count==1 and self.fault=="wrong_compact_after_back" else
+                    "NO_INPUT_FOCUS" if self.fault=="wrong_compact_focus" else "FOCUSED")
             if self.fault=="forged_compact_packet":
                 return SimpleNamespace(returncode=0,stdout="P06_COMPACT_READ_FOCUSED")
             proof=status=="FOCUSED"
@@ -182,7 +185,7 @@ class Stock(unittest.TestCase):
         self.assertEqual(x.selected,0)
         self.assertEqual(x.device.sends,["VIEW","CENTER","BACK_FULL","BACK"])
         self.assertEqual((x.exit_count,x.xml_path),(2,None))
-        self.assertEqual(x.reads,3) # no Android XML used to infer the initial focused frame
+        self.assertEqual((x.reads,x.compact_reads),(0,2)) # same scoped read-only helper for compact entry and exit
         self.assertEqual(x.apps,[1,1,2,2,0,0,0])
         self.assertTrue(x.removed)
     def test_window_empty_has_one_guarded_read_only_recovery(self):
@@ -257,4 +260,6 @@ class Stock(unittest.TestCase):
                 self.assertEqual(p.device.sends,["VIEW","CENTER","BACK_FULL"])
                 self.assertEqual((tuple(p.out),p.exit_count,p.xml_path),(J["STEP"][:4],1,None))
                 self.assertTrue(p.removed)
-if __name__=="__main__":unittest.main(verbosity=2)
+if __name__=="__main__":
+    ScopeTail=runpy.run_path(str(D/"test-compact-release.py"))["Tests"]
+    unittest.main(verbosity=2)
