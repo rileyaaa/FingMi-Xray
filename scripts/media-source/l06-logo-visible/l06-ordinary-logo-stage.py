@@ -123,7 +123,8 @@ def driver(ci,media,runner,report,apk,abi,digest,base,sdk,clock=time.monotonic,s
                 cap=PNG["camera"](owner,runner["SERIAL"],M["O"]["PLATFORM"],clock=clock,interfaces=iface)
                 def display(until):
                     return logical_display(tv,until,bundled=True)
-                detector=OBS["Observer"](tv,media["MEDIA"],target,uid,display,cap,action,
+                detector=OBS["Observer"](tv,{"parse":media["MEDIA"]["parse_l06_live_fixture"]},
+                                         target,uid,display,cap,action,
                                          action+TEMP_XML,clock=clock,bundled=True)
                 def finish():
                     no_reverse=tv["adb"]("reverse","--list",timeout=5)==""

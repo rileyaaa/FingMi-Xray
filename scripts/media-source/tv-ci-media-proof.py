@@ -83,6 +83,18 @@ def default_button_route(raw, owner, active, tag, record_start):
 def parse(raw, expected):
     if expected not in LABELS:
         return Read("UNSCOPED_TITLE", "UNKNOWN", None)
+    return _parse_scoped(raw, expected)
+
+
+def parse_l06_live_fixture(raw, expected):
+    # The owned two-logo test keeps Fixture0 playing throughout ordinary
+    # drawer navigation. Do not admit its fixture to other playback lanes.
+    if expected != "Fixture0":
+        return Read("UNSCOPED_TITLE", "UNKNOWN", None)
+    return _parse_scoped(raw, "Fixture0")
+
+
+def _parse_scoped(raw, expected):
     packages = list(PACKAGE_LINE.finditer(raw))
     matching = [i for i, line in enumerate(packages) if line[1].strip() == PKG]
     if len(matching) != 1:

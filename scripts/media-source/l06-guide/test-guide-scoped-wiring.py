@@ -261,6 +261,50 @@ class Wire(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"L06_STOCK_LOGICAL_DISPLAY_UNWITNESSED"):
             ld["read"]({"shell":wrong},104.,clock=lambda:100.,bundled=True)
 
+    def test_real_media_parser_admits_only_l06_fixture0_with_full_owner(self):
+        target=MS/"l06-logo-visible"
+        actor=runpy.run_path(str(target/"l06-ordinary-logo-stage.py"))
+        obs=actor["OBS"]; rules=actor["M"]["T"]
+        proof=runpy.run_path(str(MS/"tv-ci-media-proof.py"))
+        pkg="com.fongmi.android.tv"
+        w=f"WINDOW MANAGER WINDOWS\n mCurrentFocus=Window{{abc u0 {pkg}/.ui.activity.LiveActivity}}\n"
+        a=f"ACTIVITY MANAGER ACTIVITIES\n mResumedActivity: ActivityRecord{{cee u0 {pkg}/.ui.activity.LiveActivity t9}}\n"
+        media=("MEDIA SESSION SERVICE (dumpsys media_session)\n"
+               f"    fixture-session {pkg}/fixture-session (userId=0)\n"
+               "      ownerPid=501, ownerUid=10100, userId=0\n"
+               f"      package={pkg}\n"
+               "      active=true\n"
+               "      state=PlaybackState {state=3, position=2701, buffered position=4110, speed=1.0, updated=2371, actions=7, custom actions=[], active item id=0, error=null}\n"
+               "      metadata: size=4, description=Fixture0, null, null\n")
+        parts=["501",w,a,media,"501",w,a]
+        def wire(*args,**kwargs):
+            self.assertEqual(args,("sh","-c",obs["QUICK_COMMAND"]))
+            return obs["QUICK_MARK"].join(parts)
+        def current(parse):
+            return obs["Observer"]({"shell":wire},{"parse":parse},501,10100,
+                lambda _:(1280,720),lambda *_:None,90.,105.,clock=lambda:20.,bundled=True).quick()
+        import re
+        ordinary=static_functions({"d07_session"})
+        ordinary.update(re=re,PKG=pkg,shell=lambda *_:media)
+        self.assertEqual(ordinary["d07_session"](),("0",3,2701))
+        self.assertEqual(proof["parse"](media,"Fixture0").title,"UNSCOPED_TITLE")
+        self.assertIsNone(current(proof["parse"]))
+        ident=current(proof["parse_l06_live_fixture"])
+        self.assertTrue(rules["known"](ident))
+        self.assertEqual((ident.pid,ident.window,ident.record,ident.media,ident.playing_title),
+                         (501,"abc","cee","fixture-session","Fixture0"))
+        prior=media.replace("Fixture0", "AtlasAdaptiveH")
+        self.assertEqual(proof["parse"](prior,"AtlasAdaptiveH").title,"TITLE_MATCH")
+        for denied in ("Fixture1","AtlasAdaptiveH","fixture0",None):
+            self.assertEqual(proof["parse_l06_live_fixture"](media,denied).title,"UNSCOPED_TITLE")
+        for invalid in (media.replace("Fixture0","Fixture1"),media.replace("10100","10101"),
+                        media.replace("ownerPid=501","ownerPid=503"),media.replace("userId=0","userId=1"),
+                        media.replace("active=true","active=false"),media.replace("state=3","state=2"),
+                        media.replace("updated=2371","updated=0"),media.replace("speed=1.0","speed=1.5"),
+                        media+media,media.replace("fixture-session", "")):
+            parts[3]=invalid
+            self.assertIsNone(current(proof["parse_l06_live_fixture"]))
+
     def test_new_logo_receipt_can_only_pass_after_finite_fact(self):
         case="L06_TWO_FOCUSED_LOGOS"
         step="L06_OWNED_TWO_FOCUSED_ROW_LOGOS_VISIBLE"
