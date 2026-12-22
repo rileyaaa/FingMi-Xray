@@ -44,7 +44,35 @@ class Sample:
     proof:tuple
     time:float
 
-def inspect(payload,*,pid,window,screen,density,source,index,time,verified_header):
+@dataclass(frozen=True)
+class Loading:
+    pid:str
+    window:str
+    screen:tuple
+    density:int
+    source:str
+    index:int
+    time:float
+
+def owned_loading(root,nodes,parents,screen):
+    grid=tuple(n for n in nodes if rid(n,"recycler") and active(n) and
+               n.get("class")=="androidx.leanback.widget.VerticalGridView")
+    if len(grid)!=1:return False
+    showing=tuple(n for n in nodes if active(n) and
+                  n.get("class") in ("android.widget.ProgressBar",
+                                     "com.google.android.material.progressindicator.CircularProgressIndicator"))
+    if len(showing)!=1:return False
+    indicator,=showing
+    if (indicator.get("clickable")!="false" or indicator.get("focusable")!="false" or
+        not inside((0,0,*screen),bounds(indicator)) or not inside(bounds(grid[0]),bounds(indicator))):
+        return False
+    for _ in range(12):
+        indicator=parents.get(indicator)
+        if indicator is grid[0]:return True
+        if indicator is None or indicator is root:return False
+    return False
+
+def inspect(payload,*,pid,window,screen,density,source,index,time,verified_header,allow_loading=False):
     need(type(pid) is str and PID.fullmatch(pid) and type(window) is str and WINDOW.fullmatch(window)
          and source=="ATLAS_CARD_LAYOUT" and verified_header is True
          and type(time) is float and math.isfinite(time) and time>=0.
@@ -58,8 +86,16 @@ def inspect(payload,*,pid,window,screen,density,source,index,time,verified_heade
     focus=only((n for n in nodes if n.get("focused")=="true"),"FOCUS")
     targets=[]
     expected=design(screen,density,index)
-    for title in TITLES:
-        leaf=only((v for v in nodes if rid(v,"name") and active(v) and v.get("text")==title),"LABEL")
+    cards=tuple(tuple(v for v in nodes if rid(v,"name") and active(v) and v.get("text")==title)
+                for title in TITLES)
+    # A named card, an ambiguous duplicate or an unidentified empty view is
+    # never a loading witness. Only the actual owned recommendation spinner
+    # can justify one passive retry before the two original measurements.
+    if (allow_loading is True and not any(cards) and
+        not any(rid(n,"name") and active(n) for n in nodes) and owned_loading(x[0],nodes,parents,screen)):
+        return Loading(pid,window,screen,density,source,index,time)
+    for card_labels in cards:
+        leaf=only(card_labels,"LABEL")
         card=parents.get(leaf)
         need(card is not None and active(card) and card.get("clickable")==card.get("focusable")=="true"
              and all(v is not focus for v in card.iter("node")),"FOCUSED_CARD")

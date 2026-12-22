@@ -10,6 +10,8 @@ run_path(str(P/"test-default-window-metrics.py"),run_name="__main__")
 run_path(str(P/"test-catalogue-poster-contract.py"),run_name="__main__")
 A=run_path(str(P/"bridge.py"))
 Q=run_path(str(P/"test-stock-layout-journey.py"))
+run_path(str(P/"test-warm-cards-publication.py"),run_name="__main__",init_globals={"STOCK_PROJECTION":Q})
+run_path(str(P/"test-integrated-extra-reveal.py"),run_name="__main__",init_globals={"STOCK_PROJECTION":Q})
 D=Q["Device"];PKG=Q["PKG"]; C=A["C"]
 PIN="f"*64; APK="/data/app/~~public-fixture/base.apk"
 class Guest(D):

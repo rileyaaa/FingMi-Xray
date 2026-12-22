@@ -41,7 +41,7 @@ def reader(driver,receipt,*,facts,clock=time.monotonic):
     It has no input or settings command, and surfaces no XML/raw dumps.
     """
     need(facts.get("SOURCE_TOKEN")==F["SOURCE_TOKEN"] and facts.get("inspect").__code__.co_filename==F["inspect"].__code__.co_filename,"FACTORY_IDENTITY")
-    def sample(index,cut):
+    def sample(index,cut,*,allow_loading=False,visible_clip=None):
         begin=clock()
         need(type(cut) is float and 0<cut-begin<=18 and callable(receipt),"SAMPLE_BUDGET")
         entrance=owner(driver)
@@ -63,6 +63,14 @@ def reader(driver,receipt,*,facts,clock=time.monotonic):
         end=clock()
         need(m2==m and owner(driver)==entrance and end<cut and receipt(pid,end)==token and clock()<cut,
              "SAMPLE_BACKLINK_CHANGED")
-        return facts["inspect"](serialized,pid=pid,window=a[0],screen=m.screen,density=m.density,
-            source="ATLAS_CARD_LAYOUT",index=index,time=end,verified_header=True)
+        try:
+            return facts["inspect"](serialized,pid=pid,window=a[0],screen=m.screen,density=m.density,
+                source="ATLAS_CARD_LAYOUT",index=index,time=end,verified_header=True,allow_loading=allow_loading)
+        except ValueError as error:
+            # Preserve every strict failure unless the exact failed sample
+            # itself proves that the captions cannot fit in the owned Home.
+            if str(error)!="A06_CARD_LABEL" or index!=3 or not callable(visible_clip):raise
+            found=visible_clip(serialized,entrance,token,m.screen,m.density,end)
+            if found is None:raise
+            return found
     return sample
