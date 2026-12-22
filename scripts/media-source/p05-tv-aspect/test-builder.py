@@ -12,10 +12,10 @@ assert all(ready.count('"'+n+'"')==1 for n in p["SOURCES"])
 assert ready.startswith(tool.decode().split('"RepeatAndroid.java","RedrawRows.java"')[0])
 trace=[]
 def original(value,generated):trace.append((value,generated))
-full=b"PV_MODE_FULL..P05_MODE_BATCH_PRIVATE;..ScaleWhole"
+full=b"PV_MODE_FULL..P05_MODE_BATCH_PRIVATE;..ScaleWhole..PV_COLD_VIEW..P05_COLD_COMPACT_PRIVATE;"
 p["verify_code"](full,original,True)
 assert trace==[(full,True)]
-for raw in (b"",b"PV_MODE_FULL",b"PV_MODE_FULL..P05_MODE_BATCH_PRIVATE;"):
+for raw in (b"",b"PV_MODE_FULL",b"PV_MODE_FULL..P05_MODE_BATCH_PRIVATE;",b"PV_MODE_FULL..P05_MODE_BATCH_PRIVATE;..ScaleWhole..PV_COLD_VIEW"):
     try:p["verify_code"](raw,original,True)
     except ValueError as ex:assert str(ex)=="P05_SCALE_DEX_UNWITNESSED"
     else:raise AssertionError("missing DEX marker accepted")
@@ -54,6 +54,8 @@ with TemporaryDirectory(dir=root) as d:
         assert (aligned/"AndroidManifest.xml").read_bytes()==(clone/"AndroidManifest.xml").read_bytes()
         whole=(aligned/"WholeProof.java").read_text()
         assert whole.count('"PV_MODE_FULL"')==1 and whole.count('else if(ScaleWhole.MODE.equals(mode))')==1
+        assert all(whole.count('"'+mode+'"')==1 for mode in p["CASES"])
+        assert whole.count('else if(ScaleWhole.COLD.contains(mode))')==1
         # The newer, legitimate A07 branches and the ability to run prior helper modes do not disappear.
         assert 'done=localGrid(ui,' in whole and 'else if(gridPhase)done=readFrameGrid(ui);' in whole
         assert all((aligned/name).read_bytes()==(clone/name).read_bytes()

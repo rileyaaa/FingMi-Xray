@@ -8,6 +8,40 @@ import java.util.ArrayList;
 /** Four visible aspect modes and synthetic frames under one retained Android root. */
 final class ScaleWhole {
   static final String MODE="PV_MODE_FULL";
+  static final java.util.Set<String> COLD=java.util.Set.of(
+      "PV_COLD_VIEW","PV_COLD_READ_ORIGINAL","PV_COLD_SET_FILL","PV_COLD_READ_FILL");
+  static final String COLD_PREFIX="P05_COLD_COMPACT_PRIVATE;";
+  static final String COLD_BAD="P05_COLD_COMPACT_UNWITNESSED";
+
+  private static String bounds(android.graphics.Rect r){
+    return r.left+","+r.top+","+r.right+","+r.bottom;
+  }
+  private static String geometry(ScaleReader.Hidden h){
+    return bounds(h.scope().viewport())+";"+bounds(h.scope().crop());
+  }
+  static String cold(ScaleActor.Device d, String mode){
+    if(!COLD.contains(mode))return COLD_BAD;
+    if("PV_COLD_VIEW".equals(mode)){
+      var first=d.hidden();
+      if(first==null)return COLD_BAD;
+      long at=d.now();
+      d.sleep(94);
+      var next=d.hidden();
+      if(!first.equals(next)||d.now()<at+94||d.now()>at+700)return COLD_BAD;
+      return COLD_PREFIX+"VIEW;"+geometry(first);
+    }
+    String start="PV_COLD_READ_FILL".equals(mode)?"Fill":"Original";
+    boolean write="PV_COLD_SET_FILL".equals(mode);
+    var action=ScaleActor.run(d,start,write,d.now()+7300);
+    if(action.result()!=ScaleActor.Result.READY)return COLD_BAD+"_"+action.result().name();
+    String target=write?"Fill":start;
+    if(action.owner()==null||!start.equals(action.from())||!target.equals(action.to())||
+            (write?action.acknowledged()<=0:action.acknowledged()!=0))return COLD_BAD;
+    return COLD_PREFIX+start+";"+target+";"+(write?1:0)+";"+action.acknowledged()+";"+geometry(action.owner());
+  }
+
+  static String cold(UiAutomation ui,String mode){return cold(ScaleActor.android(ui),mode);}
+
   // MediaSession publishes separately from composed images. Reserve bounded
   // time before and after the shots to bracket both with fresh observations.
   private static final long LEAD=3700, GAP=5200, TAIL=4500, FLANK=620;

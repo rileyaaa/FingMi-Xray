@@ -16,8 +16,8 @@ python3 -I -B "$here/project-scale.py" "$src" "$staging/whole"
 cmp "$src/AndroidManifest.xml" "$staging/whole/AndroidManifest.xml"
 java -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options \
     -classpath "$reference" -d "$staging/classes" "$staging/whole"/*.java \
-    "$here/ScaleDpadHost.java" "$here/ScaleActorHost.java" "$here/ScaleWholeHost.java"
-for t in ScaleDpadHost ScaleActorHost ScaleWholeHost; do
+    "$here/ScaleDpadHost.java" "$here/ScaleActorHost.java" "$here/ScaleWholeHost.java" "$here/ScaleColdHost.java"
+for t in ScaleDpadHost ScaleActorHost ScaleWholeHost ScaleColdHost; do
     java -cp "$staging/classes:$reference" "org.fingmi593.wholeproof.$t"
 done
 find "$staging/classes" -name '*.class' | wc -l | sed 's/^/P05_RATIO_PUBLIC_API_REFERENCE_CLASSES /'
