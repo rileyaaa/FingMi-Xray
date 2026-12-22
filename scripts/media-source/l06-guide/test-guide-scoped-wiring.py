@@ -258,7 +258,7 @@ class Wire(unittest.TestCase):
             return ld["DISPLAY_MARK"].join([size,win])
         self.assertEqual(ld["read"]({"shell":geometry},104.,clock=lambda:100.,bundled=True),(1280,720))
         wrong=lambda *_args,**_kw:win
-        with self.assertRaisesRegex(ValueError,"L06_STOCK_LOGICAL_DISPLAY_UNWITNESSED"):
+        with self.assertRaisesRegex(ValueError,"L06_DISPLAY_TRANSPORT_FRAME"):
             ld["read"]({"shell":wrong},104.,clock=lambda:100.,bundled=True)
 
     def test_real_media_parser_admits_only_l06_fixture0_with_full_owner(self):
