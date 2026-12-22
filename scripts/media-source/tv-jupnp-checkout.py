@@ -24,8 +24,14 @@ KOTLIN_COORD = "org/jetbrains/kotlin/kotlin-stdlib/2.1.21/kotlin-stdlib-2.1.21.j
 COMMONS_IO_COORD = "commons-io/commons-io/2.16.1/commons-io-2.16.1.jar"
 ISTACK_COORD = "com/sun/istack/istack-commons-runtime/3.0.8/istack-commons-runtime-3.0.8.jar"
 ACTIVATION_COORD = "jakarta/activation/jakarta.activation-api/1.2.1/jakarta.activation-api-1.2.1.jar"
+JAXB_API_COORD = "jakarta/xml/bind/jakarta.xml.bind-api/2.3.2/jakarta.xml.bind-api-2.3.2.jar"
+JAXB_API_POM = "jakarta/xml/bind/jakarta.xml.bind-api/2.3.2/jakarta.xml.bind-api-2.3.2.pom"
+JAXB_RUNTIME_COORD = "org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.jar"
+JAXB_RUNTIME_POM = "org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.pom"
 GUAVA_COORD = "com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.jar"
 MAVEN_ONLY = {
+    JAXB_RUNTIME_POM: ("jaxb-runtime-2.3.2.pom", 5573, "9448a5ad7fa68a6083dfbe4f42c8c83e082b9202a105401fc68e944c26548b34"),
+    JAXB_API_POM: ("jakarta.xml.bind-api-2.3.2.pom", 15997, "b537b388dbab4cc0690b9d2fb0c74124d672531734567acf6e53130eab131ad6"),
     "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.pom":
         ("slf4j-api-2.0.18.pom", 2826, "6c2c7f2c02774cc2b7b619fbd2df7873cdad29718926e44754b87f70d1eb43cb"),
     "org/slf4j/slf4j-parent/2.0.18/slf4j-parent-2.0.18.pom":
@@ -34,6 +40,8 @@ MAVEN_ONLY = {
         ("slf4j-bom-2.0.18.pom", 7874, "9219aab601575126c4e66e1331eb2b0c6c17a330ac4d5a07e3cd11d580a0c12d"),
 }
 CHECKOUT = {
+    JAXB_RUNTIME_COORD: ("jaxb-runtime-2.3.2.jar", 1013367, "e6e0a1e89fb6ff786279e6a0082d5cef52dc2ebe67053d041800737652b4fd1b"),
+    JAXB_API_COORD: ("jakarta.xml.bind-api-2.3.2.jar", 115498, "69156304079bdeed9fc0ae3b39389f19b3cc4ba4443bc80508995394ead742ea"),
     ACTIVATION_COORD: ("jakarta.activation-api-1.2.1.jar", 44399,
                        "8b0a0f52fa8b05c5431921a063ed866efaa41dadf2e3a7ee3e1961f2b0d9645b"),
     ISTACK_COORD: ("istack-commons-runtime-3.0.8.jar", 27156,
@@ -113,6 +121,24 @@ ISTACK_RIGHTS = {
 }
 
 
+JAXB_API_RIGHTS = {
+    "LICENSE.md": (1644, "dcbbdbb512a272b5f1e01e82225a23eba92406ec28f7b36e490057478d8d1570"),
+    "NOTICE.md": (1366, "d3ccd50faa835bf6326bb3a093b050892ffe38e5b32c2eba0fb3ee599df073cb"),
+    "THIRD-PARTY.md": (1008, "56f8da34d9289d2d423ee4eb4aea256f416144a8f1361b2f11767376c5f654d0"),
+}
+
+JAXB_RUNTIME_RIGHTS = {
+    "LICENSE.md": (1529, "c56e52168c596cb8ca8dca3a648886f19924461928eb8102f5eb31710aee9e31"),
+    "NOTICE.md": (4630, "757d97415f437b8e48ee96694425bbcf25330a2b355348272494fdf57950391a"),
+    "THIRD-PARTY.md": (1005, "0b7a7d6e2b9ea61f1ab3b0d53108d17a4431cb733d86e35976bf0e4f7c290623"),
+}
+JAXB_RIGHTS = {
+    JAXB_API_COORD: JAXB_API_RIGHTS,
+    JAXB_API_POM: JAXB_API_RIGHTS,
+    JAXB_RUNTIME_COORD: JAXB_RUNTIME_RIGHTS,
+    JAXB_RUNTIME_POM: JAXB_RUNTIME_RIGHTS,
+}
+
 class Refused(ValueError):
     pass
 
@@ -185,6 +211,29 @@ def activation_api_notices(folder,data):
         raise Refused(reason) from None
 
 
+def jaxb_notices(folder, data, coordinate):
+    reason = "JAXB_CHECKOUT_NOTICE_REFUSED"
+    expected = JAXB_RIGHTS[coordinate]
+    try:
+        if coordinate not in MAVEN_ONLY:
+            with ZipFile(BytesIO(data)) as blob:
+                for leaf in ("LICENSE.md", "NOTICE.md"):
+                    size, pin = expected[leaf]
+                    name = "META-INF/" + leaf
+                    if blob.namelist().count(name) != 1:
+                        raise Refused(reason)
+                    info = blob.getinfo(name)
+                    if info.is_dir() or info.file_size != size:
+                        raise Refused(reason)
+                    with blob.open(info) as handle:
+                        body = handle.read(size + 1)
+                    if len(body) != size or hashlib.sha256(body).hexdigest() != pin:
+                        raise Refused(reason)
+        verify_notices(folder, expected, reason)
+    except (ValueError, RuntimeError, KeyError, OSError, BadZipFile):
+        raise Refused(reason) from None
+
+
 def compiler_coordinate(name, url):
     coord = COORD_FOR_URL.get(url)
     named = COORD_FOR_NAME.get(name)
@@ -238,6 +287,8 @@ def read_checkout(root, pin, size=None, *, coordinate=COORD):
             verify_notices(path.parent, GUAVA_RIGHTS, "GUAVA_CHECKOUT_NOTICE_REFUSED")
         if coordinate == ACTIVATION_COORD:
             activation_api_notices(path.parent,data)
+        if coordinate in JAXB_RIGHTS:
+            jaxb_notices(path.parent,data,coordinate)
         if coordinate == ISTACK_COORD:
             verify_notices(path.parent, ISTACK_RIGHTS, "ISTACK_CHECKOUT_NOTICE_REFUSED")
         if coordinate == COMMONS_IO_COORD:

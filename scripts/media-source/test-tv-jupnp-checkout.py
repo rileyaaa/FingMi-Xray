@@ -24,6 +24,7 @@ RIGHTS = {
     V["GUAVA_COORD"]: (V["GUAVA_RIGHTS"], "GUAVA_CHECKOUT_NOTICE_REFUSED"),
     V["OKHTTP_COORD"]: (V["OKHTTP_RIGHTS"], "OKHTTP_CHECKOUT_NOTICE_REFUSED"),
     V["DOH_COORD"]: (V["DOH_RIGHTS"], "DOH_CHECKOUT_NOTICE_REFUSED"),
+    **{coord: (notices, "JAXB_CHECKOUT_NOTICE_REFUSED") for coord, notices in V["JAXB_RIGHTS"].items()},
 }
 # Gson is uploaded by the owner and must use the same locked checkout route
 # for compiler, dependency-only and Maven assembly, never a network fallback.

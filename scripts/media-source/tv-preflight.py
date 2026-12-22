@@ -95,6 +95,8 @@ def stage(dest):
                 except JUPNP["Refused"] as error:
                     raise ValueError(str(error)) from None
                 (work / name).write_bytes(body)
+                if coord in JUPNP["JAXB_RIGHTS"]:
+                    print("JAXB_LOCKED_CHECKOUT COMPILER", name, len(body), pin, flush=True)
                 if coord == JUPNP["ACTIVATION_COORD"]:
                     print("ACTIVATION_PINNED_CHECKOUT COMPILER", len(body), pin, flush=True)
                 if coord == JUPNP["OKHTTP_COORD"]:

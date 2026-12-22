@@ -160,6 +160,8 @@ def layout(seed, output, inventory, fetch=False):
             coord = JUPNP["maven_coordinate"](path, repo)
             if coord is not None:
                 body = JUPNP["read_checkout"](ROOT, pin, size, coordinate=coord)
+                if coord in JUPNP["JAXB_RIGHTS"]:
+                    print("JAXB_LOCKED_CHECKOUT MAVEN", path.rsplit("/", 1)[-1], len(body), pin, flush=True)
                 if coord == JUPNP["ACTIVATION_COORD"]:
                     print("ACTIVATION_PINNED_CHECKOUT MAVEN", len(body), pin, flush=True)
                 if coord == JUPNP["OKHTTP_COORD"]:
