@@ -171,7 +171,7 @@ jobs:
             exit 0
           fi
           if grep -Fxq 'scope=tv-home-task-recreate' .ac/fingmi593-tv-test; then
-            for suite in task-gate overview-restore device-adapter hosted; do
+            for suite in task-gate overview-restore device-adapter hosted launcher-intent hosted-launcher-intent; do
               python3 -I -B -u "scripts/media-source/a03-home-task/test-$suite.py"
             done
             exit 0
