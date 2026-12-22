@@ -5,8 +5,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from hashlib import sha1,sha256
 from runpy import run_path
-from tempfile import TemporaryDirectory
-import math,re,subprocess,time
+import math,re,time
 
 D=Path(__file__).parent
 J=run_path(str(D/"stock-aspect-journey-driver.py"))
@@ -25,10 +24,7 @@ PINS={
  "p05-visual/observe.py":"4a864bec3575c6c167cadc1332e22081e2cf8a7a",
  "v06-profile/session-release.py":"a80be362c5a7d1dbcc74dd4f7367c38614170362",
 }
-CLASS_BYTES={
- "RawScaleFrame.java":"4667d413867fcc0c8ded929a816d0c8c34938ef1ff1fd53513feec9c7f04c369",
- "ScalePixels.java":"725d7531011565ad77b3974ea2acf2a70710ccd08f31393e598546dd55375db6",
-}
+DECODER_SHA256="a9b8509da30177c735fa31ba0c920e600e3d71dd8e827002c983f5e79c504fbd"
 
 def need(ok,what):
     if not ok:raise ValueError(what)
@@ -43,26 +39,16 @@ def exact(base,name):
     return run_path(str(p))
 
 @contextmanager
-def host_decoder(java):
-    java=Path(java)
-    need(java.is_absolute() and java.is_file(),"P05_COLD_STOCK_HOST_JAVA_IDENTITY")
-    with TemporaryDirectory(prefix="atlas-p05-raw-host-") as temp:
-        owned=Path(temp)
-        cases=[]
-        for name,pin in CLASS_BYTES.items():
-            source=(D.parent/"p05-tv-aspect" if name=="ScalePixels.java" else D)/name
-            need(source.is_file() and not source.is_symlink() and source.stat().st_size<=5000,
-                 "P05_COLD_STOCK_PIXEL_SOURCE")
-            data=source.read_bytes()
-            need(sha256(data).hexdigest()==pin,"P05_COLD_STOCK_PIXEL_SOURCE")
-            target=owned/name
-            target.write_bytes(data)
-            cases.append(str(target))
-        try:
-            subprocess.run((str(java),"-m","jdk.compiler/com.sun.tools.javac.Main","-d",str(owned),*cases),check=True,timeout=12.,
-                 stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        except (subprocess.SubprocessError,OSError):raise ValueError("P05_COLD_STOCK_DECODER_BUILD") from None
-        yield B["classifier"](java,owned)
+def host_decoder():
+    source=D/"aspect-pixel-classifier.py"
+    need(source.is_file() and not source.is_symlink() and 0<source.stat().st_size<=7000,
+         "P05_COLD_STOCK_PIXEL_SOURCE")
+    raw=source.read_bytes()
+    need(sha256(raw).hexdigest()==DECODER_SHA256,"P05_COLD_STOCK_PIXEL_SOURCE")
+    namespace={"__name__":"atlas593_synthetic_pixel_math","__file__":str(source)}
+    exec(compile(raw,str(source),"exec"),namespace)
+    yield namespace["recognize"]
+
 
 def service_state(raw):
     if type(raw) is not str or len(raw)>25000:return "SERVICE_UNKNOWN"
@@ -92,7 +78,7 @@ def admit(tv,scope,apk,helper,version,deadline,confirmed,*,clock=time.monotonic)
          "P05_COLD_ADMISSION_EXISTING_HELPER_ONLY")
 
 def run(tv,proof,controls,out,*,scope,apk,helper,version,deadline,confirmed_same_job_pair,
-        base,movie,mp4,sdk,java,stock_runner_serial,clock=time.monotonic,sleep=time.sleep):
+        base,movie,mp4,sdk,stock_runner_serial,clock=time.monotonic,sleep=time.sleep):
     admit(tv,scope,apk,helper,version,deadline,confirmed_same_job_pair,clock=clock)
     base=Path(base); observe=exact(base,"p05-visual/observe.py")
     sh=tv["shell"]
@@ -116,7 +102,7 @@ def run(tv,proof,controls,out,*,scope,apk,helper,version,deadline,confirmed_same
     def lease():
         return J["LEASE"]["server"](tv,observe["installed"],needed,int(old),movie,mp4,vod,fmt,
                                    handler,active,deadline,clock=clock)
-    with host_decoder(java) as pixels:
+    with host_decoder() as pixels:
         driver=J["Driver"](tv,vod,proof,codec,engine,controls,observe,release,service_state,launcher,
                            way,apk,uid,capture,pixels,clock=clock,sleep=sleep)
         return J["CASE"]["run"](lease,driver,out,wall_cut=active,clock=clock)
