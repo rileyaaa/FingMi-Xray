@@ -105,6 +105,8 @@ def stage(dest):
                     print("ISTACK_PINNED_CHECKOUT COMPILER", len(body), pin, flush=True)
                 if coord == JUPNP["GUAVA_COORD"]:
                     print("GUAVA_PINNED_CHECKOUT COMPILER", len(body), pin, flush=True)
+                if coord == JUPNP["JAVAPOET_COORD"]:
+                    print("JAVAPOET_PINNED_CHECKOUT COMPILER", name, len(body), pin, flush=True)
                 continue
             try:
                 with fetch(url, timeout=90) as response:

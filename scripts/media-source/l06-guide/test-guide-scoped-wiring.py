@@ -219,6 +219,48 @@ class Wire(unittest.TestCase):
         shadow=runpy.run_path(str(target/"focus-bounded-logo-pair.py"))
         self.assertFalse(shadow["known"](test.quick()))
 
+    def test_bundled_logo_reads_keep_window_brackets_and_display(self):
+        from types import SimpleNamespace
+        target=MS/"l06-logo-visible"
+        entr=runpy.run_path(str(target/"l06-ordinary-logo-stage.py"))
+        obs=entr["OBS"]
+        ld=runpy.run_path(str(target/"l06-logical-display.py"))
+        package="com.fongmi.android.tv/.ui.activity.LiveActivity"
+        w=f"WINDOWS\n mCurrentFocus=Window{{abc u0 {package}}}\n"
+        a=f"ACTIVITY MANAGER\n mResumedActivity: ActivityRecord{{cee u0 {package} t3}}\n"
+        media="MEDIA SESSION SERVICE (dumpsys media_session) owned fixture"
+        parts=["401",w,a,media,"401",w,a]
+        parser=lambda *_:SimpleNamespace(owner=(401,10100,0),status="PLAYING",title="TITLE_MATCH",
+            active=True,speed=1.,position=2300,updated=2500,record_tag="fixture-session")
+        checked=[]
+        def block(*args,**kw):
+            checked.append(args)
+            self.assertEqual(args,("sh","-c",obs["QUICK_COMMAND"]))
+            self.assertLessEqual(kw["timeout"],3)
+            return obs["QUICK_MARK"].join(parts)
+        actor=obs["Observer"]({"shell":block},{"parse":parser},401,10100,
+            lambda _:(1280,720),lambda *_:None,150.,162.,clock=lambda:100.,bundled=True)
+        self.assertEqual(actor.quick().record,"cee")
+        for i,stale in [(4,"402"),(5,w.replace("abc","bad")),(6,a.replace("cee","deb"))]:
+            good=parts[i]
+            parts[i]=stale
+            self.assertIsNone(actor.quick())
+            parts[i]=good
+        parts.pop()
+        self.assertIsNone(actor.quick())
+        self.assertEqual(len(checked),5)
+        size="Physical size: 1280x720"
+        win=("WINDOW MANAGER DISPLAY CONTENTS\n Display: mDisplayId=0 stacks=1\n"
+             "  init=1280x720 320dpi cur=1280x720 app=1280x720 rng=720x720-1280x1280\n")
+        def geometry(*args,**kw):
+            self.assertEqual(args,("sh","-c",ld["DISPLAY_COMMAND"]))
+            self.assertLessEqual(kw["timeout"],3)
+            return ld["DISPLAY_MARK"].join([size,win])
+        self.assertEqual(ld["read"]({"shell":geometry},104.,clock=lambda:100.,bundled=True),(1280,720))
+        wrong=lambda *_args,**_kw:win
+        with self.assertRaisesRegex(ValueError,"L06_STOCK_LOGICAL_DISPLAY_UNWITNESSED"):
+            ld["read"]({"shell":wrong},104.,clock=lambda:100.,bundled=True)
+
     def test_new_logo_receipt_can_only_pass_after_finite_fact(self):
         case="L06_TWO_FOCUSED_LOGOS"
         step="L06_OWNED_TWO_FOCUSED_ROW_LOGOS_VISIBLE"

@@ -9,6 +9,13 @@ if "T" not in globals():
     T=run_path(str(D/"focus-bounded-logo-pair.py"))
 PKG="com.fongmi.android.tv"
 W=re.escape(PKG)
+# The same seven ordinary dumpsys/pidof calls with the same owner brackets,
+# but one fixed read-only ADB transport round trip at each sample.
+QUICK_PARTS=("pidof "+PKG,"dumpsys window","dumpsys activity activities",
+             "dumpsys media_session","pidof "+PKG,"dumpsys window",
+             "dumpsys activity activities")
+QUICK_MARK="\n@@L06_OWNED_READ@@\n"
+QUICK_COMMAND="set -e; "+"; printf '\\n@@L06_OWNED_READ@@\\n'; ".join(QUICK_PARTS)
 RESUMED=re.compile(r"(?m)^[ \t]*mResumedActivity: ActivityRecord\{([0-9a-f]{1,20}) u0 "
                       +W+r"/(?:(?:"+W+r")?\.)ui\.activity\.LiveActivity t[1-9][0-9]{0,7}\}$")
 FOCUSED=re.compile(r"(?m)^[ \t]*mCurrentFocus=Window\{([0-9a-f]{1,20}) u0 "
@@ -18,13 +25,15 @@ def need(ok,why):
     if not ok:raise ValueError(why)
 
 class Observer:
-    def __init__(self,tv,proof,pid,uid,display,capture,cut,cleanup,*,clock=time.monotonic):
+    def __init__(self,tv,proof,pid,uid,display,capture,cut,cleanup,*,clock=time.monotonic,bundled=False):
         need(type(pid) is type(uid) is int and 0<pid<100_000_000 and 10_000<=uid<=19_999 and
              type(cut) is type(cleanup) is float and math.isfinite(cut) and math.isfinite(cleanup)
-             and 15<=cut-clock()<=1120 and 3<=cleanup-cut<=25 and callable(display) and callable(capture),
+             and 15<=cut-clock()<=1120 and 3<=cleanup-cut<=25 and callable(display) and callable(capture)
+             and type(bundled) is bool,
              "L06_OBSERVER_ADMISSION")
         self.tv,self.proof,self.pid,self.uid,self.clock=tv,proof,pid,uid,clock
         self.display,self.capture,self.cut,self.cleanup=display,capture,cut,cleanup
+        self.bundled=bundled
         self.folder=secrets.token_hex(8)
         self.count=0
         self.last_focus=None
@@ -35,22 +44,35 @@ class Observer:
         reply=self.tv["shell"](*arg,timeout=min(timeout,left-.06),check=check)
         need(self.clock()<cutoff,"L06_OBSERVER_DEADLINE")
         return reply
-    def window(self,cut=None):
+    def parse_window(self,pid,got,activity):
         # Window tokens are scoped to the full same-package read, never from XML.
-        if self.shell("pidof",PKG,phase=cut,timeout=2)!=str(self.pid):return None
-        got=self.shell("dumpsys","window",phase=cut,timeout=3)
-        if type(got) is not str or not 25<len(got)<280000:return None
+        if pid!=str(self.pid) or type(got) is not str or not 25<len(got)<280000:return None
         all_focus=[l for l in got.splitlines() if l.lstrip().startswith("mCurrentFocus=")]
         one=FOCUSED.fullmatch(all_focus[0]) if len(all_focus)==1 else None
         if one is None:return None
-        raw=self.shell("dumpsys","activity","activities",phase=cut,timeout=3)
-        if type(raw) is not str or not 25<len(raw)<180000:return None
-        a=RESUMED.findall(raw)
+        if type(activity) is not str or not 25<len(activity)<180000:return None
+        a=RESUMED.findall(activity)
         return (one[1],a[0]) if len(a)==1 else None
+    def window(self,cut=None):
+        pid=self.shell("pidof",PKG,phase=cut,timeout=2)
+        if pid!=str(self.pid):return None
+        got=self.shell("dumpsys","window",phase=cut,timeout=3)
+        if type(got) is not str or not 25<len(got)<280000:return None
+        activity=self.shell("dumpsys","activity","activities",phase=cut,timeout=3)
+        return self.parse_window(pid,got,activity)
     def quick(self,cut=None):
-        f=self.window(cut)
-        if f is None:return None
-        raw=self.shell("dumpsys","media_session",phase=cut,timeout=3)
+        if self.bundled:
+            got=self.shell("sh","-c",QUICK_COMMAND,phase=cut,timeout=3)
+            if type(got) is not str or not 100<len(got)<1100200:return None
+            parts=got.split(QUICK_MARK)
+            if len(parts)!=len(QUICK_PARTS):return None
+            pid,w1,a1,raw,pid2,w2,a2=parts
+            f=self.parse_window(pid.strip(),w1,a1)
+            if f is None or self.parse_window(pid2.strip(),w2,a2)!=f:return None
+        else:
+            f=self.window(cut)
+            if f is None:return None
+            raw=self.shell("dumpsys","media_session",phase=cut,timeout=3)
         if type(raw) is not str or not 40<len(raw)<180000:return None
         app=self.proof["parse"](raw,"Fixture0")
         if (app is None or app.owner!=(self.pid,self.uid,0) or app.status!="PLAYING" or
@@ -58,7 +80,7 @@ class Observer:
             or type(app.position) is not int or app.position<0 or
             type(app.updated) is not int or app.updated<=0 or not app.record_tag):
             return None
-        if self.window(cut)!=f:return None
+        if not self.bundled and self.window(cut)!=f:return None
         ident=T["Identity"](self.pid,*f,app.record_tag,"Fixture0")
         return ident if T["known"](ident) else None
     def geometry(self,until=None):

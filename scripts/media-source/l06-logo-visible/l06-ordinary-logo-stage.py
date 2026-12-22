@@ -122,9 +122,9 @@ def driver(ci,media,runner,report,apk,abi,digest,base,sdk,clock=time.monotonic,s
                      "L06_LOGO_STAGE_SELF_TARGET_HELPER")
                 cap=PNG["camera"](owner,runner["SERIAL"],M["O"]["PLATFORM"],clock=clock,interfaces=iface)
                 def display(until):
-                    return logical_display(tv,until)
+                    return logical_display(tv,until,bundled=True)
                 detector=OBS["Observer"](tv,media["MEDIA"],target,uid,display,cap,action,
-                                         action+TEMP_XML,clock=clock)
+                                         action+TEMP_XML,clock=clock,bundled=True)
                 def finish():
                     no_reverse=tv["adb"]("reverse","--list",timeout=5)==""
                     return no_reverse and release(tv,vod,release_proof,target,min(action,clock()+12.),

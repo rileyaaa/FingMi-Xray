@@ -29,13 +29,23 @@ def parse(panel,window):
          and 0<w-h and 640<=w<=1920 and 360<=h<=1080 and 480<=a<=w and 240<=b<=h)
     return w,h
 
-def read(tv,until,*,clock=time.monotonic):
-    need(type(until) is float and math.isfinite(until))
+DISPLAY_MARK="\n@@L06_DISPLAY_READ@@\n"
+DISPLAY_COMMAND="set -e; wm size; printf '\\n@@L06_DISPLAY_READ@@\\n'; dumpsys window displays"
+
+def read(tv,until,*,clock=time.monotonic,bundled=False):
+    need(type(until) is float and math.isfinite(until) and type(bundled) is bool)
     left=until-clock()
     need(left>.2)
-    physical=tv["shell"]("wm","size",timeout=min(2.,left-.10))
-    left=until-clock()
-    need(left>.2)
-    dump=tv["shell"]("dumpsys","window","displays",timeout=min(3.,left-.10))
+    if bundled:
+        paired=tv["shell"]("sh","-c",DISPLAY_COMMAND,timeout=min(3.,left-.10))
+        need(type(paired) is str and 80<=len(paired)<=215130)
+        blocks=paired.split(DISPLAY_MARK)
+        need(len(blocks)==2)
+        physical,dump=blocks[0].strip(),blocks[1]
+    else:
+        physical=tv["shell"]("wm","size",timeout=min(2.,left-.10))
+        left=until-clock()
+        need(left>.2)
+        dump=tv["shell"]("dumpsys","window","displays",timeout=min(3.,left-.10))
     need(clock()<until)
     return parse(physical,dump)
