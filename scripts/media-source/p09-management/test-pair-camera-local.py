@@ -2,7 +2,9 @@
 from pathlib import Path
 import runpy
 import subprocess
+import sys
 import tempfile
+from types import SimpleNamespace
 
 HERE=Path(__file__).resolve().parent
 F=runpy.run_path(str(HERE/"test-optics-http.py"))
@@ -20,13 +22,22 @@ public record Rect(int left,int top,int right,int bottom) {
 "android/graphics/Bitmap.java":"""package android.graphics;
 public final class Bitmap {
  public enum Config {ARGB_8888,HARDWARE}
- public boolean released; public final byte[] frame;
- public Bitmap(byte[] f){frame=f;}
+ public boolean released; public final byte[] frame; public final int width,height;
+ public final long scalarCost; private boolean billed;
+ public Bitmap(byte[] f,int width,int height,long scalarCost){
+   frame=f;this.width=width;this.height=height;this.scalarCost=scalarCost;
+ }
  public Config getConfig(){return Config.ARGB_8888;}
- public Bitmap copy(Config c,boolean m){return new Bitmap(frame);}
- public int getPixel(int x,int y){if(released)throw new AssertionError();int i=(y*320+x)*3;
+ public Bitmap copy(Config c,boolean m){return new Bitmap(frame,width,height,scalarCost);}
+ private int colour(int x,int y){if(released||x<0||x>=width||y<0||y>=height)throw new AssertionError();
+  int i=(y*width+x)*3;
   return 0xff000000 | ((frame[i]&255)<<16)|((frame[i+1]&255)<<8)|(frame[i+2]&255);}
- public int getWidth(){return 320;}public int getHeight(){return 180;}
+ public int getPixel(int x,int y){if(!billed){billed=true;android.os.SystemClock.now+=scalarCost;}
+  return colour(x,y);}
+ public void getPixels(int[] out,int offset,int stride,int x,int y,int width,int height){
+  for(int j=0;j<height;j++)for(int i=0;i<width;i++)out[offset+j*stride+i]=colour(x+i,y+j);
+ }
+ public int getWidth(){return width;}public int getHeight(){return height;}
  public void recycle(){if(released)throw new AssertionError();released=true;}
 }""",
 "android/os/SystemClock.java":"""package android.os;
@@ -47,12 +58,14 @@ import android.os.SystemClock;
 public final class UiAutomation {
  public AccessibilityNodeInfo root=new AccessibilityNodeInfo("com.fongmi.android.tv");
  public final java.util.ArrayList<Bitmap> taken=new java.util.ArrayList<>();
- public byte[] a,b; public Runnable callback;
+ public byte[] a,b,outside; public Runnable callback;
+ public int width=320,height=180;public long scalarCost=0;
  public long exposure=25; public boolean missingSecond;
  public AccessibilityNodeInfo getRootInActiveWindow(){return root;}
  public Bitmap takeScreenshot() {
   if(missingSecond&&!taken.isEmpty())return null;
-  var r=new Bitmap(taken.isEmpty()?a:b);taken.add(r);SystemClock.now+=exposure;
+  var f=taken.isEmpty()?a:outside!=null&&SystemClock.now>=43500?outside:b;
+  var r=new Bitmap(f,width,height,scalarCost);taken.add(r);SystemClock.now+=exposure;
   if(callback!=null)callback.run();
   return r;
  }
@@ -117,6 +130,33 @@ public final class CameraProof {
     slots++;
   }
   System.out.println("P09_SAME_JAVA_CONNECTION_REAL_FFMPEG 10/10 plus "+slots+" exact guest clock slot cases; bitmap disposal; framework doubles");
+  boolean baseline=paths.length==6;
+  byte[] outside=Files.readAllBytes(Path.of(paths[4]));
+  var slow=new Scene(a,Files.readAllBytes(Path.of(paths[2])));slow.ui.scalarCost=2050;slow.ui.exposure=200;
+  slow.ui.outside=Files.readAllBytes(Path.of(paths[3]));SystemClock.now=41750;
+  var pair=P09Capture.pair(slow.ui,()->slow.bounds,41450,41750);
+  var wanted=baseline?"P09_MGMT_PAIR;P09_MGMT_PIXEL_11_FULL,41750,41950;P09_MGMT_PIXEL_14_FULL,44000,44200":
+      "P09_MGMT_PAIR;P09_MGMT_PIXEL_11_FULL,41750,41950;P09_MGMT_PIXEL_13_FULL,43000,43200";
+  check(wanted.equals(pair),"latency control: "+pair);
+  check(slow.ui.taken.size()==2&&slow.ui.taken.stream().allMatch(i->i.released),"latency control disposal");
+  var single=new Scene(a,b);single.ui.scalarCost=1600;
+  check(P09Capture.read(single.ui,()->single.bounds).equals("P09_MGMT_PIXEL_11_FULL")&&
+      SystemClock.now==42725&&single.ui.taken.size()==1,"single read changed");
+  var scaled=new Scene(embed(a),embed(b));scaled.ui.width=666;scaled.ui.height=396;
+  scaled.bounds=new P09Capture.Anchor(2,new Rect(17,21,657,381));
+  check(scaled.get().equals("P09_MGMT_PAIR;P09_MGMT_PIXEL_11_FULL,41100,41125;P09_MGMT_PIXEL_12_FULL,42175,42200"),
+      "scaled, offset crop changed");
+  var invalid=new Scene(outside,b);invalid.ui.b=new byte[320*180*3];
+  check(invalid.get().equals("P09_MGMT_PIXEL_CLOCK"),"invalid second still rejects");
+  System.out.println("P09_CAMERA_ORDER "+(baseline?"BASELINE_FIRST_ANALYSIS_MISSES_CUE":"CANDIDATE_BOTH_SHUTTERS_IN_CUE")+
+       " plus same single-read, offset/crop and invalid-frame controls");
+  System.out.println("P09_PRIVATE_SYNTHETIC_WIRE="+pair);
+ }
+ static byte[] embed(byte[] frame) {
+  byte[] out=new byte[666*396*3];
+  for(int y=0;y<360;y++)for(int x=0;x<640;x++)
+   System.arraycopy(frame,((y/2)*320+x/2)*3,out,((y+21)*666+x+17)*3,3);
+  return out;
  }
 }"""
 }
@@ -126,10 +166,28 @@ if __name__=="__main__":
         d=Path(tmp)
         clip=d/"authored.mp4";clip.write_bytes(F["F"]["sealed_movie"]())
         frames=[]
-        for sec in (11,12):
-            f=d/f"f{sec}";f.write_bytes(F["actual"](clip,sec,(0,1,2,3)));frames.append(f)
+        for sec in (11,12,13,14,1):
+            f=d/f"f{sec}";f.write_bytes(F["actual"](clip,sec,(0,1,2,3) if sec>1 else ()));frames.append(f)
         for filename,data in doubles.items():
             at=d/filename;at.parent.mkdir(exist_ok=True,parents=True);at.write_text(data)
-        sources=[*map(str,d.rglob("*.java")),str(HERE/"P09Capture.java"),str(HERE/"P09Optics.java")]
+        source=Path(sys.argv[1]).resolve() if len(sys.argv)==2 else HERE/"P09Capture.java"
+        sources=[*map(str,d.rglob("*.java")),str(source),str(HERE/"P09Optics.java")]
         subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-d",str(d),*sources],timeout=30,check=True)
-        subprocess.run(["java","-cp",str(d),"org.fingmi593.wholeproof.CameraProof",*frames],check=True,timeout=10)
+        baseline=len(sys.argv)==2
+        result=subprocess.run(["java","-cp",str(d),"org.fingmi593.wholeproof.CameraProof",*frames,
+                               *(["baseline"] if baseline else [])],check=True,timeout=10,
+                              capture_output=True,text=True)
+        *counts,wire=result.stdout.splitlines()
+        assert wire.startswith("P09_PRIVATE_SYNTHETIC_WIRE=")
+        case=runpy.run_path(str(HERE/"case.py")); codec=runpy.run_path(str(HERE.parent/"tv-ci-vod-codec.py"))
+        def publication(tick):
+            return SimpleNamespace(updated=tick,position=tick-30000,owner=(481,10142,0),
+               record_tag=17,status="PLAYING",title="TITLE_MATCH",speed=1.,active=True)
+        end=46250 if baseline else 43250
+        before,after=publication(41000), publication(end-10)
+        matched,reason=case["paired_observation"](wire.split("=",1)[1],before,after,41400,end,("481","ab30"),"FULL",codec)
+        assert reason==("CORRELATED_SINGLE_OUTSIDE_CUE" if baseline else "CORRELATED_PAIR"),reason
+        assert (matched is None) is baseline
+        if not baseline:assert matched.second==13
+        print(*counts,sep="\n")
+        print("P09_HOST_UNCHANGED_PAIR_GATE",reason)
