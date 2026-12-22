@@ -6,8 +6,10 @@ import math,re,socket,time
 
 D=Path(__file__).parent
 M=run_path(str(D/"normal-dual-stock-guide.py"))
-OBS=run_path(str(D/"l06-scoped-observer.py"))
-PNG=run_path(str(D/"logo-png-contract.py"))
+# run_path gives each invocation a new class. Share the existing verified
+# scope and shape modules within this one actor; retain exact type checks.
+OBS=run_path(str(D/"l06-scoped-observer.py"),init_globals={"T":M["T"]})
+PNG=run_path(str(D/"logo-png-contract.py"),init_globals={"P":M["T"],"F":M["O"]})
 CASE="L06_TWO_FOCUSED_LOGOS"
 STEP=M["PHASE"]
 ABI="arm64-v8a"
@@ -78,6 +80,8 @@ def driver(ci,media,runner,report,apk,abi,digest,base,sdk,clock=time.monotonic,s
            logical_display):
     if not admit(ci,report,abi,digest,deadline,clock):
         return [CASE]
+    need(OBS["T"] is M["T"] and PNG["P"] is M["T"] and PNG["F"] is M["O"],
+         "L06_LOGO_STAGE_SHARED_IDENTITIES")
     need(Path(sdk).is_absolute() and runner.get("SERIAL")=="emulator-5554"
          and callable(logical_display),"L06_LOGO_STAGE_DEVICE")
     source=exact(base,"l06-guide/guide-acceptance.py")

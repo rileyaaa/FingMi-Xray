@@ -184,6 +184,41 @@ class Wire(unittest.TestCase):
             self.assertEqual(result["final"],"VERIFIED_TV_ARM64_GUIDE_LIFETIME")
             self.assertEqual(tuple(v.name for v in (p/"deliverable").iterdir()),("receipt.json",))
 
+    def test_l06_actor_uses_one_typed_authority_and_observer_contract(self):
+        from types import SimpleNamespace
+        target=MS/"l06-logo-visible"
+        entr=runpy.run_path(str(target/"l06-ordinary-logo-stage.py"))
+        contract=entr["M"]
+        png,observer=entr["PNG"],entr["OBS"]
+        stock=contract["O"]
+        rules=contract["T"]
+        self.assertIs(png["F"],stock)
+        self.assertIs(png["P"],rules)
+        self.assertIs(observer["T"],rules)
+        vals=(ABI,Path("/unexecuted-sdk"),SHA,WHO["run"],"1",WHO["source"],WHO["job"],True)
+        scope=stock["Admission"](*vals)
+        camera=lambda owner:png["camera"](owner,"emulator-5554",stock["PLATFORM"],
+                              clock=lambda:100.,interfaces=lambda:("lo",))
+        self.assertTrue(callable(camera(scope)))  # verifies only admission, no ADB call
+        other=runpy.run_path(str(target/"logo-stock-admission.py"))["Admission"](*vals)
+        with self.assertRaisesRegex(ValueError,"L06_LOGO_NAMED_STOCK_ADMISSION"):
+            camera(other)
+        def shell(*args,**ignored):
+            responses={
+               ("pidof","com.fongmi.android.tv"):"401",
+               ("dumpsys","window"):"WINDOW MANAGER\n mCurrentFocus=Window{11a u0 com.fongmi.android.tv/.ui.activity.LiveActivity}\n",
+               ("dumpsys","activity","activities"):"ACTIVITY MANAGER\n mResumedActivity: ActivityRecord{23b u0 com.fongmi.android.tv/.ui.activity.LiveActivity t3}\n",
+               ("dumpsys","media_session"):"MEDIA SESSION SERVICE (dumpsys media_session)\n synthetic playback and owner."
+            }
+            return responses[args]
+        parser=lambda *_:SimpleNamespace(owner=(401,10100,0),status="PLAYING",title="TITLE_MATCH",
+            active=True,speed=1.,position=2300,updated=2500,record_tag="fixture-session")
+        test=observer["Observer"]({"shell":shell},{"parse":parser},401,10100,
+              lambda _:(1280,640),lambda *_:None,150.,162.,clock=lambda:100.)
+        self.assertTrue(rules["known"](test.quick()))
+        shadow=runpy.run_path(str(target/"focus-bounded-logo-pair.py"))
+        self.assertFalse(shadow["known"](test.quick()))
+
     def test_new_logo_receipt_can_only_pass_after_finite_fact(self):
         case="L06_TWO_FOCUSED_LOGOS"
         step="L06_OWNED_TWO_FOCUSED_ROW_LOGOS_VISIBLE"

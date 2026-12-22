@@ -5,7 +5,8 @@ from pathlib import Path
 from runpy import run_path
 import math,re,secrets,time
 D=Path(__file__).parent
-T=run_path(str(D/"focus-bounded-logo-pair.py"))
+if "T" not in globals():
+    T=run_path(str(D/"focus-bounded-logo-pair.py"))
 PKG="com.fongmi.android.tv"
 W=re.escape(PKG)
 RESUMED=re.compile(r"(?m)^[ \t]*mResumedActivity: ActivityRecord\{([0-9a-f]{1,20}) u0 "

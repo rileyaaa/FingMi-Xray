@@ -3,8 +3,10 @@ from pathlib import Path
 from runpy import run_path
 import struct
 D=Path(__file__).parent
-P=run_path(str(D/"focus-bounded-logo-pair.py"))
-F=run_path(str(D/"logo-stock-admission.py"))
+if "P" not in globals():
+    P=run_path(str(D/"focus-bounded-logo-pair.py"))
+if "F" not in globals():
+    F=run_path(str(D/"logo-stock-admission.py"))
 L=F["F"]["L"]
 
 def pixels(raw,scope,index,g):
