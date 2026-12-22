@@ -1,5 +1,5 @@
 """Isolated two-title Type-1 synthetic VOD fixture and fetch passage proof."""
-import json,re,threading,time
+import json,re,struct,threading,time,zlib
 from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
@@ -9,10 +9,24 @@ TITLE="Atlas card size"
 ITEMS=("Atlas size one","Atlas size two")
 CONFIG="/tv593-category.json"
 CAT="/atlas-card-size/catalogue"
+POSTERS={"/atlas-card-size/poster-one.png":(44,109,176),
+         "/atlas-card-size/poster-two.png":(172,105,51)}
+
+def still_poster(rgb):
+    # Tiny, distinct valid RGB cards. Nonempty relative images keep a normal
+    # Type-1 response on its recommendation path instead of empty-pic detail fallback.
+    def chunk(name,data):
+        return struct.pack("!I",len(data))+name+data+struct.pack("!I",zlib.crc32(name+data))
+    width,height=24,32
+    rows=(b"\0"+bytes(rgb)*width)*height
+    return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack("!IIBBBBB",width,height,8,2,0,0,0))
+            +chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b""))
+
+IMAGES={path:still_poster(rgb) for path,rgb in POSTERS.items()}
 PID=re.compile(r"[1-9][0-9]{0,8}\Z")
 BODY=json.dumps({"class":[{"type_id":"layout","type_name":"Atlas test grouping"}],
-    "list":[{"vod_id":"layout-"+str(i),"vod_name":name,"vod_pic":"",
-             "type_id":"layout"} for i,name in enumerate(ITEMS,1)],
+    "list":[{"vod_id":"layout-"+str(i),"vod_name":name,"vod_pic":poster,
+             "type_id":"layout"} for i,(name,poster) in enumerate(zip(ITEMS,POSTERS),1)],
     "page":1,"pagecount":1,"limit":10,"total":2},separators=(",",":")).encode("ascii")
 PIN=sha256(BODY).hexdigest()
 def need(ok,code):
@@ -68,19 +82,21 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,*_):pass
     def do_GET(self):
         start=time.monotonic()
-        if self.client_address[0]!="127.0.0.1" or self.path not in (CONFIG,CAT):
+        if self.client_address[0]!="127.0.0.1" or self.path not in (CONFIG,CAT,*IMAGES):
             self.send_response(404);self.send_header("Content-Length","0");self.end_headers();return
         if self.path==CONFIG:
             body=json.dumps({"sites":[{"key":"atlas-card-size","name":TITLE,"type":1,
                 "api":"http://127.0.0.1:"+str(self.server.server_port)+CAT,"searchable":0,"quickSearch":0}]},
                 separators=(",",":")).encode("ascii");kind="CONFIG"
+        elif self.path in IMAGES:body,kind=IMAGES[self.path],None
         else:body,kind=BODY,"CARDS"
         self.send_response(200)
-        self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store")
+        self.send_header("Content-Type","image/png" if kind is None else "application/json")
+        self.send_header("Cache-Control","no-store")
         self.send_header("Content-Length",str(len(body)));self.end_headers()
         try:self.wfile.write(body);self.wfile.flush()
         except OSError:return
-        self.server.ledger.record(Entry(kind,sha256(body).hexdigest(),start,time.monotonic()))
+        if kind is not None:self.server.ledger.record(Entry(kind,sha256(body).hexdigest(),start,time.monotonic()))
 
 @contextmanager
 def fixture():
