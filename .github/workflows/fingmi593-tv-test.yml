@@ -136,7 +136,7 @@ jobs:
             exit 0
           fi
           if grep -Fxq 'scope=tv-focused-timebar' .ac/fingmi593-tv-test; then
-            echo 'P07 focused TimeBar: fixture checked, no tool installation'
+            echo 'P07 uses one checked synthetic H.264/AAC asset; no host tool installation'
             exit 0
           fi
           if grep -Fxq 'scope=tv-dual-subtitles' .ac/fingmi593-tv-test; then
@@ -240,7 +240,10 @@ jobs:
             exit 0
           fi
           if grep -Fxq 'scope=tv-focused-timebar' .ac/fingmi593-tv-test; then
-            bash scripts/media-source/p07-focused/check-hosted.sh
+            python3 -I -B scripts/media-source/p07-dedicated/test-proof.py
+            python3 -I -B scripts/media-source/p07-dedicated/test-stock.py
+            python3 -I -B scripts/media-source/p07-dedicated/test-dispatch.py
+            python3 -I -B scripts/media-source/p07-dedicated/test-stock-narrowing.py
             exit 0
           fi
           if grep -Fxq 'scope=tv-dual-subtitles' .ac/fingmi593-tv-test; then
@@ -657,9 +660,9 @@ jobs:
         if: ${{ steps.lane.outputs.mode == 'full' }}
         run: |
           set -euo pipefail
-          if grep -Eqx 'scope=tv-(live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|v09-detail-tail|a05-hist-remove|module-readback|sustained-playback|n02-tls-rejection|category-filters)' .ac/fingmi593-tv-test; then
+          if grep -Eqx 'scope=tv-(live-import|settings-prefs|home-(task-recreate|apps-reentry)|v09-search-retry|v09-detail-tail|a05-hist-remove|module-readback|sustained-playback|n02-tls-rejection|category-filters|focused-timebar)' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/tv-test-apk.py assemble-import
-          elif grep -Eqx 'scope=tv-(local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p06-view-audio|a05-edit-rollback|p04-plain-rtmp|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|focused-timebar|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test; then
+          elif grep -Eqx 'scope=tv-(local-sources|local-lines|settings-cache|local-file-picker|local-file-recovery|live-guide-lifetime|live-guide-late|live-replay-edges|home-history-view|a04-single-delete|live-channel-journey|live-channel-tail|live-channel-keep|exo-audio-focus|p06-track-pick|p06-view-audio|a05-edit-rollback|p04-plain-rtmp|p03-render-switch|p05-mpv-visual|p05-aspect-(present|exit)|vod-line-(fallback|tail)|comment-management|dual-subtitles|vod-profiles|vod-skip-auto|vod-skip-manual|vod-playback-tail|vod-manual-redraw)' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/tv-test-apk.py assemble-l04
           else
             python3 -I -B -u scripts/media-source/tv-test-apk.py assemble
