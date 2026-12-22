@@ -29,7 +29,7 @@ class Scope(W["Wire"]):
             out=root/"out"
             selector=next(b for b in W["blocks"]() if 'printf \x27mode=%s\\n\x27' in b)
             self.marker(root,"tv-live-guide-late")
-            self.assertEqual(scope["regression_version"]("full"),VERSION)
+            self.assertEqual(scope["regression_version"]("full"),CI["GUIDE_SAME_STATION_VERSION"])
             self.assertTrue(W["LANES"]["tv_stock_with_helper_pack"](root))
             self.assertFalse(W["LANES"]["tv_stock_only_pack"](root))
             self.assertFalse(W["LANES"]["xray_probe"](root))
@@ -43,7 +43,8 @@ class Scope(W["Wire"]):
                     self.assertEqual(out.read_text().splitlines(),["local_sources=true","mode=full"])
                 else:self.assertNotEqual(result.returncode,0)
             self.marker(root,"tv-live-guide-lifetime")
-            self.assertEqual(scope["regression_version"]("full"),55)
+            self.assertEqual(scope["regression_version"]("full"),CI["GUIDE_LOGO_RENDER_VERSION"])
+            self.assertEqual(VERSION,59)
             self.marker(root,"tv-live-guide-late-other")
             self.assertFalse(W["LANES"]["tv_regression"](root))
 

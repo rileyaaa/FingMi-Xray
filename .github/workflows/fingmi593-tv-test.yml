@@ -361,6 +361,7 @@ jobs:
             for guide in late-drawer-window guide-late-wire guide-timed-journey guide-late-scope; do
               python3 -I -B -u "scripts/media-source/l06-guide/test-${guide}.py"
             done
+            bash scripts/media-source/l06-guide-same-station/preflight.sh
             exit 0
           fi
           if grep -Fxq 'scope=tv-live-guide-lifetime' .ac/fingmi593-tv-test; then

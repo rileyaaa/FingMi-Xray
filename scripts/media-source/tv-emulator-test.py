@@ -158,7 +158,7 @@ def regression_version(mode):
     if LANES["tv_live_replay_edges"](project):
         return CI["REPLAY_EDGES_VERSION"]
     if LANES["tv_live_guide_late"](project):
-        return CI["GUIDE_LATE_ONLY_VERSION"]
+        return CI["GUIDE_SAME_STATION_VERSION"]
     if LANES["tv_live_guide_lifetime"](project):
         return CI["GUIDE_LOGO_RENDER_VERSION"]
     if LANES["tv_live_import"](project):
@@ -2512,6 +2512,7 @@ def isolated(root, sdk, pair, *, mode="full"):
     a07_local=profile==CI["A07_LOCAL_VERSION"]
     a06_cache=profile==CI["A06_CACHE_VERSION"]
     guide_late_only=profile==CI["GUIDE_LATE_ONLY_VERSION"]
+    guide_same_station=profile==CI["GUIDE_SAME_STATION_VERSION"]
     guide_lifetime=profile==CI["GUIDE_LIFETIME_VERSION"]
     guide_logo_render=profile==CI["GUIDE_LOGO_RENDER_VERSION"]
     replay_edges=profile==CI["REPLAY_EDGES_VERSION"]
@@ -2541,7 +2542,7 @@ def isolated(root, sdk, pair, *, mode="full"):
     l05_keep=profile==CI["L05_CHANNEL_KEEP_VERSION"]
     l05_tail=l05_keep or profile==CI["L05_CHANNEL_TAIL_VERSION"]
     l05_channel=l05_tail or profile==CI["L05_CHANNEL_VERSION"]
-    local_sources=p04_plain_rtmp or a05_edit_return or a05_hist_remove or v09_detail_tail or v09_search_retry or a07_recovery or a07_local or a06_cache or p09_management or v04_lines or l05_channel or p06_audio_focus or p05_visual or p08_dual or p07_timebar or p07_dedicated or home_history_view or guide_late_only or guide_lifetime or guide_logo_render or replay_edges or profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+    local_sources=p04_plain_rtmp or a05_edit_return or a05_hist_remove or v09_detail_tail or v09_search_retry or a07_recovery or a07_local or a06_cache or p09_management or v04_lines or l05_channel or p06_audio_focus or p05_visual or p08_dual or p07_timebar or p07_dedicated or home_history_view or guide_late_only or guide_same_station or guide_lifetime or guide_logo_render or replay_edges or profile in (CI["LOCAL_SOURCES_VERSION"],CI["LOCAL_LINES_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
     _,work_seconds=hosted_limits("isolated",mode,profile)
     deadline = time.monotonic() + work_seconds
     probe()
@@ -2782,6 +2783,11 @@ def isolated(root, sdk, pair, *, mode="full"):
                 cache_batch=runpy.run_path(str(media_source/"a06-cache/hosted.py"))
                 failures.extend(cache_batch["batch"](CI,MEDIA,dict(globals()),REPORT,
                                                      local_apk,abi,local_pin,media_source,deadline))
+            elif guide_same_station:
+                media_source=Path(__file__).resolve().parent
+                guide_case=runpy.run_path(str(media_source/"l06-guide-same-station/batch.py"))
+                failures.extend(guide_case["batch"](CI,MEDIA,dict(globals()),REPORT,
+                                                     local_apk,abi,local_pin,media_source,deadline))
             elif guide_late_only:
                 media_source=Path(__file__).resolve().parent
                 guide_batch=runpy.run_path(str(media_source/"l06-guide/guide-acceptance.py"))
@@ -2898,6 +2904,7 @@ def main():
                          live_existing_edit=profile==CI["LIVE_EXISTING_EDIT_VERSION"],
                          local_lines=profile==CI["LOCAL_LINES_VERSION"],
                          guide_late_only=profile==CI["GUIDE_LATE_ONLY_VERSION"],
+                         guide_same_station=profile==CI["GUIDE_SAME_STATION_VERSION"],
                          guide_lifetime=profile==CI["GUIDE_LIFETIME_VERSION"],
                          guide_logo_render=profile==CI["GUIDE_LOGO_RENDER_VERSION"],
                          replay_edges=profile==CI["REPLAY_EDGES_VERSION"],
@@ -2954,7 +2961,7 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        local_sources=regression_version(opt.mode) in (CI["A03_HOME_TASK_VERSION"],CI["A03_LAUNCH_INTENT_VERSION"],CI["A03_HOME_APPS_VERSION"],CI["A07_RECOVERY_TAIL_VERSION"],CI["A07_LOCAL_VERSION"],CI["A06_CACHE_VERSION"],CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_COLD_VERSION"],CI["P05_ASPECT_VERSION"],CI["P05_ASPECT_EXIT_VERSION"],CI["P06_TRACK_PICK_VERSION"],CI["P06_VIEW_AUDIO_VERSION"],CI["P03_RENDER_SWITCH_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["P07_DEDICATED_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["A04_HISTORY_SINGLE_DELETE_VERSION"],CI["V09_SEARCH_RETRY_VERSION"],CI["V09_DETAIL_TAIL_VERSION"],CI["A05_HIST_REMOVE_VERSION"],CI["A05_EDIT_RETURN_VERSION"],CI["P04_PLAIN_RTMP_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["GUIDE_LOGO_RENDER_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A06_UA_VERSION"],CI["A06_UA_OUTBOUND_VERSION"],CI["A06_INCOGNITO_VERSION"],CI["A06_WALL_VERSION"],CI["A06_CARD_LAYOUT_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"],CI["N02_TLS_REJECTION_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+        local_sources=regression_version(opt.mode) in (CI["A03_HOME_TASK_VERSION"],CI["A03_LAUNCH_INTENT_VERSION"],CI["A03_HOME_APPS_VERSION"],CI["A07_RECOVERY_TAIL_VERSION"],CI["A07_LOCAL_VERSION"],CI["A06_CACHE_VERSION"],CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_COLD_VERSION"],CI["P05_ASPECT_VERSION"],CI["P05_ASPECT_EXIT_VERSION"],CI["P06_TRACK_PICK_VERSION"],CI["P06_VIEW_AUDIO_VERSION"],CI["P03_RENDER_SWITCH_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["P07_DEDICATED_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["A04_HISTORY_SINGLE_DELETE_VERSION"],CI["V09_SEARCH_RETRY_VERSION"],CI["V09_DETAIL_TAIL_VERSION"],CI["A05_HIST_REMOVE_VERSION"],CI["A05_EDIT_RETURN_VERSION"],CI["P04_PLAIN_RTMP_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_SAME_STATION_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["GUIDE_LOGO_RENDER_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A06_UA_VERSION"],CI["A06_UA_OUTBOUND_VERSION"],CI["A06_INCOGNITO_VERSION"],CI["A06_WALL_VERSION"],CI["A06_CARD_LAYOUT_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"],CI["N02_TLS_REJECTION_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
         pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")
