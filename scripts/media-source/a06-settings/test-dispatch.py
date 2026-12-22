@@ -358,4 +358,10 @@ class EndToEnd(unittest.TestCase):
             self.assertEqual(sibling.read_bytes(),b"outside A06")
             print("A06 stock-only cleanup CLI: same owner removed; 3 wrong identity gates retained; sibling unchanged")
 
-if __name__=="__main__":unittest.main(verbosity=2)
+if __name__=="__main__":
+    # The existing QA preflight also exercises the new, separately scored
+    # stock-only User-Agent case; the v43 ordinary preference tests remain.
+    UserAgent=runpy.run_path(str(HERE.parent/"a06-ua/test-integrated.py"))["Tests"]
+    AgentDialog=runpy.run_path(str(HERE.parent/"a06-ua/test-ua-settings-sidecar.py"))["Tests"]
+    AgentDevice=runpy.run_path(str(HERE.parent/"a06-ua/test-ua-stock-android-adapter.py"))["Tests"]
+    unittest.main(verbosity=2)
