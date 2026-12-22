@@ -1,0 +1,154 @@
+import java.net.*;
+import java.net.http.*;
+import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.*;
+import com.sun.net.httpserver.HttpServer;
+
+class DepotLiveOwnership {
+ static final int LIVE=1;
+ static final class Config {
+  final String url;final int type;
+  Config(String u,int t){url=u;type=t;}
+  String getUrl(){return url;}
+  static Config find(Depot d,int type){return new Config(d.url,type);}
+  CONFIG_DELETE
+ }
+ record Depot(String url) {
+  static List<Depot> arrayFrom(String row){
+   require(row.matches("\\[\"http://127\\.0\\.0\\.1:[1-9][0-9]{2,4}/child\"\\]"),"ordinary fixed depot");
+   return List.of(new Depot(row.substring(2,row.length()-2)));
+  }
+ }
+ record JsonObject(String body) {Object getAsJsonArray(String key){require("urls".equals(key),"normal catalogue");return body;}}
+ static final class Live {}
+ static final class ConfigDao {
+  final CountDownLatch entered=new CountDownLatch(1), resume=new CountDownLatch(1);
+  final List<String> trace=new CopyOnWriteArrayList<>();
+  boolean block=false;
+  void delete(String url){record(url,"any");}
+  void delete(String url,int type){record(url,""+type);}
+  void record(String url,String type){
+   require(url.endsWith("/parent"),"only stale-parent source catalogue");
+   if(block){entered.countDown();await(resume);}
+   trace.add("delete-"+type);
+  }
+ }
+ static final class AppDatabase {
+  static volatile ConfigDao db;
+  static AppDatabase get(){return new AppDatabase();}
+  ConfigDao getConfigDao(){return db;}
+ }
+ static class Base {
+  private final AtomicInteger taskId=new AtomicInteger();
+  private final Object loadLock=new Object();
+  protected volatile Config config;
+  private volatile Object loadSelection=new Object();
+  BASE_METHODS
+  void set(Config c){changeLoadSelection(()->{config=c;AppDatabase.db.trace.add("select");});}
+ }
+ static final class LiveConfig extends Base {
+  final AtomicLong order=new AtomicLong();
+  record Read(long order, Config requested, BooleanSupplier current) {}
+  record TextPublication(Read request, Live live){}
+  private TextPublication textPublication;
+  LIVE_METHODS
+  volatile boolean delayRead=false;
+  final CountDownLatch childSeen=new CountDownLatch(1), childReturn=new CountDownLatch(1);
+  Live read(Config cfg,Read req)throws Exception{
+   String body=complete(cfg.getUrl());
+   require(body.contains("Fixture live"),"normal child data");
+   var item=new Live();
+   if(delayRead){childSeen.countDown();await(childReturn);}
+   return item; // parsing is represented; we test the exact commit/delete body
+  }
+  Live load(Config from,String body)throws Throwable{
+   return parseDepot(from,new JsonObject(body),new Read(order.incrementAndGet(),from,loadOwner()));
+  }
+ }
+ static void require(boolean b,String why){if(!b)throw new AssertionError(why);}
+ static void await(CountDownLatch l){
+  try{require(l.await(4600,TimeUnit.MILLISECONDS),"barrier");}
+  catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError("interrupted",e);}
+ }
+ static String complete(String address)throws Exception{
+  URI p=URI.create(address);
+  require("127.0.0.1".equals(p.getHost())&&"http".equals(p.getScheme()),"local only");
+  var result=HttpClient.newBuilder().proxy(ProxySelector.of(null)).connectTimeout(Duration.ofSeconds(2)).build()
+    .send(HttpRequest.newBuilder(p).timeout(Duration.ofSeconds(3)).GET().build(),HttpResponse.BodyHandlers.ofString());
+  require(result.statusCode()==200,"complete HTTP body");
+  return result.body();
+ }
+ static final class Fixture implements AutoCloseable {
+  final HttpServer server; final String origin;
+  Fixture()throws Exception{
+   server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+   origin="http://127.0.0.1:"+server.getAddress().getPort();
+   server.createContext("/", e->{
+    try{
+     String path=e.getRequestURI().getPath();
+     if(!"GET".equals(e.getRequestMethod())||!Set.of("/parent","/child").contains(path)){e.sendResponseHeaders(404,-1);return;}
+     String text=path.equals("/parent")?"[\""+origin+"/child\"]":"#EXTM3U\n#EXTINF:-1,Fixture live\n"+origin+"/unused\n";
+     byte[] b=text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+     e.sendResponseHeaders(200,b.length);e.getResponseBody().write(b);
+    } finally{e.close();}
+   });
+   server.start();
+  }
+  Config parent(){return new Config(origin+"/parent",LIVE);}
+  Config other(){return new Config(origin+"/other",LIVE);}
+  public void close(){server.stop(0);}
+ }
+ static boolean declined(Throwable e){return e instanceof CancellationException;}
+ static Thread go(Throwing call,AtomicReference<Throwable> e){
+  var t=new Thread(()->{try{call.invoke();}catch(Throwable z){if(!declined(z))e.set(z);}});
+  t.setDaemon(true);t.start();return t;
+ }
+ interface Throwing {void invoke()throws Throwable;}
+ static void join(Thread t,AtomicReference<Throwable> error)throws Exception{
+  t.join(5300);require(!t.isAlive()&&error.get()==null,"threads terminate "+error.get());
+ }
+ static void line(String tag,ConfigDao db){
+  System.out.println("L04_DEPOT "+tag+" "+String.join(",",db.trace));
+ }
+ static void ordinary(Fixture f,boolean fixed)throws Throwable{
+  var m=new LiveConfig();var db=new ConfigDao();AppDatabase.db=db;var p=f.parent();m.set(p);db.trace.clear();
+  require(m.load(p,complete(p.url))!=null,"normal live depot child served");
+  require(m.config.url.endsWith("/child")&&db.trace.equals(List.of(fixed?"delete-1":"delete-any")),"expected typed row scope");
+  line("shared-url",db);
+ }
+ static void retireBeforeFinal(Fixture f)throws Exception{
+  var m=new LiveConfig();var db=new ConfigDao();AppDatabase.db=db;var p=f.parent();m.set(p);db.trace.clear();m.delayRead=true;
+  var e=new AtomicReference<Throwable>();
+  Thread a=go(()->m.load(p,complete(p.url)),e);
+  try{await(m.childSeen);m.set(f.other());}finally{m.childReturn.countDown();}
+  join(a,e);require(db.trace.equals(List.of("select")),"no delete after retirement prior to final admission");
+  line("already-retired",db);
+ }
+ static void replaceDuringAdmittedDelete(Fixture f,boolean fixed)throws Exception{
+  var m=new LiveConfig();var db=new ConfigDao();AppDatabase.db=db;var p=f.parent();m.set(p);db.trace.clear();db.block=true;
+  var e=new AtomicReference<Throwable>();
+  Thread a=go(()->m.load(p,complete(p.url)),e),next=null;
+  var attempted=new CountDownLatch(1);
+  try{
+   await(db.entered);
+   next=go(()->{attempted.countDown();m.set(f.other());},e);
+   await(attempted);
+   long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(1);
+   while(next.getState()!=Thread.State.BLOCKED&&next.isAlive()&&System.nanoTime()<end)Thread.sleep(1);
+   require((next.getState()==Thread.State.BLOCKED)==fixed,"only candidate holds the ownership linearization gate");
+  }finally{db.resume.countDown();}
+  join(a,e);if(next!=null)join(next,e);
+  require(db.trace.equals(fixed?List.of("delete-1","select"):List.of("select","delete-any")),"normal worker order "+db.trace);
+  line("selection-order",db);
+ }
+ public static void main(String[] args)throws Throwable{
+  boolean fixed=args[0].equals("candidate");
+  try(Fixture f=new Fixture()){
+   ordinary(f,fixed);retireBeforeFinal(f);replaceDuringAdmittedDelete(f,fixed);
+  }
+  System.out.println("L04_LIVE_DEPOT_EXACT_HTTP_JAVA "+args[0]+" 3/3; true authored localhost bodies, modeled persistence schedule");
+ }
+}

@@ -1,0 +1,305 @@
+import com.sun.net.httpserver.HttpServer;
+import java.io.*;
+import java.net.*;
+import java.net.http.*;
+import java.util.*;
+import java.util.function.*;
+
+class SizeRebind {
+    record Config(int id) {}
+    record Site(String key) {
+        boolean isEmpty(){ return key.isEmpty(); }
+        Style getStyle(){ return new Style("rect"); }
+    }
+    record Style(String variant) {
+        boolean isList(){ return variant.equals("list"); }
+        boolean isLand(){ return variant.equals("land"); }
+        boolean isOval(){ return variant.equals("oval"); }
+        double getRatio(){ return isLand()? 1.75: .70; }
+    }
+    record Vod(String id) {}
+    record Result(int code, List<Vod> vals, Style style) {
+        static Result empty(){ return new Result(0,List.of(),new Style("rect")); }
+        int getCode(){ return code; }
+        List<Vod> getList(){ return vals; }
+        Style getStyle(Style site){ return style; }
+    }
+    static class VodConfig {
+        static final VodConfig here=new VodConfig();
+        Config profile;
+        Site site;
+        static VodConfig get(){ return here; }
+        Config getSelectedConfig(){ return profile; }
+        Site getHome(){ return site; }
+    }
+    static class R { static class string { static final int home_history=1,home_recommend=2; } }
+    static class ResUtil {
+        static int dp2px(int d){return 2*d;}
+        static int getScreenWidth(){return 1920;}
+    }
+    static class PlayerSetting {
+        static int size;
+        static int getSize(){return size;}
+        static void putSize(int n){size=n;}
+    }
+    static class Lists {
+        static <T> List<List<T>> partition(List<T> list,int count){
+            List<List<T>> out=new ArrayList<>();
+            for(int i=0;i<list.size();i+=count) out.add(list.subList(i,Math.min(list.size(),i+count)));
+            return out;
+        }
+    }
+    static class ArrayObjectAdapter {
+        final Object presenter;
+        final List<Object> values=new ArrayList<>();
+        ArrayObjectAdapter(Object presenter){this.presenter=presenter;}
+        void add(Object item){values.add(item);}
+        void add(int index,Object item){values.add(index,item);}
+        void addAll(int index,Collection<?> items){values.addAll(index,items);}
+        void removeItems(int index,int n){values.subList(index,index+n).clear();}
+        int size(){return values.size();}
+        int indexOf(Object o){return values.indexOf(o);}
+        Object get(int n){return values.get(n);}
+        <T> void setItems(List<T> next,BaseDiffCallback<T> ignored){values.clear();values.addAll(next);}
+    }
+    record ListRow(ArrayObjectAdapter adapter){}
+    static class BaseDiffCallback<T> {}
+    record History(int getCid){
+        static List<History> current=List.of();
+        static List<History> get(){ return current; }
+    }
+    static class HistoryPresenter {
+        HistoryPresenter(Home home) {}
+        void setDelete(boolean off){}
+    }
+    static class Product {
+        /*PRODUCT*/
+    }
+    static class VodPresenter {
+        interface OnClickListener {}
+        private final OnClickListener listener;
+        private final Style style;
+        private final int[] size;
+        /*PRESENTER*/
+    }
+    static class RefreshEvent {
+        enum Type { HOME,HISTORY,SIZE }
+        static Home home;
+        static int normalUpdates;
+        static void homeContentLoaded(Config profile,Site site,Result result){ normalUpdates++; }
+        final Type type;
+        RefreshEvent(Type type){this.type=type;}
+        Type getType(){return type;}
+        static void size(){home.onRefreshEvent(new RefreshEvent(Type.SIZE));}
+        static void home(){home.onRefreshEvent(new RefreshEvent(Type.HOME));}
+    }
+    static class View {}
+    static class SettingActivity {
+        final String[] size={"S","M","L","XL","XXL"};
+        final Binding mBinding=new Binding();
+        static class Binding { final Text sizeText=new Text(); }
+        static class Text { String value; void setText(String value){this.value=value;} }
+        /*SETTING*/
+    }
+    static class SiteViewModel {
+        final Home observer;
+        Site publishedHome;
+        Config publishedHomeProfile;
+        boolean loadingHome;
+        int scheduled;
+        Runnable pending;
+        SiteViewModel(Home observer){this.observer=observer;}
+        static enum TaskType { RESULT }
+        static class Constant { static final long TIMEOUT_VOD=1000L; }
+        final Tasks tasks=new Tasks();
+        class Tasks {
+            void execute(TaskType t,long timeout,Supplier<Result> get,Consumer<Result> success,Consumer<Throwable> error){
+                scheduled++;
+                pending=()->{
+                    Result next;
+                    try { next=get.get(); } catch (RuntimeException e) { error.accept(e); return; }
+                    success.accept(next);
+                };
+            }
+        }
+        final Value result=new Value();
+        final class Value {
+            void setValue(Result v){observer.onResult(v);}
+        }
+        /*VM*/
+        private void handleError(TaskType t,Value out,Throwable error){
+            if(out!=null) out.setValue(new Result(1,List.of(),new Style("rect")));
+        }
+        void finish(){
+            Runnable m=Objects.requireNonNull(pending);
+            pending=null;m.run();
+        }
+    }
+    static class Util { static boolean isLeanback(){return true;} }
+    static class SiteApi {
+        static URI base;
+        static final HttpClient client=HttpClient.newHttpClient();
+        static Result homeContent(Site site){
+            if(site.isEmpty()) throw new IllegalArgumentException();
+            try {
+                var msg=client.send(HttpRequest.newBuilder(base.resolve("/"+site.key())).GET().build(),HttpResponse.BodyHandlers.ofString());
+                if(msg.statusCode()!=200) throw new IllegalStateException("ordinary unavailable catalogue");
+                String[] lines=msg.body().split("\\n");
+                return new Result(0,Arrays.stream(lines[1].split(",")).map(Vod::new).toList(),new Style(lines[0]));
+            } catch (IOException|InterruptedException e) { throw new IllegalStateException(e); }
+        }
+    }
+    static class Home implements VodPresenter.OnClickListener {
+        final ArrayObjectAdapter mAdapter=new ArrayObjectAdapter("root"),mFuncAdapter=new ArrayObjectAdapter("functions");
+        final SiteViewModel mViewModel=new SiteViewModel(this);
+        HistoryPresenter mPresenter=new HistoryPresenter(this);
+        ArrayObjectAdapter mHistoryAdapter=new ArrayObjectAdapter(mPresenter);
+        Result mResult=Result.empty();
+        RecommendationSource mRecommendationSource;
+        private record RecommendationSource(Config profile,Site site){}
+        VodPresenter mVodPresenter;
+        int titles;
+        boolean finishing,destroyed;
+        Home(){
+            mAdapter.add(new ListRow(mFuncAdapter));
+            mAdapter.add(R.string.home_history);
+            mAdapter.add(R.string.home_recommend);
+        }
+        boolean isFinishing(){return finishing;}
+        boolean isDestroyed(){return destroyed;}
+        void setTitle(){titles++;}
+        /*ACTIVITY*/
+        List<Vod> cards(){
+            List<Vod> out=new ArrayList<>();
+            for(Object row:mAdapter.values.subList(getRecommendIndex(),mAdapter.size())){
+                if(row instanceof ListRow lr) for(Object card:lr.adapter().values) out.add((Vod)card);
+                if(row instanceof Vod v) out.add(v);
+            }
+            return out;
+        }
+    }
+    static Home select(String key,int id){
+        VodConfig.get().profile=new Config(id);VodConfig.get().site=new Site(key);
+        Home home=new Home();PlayerSetting.size=2;RefreshEvent.home=home;
+        History.current=List.of(new History(id));
+        return home;
+    }
+    static final Set<String> failures=new TreeSet<>();
+    static int checks;
+    static void verify(String n,boolean ok){
+        checks++;
+        System.out.println(n+" "+(ok?"PASS":"FAIL"));
+        if(!ok) failures.add(n);
+    }
+    static volatile int requests;
+    static volatile String mode;
+    static void caseWarm(){
+        mode="rect:200";
+        Home h=select("A",1);
+        h.getVideo();h.mViewModel.finish();
+        int hits=requests;
+        List<Vod> before=h.cards();int[] old=h.mVodPresenter.size.clone();
+        h.getHistory(true);Object history=h.mHistoryAdapter;
+        mode="rect:503";
+        SettingActivity view=new SettingActivity();
+        view.setSize(new View());
+        boolean pending=h.mViewModel.pending!=null;
+        if(pending) h.mViewModel.finish();
+        verify("resize button updates actual preference", view.mBinding.sizeText.value.equals("XL") && PlayerSetting.getSize()==3);
+        verify("owned warm size not fetch or show progress", !pending && requests==hits && h.mAdapter.indexOf("progress")<0);
+        verify("ordinary offline size retains same accepted cards", h.cards().size()==2 && h.cards().get(0)==before.get(0) && h.cards().get(1)==before.get(1));
+        verify("warm card dimensions actually change", h.cards().size()==2 && !Arrays.equals(old,h.mVodPresenter.size) && Arrays.equals(h.mVodPresenter.size,Product.getSpec(new Style("rect"))));
+        verify("same data keeps click owner, unrelated same ID rejected", h.recommendationSite(before.get(0))==VodConfig.get().site && h.recommendationSite(new Vod(before.get(0).id()))==null);
+        verify("history still receives the existing size rebuild",history!=h.mHistoryAdapter && h.mHistoryAdapter.size()==1);
+        mode="rect:200";
+        RefreshEvent.home();
+        verify("explicit refresh unchanged",h.mViewModel.pending!=null && h.titles==1);
+        h.mViewModel.finish();
+        verify("fresh refresh replaces old card identities",h.cards().size()==2 && h.cards().get(0)!=before.get(0));
+    }
+    static void caseChangedOwner(boolean changeOnlySite){
+        mode="rect:200";
+        Home h=select("A",1);
+        h.getVideo();h.mViewModel.finish();
+        Vod old=h.cards().get(0);
+        if(!changeOnlySite) VodConfig.get().profile=new Config(1);
+        VodConfig.get().site=new Site(changeOnlySite?"A":"B");
+        int hits=requests;
+        new SettingActivity().setSize(new View());
+        verify((changeOnlySite?"equal site":"equal numeric profile")+" reload instead of reusing retired result",h.cards().isEmpty() && h.mViewModel.pending!=null && h.recommendationSite(old)==null);
+        h.mViewModel.finish();
+        verify((changeOnlySite?"same-key new site":"new source")+" complete real response before render",requests==hits+1 && h.cards().size()==2 && h.cards().get(0)!=old);
+    }
+    static void caseEmptyAndPending(){
+        mode="rect:503";
+        Home h=select("A",1);
+        h.getVideo();h.mViewModel.finish();
+        mode="rect:200";
+        int hits=requests;
+        new SettingActivity().setSize(new View());
+        verify("previous empty/error uses original refresh",h.cards().isEmpty() && h.mViewModel.pending!=null);
+        h.mViewModel.finish();
+        verify("new successful fallback uses new viewport and body",requests==hits+1 && h.cards().size()==2 && Arrays.equals(h.mVodPresenter.size,Product.getSpec(new Style("rect"))));
+        Home pending=select("A",1);
+        pending.getVideo();
+        new SettingActivity().setSize(new View());
+        verify("not-yet-published catalogue never size-reuses",pending.cards().isEmpty() && pending.mViewModel.pending!=null && pending.mAdapter.values.stream().filter("progress"::equals).count()==1);
+        pending.mViewModel.finish();
+        verify("new result renders final selected size",pending.cards().size()==2 && Arrays.equals(pending.mVodPresenter.size,Product.getSpec(new Style("rect"))));
+    }
+    static void caseFreshPending(){
+        mode="rect:200";
+        Home h=select("A",1);
+        h.getVideo();h.mViewModel.finish();
+        Object accepted=h.cards().get(0);
+        h.mViewModel.refreshHomeContent(VodConfig.get().site);
+        Runnable pending=h.mViewModel.pending;
+        int scheduled=h.mViewModel.scheduled, oldUpdate=RefreshEvent.normalUpdates;
+        new SettingActivity().setSize(new View());
+        verify("pending normal catalogue refresh is not replaced by layout",
+                h.mViewModel.pending==pending && h.mViewModel.scheduled==scheduled && h.cards().size()==2 && h.cards().get(0)==accepted);
+        h.mViewModel.finish();
+        verify("successful pending refresh still publishes updated cards and category notification",
+                h.cards().size()==2 && h.cards().get(0)!=accepted && RefreshEvent.normalUpdates==oldUpdate+1);
+    }
+    static void caseListAndStop(){
+        mode="list:200";
+        Home h=select("A",1);
+        h.getVideo();h.mViewModel.finish();
+        List<Vod> before=h.cards();int hits=requests;
+        new SettingActivity().setSize(new View());
+        verify("list mode keeps cards and unchanged list role",h.cards().size()==2 && h.cards().get(0)==before.get(0) && h.mViewModel.pending==null && requests==hits && h.mVodPresenter==null);
+        Runnable pending=h.mViewModel.pending;
+        List<Vod> current=h.cards();
+        h.destroyed=true;
+        new SettingActivity().setSize(new View());
+        verify("closed activity does not redraw, fetch or authorize a click",h.mViewModel.pending==pending && h.cards().equals(current) && h.recommendationSite(before.get(0))==null && requests==hits);
+    }
+    public static void main(String[] args) throws Exception{
+        boolean before=args.length==1 && args[0].equals("--before");
+        var http=HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),0),0);
+        http.createContext("/", exchange->{
+            requests++;
+            String[] cfg=mode.split(":");
+            String path=exchange.getRequestURI().getPath();
+            if(!Set.of("/A","/B").contains(path) || !exchange.getRequestMethod().equals("GET")){
+                exchange.sendResponseHeaders(404,-1);exchange.close();return;
+            }
+            byte[] body=(cfg[0]+"\n"+path.substring(1)+"-one,"+path.substring(1)+"-two").getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+            int status=Integer.parseInt(cfg[1]);
+            exchange.sendResponseHeaders(status,body.length);
+            try(var os=exchange.getResponseBody()){os.write(body);}
+        });
+        http.start();SiteApi.base=URI.create("http://127.0.0.1:"+http.getAddress().getPort()+"/");
+        try{caseWarm();caseChangedOwner(false);caseChangedOwner(true);caseEmptyAndPending();caseFreshPending();caseListAndStop();}
+        finally{http.stop(0);}
+        System.out.println("A06_OWNED_SIZE_REBIND "+(checks-failures.size())+"/"+checks+" TCP_REQUESTS "+requests);
+        Set<String> expected=before?Set.of("owned warm size not fetch or show progress",
+                "ordinary offline size retains same accepted cards", "warm card dimensions actually change",
+                "same data keeps click owner, unrelated same ID rejected",
+                "list mode keeps cards and unchanged list role",
+                "pending normal catalogue refresh is not replaced by layout",
+                "successful pending refresh still publishes updated cards and category notification"):Set.of();
+        if(!failures.equals(expected)) throw new AssertionError(failures);
+    }
+}

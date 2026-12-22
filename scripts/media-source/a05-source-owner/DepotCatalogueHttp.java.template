@@ -12,13 +12,15 @@ class DepotCatalogueHttp {
     static void need(boolean ok,String why){if(!ok)throw new AssertionError(why);}
     static class Config {
         static final List<String> deleted=new ArrayList<>(),registered=new ArrayList<>();
+        static final List<Integer> deletionTypes=new ArrayList<>();
         final String url;
         Config(String value){url=value;}
         String getUrl(){return url;}
         String getName(){return url;}
         static List<Config> getAll(int type){return List.of();}
         static Config find(Depot d,int type){need(type==0,"expected VOD");registered.add(d.url);return new Config(d.url);}
-        static void delete(String url){deleted.add(url);}
+        static void delete(String url){deleted.add(url);deletionTypes.add(-1);}
+        static void delete(String url,int type){need(type==0,"expected VOD scoped deletion");deleted.add(url);deletionTypes.add(type);}
     }
     record Depot(String url){
         static List<Depot> arrayFrom(String s){
@@ -178,7 +180,7 @@ class DepotCatalogueHttp {
     }
     static void started(String label,String waitFor,boolean typed) throws Throwable {
         var target=new VodConfig();target.waitFor=waitFor;
-        Notify.shown.clear();Config.deleted.clear();Config.registered.clear();
+        Notify.shown.clear();Config.deleted.clear();Config.deletionTypes.clear();Config.registered.clear();
         var B=new Config(label);
         target.config(B);
         var old=target.owner();var task=target.noticeLoad();
@@ -207,6 +209,7 @@ class DepotCatalogueHttp {
                 need(!retired&&target.config.url.equals("child-b")&&
                     Config.registered.equals(List.of("child-b","alt-b"))&&Config.deleted.equals(List.of("depot-b"))&&
                     Notify.shown.equals(List.of("ordinary child-b")),"normal Depot order/notice/history changed");
+                need(Config.deletionTypes.equals(List.of(typed?0:-1)),"wrong history cleanup scope");
                 System.out.println("DEPOT_SAME_OWNER_NORMAL_BOTH_LISTED");
             }else {
                 need(Notify.shown.isEmpty(),"retired notice not suppressed");
@@ -239,7 +242,7 @@ class DepotCatalogueHttp {
         started("depot-b","child-b",typed);
         started("normal-b","normal-b",typed);
         var selected=new VodConfig(); var source=new Config("depot-b");
-        selected.config(source);Config.registered.clear();Config.deleted.clear();Notify.shown.clear();
+        selected.config(source);Config.registered.clear();Config.deleted.clear();Config.deletionTypes.clear();Notify.shown.clear();
         Decoder.synthetic.set(selected);
         try(Wire v=Wire.open(selected)){
             selected.wire=v;
@@ -249,6 +252,8 @@ class DepotCatalogueHttp {
         need(selected.config.url.equals("child-b")&&Config.deleted.equals(List.of("depot-b"))&&
               Config.registered.equals(List.of("child-b","alt-b"))&&Notify.shown.isEmpty(),
               "same owner sync child didn't survive normal initialization");
+        need(Config.deletionTypes.equals(List.of(typed?0:-1)),"wrong synchronous history cleanup scope");
+        System.out.println("DEPOT_VOD_DELETE_SCOPE "+Config.deletionTypes.get(0));
         System.out.println("DEPOT_SYNCHRONOUS_CURRENT_CHILD_RETAINED");
         System.out.println("A05_DEPOT_REAL_HTTP "+args[0]+" 5/5; exact catalogue/ownership, real localhost responses, no Android");
     }

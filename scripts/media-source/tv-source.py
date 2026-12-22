@@ -642,7 +642,15 @@ def live_config(src):
         }
         if (!content.successful()) throw new IOException();
         return parseText(config, content, request);'''
-    return one(src, before, after)
+    src = one(src, before, after)
+    # A retired Live Depot cannot delete history after a newer selection.
+    # On success, prune only the resolved Live parent, not a VOD or Wall
+    # entry that happens to use the same address.
+    return one(src, "        if (publishLoad(request.current(), () -> !newerTextPublished(request))) Config.delete(config.getUrl());",
+               """        publishLoad(request.current(), () -> {
+            if (!newerTextPublished(request)) Config.delete(config.getUrl(), LIVE);
+            return null;
+        });""")
 
 
 def vod_commit_base(src):
@@ -757,10 +765,10 @@ def vod_selection(src):
         else selectChild.run();
         ParsedNotice result = readConfig(child, current);
         if (direct) publishLoad(current, () -> {
-            Config.delete(config.getUrl());
+            Config.delete(config.getUrl(), VOD);
             return null;
         });
-        else Config.delete(config.getUrl());
+        else Config.delete(config.getUrl(), VOD);
         return result;
     }""")
 

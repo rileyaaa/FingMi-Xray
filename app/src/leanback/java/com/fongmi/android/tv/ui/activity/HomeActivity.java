@@ -352,6 +352,16 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mViewModel.homeContent();
     }
 
+    private void resizeRecommendations() {
+        if (currentRecommendationSource() == null || mResult.getCode() != 0 || mResult.getList().isEmpty()) {
+            getVideo();
+            return;
+        }
+        // A size change redraws already accepted cards without reloading their source.
+        clearRecommendations();
+        addVideo(mResult);
+    }
+
     private void clearRecommendations() {
         int index = getRecommendIndex();
         if (mAdapter.size() > index) mAdapter.removeItems(index, mAdapter.size() - index);
@@ -460,7 +470,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                 getHistory();
                 break;
             case SIZE:
-                getVideo();
+                resizeRecommendations();
                 getHistory(true);
                 break;
         }
@@ -527,11 +537,17 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         else if (item.getResId() == R.string.home_setting) SettingActivity.start(this);
     }
 
-    private Site recommendationSite(Vod item) {
+    private RecommendationSource currentRecommendationSource() {
         RecommendationSource displayed = mRecommendationSource;
         VodConfig current = VodConfig.get();
-        if (displayed == null || item == null || isFinishing() || isDestroyed() || !mViewModel.hasCurrentHomeResult()
+        if (displayed == null || isFinishing() || isDestroyed() || !mViewModel.hasCurrentHomeResult()
                 || displayed.profile() != current.getSelectedConfig() || displayed.site() != current.getHome()) return null;
+        return displayed;
+    }
+
+    private Site recommendationSite(Vod item) {
+        RecommendationSource displayed = currentRecommendationSource();
+        if (displayed == null || item == null) return null;
         // A removed card can still deliver an input event; a replacement can have the same ID.
         for (Vod candidate : mResult.getList()) if (candidate == item) return displayed.site();
         return null;

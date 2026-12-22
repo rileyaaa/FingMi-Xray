@@ -75,7 +75,15 @@ def depot(b,v,mode,d):
         m+="\n"+block(v,"    protected void loadSynchronously(")
         assert "parseDepot(config, items, current, loaded == null)" in v
     s=(SRC/"DepotCatalogueHttp.java.template").read_text().replace("@@BASE@@",ops).replace("@@VOD@@",m)
-    run_java(s,"DepotCatalogueHttp",mode,d)
+    out=run_java(s,"DepotCatalogueHttp",mode,d)
+    operation=0 if direct else -1
+    assert f"DEPOT_VOD_DELETE_SCOPE {operation}" in out
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.executescript("CREATE TABLE Config(id INTEGER PRIMARY KEY,url TEXT,type INTEGER); INSERT INTO Config VALUES(1,'depot-b',0),(2,'depot-b',1),(3,'depot-b',2);")
+        if operation==-1:db.execute("DELETE FROM Config WHERE url = :url",{"url":"depot-b"})
+        else:db.execute("DELETE FROM Config WHERE url = :url AND type = :type",{"url":"depot-b","type":operation})
+        assert db.execute("SELECT type FROM Config ORDER BY type").fetchall()==([(1,),(2,)] if direct else [])
+    print("A05_DEPOT_VOD_SCOPE_SQLITE",mode,"1/1")
 
 def main():
     assert len(sys.argv)==1,"No addresses, tokens or inputs allowed"
