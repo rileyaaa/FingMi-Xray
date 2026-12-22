@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib,math,re,runpy,time
 D=Path(__file__).resolve().parent
 T=runpy.run_path(str(D/"tail_adapter.py"))
+ROUTE=runpy.run_path(str(D/"settings_route.py"))
 SCOPE="tv-p05-aspect-exit"
 CASE="P05_H264_ASPECT_EXIT"
 ABI="arm64-v8a"
@@ -102,5 +103,6 @@ def normal(tv,proof,controls,report,*,scope,apk_sha,helper_sha,base,base_mp4,dea
         anchor=io.sample()
         require(codec["scope"](anchor,io.pid) and anchor.owner[1]==p,"P05_EXIT_BEGUN_SAME_EXO_SCOPE")
         return T["owned_exit"](tv,vod,release,controls,io,anchor)
-    return dispatch(fmt,tv,vod,proof,codec,engine,base_mp4,controls,report,
+    owned_tv=ROUTE["attach"](tv,base,deadline)
+    return dispatch(fmt,owned_tv,vod,proof,codec,engine,base_mp4,controls,report,
                     frame_callback=tail,version=version,deadline=deadline,source_fixtures=base/"fixtures")
