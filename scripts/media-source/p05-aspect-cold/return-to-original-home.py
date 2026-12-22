@@ -2,7 +2,7 @@
 from hashlib import sha1
 from pathlib import Path
 from runpy import run_path
-import re,time
+import math,re,time
 
 PIN="b19c2649afbb11804241f8d5191d5e21d24626e8"
 APP="com.fongmi.android.tv"
@@ -24,8 +24,14 @@ def run(tv,vod,release,pid,home_id,deadline,*,clock=time.monotonic):
     The only allowed key is optional Back from the now-focused owned catalog.
     """
     need(type(pid) is int and pid>0 and type(home_id) is str
-         and re.fullmatch(r"[0-9a-f]{1,20}",home_id) and 7.5<=deadline-clock()<=30,
-         "P05_RETURN_CATALOG_SCOPE")
+         and re.fullmatch(r"[0-9a-f]{1,20}",home_id),"P05_RETURN_CATALOG_SCOPE")
+    entered=clock()
+    # The enclosing owned release allows 35s including its fullscreen and
+    # detail steps. A fast valid handoff can arrive with more than 30 left.
+    # Keep the exact original local ceiling and also honor the global cut.
+    need(type(deadline) is float and math.isfinite(deadline) and 7.5<=deadline-entered<=35,
+         "P05_RETURN_CATALOG_BUDGET")
+    deadline=min(deadline,entered+30.)
     sh=tv["shell"]
     def pid_owned():
         left=deadline-clock()
@@ -46,7 +52,7 @@ def run(tv,vod,release,pid,home_id,deadline,*,clock=time.monotonic):
     if home() is None:
         before=vod["current_window"](tv,"VodActivity")
         need(type(before) is str and re.fullmatch(r"[0-9a-f]{1,20}",before)
-             and pid_owned(),"P05_RETURN_CATALOG_SCOPE")
+             and pid_owned(),"P05_RETURN_CATALOG_OWNER_UNWITNESSED")
         def category():
             need(pid_owned() and vod["current_window"](tv,"VodActivity")==before
                  and clock()+.4<deadline,"P05_RETURN_CATALOG_REPLACED")
