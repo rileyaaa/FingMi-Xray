@@ -427,6 +427,9 @@ jobs:
             python3 -I -B -u scripts/media-source/a06-settings/test-settings-persistence.py
             python3 -I -B -u scripts/media-source/a06-settings/test-acceptance.py
             python3 -I -B -u scripts/media-source/a06-settings/test-dispatch.py
+            A06_INCOGNITO_USE_CHECKED_CLIP=1 python3 -I -B scripts/media-source/a06-incognito/test-ordinary-history.py
+            python3 -I -B scripts/media-source/a06-incognito/test-history-contract.py
+            python3 -I -B scripts/media-source/a06-incognito/test-dispatch.py
             exit 0
           fi
           if grep -Eqx 'scope=tv-external-(player|returns)' .ac/fingmi593-tv-test; then

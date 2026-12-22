@@ -92,8 +92,12 @@ class Tests(TestCase):
             p=Path(tmp);(p/".ac").mkdir()
             (p/".ac/fingmi593-tv-test").write_bytes(b"mode=full\nscope=tv-settings-prefs\nrun=20261222t030000z-01\n")
             with patch.dict(TV["regression_version"].__globals__,__file__=str(p/"scripts/media-source/tv-emulator-test.py")):
-                self.assertEqual(TV["regression_version"]("full"),C["A06_UA_OUTBOUND_VERSION"])
+                self.assertEqual(TV["regression_version"]("full"),C["A06_INCOGNITO_VERSION"])
+                self.assertTrue(TV["LANES"]["tv_stock_only_pack"](p))
+                self.assertFalse(TV["LANES"]["tv_stock_with_helper_pack"](p))
             self.assertEqual(C["case_order"](94),(CASE,))
+            self.assertEqual(C["case_order"](95),("A06_UA_OUTBOUND_VIEW",))
+            self.assertEqual(C["case_order"](96),("A06_INCOGNITO_HISTORY",))
 
     def test_v95_exact_outbound_dispatch_cannot_earn_v94_or_partial_success(self):
         new="A06_UA_OUTBOUND_VIEW"
