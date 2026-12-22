@@ -65,11 +65,12 @@ def runtime(tv,bare_adb,media,data,controls,owns,mark,deadline):
     route=J["Routes"](adb,C["cap"](bare_adb,deadline-5.,time.monotonic),time.monotonic,early,deadline-5.)
     with TemporaryDirectory(prefix="p04-plain-rtmp-") as name:
         clip=J["create"](Path(name))
+        comparator=J["T"]["render"](J,clip)
         try:
             controls_at=lambda mode,*,timeout: controls(mode,timeout=min(timeout,max(0.,early-time.monotonic())))
             with J["serve"](clip) as writer, route.route(writer.port), \
-                 J["catalog"](vod,data.mp4,data.mkv,writer.port,route.route) as (origin,ledger):
-                played=J["exercise"](scoped,vod,proof,controls_at,writer,origin,ledger,release,mark,owns,early)
+                 J["catalog"](vod,data.mp4,data.mkv,writer.port,route.route,comparison=comparator) as (origin,ledger):
+                played=J["exercise"](scoped,vod,proof,controls_at,writer,origin,ledger,release,mark,owns,early,comparison=True)
         finally:
             route.finish()
     return played is True and time.monotonic()<deadline and owns(tv["shell"])

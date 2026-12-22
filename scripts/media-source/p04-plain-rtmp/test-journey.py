@@ -1,11 +1,12 @@
 """True FFmpeg TCP and catalogue; stock TV command doubles and no Android."""
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as Reply
 from urllib.request import urlopen
 from unittest.mock import patch
 import json,runpy,subprocess as sp,time,unittest
+from io import StringIO
 
 P=Path(__file__).resolve().parent
 Q=runpy.run_path(str(P/"hosted.py"));J=Q["J"];BASE=P.parent
@@ -98,6 +99,26 @@ class Origin(unittest.TestCase):
             self.assertEqual(links[V["EPISODES"][1]],"rtmp://127.0.0.1:28373/app/atlas-qa")
             for k in (0,2):self.assertEqual(http(links[V["EPISODES"][k]]),mp4)
             self.assertFalse(j.has(V["MEDIA"][1]))
+    def test_parallel_http_flv_and_exact_rtmp_route(self):
+        with TemporaryDirectory() as temp:
+            clip=J["create"](Path(temp))
+            payload=J["T"]["render"](J,clip)
+            mp4,mkv=(Q["fixed"](BASE,s) for s in (Q["MP4"],Q["MKV"]))
+            with J["catalog"](V,mp4,mkv,28373,local_route,comparison=payload) as (u,l):
+                detail=json.loads(http(u+V["API"]+"?ac=detail&ids=atlas-series"))["list"][0]
+                entries=dict(x.split("$") for x in detail["vod_play_url"].split("#"))
+                self.assertEqual(entries[V["EPISODES"][0]],u+J["T"]["FLV_PATH"])
+                self.assertEqual(entries[V["EPISODES"][1]],J["origin"](28373))
+                key=V["MEDIA"][0]; gate=l.untouched_media_gate(key)
+                self.assertEqual(http(entries[V["EPISODES"][0]]),payload)
+                self.assertTrue(l.full_file_after(key,gate))
+                self.assertFalse(l.has(V["MEDIA"][1]))
+                self.assertEqual(http(entries[V["EPISODES"][2]]),mp4)
+                for bad in ("https://127.0.0.1:28373/app/atlas-qa", "rtmp://127.0.0.2:28373/app/atlas-qa",
+                            "rtmp://127.0.0.1:28373/unknown"):
+                    with self.subTest(bad=bad),self.assertRaisesRegex(ValueError,"P04_TRANSPORT_CONTROL_ISOLATION"):
+                        J["T"]["fixture"](V,u,mp4,mkv,payload,bad)
+
     def test_sender_guard_requires_complete_new_frame_and_socket(self):
         S=J["Sample"]; start=S(1.,0,0,("0A",),"PREPARED")
         yes=S(4.,25,2_001_000,("01",),"STREAMING")
@@ -296,11 +317,11 @@ class Playback(unittest.TestCase):
         check(raw.replace(V["SHOW"],"unrelated"),"SHOW_NOT_READ")
         check(raw.replace("PLAYING(3)","BUFFERING(6)"),"SHOW_BUFFERING")
         check(raw.replace("PLAYING(3)","ERROR(7)"),"SHOW_ERROR")
-        check(raw.replace(V["EPISODES"][1],V["EPISODES"][0]),"EPISODE_OR_PUBLICATION_NOT_READ")
+        check(raw.replace(V["EPISODES"][1],V["EPISODES"][0]),"DIFFERENT_AUTHORED_EPISODE")
         check(raw,"ONE_PUBLICATION")
         c=read();c.accept(raw,10.,J["need"]);c.accept(raw,10.5,J["need"])
         self.assertEqual(c.reason(),"P04_RTMP_APP_CLOCK_STALE_PUBLICATION")
-        for failure,report in (("frozen","POSITION_NOT_FORWARD"),("wrong-episode","EPISODE_OR_PUBLICATION_NOT_READ")):
+        for failure,report in (("frozen","POSITION_NOT_FORWARD"),("wrong-episode","DIFFERENT_AUTHORED_EPISODE")):
             guest=ActualPlayerShape(failure)
             with self.assertRaisesRegex(ValueError,"^P04_RTMP_APP_CLOCK_"+report+"$"):
                 guest.case_run()
@@ -355,6 +376,52 @@ class Playback(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"VOD_RECORD_REPLACED"):
             run(changed)
         print("P04_CLOCK_GAP_STABLE_PAIR old refused, new accepted; 10 negatives still reject",flush=True)
+
+    def test_exact_normal_actor_calibrates_http_without_scoring_it(self):
+        class Compared(ActualPlayerShape):
+            def __init__(self,mode):
+                super().__init__("normal")
+                self.mode=mode
+                self.first=None
+            def shell(self,k,*a,timeout=4):
+                if k=="dumpsys" and a==("media_session",) and self.started is None:
+                    self.started=self.first
+                    try:
+                        raw=super().shell(k,*a,timeout=timeout)
+                        if self.mode!="other_episode":
+                            return raw.replace(V["EPISODES"][1],V["EPISODES"][0])
+                        return raw
+                    finally:self.started=None
+                return super().shell(k,*a,timeout=timeout)
+        with TemporaryDirectory() as temp:
+            clip=J["create"](Path(temp))
+            payload=J["T"]["render"](J,clip)
+            mp4,mkv=(Q["fixed"](BASE,s) for s in (Q["MP4"],Q["MKV"]))
+            for mode,want in (("normal","HTTP_E01_BODY_AND_STOCK_CLOCK_VERIFIED"),
+                              ("other_episode","HTTP_E01_CLOCK_UNWITNESSED"),
+                              ("no_http","HTTP_E01_BODY_UNWITNESSED")):
+                with self.subTest(mode=mode):
+                    g=Compared(mode)
+                    tv={"require":g.require,"wait":g.wait,"shell":g.shell,"Stop":ValueError}
+                    own=Reply(pid=g.pid,window=g.window,verify=lambda *_:True)
+                    view=Reply(focus=("episode",V["EPISODES"][1]),order=V["EPISODES"])
+                    vod={**V,"direct_detail":lambda *_:(lambda:view,g.key),"prime_detail":lambda *_:None,
+                         "choose_dpad":lambda *_:None,
+                         "current_window":lambda _,role:"cb46" if g.release and role=="HomeActivity" else None}
+                    def normal_entry(_tv,_vod,base,ledger,deadline,owns):
+                        g.first=time.monotonic()
+                        if mode!="no_http":
+                            self.assertEqual(http(base+J["T"]["FLV_PATH"]),payload)
+                        return own
+                    with J["catalog"](V,mp4,mkv,28373,local_route,comparison=payload) as (u,l):
+                        recorded=StringIO()
+                        with patch.dict(J["exercise"].__globals__,{"input_catalog":normal_entry}), redirect_stdout(recorded):
+                            self.assertTrue(J["exercise"](tv,vod,M,lambda *_:None,g,u,l,L,g.proof.append,
+                                                           lambda _:True,time.monotonic()+120.,comparison=True))
+                    self.assertIn("P04_TRANSPORT_CONTROL "+want,recorded.getvalue())
+                    self.assertEqual(g.keys,["DPAD_CENTER","BACK"])
+                    self.assertEqual(g.proof,list(J["STEPS"][:2]))
+        print("P04_HTTP_AND_RTMP_ACTOR 3/3, real HTTP body and fake device: control branches do not count as RTMP stages",flush=True)
 
     def test_first_media_refusal_never_credits_server_only(self):
         for mode,reason in (("no-connection","P04_RTMP_LOCAL_CONNECTION_UNWITNESSED"),

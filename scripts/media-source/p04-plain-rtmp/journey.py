@@ -14,6 +14,7 @@ import time
 
 D=Path(__file__).resolve().parent
 R=D.parent
+T=runpy.run_path(str(D/"transport-control.py"))
 APP="com.fongmi.android.tv"
 CASE="P04_DIRECT_RTMP"
 STEPS=("RTMP_SECOND_EPISODE_NORMAL_REMOTE","RTMP_FRESH_ORIGIN_AND_STOCK_POSITION_ADVANCED",
@@ -197,13 +198,16 @@ def new_frames(before,after,key,now):
             after.frame>=24 and after.micros>=2_000_000)
 
 @contextmanager
-def catalog(vod,mp4,mkv,port,route):
+def catalog(vod,mp4,mkv,port,route,*,comparison=None):
     with http.server.ThreadingHTTPServer(("127.0.0.1",0),vod["Handler"]) as server:
         base=f"http://127.0.0.1:{server.server_port}"
-        fixture=vod["Fixture"](base,mp4,mkv,vod["synthetic_poster"]())
-        fixture.media.pop(vod["MEDIA"][STREAM_EP])
-        fixture.detail["vod_play_url"]="#".join(l+"$"+(origin(port) if i==STREAM_EP else base+vod["MEDIA"][i])
-                                                    for i,l in enumerate(vod["EPISODES"]))
+        if comparison is None:
+            fixture=vod["Fixture"](base,mp4,mkv,vod["synthetic_poster"]())
+            fixture.media.pop(vod["MEDIA"][STREAM_EP])
+            fixture.detail["vod_play_url"]="#".join(l+"$"+(origin(port) if i==STREAM_EP else base+vod["MEDIA"][i])
+                                                        for i,l in enumerate(vod["EPISODES"]))
+        else:
+            fixture=T["fixture"](vod,base,mp4,mkv,comparison,origin(port))
         server.fixture,server.journal=fixture,vod["Journal"]()
         with route(server.server_port):
             task=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.04},daemon=True);task.start()
@@ -283,7 +287,8 @@ class StockClockObservation:
             return False
         sample=self.vod["observed_episode"](raw,self.label,self.proof)
         if sample is None:
-            self.seen(4,"EPISODE_OR_PUBLICATION_NOT_READ")
+            why=T["reason"](raw,self.vod,self.proof,self.label,self.pid)
+            self.seen(4,why)
             return False
         if self.anchor is None:
             self.anchor=(sample,when)
@@ -336,12 +341,21 @@ class StockClockObservation:
         return self.best[1]
 
 
-def exercise(tv,vod,proof,controls,writer,location,journal,released,mark,owns,deadline):
+def exercise(tv,vod,proof,controls,writer,location,journal,released,mark,owns,deadline,*,comparison=False):
     req=tv["require"];sh=tv["shell"]
+    gate=journal.untouched_media_gate(vod["MEDIA"][0]) if comparison else None
     owner=input_catalog(tv,vod,location,journal,deadline,owns)
     inspect,key=vod["direct_detail"](tv,owner,controls)
     initial=tv["wait"](inspect,"P04_RTMP_DETAIL_NOT_READY",12)
     vod["prime_detail"](tv,initial,inspect,key,lambda _:None)
+    if comparison:
+        # Normal owned selected E01, no new input and no RTMP proof. A missing
+        # HTTP comparison does not count for/against the later RTMP score.
+        if deadline-time.monotonic()>=57:
+            status=T["control"](tv,vod,proof,owner,journal,gate,deadline)
+        else:
+            status="HTTP_E01_NOT_RUN_BUDGET"
+        print("P04_TRANSPORT_CONTROL",status,flush=True)
     label=vod["EPISODES"][STREAM_EP]
     vod["choose_dpad"]({**tv,"key":key},inspect,"episode",{label})
     before=writer.sample()
