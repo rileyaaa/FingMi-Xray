@@ -645,6 +645,120 @@ def live_config(src):
     return one(src, before, after)
 
 
+def wall_config(src):
+    # Leanback-only workspace: do not publish a new file or type until decode
+    # and preview creation succeeded for the current selection.
+    src = one(src, 'import java.io.FileOutputStream;', """import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.function.BooleanSupplier;""")
+    src = one(src, 'get().config(config).load(callback);', 'get().config(config).loadOwned(config, callback);')
+    src = one(src, """        this.config = config;
+        if (config.isEmpty()) return this;
+        this.sync = config.getUrl().equals(VodConfig.get().getWall());
+        return this;""", """        changeLoadSelection(() -> {
+            this.config = config;
+            if (!config.isEmpty()) this.sync = config.getUrl().equals(VodConfig.get().getWall());
+        });
+        return this;""")
+    src = one(src, """    @Override
+    protected void load(Config config) throws Throwable {
+        File file = Path.wall(0);
+        checkUrl(config.getUrl(), file);
+        setWallType(file);
+        setSnapshot(file);
+    }""", """    @Override
+    protected void load(Config config) throws Throwable {
+        prepareWallpaper(config, loadOwner());
+    }
+
+    @Override
+    protected void loadSynchronously(Config config, BooleanSupplier current) throws Throwable {
+        prepareWallpaper(config, current);
+    }
+
+    @Override
+    protected NoticeLoad noticeLoad() {
+        return (config, current) -> {
+            prepareWallpaper(config, current);
+            return null;
+        };
+    }
+
+    private void prepareWallpaper(Config config, BooleanSupplier current) throws Throwable {
+        File parent = Path.wall(0).getAbsoluteFile().getParentFile();
+        if (parent == null || !parent.equals(Path.wallCache().getAbsoluteFile().getParentFile()))
+            throw new IOException("Invalid wallpaper destination");
+        File source = null, preview = null;
+        try {
+            source = File.createTempFile("tv-wall-source-", ".tmp", parent);
+            preview = File.createTempFile("tv-wall-preview-", ".tmp", parent);
+            checkUrl(config.getUrl(), source);
+            setSnapshot(source, preview);
+            int type = isGif(source) ? 1 : isVideo(source) ? 2 : 0;
+            File acceptedSource = source;
+            File acceptedPreview = preview;
+            publishLoad(current, () -> {
+                try {
+                    replaceWallpaper(acceptedSource, acceptedPreview, type);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+                return null;
+            });
+        } finally {
+            if (preview != null) preview.delete();
+            if (source != null) source.delete();
+        }
+    }
+
+    private void replaceWallpaper(File source, File preview, int type) throws IOException {
+        File image = Path.wallCache();
+        File backup = null;
+        boolean retainBackup = false;
+        try {
+            if (image.exists()) {
+                if (!image.isFile()) throw new IOException("Invalid wallpaper preview destination");
+                backup = File.createTempFile("tv-wall-previous-", ".tmp", image.getAbsoluteFile().getParentFile());
+                Path.writeAtomically(backup, image);
+            }
+            Path.move(preview, image);
+            try {
+                Path.move(source, Path.wall(0));
+            } catch (IOException failed) {
+                try {
+                    if (backup == null) Path.deleteIfExists(image);
+                    else Path.move(backup, image);
+                } catch (IOException restore) {
+                    // A second storage error must not destroy the only copy of the previous preview.
+                    retainBackup = true;
+                    failed.addSuppressed(restore);
+                }
+                throw failed;
+            }
+            Setting.putWallType(type);
+        } finally {
+            if (backup != null && !retainBackup) backup.delete();
+        }
+    }""")
+    src = one(src, """    private void setWallType(File file) {
+        Setting.putWallType(0);
+        if (isGif(file)) Setting.putWallType(1);
+        else if (isVideo(file)) Setting.putWallType(2);
+    }
+
+""", '')
+    src = one(src, 'private void setSnapshot(File file) throws Throwable {', 'private void setSnapshot(File file, File preview) throws Throwable {')
+    src = one(src, """        try (FileOutputStream fos = new FileOutputStream(Path.wallCache())) {
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 100, fos);
+        } finally {""", """        try (FileOutputStream fos = new FileOutputStream(preview)) {
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 100, fos))
+                throw new IOException("Unable to prepare wallpaper preview");
+            fos.getFD().sync();
+        } finally {""")
+    return src
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -653,6 +767,7 @@ def stage(dest):
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
                app / "api/config/LiveConfig.java": live_config,
+               app / "api/config/WallConfig.java": wall_config,
                app / "player/extractor/Strm.java": local_strm,
                app / "model/ModuleViewModel.java": module_health,
                EXO.parent / "engine/PlayerEngineFactory.java": player_engine,
