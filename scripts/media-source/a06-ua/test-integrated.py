@@ -92,10 +92,69 @@ class Tests(TestCase):
             p=Path(tmp);(p/".ac").mkdir()
             (p/".ac/fingmi593-tv-test").write_bytes(b"mode=full\nscope=tv-settings-prefs\nrun=20261222t030000z-01\n")
             with patch.dict(TV["regression_version"].__globals__,__file__=str(p/"scripts/media-source/tv-emulator-test.py")):
-                self.assertEqual(TV["regression_version"]("full"),94)
+                self.assertEqual(TV["regression_version"]("full"),C["A06_UA_OUTBOUND_VERSION"])
             self.assertEqual(C["case_order"](94),(CASE,))
+
+    def test_v95_exact_outbound_dispatch_cannot_earn_v94_or_partial_success(self):
+        new="A06_UA_OUTBOUND_VIEW"
+        phases=C["A06_UA_OUTBOUND_STEPS"][new]
+        for mode in ("good","short","partial","wrong-proof"):
+            with self.subTest(mode),TemporaryDirectory(prefix="a06-current-outbound-") as d:
+                root=Path(d);record=C["Receipt"](root/"owned",WHO)
+                record.start(regression=True,a06_ua_outbound=True)
+                for key in C["PHASES"][1:]:record.advance(key)
+                keys=[]; invoked=[]
+                def shell(*args,**_):
+                    keys.append(args)
+                    if args==("dumpsys","activity","lastanr"):return "synthetic no ANR"
+                    if args==("pm","clear",PKG):return "Success"
+                    raise AssertionError(args)
+                def adb(*args,**_):
+                    keys.append(args)
+                    if args==("uninstall",PKG):return "Success"
+                    if args[:2] in (("logcat","-b"),("logcat","-d")):return ""
+                    raise AssertionError(args)
+                def install(which,apk,pin):
+                    self.assertEqual((which,apk.name,pin),(ABI,"signed.apk",PIN))
+                def stock(ci,runner,settings_reader,storage,current,**kw):
+                    self.assertIs(ci,C);self.assertIs(current,record)
+                    self.assertEqual((kw["abi"],kw["apk_sha"],kw["version"],kw["media"]),
+                                     (ABI,PIN,95,b"sealed fixture test-only sentinel"))
+                    self.assertGreater(kw["deadline"]-time.monotonic(),700.)
+                    invoked.append("normal")
+                    for label in (phases if mode=="good" else phases[:2]):
+                        current.local_phase(ABI,new,label)
+                        kw["observer"](label)
+                    if mode=="partial":raise ValueError("A06_UA_WIRE_PAIR_OR_HEADER")
+                    if mode=="wrong-proof":return False
+                    return True
+                def source(path):
+                    f=Path(path)
+                    if f==B/"a06-ua-outbound/bridge-stock-only.py":return {"registered":stock}
+                    if f==B/"n04-sustained/long-play.py":return {"sealed":lambda:b"sealed fixture test-only sentinel"}
+                    if f in (B/"tv-ci-source-storage.py",B/"a06-settings/settings-persistence.py"):return {}
+                    raise AssertionError("unrelated old or external tester: "+f.name)
+                budget=714. if mode=="short" else 780.
+                with patch.dict(TV["batch"].__globals__,REPORT=record,adb=adb,shell=shell,start=lambda:"5714",package_info=install), \
+                     patch.object(TV["runpy"],"run_path",source),redirect_stdout(StringIO()):
+                    out=TV["batch"](ABI,root/"signed.apk",root,PIN,regression=(None,time.monotonic()+budget))
+                self.assertEqual(keys[-1],("uninstall",PKG))
+                record.finish(); folder=root/"export"
+                r=record.export(folder,"success" if mode=="good" else "failure")
+                self.assertEqual([f.name for f in folder.iterdir()],["receipt.json"])
+                self.assertLessEqual((folder/"receipt.json").stat().st_size,8192)
+                self.assertEqual(C["case_order"](r["v"]),(new,))
+                self.assertEqual(C["case_order"](94),("A06_USER_AGENT",))
+                v=r["tests"][ABI]
+                if mode=="good":
+                    self.assertTrue(C["complete"](r));self.assertEqual((out,v["proof"]),([],{new:list(phases)}))
+                elif mode=="short":
+                    self.assertEqual((v["cases"],v["proof"],invoked),({new:"NOT_RUN"},{},[]))
+                else:
+                    self.assertEqual((out,v["proof"]),([new],{new:list(phases[:2])}))
+                    self.assertFalse(C["complete"](r))
 
 if __name__=="__main__":
     outcome=main(verbosity=2,exit=False).result
     if not outcome.wasSuccessful():raise SystemExit(1)
-    print("A06_UA_V94_EXACT_STOCK_DISPATCH 4/4 and one scope proof; legacy v43 schema intact")
+    print("A06_UA_V94_EXACT_STOCK_DISPATCH 4/4 ; unmodified legacy v43 schema and distinct active v95 selection")
