@@ -84,4 +84,5 @@ class Tests(unittest.TestCase):
      with self.assertRaisesRegex(ValueError,"V09_TAIL_.*"+label):S["release"](f,"c8",f.j,now=f.now)
 if __name__=="__main__":
  SnapshotTests=runpy.run_path(str(D/"test-owned-snapshot.py"))["Tests"]
+ HeldDetailTests=runpy.run_path(str(D/"test-held-detail.py"))["Cases"]
  unittest.main(verbosity=2)

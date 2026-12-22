@@ -15,6 +15,7 @@ CLIPS=("/v09-auto-1.mp4","/v09-auto-2.mp4","/v09-auto-3.mp4")
 Q={"wd":OLD["Q"],"quick":"false","extend":""}
 DETAIL={"ac":"detail","ids":F["SAME_ID"]}
 MAX_MEDIA=1024*1024
+DETAIL_HOLD_SECONDS=8.0
 RANGE=re.compile(r"bytes=([0-9]{1,10})-([0-9]{0,10})")
 need=F["need"]
 
@@ -29,6 +30,52 @@ class Ledger:
  seen_config:dict=field(default_factory=dict)
  fault:str|None=None
  selection:float|None=None
+ hold_detail:bool=False
+ observe:object=lambda message:None
+ awake:object=field(default_factory=threading.Event)
+ first_media:float|None=None
+ release_at:float|None=None
+ waiters:int=0
+ closed:bool=False
+ def enter_media_read(self,start):
+  if not self.hold_detail:return True
+  with self.lock:
+   if self.closed or self.fault:return False
+   if self.release_at is not None:
+    return self.first_media is not None and self.first_media<=start and self.release_at<=self.clock()
+   if self.first_media is None:
+    self.first_media=start
+    self.observe("V09_FIRST_CLIP_WAITING_FOR_OWNED_DETAILS")
+   if self.waiters>=4:
+    self.mark_fault("V09_TAIL_DETAIL_HELD_READS_BOUND");self.awake.set();return False
+   self.waiters+=1
+   wall=self.first_media+DETAIL_HOLD_SECONDS
+  try:
+   self.awake.wait(max(0.,wall-self.clock()))
+   with self.lock:
+    ok=(not self.closed and self.fault is None and self.release_at is not None
+        and self.first_media<=start<=wall and self.release_at<=wall and self.clock()<=wall)
+    if not ok and not self.closed:self.mark_fault("V09_TAIL_DETAIL_HELD_READ_EXPIRED")
+    return ok
+  finally:
+   with self.lock:self.waiters-=1
+ def waiting_first(self):
+  with self.lock:
+   if self.fault:raise ValueError(self.fault)
+   return (self.hold_detail and not self.closed and self.first_media is not None and
+           self.waiters>0 and self.release_at is None and not self.media and
+           self.clock()<self.first_media+DETAIL_HOLD_SECONDS)
+ def allow_first(self,first,last):
+  with self.lock:
+   now=self.clock()
+   need(self.waiting_first() and self.ordered("detail",first,last) and
+        last<=now<self.first_media+DETAIL_HOLD_SECONDS,"V09_TAIL_DETAIL_HELD_RELEASE_SCOPE")
+   self.release_at=now
+   self.awake.set()
+ def retire(self):
+  with self.lock:
+   self.closed=True
+   self.awake.set()
  def mark_fault(self,code):
   with self.lock:
    if self.fault is None:self.fault=code
@@ -139,22 +186,25 @@ class Server(BaseHTTPRequestHandler):
    lo=int(f[1]);hi=int(f[2]) if f[2] else hi
    if not 0<=lo<=hi<len(m):return self.output(416,b"")
    code=206;headers["Content-Range"]=f"bytes {lo}-{hi}/{len(m)}"
+  # The optional stock details route uses only this authored local first
+  # episode. Neither HEAD nor malformed Range may release an actual body.
+  if not head and not j.enter_media_read(start):return self.output(503,b"")
   if self.output(code,m[lo:hi+1],"video/mp4",headers=headers,head=head) and not head:
    with j.lock:
     if len(j.media)>=24:j.mark_fault("V09_TAIL_MEDIA_REQUEST_BOUND")
     else:j.media.append((lo,hi,start,j.clock()))
 
 @contextmanager
-def fixture(poster,mp4):
- need(type(poster) is type(mp4) is bytes and poster.startswith(b"\x89PNG\r\n\x1a\n") and len(poster)<=4096
+def fixture(poster,mp4,*,hold_detail=False,observe=lambda message:None):
+ need(type(hold_detail) is bool and callable(observe) and type(poster) is type(mp4) is bytes and poster.startswith(b"\x89PNG\r\n\x1a\n") and len(poster)<=4096
       and 1024<=len(mp4)<=MAX_MEDIA and mp4[4:8]==b"ftyp","V09_TAIL_FIXED_FIXTURE")
  with ThreadingHTTPServer(("127.0.0.1",0),Server) as s:
-  s.j=Ledger();s.poster=poster;s.mp4=mp4
+  s.j=Ledger(hold_detail=hold_detail,observe=observe);s.poster=poster;s.mp4=mp4
   t=threading.Thread(target=s.serve_forever,kwargs={"poll_interval":.05},daemon=True);t.start()
   try:yield "http://127.0.0.1:"+str(s.server_port),s.j
-  finally:s.shutdown();t.join(1);need(not t.is_alive(),"V09_TAIL_SERVER_CLEANUP")
+  finally:s.j.retire();s.shutdown();t.join(1);need(not t.is_alive(),"V09_TAIL_SERVER_CLEANUP")
 
-def trial(d,j,media_size,playback,stopped,emit):
+def trial(d,j,media_size,playback,stopped,emit,observe=lambda fact:None):
  """Adapter must independently pin installed package, clock publications and owned cleanup."""
  d.home_search(j)
  search=d.until(lambda:(x[1] if (x:=d.token()) and x[0]=="SearchActivity" else None),"V09_TAIL_EDITOR")
@@ -179,6 +229,11 @@ def trial(d,j,media_size,playback,stopped,emit):
  a,b=d.pair(lambda:OLD["detail"](d),win=video,stage="DETAIL",
       data=(title,F["SITES"][1],OLD["ACTOR"],OLD["DIRECTOR"],episodes))
  need(j.ordered("detail",a.at,b.at),"V09_TAIL_DETAIL_ORDER")
+ if j.hold_detail:
+  need(d.until(j.waiting_first,"V09_TAIL_DETAIL_HELD_FIRST_REQUEST_UNWITNESSED",1.6) is True
+       and d.token()==("VideoActivity",video),"V09_TAIL_DETAIL_HELD_OWNER_CHANGED")
+  j.allow_first(a.at,b.at)
+  observe("V09_SOUTH_DETAILS_OWNED_WHILE_FIRST_BODY_HELD")
  d.synopsis("south",video)
  emit(OUTPUT[0])
  # Must be real PLAYING independent of the transport ledger in the stock adapter.

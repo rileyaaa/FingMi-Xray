@@ -106,11 +106,13 @@ def run(tv,vod,provision,report,abi,apk_hash,deadline,*,same_install,reverse):
  need(type(pid) is str and re.fullmatch(r"[1-9][0-9]{0,7}",pid),"V09_TAIL_STOCK_PID")
  driver=UI["reader"](M["N"])(tv,vod,int(pid),deadline)
  raw=checked_clip()
- with M["fixture"](vod["synthetic_poster"](),raw) as (origin,j):
+ def observed(value):print("V09_STAGE_OBSERVATION",value,flush=True)
+ with M["fixture"](vod["synthetic_poster"](),raw,hold_detail=True,observe=observed) as (origin,j):
   with reverse(tv,int(origin.rsplit(":",1)[1])):
    provision(tv,origin,j) # standard Settings UI synthetic config; existing start_config in v84
    M["trial"](driver,j,len(raw),lambda w,t,e:witness(driver,w,t,e),
-      lambda home:release(driver,home,j),report)
+      lambda home:release(driver,home,j),report,
+      observe=observed)
  need(adb("reverse","--list",timeout=4)=="" and same_install(sh,apk_hash),
       "V09_TAIL_STOCK_TRACE_CLEANUP")
  # Only an outer executor after verified own uninstall can issue final receipt fact.
