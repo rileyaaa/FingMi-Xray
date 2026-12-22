@@ -30,7 +30,7 @@ def design(screen,dpi,index):
     # AndroidAutoSize's public stock application pixel calculation.
     need(type(dpi) is int and 120<=dpi<=480 and type(index) is int and 0<=index<=3 and
          type(screen) is tuple and len(screen)==2 and all(type(v) is int for v in screen) and
-         960<=screen[0]<=1920 and 480<=screen[1]<screen[0],"DISPLAY")
+         640<=screen[0]<=1920 and 360<=screen[1]<screen[0],"DISPLAY")
     return DISPLAY["stock_dimensions"](DISPLAY["Display"](screen,dpi,0),index)
 
 @dataclass(frozen=True)

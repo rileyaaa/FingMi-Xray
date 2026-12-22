@@ -9,7 +9,7 @@ P=Path(__file__).resolve().parent
 J=run_path(str(P/"stock-layout-journey.py"))
 C=J["C"];F=J["F"];A=J["S"]
 # The existing facts and Android DisplayInfo fixtures remain reusable.
-Q=run_path(str(P/"test-display-readback.py"))
+Q=run_path(str(P/"test-default-window-metrics.py"))
 PREFS=J["modules"](P.parent)["a06-settings/settings-persistence.py"]
 PKG=PREFS["PKG"]
 names=("Small","Medium","Large","Extra")
@@ -77,8 +77,12 @@ class Device:
         if a==("dumpsys","window"):
             w=hex(self.pid+int(self.scene=="SettingActivity"))[2:]
             return f"mCurrentFocus=Window{{{w} u0 {PKG}/.ui.activity.{self.scene}}}"
-        if a==("dumpsys","display"):
-            return Q["dump"](base=Q["line"](app=(1280,710)) if self.bad=="display" and self.i==3 else None)
+        if a==("sh","-c",A["W"]["COMMAND"]):
+            w=hex(self.pid+int(self.scene=="SettingActivity"))[2:]
+            w="ccffee" if self.bad=="focus" and self.i==3 else w
+            aw=1260 if self.bad=="display" and self.i==3 else 1280
+            ah=696 if self.bad=="vertical" and self.i==3 else 720
+            return Q["packet"](app=(aw,ah),focus=(w,PKG,".ui.activity."+self.scene))
         if a==("dumpsys","activity","activities"):
             return "    mResumedActivity: a "+PKG+"/.ui.activity.HomeActivity"
         if a[:2]==("uiautomator","dump"):
@@ -121,7 +125,8 @@ class Device:
                self.origin,ledger,self.seed,self.owns_bytes,deadline=time.monotonic()+secs)
 for bad,expected in ((None,J["PHASES"]),("low","A06_LAYOUT_JOURNEY_NOT_RUN"),
   ("seed","A06_LAYOUT_NORMAL_SEED_UNWITNESSED"),("size","A06_CARD_GEOMETRY"),
-  ("display","A06_LAYOUT_DISPLAY_CONTEXT"),("no_fresh","A06_LAYOUT_FRESH_CATALOGUE"),
+  ("display","A06_LAYOUT_WMS_INCOMPATIBLE_APP_VIEWPORT"),("vertical",J["PHASES"]),
+  ("focus","A06_LAYOUT_WMS_FOCUS_CHANGED"),("no_fresh","A06_LAYOUT_FRESH_CATALOGUE"),
   ("old_pid","A06_OLD_PID_STILL_PRESENT"),("identity","A06_LAYOUT_NEW_PID_NOT_VERIFIED")):
     with C["fixture"]() as (origin,ledger):
         d=Device(origin,bad)
@@ -131,6 +136,6 @@ for bad,expected in ((None,J["PHASES"]),("low","A06_LAYOUT_JOURNEY_NOT_RUN"),
         assert not d.inflight
         if bad in ("low","seed"):
             assert not any(c[0]=="input" for c in d.commands)
-        if bad is None:
+        if bad in (None,"vertical"):
             assert d.i==2 and d.hot==2 and d.size_keys==4 and d.scene=="HomeActivity" and len(d.cleanup)>20
-print("A06_STOCK_LAYOUT_JOURNEY 8/8; real local catalogue, exact Settings parser and owned D-pad lifecycle, no Android")
+print("A06_STOCK_LAYOUT_JOURNEY 10/10; real local catalogue, exact Settings parser and owned D-pad lifecycle, no Android")

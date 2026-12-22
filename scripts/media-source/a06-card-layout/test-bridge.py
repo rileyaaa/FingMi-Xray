@@ -6,6 +6,7 @@ from xml.etree import ElementTree as E
 import time
 
 P=Path(__file__).resolve().parent
+run_path(str(P/"test-default-window-metrics.py"),run_name="__main__")
 A=run_path(str(P/"bridge.py"))
 Q=run_path(str(P/"test-stock-layout-journey.py"))
 D=Q["Device"];PKG=Q["PKG"]; C=A["C"]

@@ -6,7 +6,7 @@ import re,time
 
 ROOT=Path(__file__).resolve().parent
 F=run_path(str(ROOT/"card-layout-facts.py"))
-D=F["DISPLAY"]
+W=run_path(str(ROOT/"default-window-metrics.py"))
 PKG=F["PKG"]
 SOURCE="Atlas card size"
 HOME=re.compile(r"(?:com[.]fongmi[.]android[.]tv)?[.]ui[.]activity[.]HomeActivity\Z")
@@ -52,9 +52,9 @@ def reader(driver,receipt,*,facts,clock=time.monotonic):
         def screen():
             left=cut-clock()
             need(left>.10,"SAMPLE_BUDGET")
-            return D["read"](driver.sh("dumpsys","display",timeout=min(4.,left)))
+            return W["read"](driver.sh,entrance[0],cut,clock=clock)
         m=screen()
-        need(m is not None and owner(driver)==entrance and clock()<cut,"DISPLAY_CONTEXT")
+        need(owner(driver)==entrance and clock()<cut,"DISPLAY_OWNER_CHANGED")
         body=driver.snapshot(PKG,"HomeActivity")
         need(body is not None and body.owner==a and owner(driver)==entrance and clock()<cut,"SAMPLE_HOME_CHANGED")
         serialized=whole(body.nodes)
@@ -63,6 +63,6 @@ def reader(driver,receipt,*,facts,clock=time.monotonic):
         end=clock()
         need(m2==m and owner(driver)==entrance and end<cut and receipt(pid,end)==token and clock()<cut,
              "SAMPLE_BACKLINK_CHANGED")
-        return facts["inspect"](serialized,pid=pid,window=a[0],screen=m.screen,density=m.system_density,
+        return facts["inspect"](serialized,pid=pid,window=a[0],screen=m.screen,density=m.density,
             source="ATLAS_CARD_LAYOUT",index=index,time=end,verified_header=True)
     return sample
