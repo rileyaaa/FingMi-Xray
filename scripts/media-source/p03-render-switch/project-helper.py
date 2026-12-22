@@ -8,6 +8,8 @@ STOCK = "75c349b61671e24aba6992d76bf086bda12d12dc"
 PROJECTED = "c1a35f85c6cbeead24a0bd75268547d263cc3d57"
 BUILDER = "7a03f8211a63cfff26ed95b9afef4d86c3e35ddc"
 PINS = "f597b674ea0f60ce9d46bee6dc2d943a75b45a2b"
+# Canonical host-only test fixture present in the checkout, never passed to javac.
+HOST_ONLY = {"GuideRowsTest.java": "9eb822be3e40a4234ae3ac35ce21643b4e64e6f8"}
 MODES = (b"P03_TIMED_GRID_EARLY", b"P03_TIMED_GRID_LATE")
 
 REPLACEMENTS = (
@@ -59,9 +61,11 @@ def inputs(base):
            and manifest_pins.parent.is_dir() and not manifest_pins.parent.is_symlink(), "DIRECTORY")
     fixed(manifest_pins, PINS)
     pins = runpy.run_path(str(manifest_pins))["BASE"]
-    expect(len(pins) == 29 and pins.get("WholeProof.java") == STOCK and
-           set(pins) == {"AndroidManifest.xml", *(p.name for p in source.glob("*.java"))},
+    expect(len(pins) == 29 and pins.get("WholeProof.java") == STOCK and not set(pins)&set(HOST_ONLY) and
+           set(pins)|set(HOST_ONLY) == {"AndroidManifest.xml", *(p.name for p in source.glob("*.java"))},
            "SOURCE_TREE")
+    for name, digest in HOST_ONLY.items():
+        fixed(source / name, digest)
     originals = {name: fixed(source / name, digest, size=99600 if name == "WholeProof.java" else None)
                  for name, digest in pins.items()}
     return originals

@@ -35,6 +35,9 @@ original=H["inputs"](BASE)
 before=original["WholeProof.java"]
 after=H["projected"](before)
 assert len(original)==29 and H["blob"](before)==H["STOCK"] and H["blob"](after)==H["PROJECTED"]
+host_leaf="GuideRowsTest.java"
+assert set(H["HOST_ONLY"])=={host_leaf} and host_leaf not in original
+assert H["blob"]((source/host_leaf).read_bytes())==H["HOST_ONLY"][host_leaf]
 assert (len(before),len(after))==(99600,100287)
 assert b"P03_TIMED_GRID_" not in before and after.count(b"P03_TIMED_GRID_")==8
 ok()
@@ -99,6 +102,7 @@ with TemporaryDirectory(prefix="p03-owned-helper-check-") as scratch:
     assert tool.events==["javac","jar","d8","aapt2","zipalign"]
     ok()
     assert {n:(source/n).read_bytes() for n in original}==original
+    assert not (work/"correct/p03-render-helper-source"/host_leaf).exists()
     with TemporaryDirectory(prefix="p03-control-scale-") as reference:
         ref=Path(reference)
         p05["cook"](source,ref/"valid")
@@ -118,6 +122,22 @@ with TemporaryDirectory(prefix="p03-owned-helper-check-") as scratch:
     shutil.copytree(source,other/"media-proof-helper")
     (other/"p05-tv-aspect").mkdir()
     shutil.copyfile(BASE/"p05-tv-aspect/project-scale.py",other/"p05-tv-aspect/project-scale.py")
+    copied=other/"media-proof-helper"
+    host=copied/host_leaf
+    original_host=host.read_bytes()
+    host.unlink()
+    refuses("P03_RENDER_HELPER_SOURCE_TREE",lambda:H["inputs"](other))
+    host.write_bytes(original_host[:-1]+b" ")
+    refuses("P03_RENDER_HELPER_INPUT_PIN",lambda:H["inputs"](other))
+    host.unlink()
+    host.symlink_to(source/host_leaf)
+    refuses("P03_RENDER_HELPER_INPUT",lambda:H["inputs"](other))
+    host.unlink()
+    host.write_bytes(original_host)
+    extra=copied/"UnknownSuite.java"
+    extra.write_text("class UnknownSuite {}")
+    refuses("P03_RENDER_HELPER_SOURCE_TREE",lambda:H["inputs"](other))
+    extra.unlink()
     old=other/"media-proof-helper/FrameGrid.java"
     original_grid=old.read_bytes()
     old.write_bytes(original_grid[:-1]+b" ")
@@ -136,5 +156,5 @@ route=[n for n in ast.walk(fn) if isinstance(n,ast.If) and ast.unparse(n.test)==
 assert len(route)==1 and "p03-render-switch/project-helper.py" in ast.unparse(route[0].body[0])
 assert ast.unparse(route[0].body[1])=="p05_unsigned = render['build'](gate, sdk, work, base=HERE, scope=render['SCOPE'])"
 ok()
-assert checks==16,checks
+assert checks==20,checks
 print("P03_OWNED_PROJECTION",checks,"exact private source/normal fake packing and cross-scope rejection checks; no SDK or Android")
