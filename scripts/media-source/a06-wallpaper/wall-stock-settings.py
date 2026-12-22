@@ -57,7 +57,7 @@ class Ordinary:
         self.d.home_settings()
         return self.d.screen("SettingActivity")
 
-    def normal_settings_save(self,source,path):
+    def normal_settings_save(self,source,path,arm_confirm):
         port=synthetic_port(source,path)
         need(self.port is None or self.port==port,"A06_WALL_SETTINGS_ORIGIN_CHANGED")
         need(len(self.previous)<3 and path==S["E"][len(self.previous)][0],
@@ -89,7 +89,7 @@ class Ordinary:
         self.d.sh("input","text",source[7:],timeout=8)
         need(same(source),"A06_WALL_EDITOR_URL_NOT_WITNESSED")
         sent=[]
-        self.d.confirm_source(token,source,lambda:sent.append(self.ms()))
+        self.d.confirm_source(token,source,lambda:sent.append(arm_confirm()))
         need(len(sent)==1 and sent[0]<=self.ms(),"A06_WALL_SETTINGS_SAVE_NOT_ACKED")
         self.previous.append(source)
         return self.contract["Ack"](path,sent[0],self.ms(),True)
@@ -128,10 +128,8 @@ class Ordinary:
             at=self.ms()
             need(gate<=at<cut and self.home_token()==initial,"A06_WALL_HOME_FRAME_OWNER")
             frames.append((at,owner,shot))
-            kind="alternate_static" if len(self.previous)==3 else "original_motion"
-            if S["P"]["ordered"](tuple(frames),owner=owner,gate=gate,geometry=shape,kind=kind):
-                self.last_home=owner
-                return owner,shape,tuple(frames)
+            # Leave PNG reconstruction to the unchanged paired-frame
+            # acceptance after completing the bounded sampling sequence.
             self.sleep(.31)
         self.last_home=owner
         return owner,shape,tuple(frames)

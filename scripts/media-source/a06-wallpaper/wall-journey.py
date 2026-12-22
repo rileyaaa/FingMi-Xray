@@ -108,11 +108,24 @@ def run(io,report,*,ms,deadline,reverse):
             first=None
             for k,(path,*_) in enumerate(E):
                 need(protected-ms()>85_000*(3-k),"A06_WALL_PHASE_TIME_NOT_RUN")
-                before=trace.arm(path)
-                a=io.normal_settings_save(origin+path,path)
+                begin=ms()
+                confirm_cut=min(protected-85_000*(2-k),begin+100_000)
+                # Only the final focused dialog witness may open this new
+                # resource path. Long navigation is separate from the
+                # strictly bounded confirm ACK and HTTP causal clocks.
+                fences=[]
+                def arm_confirm():
+                    need(not fences and begin<=ms()<confirm_cut,"A06_WALL_CONFIRM_CUTOFF_NOT_RUN")
+                    gate=trace.arm(path)
+                    need(gate<confirm_cut,"A06_WALL_CONFIRM_CUTOFF_NOT_RUN")
+                    fences.append(gate)
+                    return gate
+                a=io.normal_settings_save(origin+path,path,arm_confirm)
                 need(type(a) is Ack and a.same_app is True and a.path==path and
-                    before<=a.key_sent_at<=a.key_ack_at<=ms() and a.key_sent_at-before<=66_000 and a.key_ack_at-a.key_sent_at<=4_500,
+                    fences==[a.key_sent_at] and begin<=a.key_sent_at<confirm_cut,
                     "A06_WALL_OWNED_SAVE_NOT_WITNESSED")
+                need(a.key_sent_at<=a.key_ack_at<=ms() and a.key_ack_at-a.key_sent_at<=4_500,
+                    "A06_WALL_CONFIRM_ACK_CUTOFF")
                 bell=io.wait(lambda:trace.read(path),min(protected,ms()+16_000))
                 need(type(bell) is tuple and len(bell)==3 and all(type(t) is int for t in bell),
                     "A06_WALL_COMPLETE_BODY_UNWITNESSED")
