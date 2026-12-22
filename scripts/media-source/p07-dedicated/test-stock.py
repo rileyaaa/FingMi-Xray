@@ -18,10 +18,12 @@ class Shell:
     def __init__(self,origin,media,clip,scenario):
         self.origin,self.media,self.clip=origin,media,clip
         self.scenario=scenario;self.t=350000;self.pid="5555";self.start=0
-        self.on=None;self.path=None;self.pub=0;self.pos=0;self.last=0;self.actions=[]
+        self.on=None;self.path=None;self.pub=0;self.pos=0;self.last=0;self.actions=[];self.pending_until=None
     def advance(self,d):
         self.t+=d
         self.t+=(10-self.t%10)%10
+        if self.pending_until is not None and self.t>=self.pending_until:
+            self.on="PLAYING";self.pub=self.last=self.t;self.pending_until=None
         if self.on=="PLAYING" and self.t-self.last>=900:
             self.pos+=self.t-self.last;self.last=self.t;self.pub=self.t
     def clock(self):return self.t/1000.
@@ -61,7 +63,9 @@ class Shell:
                 stop=time.monotonic()+.75
                 while time.monotonic()<stop and not self.clip.witnessed(self.path):time.sleep(.002)
                 assert self.clip.witnessed(self.path)
-            self.on="PLAYING";self.pub=self.last=self.t
+            self.on="PAUSED" if self.scenario in ("initial pause then play","never plays") else "PLAYING"
+            if self.scenario=="initial pause then play":self.pending_until=self.t+2900
+            self.pub=self.last=self.t
             return Reply(returncode=0,stdout="Status: ok\nComplete")
         if args[:3]==("input","dpad","keyevent"):
             key=args[-1];assert not check
@@ -79,10 +83,16 @@ class Shell:
 class Cases(unittest.TestCase):
     def test_exact_stock_clip_adapter_with_real_transport_and_only_supported_remote(self):
         media=S["sealed"]()
-        for scenario,keys,facts in (("",(*p["KEYS"],"KEYCODE_BACK"),4),
-            ("incomplete body",(),0),("foreign route",(),0),("wrong title",(),0),
-            ("stale window",(),0),("wrong display",(),0),
-            ("duplicate forward",p["KEYS"][:2],1),("service remains",(*p["KEYS"],"KEYCODE_BACK"),3)):
+        for scenario,keys,facts,reason in (("",(*p["KEYS"],"KEYCODE_BACK"),4,None),
+            ("initial pause then play",(*p["KEYS"],"KEYCODE_BACK"),4,None),
+            ("incomplete body",(),0,"FIRST_COMPLETE_BODY_UNWITNESSED"),
+            ("foreign route",(),0,"FIRST_BUTTON_ROUTE_UNWITNESSED"),
+            ("wrong title",(),0,"FIRST_SESSION_UNWITNESSED"),
+            ("never plays",(),0,"FIRST_PLAYING_UNWITNESSED"),
+            ("stale window",(),0,"FIRST_VIDEO_FOCUS_UNWITNESSED"),
+            ("wrong display",(),0,"FIRST_VIDEO_FOCUS_UNWITNESSED"),
+            ("duplicate forward",p["KEYS"][:2],1,"SEEK_DISTANCE_FORWARD_THIRTY_SECOND_DELTA"),
+            ("service remains",(*p["KEYS"],"KEYCODE_BACK"),3,"RELEASE_OR_PROGRESS")):
             with self.subTest(scenario=scenario):
                 clip=S["scoped_clip"](r,media);seen=[]
                 with S["W"]["listener"](r,clip,r.fixture["Handler"],lambda _:nullcontext()) as origin:
@@ -90,9 +100,9 @@ class Cases(unittest.TestCase):
                     x=S["Device"]({"PKG":PKG,"shell":guest.sh},origin,600.,clip,r,guest.pid,clock=guest.clock,sleep=guest.delay)
                     def run():
                         return p["journey"](x,seen.append,deadline=599.,title=TITLE,clock=guest.clock)
-                    if not scenario:self.assertIs(run(),True);self.assertTrue(clip.quiet())
+                    if reason is None:self.assertIs(run(),True);self.assertTrue(clip.quiet())
                     else:
-                        with self.assertRaises(ValueError):run()
+                        with self.assertRaisesRegex(ValueError,"^P07_DEDICATED_"+reason+"$"):run()
                     self.assertEqual(tuple(guest.actions),keys)
                     self.assertEqual(tuple(seen),p["PHASES"][:facts])
 if __name__=="__main__":unittest.main(verbosity=2)

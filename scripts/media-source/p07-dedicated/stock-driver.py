@@ -77,7 +77,7 @@ class Device:
                 return (self.home()==self.target and self.path==path and not self.sent_view and
                     self.clip.begin_ordinary_view(path) and super().open_once(path))
         self.io=View(tv,clip,r.resource,None,r.proof,r.bg["window_owner"],address,deadline,now=clock,sleep=sleep)
-        self.pid=pid;self.target=None;self.path=None;self.sent=[];self.focused=None
+        self.pid=pid;self.target=None;self.path=None;self.sent=[];self.focused=None;self.start_witness=0
 
     def current_body_and_focus(self):
         io=self.io
@@ -87,17 +87,24 @@ class Device:
         self.path=io.fresh_fixture(0)
         need(self.path is not None and self.path==self.r.fixture["PORTS"][0] and io.open_once(self.path),"VIEW_ACK")
         def starting():
-            return self.read() if io.new_complete_body(self.path) else None
+            shot=self.read()
+            return shot if shot is not None and shot.status=="PLAYING" else None
         read=io.wait(starting,26.)
-        if read is None or read.status!="PLAYING":return False
+        if read is None:
+            causes=("FIRST_COMPLETE_BODY_UNWITNESSED","FIRST_VIDEO_FOCUS_UNWITNESSED",
+                "FIRST_SESSION_UNWITNESSED","FIRST_BUTTON_ROUTE_UNWITNESSED","FIRST_PLAYING_UNWITNESSED")
+            P["fail"](causes[self.start_witness])
         self.focused=read.window
         return True
 
     def read(self):
         io=self.io
         if self.path is None or not io.new_complete_body(self.path):return None
+        if self.focused is None:self.start_witness=max(self.start_witness,1)
         a=io.window();pid=io.owner()
         if a is None or a[1]!=self.runtime["VIDEO"] or pid!=self.pid:return None
+        if self.focused is None and io.window()==a and io.owner()==pid:
+            self.start_witness=max(self.start_witness,2)
         s=io.raw_media();g=io.guest_clock()
         if (s is None or s.title!="TITLE_MATCH" or s.status not in ("PLAYING","PAUSED") or s.active is not True or
             s.owner is None or s.owner[0]!=int(pid) or s.owner[2]!=0 or not s.record_tag or s.updated is None or
@@ -105,7 +112,9 @@ class Device:
             return None
         # Recheck the original focus via exact WindowManager and the default
         # route for normal MEDIA_PAUSE/PLAY. Read unknown is refusal, not App failure.
+        if self.focused is None:self.start_witness=max(self.start_witness,3)
         if not s.button_route or self.focused is not None and a[0]!=self.focused:return None
+        if self.focused is None:self.start_witness=max(self.start_witness,4)
         return P["Reading"](a[0],int(pid),s.record_tag,self.runtime["TITLE"],s.status,s.position,s.updated,g,s.speed)
 
     def key(self,code,prior):

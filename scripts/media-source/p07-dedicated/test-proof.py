@@ -19,6 +19,9 @@ class Guest:
             if self.mode=="PLAYING" and not (self.issue=="frozen resume" and len(self.keys)>=4):
                 self.pos+=510;self.u=self.t
             if self.issue=="drifts while paused" and self.mode=="PAUSED":self.pos+=510
+            if hasattr(self,"late") and self.t>=self.late:
+                self.pos+=self.delta;self.u=self.t
+                del self.late
         return None
     def current_body_and_focus(self):return self.issue not in ("no body","no focus")
     def key(self,key,prior):
@@ -31,11 +34,13 @@ class Guest:
         if key in (M["PAUSE"],M["PLAY"]):self.mode="PAUSED" if self.mode=="PLAYING" else "PLAYING"
         if key==M["FORWARD"]:
             self.pos+=30000 if bad=="double seek" else 10000 if bad=="UI increments" else 15000
+            if bad=="double seek late":self.late,self.delta=self.t+250,15000
+            if bad=="intermediate then intended":self.pos-=5000;self.late,self.delta=self.t+840,5000
             if bad=="foreign session":self.tag="new session"
             if bad=="foreign root":self.win="new window"
             if bad=="changed title":self.title="unrelated"
         if key==M["REWIND"]:
-            self.pos+=5000 if bad=="no reverse" else -5000
+            self.pos+=-10000 if bad=="ambiguous rewind" else 5000 if bad=="no reverse" else -5000
             if bad=="changed pid":self.who=4111
         return E(key,start,self.t,prior)
     def back_and_release(self,last):
@@ -59,6 +64,20 @@ class Spec(unittest.TestCase):
             y,g,r=self.run_case(issue)
             with self.assertRaisesRegex(ValueError,"SEEK_DISTANCE_FORWARD"):r()
             self.assertEqual(y.keys,list(M["KEYS"][:2]));self.assertEqual(g,[M["PHASES"][0]])
+    def test_two_movements_cannot_pass_an_intermediate_single_target(self):
+        for issue in ("double seek","double seek late"):
+            y,g,r=self.run_case(issue)
+            with self.assertRaisesRegex(ValueError,"SEEK_DISTANCE_FORWARD_THIRTY_SECOND_DELTA$"):r()
+            self.assertEqual(y.keys,list(M["KEYS"][:2]))
+            self.assertEqual(g,[M["PHASES"][0]])
+    def test_delayed_intended_move_can_supersede_intermediate_sample(self):
+        y,g,r=self.run_case("intermediate then intended")
+        self.assertTrue(r());self.assertEqual(tuple(g),M["PHASES"])
+    def test_ten_rewind_is_ambiguous_not_counted(self):
+        y,g,r=self.run_case("ambiguous rewind")
+        with self.assertRaisesRegex(ValueError,"SEEK_DISTANCE_REWIND_AMBIGUOUS_TEN$"):r()
+        self.assertEqual(y.keys,list(M["KEYS"][:3]))
+        self.assertEqual(g,list(M["PHASES"][:2]))
     def test_ambiguous_ack_no_repeat(self):
         y,g,r=self.run_case("lost ack")
         with self.assertRaisesRegex(ValueError,"KEY_ACK_AMBIGUOUS"):r()

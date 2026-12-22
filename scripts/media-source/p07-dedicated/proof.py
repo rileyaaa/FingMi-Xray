@@ -96,10 +96,49 @@ def journey(io,report,*,deadline,title,clock):
     report(PHASES[0])
     for key,phase in ((FORWARD,PHASES[1]),(REWIND,PHASES[2])):
         ev=gate(hold,key)
-        jumped=next_for(ev,seek_delta)
-        if jumped is None:fail("SEEK_DISTANCE_"+("FORWARD" if key==FORWARD else "REWIND"))
-        hold=io.wait(lambda:(v if (v:=read()) and pause_hold(jumped,v) else None),5.)
-        if hold is None:fail("SEEK_STABLE")
+        first=None
+        settled=None
+        def settled_seek():
+            nonlocal first,settled
+            a=read()
+            if a is None:
+                first=settled=None
+                return None
+            if not same(a,ev.owner):fail("AFTER_KEY_OWNER")
+            if a.published<ev.owner.published:fail("PUBLICATION_REWOUND")
+            if first is not None and a.published<first.published:fail("PUBLICATION_REWOUND")
+            if a.status!="PAUSED":
+                first=settled=None
+                return None
+            if settled is not None:
+                origin,latest=settled
+                if a.published<latest.published:fail("PUBLICATION_REWOUND")
+                if 0<=a.device-latest.device<=4200 and abs(a.position-origin.position)<=120:
+                    settled=(origin,a)
+                    return None
+                first=settled=None
+            if first is not None and pause_hold(first,a):
+                settled=(first,a)
+                if seek_delta(ev,first):return a
+                # Keep waiting: a new pause publication may still supersede a mismatch.
+                return None
+            if (first is not None and 0<=a.device-first.device<450 and
+                    abs(a.position-first.position)<=120):
+                return None
+            settled=None
+            first=a if causal(ev,a) else None
+            return None
+        hold=io.wait(settled_seek,13.6)
+        if hold is None:
+            step="FORWARD" if key==FORWARD else "REWIND"
+            if settled is not None:
+                first,_=settled
+                moved=first.position-ev.owner.position
+                if key==FORWARD and abs(moved-2*STEP[key])<=420:
+                    fail("SEEK_DISTANCE_FORWARD_THIRTY_SECOND_DELTA")
+                if key==REWIND and abs(moved-2*STEP[key])<=420:
+                    fail("SEEK_DISTANCE_REWIND_AMBIGUOUS_TEN")
+            fail("SEEK_DISTANCE_"+step)
         report(phase)
     ev=gate(hold,PLAY)
     back=next_for(ev,lambda e,x:causal(e,x) and x.status=="PLAYING" and
