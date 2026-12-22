@@ -32,7 +32,16 @@ def identity(tv,pin):
     actual=sh("sha256sum",owned[1],timeout=7)
     return type(actual) is str and re.fullmatch(re.escape(pin)+r"[ \t]+\*?"+re.escape(owned[1]),actual) is not None
 
-def run(root,tv,approval,*,pin,report,deadline,clock=time.monotonic,interfaces=socket.if_nameindex):
+WARM_LEANBACK_HOME="ae63be6b80bdfae5ce6bddb467c5400dce86f06c"
+WARM_SOURCE="app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java"
+def warm_source(root):
+    file=root.parents[1]/WARM_SOURCE
+    if not file.is_file() or file.is_symlink() or not 1000<file.stat().st_size<80000:return False
+    data=file.read_bytes()
+    return sha1(b"blob "+str(len(data)).encode()+bytes(1)+data).hexdigest()==WARM_LEANBACK_HOME
+
+def run(root,tv,approval,*,pin,report,deadline,clock=time.monotonic,interfaces=socket.if_nameindex,
+        warm_offline=False):
     """Read-only approval tuple comes only from the separate owner-bound stock installer.
     Caller must still uninstall original APK, finalize a single bounded receipt,
     and keep raw output out of the artifact. This prototype does not schedule it.
@@ -42,6 +51,7 @@ def run(root,tv,approval,*,pin,report,deadline,clock=time.monotonic,interfaces=s
          and type(pin) is str and PIN.fullmatch(pin) and callable(report) and tv.get("PKG")==PKG
          and {n for _,n in interfaces()}=={"lo"} and type(deadline) is float and math.isfinite(deadline)
          and 865<=deadline-clock()<=1120,"HOSTED_SCOPE_NOT_RUN")
+    need(type(warm_offline) is bool and (not warm_offline or warm_source(root)),"WARM_REBIND_PRODUCT")
     sh=tv["shell"]
     need(tuple(sh("getprop",p,timeout=4) for p in ("ro.build.version.sdk","sys.boot_completed","ro.kernel.qemu","ro.dalvik.vm.native.bridge"))
          ==("30","1","1","libndk_translation.so") and identity(tv,pin),"PLATFORM_OR_BYTES")
@@ -52,7 +62,7 @@ def run(root,tv,approval,*,pin,report,deadline,clock=time.monotonic,interfaces=s
         need(clock()+38<deadline and len(seen)<len(PHASES) and phase==PHASES[len(seen)],"FIXED_FACT_ORDER")
         seen.append(phase)
         report(phase)
-    with C["fixture"]() as (origin,ledger):
+    with C["fixture"](warm_offline=warm_offline) as (origin,ledger):
         port=int(origin.rsplit(":",1)[1])
         def execute():
             def seed(addr,title,pid,cut):
@@ -66,6 +76,7 @@ def run(root,tv,approval,*,pin,report,deadline,clock=time.monotonic,interfaces=s
         phases=source["use_reverse"](tv,port,execute)
     need(phases==PHASES and tuple(seen)==PHASES[:-1] and tv["adb"]("reverse","--list",timeout=4)=="" and
          identity(tv,pin) and clock()+20<deadline,"ROUTE_OR_FINAL_IDENTITY")
+    if warm_offline:print("A06_WARM_RETENTION_NO_CATALOGUE_REQUEST_WITNESSED",flush=True)
     # The caller queries scope-owned package cleanup before publishing the
     # complete test. Existing signing and cleanup mechanisms are unmodified.
     return PHASES[-1]

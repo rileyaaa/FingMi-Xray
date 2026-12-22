@@ -30,7 +30,7 @@ class Verify(unittest.TestCase):
         workflow=M.parents[1]/".github/workflows/fingmi593-tv-test.yml"
         import hashlib
         b=workflow.read_bytes()
-        self.assertEqual(hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest(),"9cb74c31838e8c1fdbd2541a96bad19846d472a6")
+        self.assertEqual(hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest(),"c453d989f1d4c0c53602dffc535d04edd2ebbfd7")
         self.assertEqual(b.count(b"uses: actions/upload-artifact@"),1)
         self.assertEqual(b.count(b"path: ${{ runner.temp }}/tv-synth-export/receipt.json"),1)
         for block in re.findall(r"(?m)^        run: \|\n((?:^          [^\n]*\n|^\n)+)",b.decode()):
@@ -72,7 +72,8 @@ class Verify(unittest.TestCase):
                 raise AssertionError(args)
             def pkg(abi,path,sha):
                 self.assertEqual((abi,path,sha,path.read_bytes()),(ABI,apk,PIN,PAY));flow.append("STOCK")
-            def run(root,tv,approval,*,pin,report,deadline):
+            def run(root,tv,approval,*,pin,report,deadline,warm_offline):
+                self.assertIs(warm_offline,True)
                 self.assertEqual((root,approval,pin),(M,(CASE,ABI,30,"1",WHO["source"],True),PIN))
                 self.assertGreaterEqual(deadline-now,865.)
                 self.assertEqual(q.load()["tests"][ABI]["cases"],{CASE:"STARTED"})

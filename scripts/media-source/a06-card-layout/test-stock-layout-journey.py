@@ -54,8 +54,9 @@ def cfg(kind,focused,home_title,index,screen=(1280,720)):
 
 open_url=build_opener(ProxyHandler({}))
 class Device:
-    def __init__(self,origin,bad=None,screen=(1280,720)):
+    def __init__(self,origin,bad=None,screen=(1280,720),*,retains_warm=False):
         self.t0=time.monotonic();self.origin=origin;self.bad=bad;self.screen=screen
+        self.retains_warm=retains_warm;self.rejected_warm_fetch=0
         self.pid=201010;self.scene="HomeActivity";self.title="FongMi-Xray"
         self.i=2;self.hot=0;self.warm=0;self.commands=[];self.cleanup=[]
         self.focus="settings";self.inflight={};self.arm=-1;self.size_keys=0
@@ -116,7 +117,16 @@ class Device:
                 self.scene="SettingActivity";self.focus="size"
             else:
                 assert self.focus=="size";self.i=(self.i+1)%4;self.size_keys+=1
-                if self.bad!="no_fresh" or self.i!=3:self.seen(C["CAT"])
+                if self.bad=="warm_fetch":
+                    from urllib.error import HTTPError
+                    try:self.seen(C["CAT"])
+                    except HTTPError as exc:
+                        with exc:
+                            assert exc.code==503 and exc.read()==b""
+                        self.rejected_warm_fetch+=1
+                    else:raise AssertionError("old-style warm reload was not refused")
+                elif not self.retains_warm and (self.bad!="no_fresh" or self.i!=3):
+                    self.seen(C["CAT"])
             return NS(returncode=0,stdout="")
         if a==("input","dpad","keyevent","KEYCODE_BACK"):
             assert self.scene=="SettingActivity"
@@ -157,3 +167,21 @@ for bad,expected in ((None,J["PHASES"]),("size","A06_CARD_GEOMETRY"),("display",
         assert not dev.inflight
         if bad is None:assert dev.size_keys==4 and dev.hot==2 and dev.i==2
 print("A06_STOCK_1080P_CARD_JOURNEY_HOST 3/3; exact Product dimensions, local HTTP and fake Android")
+
+# The exact shipped stock journey still performs normal remote actions. Only
+# the disposable catalogue evidence changes: retained warm result, genuine
+# fresh cold loads, and a hard 503+non-pass for the prior warm network fetch.
+for bad,expected in ((None,J["PHASES"]),("warm_fetch","A06_LAYOUT_WARM_OFFLINE_REQUEST"),
+                     ("size","A06_CARD_GEOMETRY"),("old_pid","A06_OLD_PID_STILL_PRESENT")):
+    with C["fixture"](warm_offline=True) as (origin,ledger):
+        d=Device(origin,bad,retains_warm=True)
+        try:out=d.run(ledger)
+        except ValueError as e:out=str(e)
+        assert out==expected,(bad,out)
+        assert not d.inflight
+        if bad is None:
+            assert d.hot==2 and d.i==2 and d.size_keys==4 and not ledger.warm_attempt
+            assert len([e for e in ledger.entries if e.kind=="CARDS"])==3
+        if bad=="warm_fetch":
+            assert d.rejected_warm_fetch==1 and d.hot==0
+print("A06_WARM_RETAINED_STOCK_JOURNEY 4/4; exact current fixture and normal stock movement with fake device")

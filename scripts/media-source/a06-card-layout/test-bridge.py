@@ -15,8 +15,8 @@ run_path(str(P/"test-integrated-extra-reveal.py"),run_name="__main__",init_globa
 D=Q["Device"];PKG=Q["PKG"]; C=A["C"]
 PIN="f"*64; APK="/data/app/~~public-fixture/base.apk"
 class Guest(D):
-    def __init__(self,bad=None):
-        super().__init__(None)
+    def __init__(self,bad=None,*,retains_warm=False):
+        super().__init__(None,retains_warm=retains_warm)
         self.bad=bad;self.fakebind=None;self.modal=False;self.ed="";self.user=[];self.reversed=[]
     def adb(self,*a,timeout):
         self.reversed.append(a)
@@ -95,3 +95,23 @@ for kind,expected,count in ((None,A["PHASES"][-1],3),("nonempty","V02_LOCAL_CONF
     if kind in ("apk","abi","transport","time"):assert not g.reversed and not g.commands
     if kind=="nonempty":assert ("FORM_VALUE",) not in g.user and len(g.reversed)>=3
 print("A06_EXACT_STOCK_CONFIG_AND_CARD_GEOMETRY_BRIDGE 6/6; real HTTP, fake device; no Android")
+
+# The production pin is required before any ADB, source editor or reverse.
+for kind in (None,"warm_fetch","unverified"):
+    with __import__("tempfile").TemporaryDirectory(prefix="tv-a06-readback-") as scratch:
+        root=P.parent if kind!="unverified" else Path(scratch)/"scripts/media-source"
+        assert A["warm_source"](root)==(kind!="unverified")
+        g=Guest(kind,retains_warm=True);facts=[]
+        approval=(A["CASE"],A["ABI"],30,"1","a"*40,True)
+        try:
+            got=A["run"](root,{"PKG":PKG,"shell":g.sh,"adb":g.adb,"wait":g.wait,
+                "require":Q["PREFS"]["need"]},approval,pin=PIN,report=facts.append,
+                deadline=time.monotonic()+950.,interfaces=lambda:((1,"lo"),),warm_offline=True)
+        except ValueError as e:got=str(e)
+        want={None:A["PHASES"][-1],"warm_fetch":"A06_LAYOUT_WARM_OFFLINE_REQUEST",
+              "unverified":"A06_LAYOUT_WARM_REBIND_PRODUCT"}[kind]
+        assert got==want and g.fakebind is None and not g.inflight,(kind,got)
+        if kind is None:assert facts==list(A["PHASES"][:-1]) and g.hot==2 and g.i==2
+        if kind=="warm_fetch":assert facts==[A["PHASES"][0]] and g.rejected_warm_fetch==1 and g.hot==0
+        if kind=="unverified":assert not facts and not g.reversed and not g.commands and not g.user
+print("A06_PINNED_REBIND_NORMAL_BRIDGE 3/3; runtime fake, stock product byte gate and real HTTP")

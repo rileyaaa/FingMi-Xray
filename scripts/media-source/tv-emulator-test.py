@@ -2067,7 +2067,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             REPORT.local_phase(abi,case,fact)
                             print(abi,case,fact,"VERIFIED",flush=True)
                         last=qa["run"](folder,dict(globals()),(case,abi,30,who["attempt"],who["source"],True),
-                                    pin=expected,report=emit,deadline=deadline-10.)
+                                    pin=expected,report=emit,deadline=deadline-10.,warm_offline=True)
                         require(last==steps[-1],"A06_LAYOUT_FINAL_FACT_SCOPE")
                         emit(last)
                         return True
