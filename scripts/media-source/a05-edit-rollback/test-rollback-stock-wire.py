@@ -12,4 +12,13 @@ class Test(unittest.TestCase):
      (A.replace("WITNESSED","NO_MATCH"),0),(A.replace("-1","0"),0),(A+"additional lines\n",0),
      ("x"*1201,0),("companion\n"+A,0),(A[:44],0)):
    self.assertFalse(P["held_ack"](N(returncode=code,stdout=out)))
+ def test_edit_root_pending_after_cancelled_up_never_acknowledges(self):
+  fixed="EDIT_POST_RELEASE_WINDOW_UNWITNESSED"
+  refused=A.replace("EDIT_AND_HELD_RELEASE",fixed).replace("signal=WITNESSED","signal=NO_MATCH").replace("CODE: -1","CODE: 0")
+  wire=lambda s:P["held_status"](N(returncode=0,stdout=s))
+  self.assertEqual("A05_EDIT_HELD_"+fixed,wire(refused))
+  self.assertEqual("A05_EDIT_OWNED_HOLD_NOT_PROVEN",wire(A.replace("EDIT_AND_HELD_RELEASE",fixed)))
+  self.assertEqual("A05_EDIT_OWNED_HOLD_NOT_PROVEN",wire(refused.replace("CODE: 0","CODE: -1")))
+  self.assertEqual("A05_EDIT_OWNED_HOLD_NOT_PROVEN",wire(refused.replace(fixed,"UNKNOWN_WINDOW")))
+  self.assertFalse(P["held_ack"](N(returncode=0,stdout=refused)))
 if __name__=="__main__":unittest.main(verbosity=2)

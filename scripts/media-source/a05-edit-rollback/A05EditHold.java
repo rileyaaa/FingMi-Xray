@@ -32,6 +32,7 @@ final class A05EditHold {
         long threshold();
         Frame read();
         default String blockedBeforeDown(){return "PRECHECK_UNWITNESSED";}
+        default boolean unsettledWindowRead(){return false;}
         boolean down(long start);
         boolean release(long start,boolean cancel);
         void pause(long ms) throws InterruptedException;
@@ -50,7 +51,7 @@ final class A05EditHold {
         Frame again=dev.read();
         if(!initial.equals(again)||dev.now()<init||dev.now()-init>235)return "PRECHECK_UNSTABLE";
         long previous=dev.now(), start=previous, end=start+timeout+820;
-        boolean sent=false,ack=false;
+        boolean sent=false,ack=false,checkReleasedWindow=false;
         Frame opened=null;
         try {
             sent=dev.down(start);
@@ -60,8 +61,16 @@ final class A05EditHold {
                 if(now<previous||now>=end)break;
                 Frame current=dev.read();
                 long after=dev.now();
-                if(after<now||after>=end||current==null||current.shape()==null||
-                   !initial.localSource().equals(current.localSource()))break;
+                if(after<now||after>=end)break;
+                if(current==null){
+                    // Stop holding immediately. When the original valid key
+                    // already reached Android's long-press threshold, a
+                    // transient window registry read may be followed solely
+                    // by observation after the cancelled UP.
+                    checkReleasedWindow=after-start>=timeout&&dev.unsettledWindowRead();
+                    break;
+                }
+                if(current.shape()==null||!initial.localSource().equals(current.localSource()))break;
                 if(current.equals(initial)){previous=after;continue;}
                 if(current.edit()&&current.window()>=0&&current.window()!=initial.window()&&after-start>=timeout)
                     opened=current;
@@ -79,6 +88,28 @@ final class A05EditHold {
         }
         if(!ack)return "RELEASE_UNWITNESSED";
         if(!sent)return "DOWN_UNWITNESSED";
+        if(opened==null&&checkReleasedWindow){
+            long begin=dev.now(),cut=Math.min(end,begin+240);
+            try{
+                for(int i=0;i<4&&dev.now()<cut;i++){
+                    var seen=dev.read();
+                    long t=dev.now();
+                    if(t<begin||t>=cut)break;
+                    if(seen!=null){
+                        if(seen.edit()&&seen.window()>=0&&seen.window()!=initial.window()&&seen.shape()!=null&&
+                           initial.localSource().equals(seen.localSource()))opened=seen;
+                        break; // do not follow or re-key an unrelated window
+                    }
+                    if(!dev.unsettledWindowRead())break;
+                    dev.pause(55);
+                }
+            }catch(InterruptedException e){
+                Thread.currentThread().interrupt();
+            }catch(RuntimeException refused){
+                opened=null;
+            }
+            if(opened==null)return "EDIT_POST_RELEASE_WINDOW_UNWITNESSED";
+        }
         if(opened==null)return "EDIT_WINDOW_UNWITNESSED";
         if(dev.now()>=end)return "EDIT_WINDOW_LATE";
         Frame after=dev.read();
@@ -108,6 +139,41 @@ final class A05EditHold {
         }
         return hit;
     }
+    private record EditPair(AccessibilityNodeInfo positive,AccessibilityNodeInfo field){}
+    private record DialogBranch(AccessibilityNodeInfo node,int depth){}
+    private static EditPair ownedDialogPair(AccessibilityNodeInfo root,int window){
+        var work=new java.util.ArrayDeque<DialogBranch>();
+        var seen=new HashSet<AccessibilityNodeInfo>();
+        work.add(new DialogBranch(root,0));
+        AccessibilityNodeInfo positive=null,field=null;
+        while(!work.isEmpty()){
+            var part=work.removeLast();
+            var node=part.node();
+            if(!owns(node,window)||!seen.add(node)||seen.size()>280||part.depth()>14)return null;
+            String role=node.getViewIdResourceName();
+            if((PREFIX+"vod").equals(role)||(PREFIX+"vodUrl").equals(role))return null;
+            if((PREFIX+"positive").equals(role)){
+                if(positive!=null)return null;
+                positive=node;
+            }
+            if((PREFIX+"text").equals(role)){
+                if(field!=null)return null;
+                field=node;
+            }
+            int count=node.getChildCount();
+            if(count<0||count>96||count+seen.size()+work.size()>280)return null;
+            for(int i=0;i<count;i++){
+                var child=node.getChild(i);
+                if(child==null)return null;
+                if(child.isVisibleToUser()){
+                    if(!owns(child,window))return null;
+                    work.add(new DialogBranch(child,part.depth()+1));
+                }
+            }
+        }
+        return positive==null||field==null?null:new EditPair(positive,field);
+    }
+
     private static boolean present(AccessibilityNodeInfo root,String id,int w){
         for(var node:root.findAccessibilityNodeInfosByViewId(PREFIX+id))if(under(node,root,w))return true;
         return false;
@@ -222,15 +288,21 @@ final class A05EditHold {
             &&row.isFocusable()&&row.isFocused()&&row.isClickable()&&row.isLongClickable()&&
               row.equals(active.findFocus(AccessibilityNodeInfo.FOCUS_INPUT))){
             edited=false;control=row;field=address;url=named(address);
-        }else if(!present(active,"vod",window)&&!present(active,"vodUrl",window)&&confirm!=null&&field!=null
-              &&EDIT.contains(String.valueOf(named(confirm)))
-              &&confirm.isEnabled()&&confirm.isFocusable()&&confirm.isClickable()&&field.isEnabled()
-              &&"android.widget.EditText".contentEquals(String.valueOf(field.getClassName()))){
-            edited=true;control=confirm;url=named(field);
         }else {
-            if(settingsPair)
-                return no(retain,Miss.ROW_INPUT_FOCUS);
-            return no(retain,confirm==null?missingRole:Miss.EDIT_ROLE);
+            if(settingsPair)return no(retain,Miss.ROW_INPUT_FOCUS);
+            // The platform can expose both dialog child edges while the reverse
+            // parent of a node is unavailable. Only the owned, visible dialog
+            // with no settings row and two uniquely typed controls may qualify.
+            if(confirm==null||field==null){
+                var owned=ownedDialogPair(active,window);
+                if(owned!=null){confirm=owned.positive();field=owned.field();}
+            }
+            if(present(active,"vod",window)||present(active,"vodUrl",window)||confirm==null||field==null
+                  ||!EDIT.contains(String.valueOf(named(confirm)))
+                  ||!confirm.isEnabled()||!confirm.isFocusable()||!confirm.isClickable()||!field.isEnabled()
+                  ||!"android.widget.EditText".contentEquals(String.valueOf(field.getClassName())))
+                return no(retain,confirm==null?missingRole:Miss.EDIT_ROLE);
+            edited=true;control=confirm;url=named(field);
         }
         if(!local(url))return no(retain,Miss.SOURCE_VALUE);
         if(!area.contains(bounds(control))||!area.contains(bounds(field)))return no(retain,Miss.SOURCE_BOUNDS);
@@ -241,13 +313,18 @@ final class A05EditHold {
         if(mode==null||!MODE.contains(mode))return "MODE_REFUSED";
         return run(new Device(){
             private boolean first=true;
-            private Miss firstMiss;
+            private Miss firstMiss,lastMiss;
             public long now(){return SystemClock.uptimeMillis();}
             public long threshold(){return ViewConfiguration.getLongPressTimeout();}
             public Frame read(){
                 boolean opening=first;
                 first=false;
-                return A05EditHold.read(ui,opening,note->{if(opening)firstMiss=note;});
+                lastMiss=null;
+                return A05EditHold.read(ui,opening,note->{lastMiss=note;if(opening)firstMiss=note;});
+            }
+            public boolean unsettledWindowRead(){
+                return lastMiss==Miss.ROOT||lastMiss==Miss.WINDOW_LIST||lastMiss==Miss.WINDOW_FOCUS||
+                       lastMiss==Miss.WINDOW_ROOT||lastMiss==Miss.ROOT_CHANGED;
             }
             public String blockedBeforeDown(){
                 return firstMiss==null?"PRECHECK_UNWITNESSED":"PRECHECK_"+firstMiss.name();
