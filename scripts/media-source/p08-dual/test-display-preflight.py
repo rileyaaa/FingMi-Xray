@@ -19,9 +19,12 @@ CI = runpy.run_path(str(RUNNER.with_name("tv-ci-receipt.py")))
 PROFILES = {
     "p08": ("P08_DUAL_TRACKS_VERSION", "DUAL", "p08_dual"),
     "p05": ("P05_ASPECT_VERSION", "P05_ASPECT", "p05_aspect"),
+    "p05-cold": ("P05_ASPECT_COLD_VERSION", "P05_ASPECT", "p05_aspect"),
     "v04": ("V04_VOD_LINES_VERSION", "V04", "v04_lines"),
     "v04-tail": ("V04_VOD_LINES_TAIL_VERSION", "V04", "v04_lines"),
     "p09": ("P09_MANAGEMENT_VERSION", "P09", "p09_management"),
+    "l06-logo": ("GUIDE_LOGO_RENDER_VERSION", "L06_GUIDE", "guide_logo_render"),
+    "l06-late-nondisplay": ("GUIDE_LATE_ONLY_VERSION", None, None),
     "a03-nondisplay": ("A03_HOME_TASK_VERSION", None, None),
 }
 FLAGS = {flag: mark for _, mark, flag in PROFILES.values() if flag is not None}

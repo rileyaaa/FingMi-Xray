@@ -8,7 +8,7 @@ if (len(sys.argv)!=2 or Path(sys.argv[1]).resolve()!=source.parent or
         source.parent.is_symlink() or source.is_symlink() or not source.is_file()):
     raise SystemExit("P05_DISPLAY_TEST_SCOPE")
 body=source.read_bytes()
-if hashlib.sha1(b"blob "+str(len(body)).encode()+b"\0"+body).hexdigest()!="6e66f83fee64514a2a72eff432ea95c9095998e0":
+if hashlib.sha1(b"blob "+str(len(body)).encode()+b"\0"+body).hexdigest()!="978cee1652b6eaf6b60333039ea6a06673cd8615":
     raise SystemExit("P05_DISPLAY_TEST_IDENTITY")
 ns=runpy.run_path(str(source))
 suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(ns[name])
