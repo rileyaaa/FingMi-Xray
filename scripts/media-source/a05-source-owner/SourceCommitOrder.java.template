@@ -53,6 +53,7 @@ class SourceCommitOrder {
     }
     static class BaseConfig {
         public static final int VOD=0;
+        public static final int LIVE=1;
         private final AtomicInteger taskId=new AtomicInteger(0);
         private final Object loadLock=new Object();
         protected volatile Config config;

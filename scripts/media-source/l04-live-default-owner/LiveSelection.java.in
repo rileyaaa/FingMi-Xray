@@ -1,0 +1,204 @@
+import java.time.Duration;
+import java.net.*;
+import java.net.http.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.*;
+import com.sun.net.httpserver.HttpServer;
+
+class LiveSelection {
+ static final int VOD=0,LIVE=1,WALL=2;
+ static final class App {
+  static final Queue<Runnable> q=new ConcurrentLinkedQueue<>();
+  static void post(Runnable r){q.add(r);}
+  static void drain(){for(Runnable r;(r=q.poll())!=null;)r.run();}
+ }
+ static final class Notify {static void show(String n){}}
+ static final class Callback {int called;void success(){called++;}}
+ static final class Store {
+  final ConcurrentHashMap<Integer,Config> rows=new ConcurrentHashMap<>();
+  final AtomicReference<String> pref=new AtomicReference<>();
+  final AtomicInteger clock=new AtomicInteger(1);
+  final CopyOnWriteArrayList<String> writes=new CopyOnWriteArrayList<>();
+  void seed(Config c){
+   App.q.clear();rows.clear();writes.clear();clock.set(1);
+   rows.put(c.id,c.cloneRow());pref.set(c.url);
+  }
+  void insertOrUpdate(Config c){rows.put(c.id,c.cloneRow());writes.add(c.tag+"@"+c.id+"@"+c.time);}
+ }
+ static final Store db=new Store();
+ static final class AppDatabase {
+  static AppDatabase get(){return new AppDatabase();}
+  Store getConfigDao(){return db;}
+ }
+ static final class Prefers {
+  static void put(String key,String value){require(key.startsWith("config_"),"preference");db.pref.set(value);}
+ }
+ static final class TextUtils {
+  static boolean equals(String a,String b){return Objects.equals(a,b);}
+  static boolean isEmpty(String s){return s==null||s.isEmpty();}
+ }
+ static class Config {
+  final int id,type;String url,name="",tag;long time;
+  Config(int i,int t,String url,String label){id=i;type=t;this.url=url;tag=label;time=1;}
+  Config cloneRow(){var c=new Config(id,type,url,tag);c.name=name;c.time=time;return c;}
+  Config url(String s){url=s;return this;}
+  Config name(String s){name=s;return this;}
+  String getUrl(){return url;}
+  String getNotice(){return "";}
+  int getType(){return type;}
+  int getId(){return id;}
+  void setTime(long time){this.time=time;}
+  boolean isEmpty(){return TextUtils.isEmpty(getUrl());}
+  static List<Config> getAll(int t){return db.rows.values().stream().filter(c->c.type==t).map(Config::cloneRow).toList();}
+  static Config create(int t){return new Config(84,t,"","new");}
+  static Config find(String url,int t){return getAll(t).stream().filter(c->url.equals(c.url)).findFirst().orElse(create(t)).url(url);}
+  static Config find(String url,String name,int t){return find(url,t).name(name);}
+  static void delete(String url,int t){throw new AssertionError("not the changed normal source path");}
+  CONFIG_METHODS
+  @Override public int hashCode(){return id;}
+ }
+ static final class VodConfig {static String getUrl(){return "";}}
+ static final class RuleConfig {
+  static RuleConfig get(){return new RuleConfig();}
+  void invalidate(){}
+ }
+ static class BaseConfig {
+  private final AtomicInteger taskId=new AtomicInteger();
+  private final Object loadLock=new Object();
+  protected volatile Config config;
+  private volatile int completedLoadId;
+  private volatile Object loadSelection=new Object();
+  private volatile Object completedSelection;
+  final int VOD=0,LIVE=1,WALL=2;
+  BASE_METHODS
+  record Ticket(int id,Object selection,BooleanSupplier valid){}
+  Ticket accept(){
+   synchronized(loadLock){
+    int id=taskId.incrementAndGet();
+    return new Ticket(id,loadSelection,loadOwner());
+   }
+  }
+  void finish(Ticket t,Config input,Callback done){completeLoad(t.id(),t.selection(),input,done,null,t.valid());}
+ }
+ static final class LiveConfig extends BaseConfig {
+  Object ads,home,lives,rules,textPublication;
+  boolean sync;
+  LIVE_METHODS
+ }
+ interface ConfigListener {void setConfig(Config c);}
+ static final class Dialog {
+  final ConfigListener listener;
+  final boolean edit=true; final int type=LIVE; final String url="";
+  Dialog(ConfigListener receiver){listener=receiver;}
+  ConfigListener requireActivity(){return listener;}
+  void dismiss(){}
+  DIALOG_METHOD
+ }
+ static final class Input implements AutoCloseable {
+  final HttpServer s;
+  final String origin;
+  final Queue<String> gets=new ConcurrentLinkedQueue<>();
+  Input()throws Exception{
+   s=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+   origin="http://127.0.0.1:"+s.getAddress().getPort();
+   s.createContext("/",e->{
+    try {
+     String route=e.getRequestURI().getPath();
+     if(!e.getRequestMethod().equals("GET")||!Set.of("/a","/b","/c").contains(route)){
+      e.sendResponseHeaders(404,-1);return;
+     }
+     gets.add(route);
+     var data=("#EXTM3U\n#EXTINF:-1,Fixture "+route.substring(1)+"\n"+origin+"/synthetic.ts\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+     e.sendResponseHeaders(200,data.length);e.getResponseBody().write(data);
+    }finally{e.close();}
+   });
+   s.start();
+  }
+  Config row(int id,int type,String k){return new Config(id,type,origin+"/"+k,k);}
+  void fetch(Config config)throws Exception{
+   var url=URI.create(config.url);
+   require("127.0.0.1".equals(url.getHost())&&s.getAddress().getPort()==url.getPort(),"scope");
+   var out=HttpClient.newBuilder().proxy(ProxySelector.of(null)).connectTimeout(Duration.ofSeconds(2)).build()
+    .send(HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(3)).GET().build(),HttpResponse.BodyHandlers.ofString());
+   require(out.statusCode()==200&&out.body().contains("Fixture "+url.getPath().substring(1)),"ordinary complete text catalogue");
+  }
+  public void close(){s.stop(0);}
+ }
+ static void require(boolean b,String what){if(!b)throw new AssertionError(what);}
+ static void await(CountDownLatch l){
+  try{require(l.await(5,TimeUnit.SECONDS),"barrier");}
+  catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError("test interrupted");}
+ }
+ static void show(String name,String expected){
+  require(db.pref.get().endsWith("/"+expected),"wrong actual persistence for "+name);
+  System.out.println("L04_LIVE_DEFAULT "+name+" "+expected+" "+(db.writes.isEmpty()?"none":String.join(",",db.writes)));
+ }
+ static void stale(Input h,boolean fixed,boolean same) throws Exception{
+  Config old=h.row(27,LIVE,"a");
+  db.seed(old);
+  LiveConfig live=new LiveConfig();live.config(old);
+  var previous=live.accept();Callback callbackA=new Callback(),callbackB=new Callback();
+  var ready=new CountDownLatch(1);var release=new CountDownLatch(1);var failure=new AtomicReference<Throwable>();
+  Thread running=new Thread(()->{
+   try{
+    h.fetch(old);require(previous.valid().getAsBoolean(),"passed the real load gate");
+    ready.countDown();await(release);
+    live.finish(previous,old,callbackA);
+   }catch(Throwable tr){failure.set(tr);ready.countDown();}
+  });
+  running.setDaemon(true);running.start();
+  try{
+   await(ready);require(failure.get()==null,"live known A before setting edit");
+   Config next;
+   if(same){
+    var detached=new AtomicReference<Config>();
+    new Dialog(detached::set).commit(old.url,"Fixture programme",h.origin+"/b");
+    next=detached.get();
+    require(next!=old&&next.id==old.id&&db.writes.isEmpty(),"normal changed Live URL retains detached history id, no premature write");
+    next.tag="b";
+   }else next=h.row(44,LIVE,"c");
+   live.clear().config(next);
+   var current=live.accept();
+   h.fetch(next);live.finish(current,next,callbackB);
+  }finally{release.countDown();}
+  running.join(5500);
+  require(!running.isAlive()&&failure.get()==null,"worker/loopback close");
+  App.drain();
+  require(callbackA.called==0&&callbackB.called==1,"retired UI callback suppressed on both");
+  show(same?"ordinary-same-row":"ordinary-different-row",same?(fixed?"b":"a"):"c");
+ }
+ static void cancel(Input h,boolean fixed)throws Exception{
+  var row=h.row(27,LIVE,"a");
+  var model=new LiveConfig();model.config(row);
+  db.seed(h.row(27,LIVE,"c"));
+  var t=model.accept();h.fetch(row);
+  require(t.valid().getAsBoolean(),"normal decoded current");
+  model.clear();var callback=new Callback();
+  model.finish(t,row,callback);App.drain();require(callback.called==0,"retired callback cannot count");
+  show("clear-before-commit",fixed?"c":"a");
+ }
+ static void current(Input h){
+  var input=h.row(27,LIVE,"b");
+  var model=new LiveConfig();model.config(input);
+  db.seed(h.row(27,LIVE,"a"));var owner=model.accept();var c=new Callback();
+  model.finish(owner,input,c);App.drain();require(c.called==1,"ordinary notification");
+  show("valid-live", "b");
+ }
+ static void other(Input h,int type){
+  var input=h.row(27,type,"b");
+  var model=new BaseConfig();model.config=input;
+  db.seed(h.row(27,type,"a"));var owner=model.accept();var c=new Callback();
+  model.finish(owner,input,c);App.drain();require(c.called==1,"ordinary settings notification");
+  show(type==VOD?"valid-vod":"valid-wall","b");
+ }
+ public static void main(String[] args)throws Exception{
+  boolean fixed=args[0].equals("candidate");
+  try(Input h=new Input()){
+   stale(h,fixed,true);stale(h,fixed,false);cancel(h,fixed);current(h);other(h,VOD);other(h,WALL);
+   require(h.gets.size()==5,"only known synthetic source catalogue requests");
+  }
+  System.out.println("L04_EXACT_LIVE_DEFAULT_JVM "+args[0]+" 6/6; complete loopback bodies; modeled safe scheduling point");
+ }
+}

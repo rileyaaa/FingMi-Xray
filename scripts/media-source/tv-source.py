@@ -646,13 +646,13 @@ def live_config(src):
 
 
 def vod_commit_base(src):
-    # TV VOD edits retain a row ID until the new catalogue has loaded. The
-    # prior and current Config can therefore be equal by ID even after a
+    # TV VOD and Live edits retain a row ID until the new catalogue loads.
+    # The prior and current Config can therefore be equal by ID even after a
     # selection change. Serialize persisted selection with the normal load
-    # lock; callbacks still run outside it. No other source type is changed.
+    # lock; callbacks still run outside it. Wall and shared sources are unchanged.
     before = """        if (config.equals(this.config)) config.update();
         String notice = showNotice == null ? config.getNotice() : null;"""
-    after = """        if (config.getType() == VOD) {
+    after = """        if (config.getType() == VOD || config.getType() == LIVE) {
             synchronized (loadLock) {
                 if (Thread.currentThread().isInterrupted() || !current.getAsBoolean()) return;
                 if (config.equals(this.config)) config.update();
