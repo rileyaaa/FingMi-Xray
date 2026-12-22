@@ -22,7 +22,9 @@ final class A05EditHold {
     record Frame(boolean edit,int window,Object shape,String localSource) {}
     private enum Miss {
         ROOT, SETTLE_ROOT_CHANGED, WINDOW_LIST, WINDOW_FOCUS, WINDOW_ROOT, WINDOW_BOUNDS,
-        OCCLUDER, ROW_ROLE, ROW_INPUT_FOCUS, EDIT_ROLE, SOURCE_VALUE, SOURCE_BOUNDS, ROOT_CHANGED
+        OCCLUDER, ROW_ROLE, ROW_INPUT_FOCUS, EDIT_ROLE, SOURCE_VALUE, SOURCE_BOUNDS, ROOT_CHANGED,
+        ROW_TREE_BOUND, ROW_TREE_UNAVAILABLE, ROW_TREE_FOREIGN, ROW_TREE_EDIT_PRESENT,
+        ROW_TREE_DUPLICATE, ROW_TREE_ANCESTRY, ROW_TREE_MISSING, ROW_TREE_BOUNDS
     }
     private record Shape(AccessibilityNodeInfo root,AccessibilityNodeInfo control,AccessibilityNodeInfo field,Rect bounds){}
     interface Device {
@@ -113,6 +115,54 @@ final class A05EditHold {
     private static String named(AccessibilityNodeInfo n){
         return n==null||n.getText()==null?null:n.getText().toString();
     }
+    private record Branch(AccessibilityNodeInfo node, AccessibilityNodeInfo parentVod, int depth) {}
+    private record SettingsPair(AccessibilityNodeInfo vod, AccessibilityNodeInfo url, Miss miss) {
+        static SettingsPair refuse(Miss miss){return new SettingsPair(null,null,miss);}
+    }
+
+    // Record the relationship from Android's visible child edges on one
+    // already-attested active app window. This does not relax a missing
+    // parent check into a screen-position guess, or inspect another app.
+    private static SettingsPair ownedSettingsPair(AccessibilityNodeInfo root,int w) {
+        var todo=new java.util.ArrayDeque<Branch>();
+        var walked=new java.util.HashSet<AccessibilityNodeInfo>();
+        todo.add(new Branch(root,null,0));
+        AccessibilityNodeInfo row=null,address=null,addressRow=null;
+        while(!todo.isEmpty()) {
+            var entry=todo.removeLast();
+            var n=entry.node();
+            if(!owns(n,w))return SettingsPair.refuse(Miss.ROW_TREE_FOREIGN);
+            if(!walked.add(n))return SettingsPair.refuse(Miss.ROW_TREE_DUPLICATE);
+            if(walked.size()>360||entry.depth()>16)return SettingsPair.refuse(Miss.ROW_TREE_BOUND);
+            String role=n.getViewIdResourceName();
+            if((PREFIX+"positive").equals(role))return SettingsPair.refuse(Miss.ROW_TREE_EDIT_PRESENT);
+            var parent=entry.parentVod();
+            if((PREFIX+"vod").equals(role)){
+                if(row!=null)return SettingsPair.refuse(Miss.ROW_TREE_DUPLICATE);
+                row=n;parent=n;
+            }
+            if((PREFIX+"vodUrl").equals(role)){
+                if(address!=null)return SettingsPair.refuse(Miss.ROW_TREE_DUPLICATE);
+                if(parent==null)return SettingsPair.refuse(Miss.ROW_TREE_ANCESTRY);
+                address=n;addressRow=parent;
+            }
+            int count=n.getChildCount();
+            if(count<0||count>96||walked.size()+todo.size()+count>360)return SettingsPair.refuse(Miss.ROW_TREE_BOUND);
+            for(int i=0;i<count;i++){
+                var child=n.getChild(i);
+                if(child==null)return SettingsPair.refuse(Miss.ROW_TREE_UNAVAILABLE);
+                if(!child.isVisibleToUser())continue;
+                if(!owns(child,w))return SettingsPair.refuse(Miss.ROW_TREE_FOREIGN);
+                todo.add(new Branch(child,parent,entry.depth()+1));
+            }
+        }
+        if(row==null||address==null)return SettingsPair.refuse(Miss.ROW_TREE_MISSING);
+        if(!row.equals(addressRow))return SettingsPair.refuse(Miss.ROW_TREE_ANCESTRY);
+        var box=bounds(address);
+        if(box.isEmpty()||!bounds(row).contains(box))return SettingsPair.refuse(Miss.ROW_TREE_BOUNDS);
+        return new SettingsPair(row,address,null);
+    }
+
     static Frame read(UiAutomation ui){return read(ui,false,ignore->{});}
     private static Frame no(java.util.function.Consumer<Miss> retain,Miss cause){
         retain.accept(cause);
@@ -160,7 +210,15 @@ final class A05EditHold {
         AccessibilityNodeInfo control;
         boolean edited;
         String url;
-        if(row!=null&&address!=null&&confirm==null&&under(address,row,window)&&row.isEnabled()
+        boolean settingsPair=row!=null&&address!=null&&confirm==null&&under(address,row,window);
+        Miss missingRole=Miss.ROW_ROLE;
+        if(!settingsPair&&confirm==null){
+            var branch=ownedSettingsPair(active,window);
+            if(branch.miss()==null){
+                row=branch.vod();address=branch.url();settingsPair=true;
+            }else missingRole=branch.miss();
+        }
+        if(settingsPair&&row.isEnabled()
             &&row.isFocusable()&&row.isFocused()&&row.isClickable()&&row.isLongClickable()&&
               row.equals(active.findFocus(AccessibilityNodeInfo.FOCUS_INPUT))){
             edited=false;control=row;field=address;url=named(address);
@@ -170,9 +228,9 @@ final class A05EditHold {
               &&"android.widget.EditText".contentEquals(String.valueOf(field.getClassName()))){
             edited=true;control=confirm;url=named(field);
         }else {
-            if(row!=null&&address!=null&&confirm==null&&under(address,row,window))
+            if(settingsPair)
                 return no(retain,Miss.ROW_INPUT_FOCUS);
-            return no(retain,confirm==null?Miss.ROW_ROLE:Miss.EDIT_ROLE);
+            return no(retain,confirm==null?missingRole:Miss.EDIT_ROLE);
         }
         if(!local(url))return no(retain,Miss.SOURCE_VALUE);
         if(!area.contains(bounds(control))||!area.contains(bounds(field)))return no(retain,Miss.SOURCE_BOUNDS);
