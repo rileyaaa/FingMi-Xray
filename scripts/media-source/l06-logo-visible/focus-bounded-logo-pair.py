@@ -128,7 +128,9 @@ def browse(io,key,opened,cut,*,clock,sleep,raster_check=valid_frame):
         initial=read(until,which)
         need(io.complete(LABELS[which]) is True,"L06_DUAL_LOGO_HTTP_UNWITNESSED")
         for i in range(2):
-            need(clock()+.24<until and still(until)==key and io.geometry(until)==display,LIMIT)
+            need(clock()+.24<until and still(until)==key,LIMIT)
+            # frame itself must independently read the logical geometry inside
+            # the actual capture window, before it touches the compositor.
             raw=io.frame(display,min(until-.14,clock()+.95))
             need(clock()<until,LIMIT)
             need(still(until)==key,OWNER)

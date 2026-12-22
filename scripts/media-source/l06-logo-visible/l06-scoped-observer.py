@@ -102,9 +102,17 @@ class Observer:
         self.count+=1
         path="/data/local/tmp/atlas593-l06-"+self.folder+"-"+str(self.count)+".xml"
         ack=False
-        for spec in ("-e","-L"):
-            p=self.shell("test",spec,path,phase=until,timeout=1.5,check=False)
-            need(p.returncode==1 and p.stdout.strip()=="","L06_OBSERVER_EXISTS")
+        if self.bundled:
+            # Exact same two presence checks as the scoped legacy reader,
+            # combined in one ordinary read-only shell transport. symlinks
+            # that point nowhere still count as an occupied path.
+            p=self.shell("sh","-c", 'test ! -e "$1" && test ! -L "$1"', "l06-no-existing",path,
+                         phase=until,timeout=1.5,check=False)
+            need(p.returncode==0 and p.stdout.strip()=="","L06_OBSERVER_EXISTS")
+        else:
+            for spec in ("-e","-L"):
+                p=self.shell("test",spec,path,phase=until,timeout=1.5,check=False)
+                need(p.returncode==1 and p.stdout.strip()=="","L06_OBSERVER_EXISTS")
         try:
             # The command's documented long idle deadline is NOT the test window.
             # A late or unavailable snapshot is only a finite observation refusal.

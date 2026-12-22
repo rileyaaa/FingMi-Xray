@@ -375,7 +375,7 @@ def prepare(root, sdk, *, mode="full"):
     display_profile = regression_version(mode)
     if display_profile in (CI.get("P05_ASPECT_COLD_VERSION",-5),CI.get("P05_ASPECT_EXIT_VERSION",-1),CI.get("P06_TRACK_PICK_VERSION",-2),CI.get("P06_VIEW_AUDIO_VERSION",-4),CI.get("P03_RENDER_SWITCH_VERSION",-3)):
         display_profile=CI["P05_ASPECT_VERSION"]
-    if display_profile in (CI["P08_DUAL_TRACKS_VERSION"],CI["P05_ASPECT_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P09_MANAGEMENT_VERSION"]):
+    if display_profile in (CI["P08_DUAL_TRACKS_VERSION"],CI["P05_ASPECT_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P09_MANAGEMENT_VERSION"],CI["GUIDE_LOGO_RENDER_VERSION"]):
         display = runpy.run_path(str(Path(__file__).resolve().parent / "p08-dual/display-preflight.py"))
         try:
             owned, original = display["read_owned"](root, AVD)
@@ -391,7 +391,8 @@ def prepare(root, sdk, *, mode="full"):
         except (OSError, ValueError) as exc:
             label = str(exc)
             raise Stop(label if label in display["NAMES"] else "DUAL_DISPLAY_CONFIG_REFUSED") from None
-        print("P09_DISPLAY_PLAN" if display_profile==CI["P09_MANAGEMENT_VERSION"] else "V04_DISPLAY_PLAN" if display_profile in (CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"]) else
+        print("L06_GUIDE_DISPLAY_PLAN" if display_profile==CI["GUIDE_LOGO_RENDER_VERSION"] else
+              "P09_DISPLAY_PLAN" if display_profile==CI["P09_MANAGEMENT_VERSION"] else "V04_DISPLAY_PLAN" if display_profile in (CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"]) else
               "P05_ASPECT_DISPLAY_PLAN" if display_profile==CI["P05_ASPECT_VERSION"] else "DUAL_DISPLAY_PLAN", *dims)
     else:
         body = re.sub(r"(?m)^hw\.keyboard\s*=.*$", "", config.read_text())
@@ -2638,7 +2639,7 @@ def isolated(root, sdk, pair, *, mode="full"):
         require("x86_64" in abis and shell("getprop", "ro.dalvik.vm.native.bridge") ==
                 "libndk_translation.so", "OFFICIAL_NATIVE_BRIDGE_REQUIRED")
         print("PASS API 30 boot_completed=1 ADB device x86_64 libndk_translation; NOT physical TV")
-        if p08_dual or p05_aspect or v04_lines or p09_management:
+        if p08_dual or p05_aspect or v04_lines or p09_management or guide_logo_render:
             display = runpy.run_path(str(Path(__file__).resolve().parent/"p08-dual/display-preflight.py"))
             try:
                 _, intended = display["read_owned"](root, AVD)
@@ -2647,7 +2648,7 @@ def isolated(root, sdk, pair, *, mode="full"):
             except (OSError, ValueError) as exc:
                 label = str(exc)
                 raise Stop(label if label in display["NAMES"] else "DUAL_DISPLAY_CONFIG_REFUSED") from None
-            print("P09_DISPLAY_PHYSICAL" if p09_management else "V04_DISPLAY_PHYSICAL" if v04_lines else "P05_ASPECT_DISPLAY_PHYSICAL" if p05_aspect else "DUAL_DISPLAY_PHYSICAL", *physical)
+            print("L06_GUIDE_DISPLAY_PHYSICAL" if guide_logo_render else "P09_DISPLAY_PHYSICAL" if p09_management else "V04_DISPLAY_PHYSICAL" if v04_lines else "P05_ASPECT_DISPLAY_PHYSICAL" if p05_aspect else "DUAL_DISPLAY_PHYSICAL", *physical)
         if REPORT is not None:
             REPORT.advance("ANDROID_READY")
         shell("wm", "dismiss-keyguard")

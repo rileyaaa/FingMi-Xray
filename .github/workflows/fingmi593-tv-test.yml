@@ -73,6 +73,17 @@ jobs:
         if: ${{ steps.lane.outputs.mode == 'full' }}
         run: |
           set -euo pipefail
+          if grep -Fxq 'scope=tv-live-guide-lifetime' .ac/fingmi593-tv-test; then
+            python3 -I -B - <<'PY'
+          from pathlib import Path
+          from runpy import run_path
+          root = Path("scripts/media-source").resolve(strict=True)
+          fixture = run_path(str(root / "l06-guide/guide-acceptance.py"))
+          fixture["authored_clip"](root)
+          print("L06 uses the existing verified synthetic H.264 clip and in-process PNGs; no host media generator")
+          PY
+            exit 0
+          fi
           if grep -Fxq 'scope=tv-p04-plain-rtmp' .ac/fingmi593-tv-test; then
             python3 -I -B -u scripts/media-source/p04-plain-rtmp/prepare-tools.py
             test -x /usr/bin/ffmpeg
