@@ -23,6 +23,7 @@ OKIO_COORD = "com/squareup/okio/okio-jvm/3.18.1/okio-jvm-3.18.1.jar"
 KOTLIN_COORD = "org/jetbrains/kotlin/kotlin-stdlib/2.1.21/kotlin-stdlib-2.1.21.jar"
 COMMONS_IO_COORD = "commons-io/commons-io/2.16.1/commons-io-2.16.1.jar"
 ISTACK_COORD = "com/sun/istack/istack-commons-runtime/3.0.8/istack-commons-runtime-3.0.8.jar"
+ACTIVATION_COORD = "jakarta/activation/jakarta.activation-api/1.2.1/jakarta.activation-api-1.2.1.jar"
 GUAVA_COORD = "com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.jar"
 MAVEN_ONLY = {
     "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.pom":
@@ -33,6 +34,8 @@ MAVEN_ONLY = {
         ("slf4j-bom-2.0.18.pom", 7874, "9219aab601575126c4e66e1331eb2b0c6c17a330ac4d5a07e3cd11d580a0c12d"),
 }
 CHECKOUT = {
+    ACTIVATION_COORD: ("jakarta.activation-api-1.2.1.jar", 44399,
+                       "8b0a0f52fa8b05c5431921a063ed866efaa41dadf2e3a7ee3e1961f2b0d9645b"),
     ISTACK_COORD: ("istack-commons-runtime-3.0.8.jar", 27156,
                    "4ffabb06be454a05e4398e20c77fa2b6308d4b88dfbef7ca30a76b5b7d5505ef"),
     GUAVA_COORD: ("guava-33.4.0-jre.jar", 3080298,
@@ -160,6 +163,28 @@ def commons_io_notices(folder, data):
         raise Refused(reason) from None
 
 
+def activation_api_notices(folder,data):
+    # Exact notices from the publisher API archive, not another component.
+    # The checked binary SHA guards the archive before we reach this check.
+    reason="ACTIVATION_CHECKOUT_NOTICE_REFUSED"
+    expected = {
+        "LICENSE.md": (1638,"87eba02f8a415f1a25de6ca3ac6b5c77eb33f33f00ae5a5f9d6ee963147f7956"),
+        "NOTICE.md": (896,"68876f7ca9d96cf89d45b067844ed727e0d1c19a2b0b05e1a5ca83dd0b5f12b2"),
+    }
+    try:
+        with ZipFile(BytesIO(data)) as blob:
+            for name,(size,pin) in expected.items():
+                inner="META-INF/"+name
+                if blob.namelist().count(inner)!=1:raise Refused(reason)
+                z=blob.getinfo(inner)
+                if z.is_dir() or z.file_size!=size:raise Refused(reason)
+                with blob.open(z) as f:body=f.read(size+1)
+                if len(body)!=size or hashlib.sha256(body).hexdigest()!=pin:raise Refused(reason)
+        verify_notices(folder,expected,reason)
+    except (ValueError,RuntimeError,KeyError,OSError,BadZipFile):
+        raise Refused(reason) from None
+
+
 def compiler_coordinate(name, url):
     coord = COORD_FOR_URL.get(url)
     named = COORD_FOR_NAME.get(name)
@@ -211,6 +236,8 @@ def read_checkout(root, pin, size=None, *, coordinate=COORD):
             verify_notices(path.parent, KOTLIN_RIGHTS, "KOTLIN_CHECKOUT_NOTICE_REFUSED")
         if coordinate == GUAVA_COORD:
             verify_notices(path.parent, GUAVA_RIGHTS, "GUAVA_CHECKOUT_NOTICE_REFUSED")
+        if coordinate == ACTIVATION_COORD:
+            activation_api_notices(path.parent,data)
         if coordinate == ISTACK_COORD:
             verify_notices(path.parent, ISTACK_RIGHTS, "ISTACK_CHECKOUT_NOTICE_REFUSED")
         if coordinate == COMMONS_IO_COORD:
