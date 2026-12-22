@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 PKG="com.fongmi.android.tv"
 HOME=PKG+"/.ui.activity.HomeActivity"
 CLEAN_HOME_TITLE="FongMi-Xray"
+CARD_SIZE_HOME_TITLE="Atlas card size"
 HOME_ROLES=(("vod","search","keep","connect","setting"),
             ("vod","live","search","keep","connect","setting"))
 SETTINGS_CLICK_FAILURES=frozenset(("STORAGE_FOCUS_UNWITNESSED","STORAGE_FOCUS_CYCLE",
@@ -138,7 +139,8 @@ def trial(d,report):
     report(PHASES[3])
     return True
 
-def settings_reader(storage,tv,until):
+def settings_reader(storage,tv,until,*,source=CLEAN_HOME_TITLE):
+    need(type(source) is str and source in (CLEAN_HOME_TITLE,CARD_SIZE_HOME_TITLE),"A06_HOME_TITLE_SCOPE")
     raw_shell=tv["shell"]
     # Reuse the existing witnessed TV func-row parser; no VOD, network,
     # catalog setup or other side effects are invoked by loading the file.
@@ -170,7 +172,7 @@ def settings_reader(storage,tv,until):
                 window=surface.owner if surface is not None else exact_window("HomeActivity")
                 need(self.pid==owner_pid and window==home,"A06_HOME_OWNER_CHANGED")
                 if surface is None:return None
-                menu=home_state(surface.nodes,source=CLEAN_HOME_TITLE)
+                menu=home_state(surface.nodes,source=source)
                 return menu if menu is not None and menu.roles in HOME_ROLES else None
 
             anchor=self.wait(inspect,"A06_HOME_FUNCTION_ROW_UNWITNESSED",12)

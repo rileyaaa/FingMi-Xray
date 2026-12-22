@@ -438,9 +438,8 @@ jobs:
             exit 0
           fi
           if grep -Fxq 'scope=tv-settings-prefs' .ac/fingmi593-tv-test; then
-            python3 -I -B scripts/media-source/a06-wallpaper/test-wall-stock-settings.py
-            python3 -I -B scripts/media-source/a06-wallpaper/test-wall-hosted.py
-            python3 -I -B scripts/media-source/a06-wallpaper/test-wall-dispatch.py
+            python3 -I -B scripts/media-source/a06-card-layout/test-bridge.py
+            python3 -I -B scripts/media-source/a06-card-layout/test-dispatch.py
             exit 0
           fi
           if grep -Eqx 'scope=tv-external-(player|returns)' .ac/fingmi593-tv-test; then

@@ -108,7 +108,7 @@ def regression_version(mode):
     if LANES["tv_module_readback"](project):
         return CI["A08_MODULE_VERSION"]
     if LANES["tv_settings_prefs"](project):
-        return CI["A06_WALL_VERSION"]
+        return CI["A06_CARD_LAYOUT_VERSION"]
     if LANES["tv_local_lines"](project):
         return CI["LOCAL_LINES_VERSION"]
     if LANES["tv_live_channel_keep"](project):
@@ -2043,6 +2043,33 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         raise Stop(label if isinstance(cause,ValueError) and
                                    re.fullmatch(r"A06_INCOGNITO_[A-Z0-9_]{3,60}",label) else "A06_INCOGNITO_REFUSED") from None
                 plan=(("A06_INCOGNITO_HISTORY",incognito_history),)
+            if profile==CI["A06_CARD_LAYOUT_VERSION"]:
+                def card_layout():
+                    case="A06_TWO_SAME_CARDS_ACTUAL_SIZE"
+                    try:
+                        who=REPORT.who
+                        require(who["attempt"]=="1" and who["job"]=="android-test"
+                                and REPORT.load()["phase"]=="ANDROID_READY" and abi=="arm64-v8a"
+                                and REPORT.load()["tests"]=={abi:{"install":"VERIFIED","apk_sha256":expected,
+                                   "cases":{case:"STARTED"},"proof":{}}},"A06_LAYOUT_RECEIPT_ADMISSION")
+                        folder=Path(__file__).resolve().parent
+                        qa=runpy.run_path(str(folder/"a06-card-layout/bridge.py"))
+                        steps=CI["A06_CARD_LAYOUT_STEPS"][case]
+                        require(qa["CASE"]==case and qa["PHASES"]==steps,"A06_LAYOUT_RECEIPT_SCOPE")
+                        def emit(fact):
+                            REPORT.local_phase(abi,case,fact)
+                            print(abi,case,fact,"VERIFIED",flush=True)
+                        last=qa["run"](folder,dict(globals()),(case,abi,30,who["attempt"],who["source"],True),
+                                    pin=expected,report=emit,deadline=deadline-10.)
+                        require(last==steps[-1],"A06_LAYOUT_FINAL_FACT_SCOPE")
+                        emit(last)
+                        return True
+                    except (OSError,ValueError,sp.SubprocessError) as issue:
+                        reason=str(issue)
+                        raise Stop(reason if isinstance(issue,ValueError) and
+                                   re.fullmatch(r"(?:A06_(?:LAYOUT|CARD|HOME|PREFERENCE|SETTINGS|COLD|OWN|SYSTEM|RESTART|OLD_PID|NEW_PID)|V02_LOCAL_(?:CONFIG|SETUP)|STORAGE)_[A-Z0-9_]{3,58}",reason)
+                                   else "A06_LAYOUT_STOCK_EVIDENCE_REFUSED") from None
+                plan=(("A06_TWO_SAME_CARDS_ACTUAL_SIZE",card_layout),)
             if profile==CI["A06_WALL_VERSION"]:
                 def wallpaper():
                     try:
@@ -2235,6 +2262,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     or profile==CI["A06_UA_OUTBOUND_VERSION"] and deadline-time.monotonic()<715
                     or profile==CI["P07_DEDICATED_VERSION"] and deadline-time.monotonic()<245
                     or profile==CI["A06_INCOGNITO_VERSION"] and deadline-time.monotonic()<845
+                    or profile==CI["A06_CARD_LAYOUT_VERSION"] and deadline-time.monotonic()<900
                     or profile==CI["A06_WALL_VERSION"] and deadline-time.monotonic()<530
                     or profile==CI["A08_MODULE_VERSION"] and deadline-time.monotonic()<440
                     or profile==CI["N04_SUSTAINED_VERSION"] and deadline-time.monotonic()<515
@@ -2273,10 +2301,10 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 elif label not in ("A02", "A03-A07"):
                     clean_activity()
                 outcome = task()
-                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "V06_KEEP", "P03_ENGINE", "L06_GUIDE", "N01_EXTERNAL", "L05_NUMBER", "P07_SEEK", "V02_CATEGORY", *CI["NATURAL_CASES"][1:], *CI["AV1_AB_CASES"][1:], *CI["STOCK_DETAIL_CASES"][1:], *CI["AV1_CONTROL_CASES"][1:], *CI["CONTINUITY_CASES"], *CI["FORMAT_EVIDENCE_CASES"], *CI["LOCAL_REPLAY_CASES"], *CI["VISUAL_FOLLOWUP_CASES"], *CI["SETTINGS_SUBTITLE_CASES"], *CI["COMMENTS_STORAGE_CASES"], *CI["PLAYBACK_PROOF_CASES"],*CI["SUBTITLE_OFFSET_CASES"],*CI["EXTERNAL_SEARCH_CASES"],*CI["EXTERNAL_SEARCH_TAIL_CASES"], *CI["EXTERNAL_RECENT_CASES"],*CI["P10_ONLY_CASES"],*CI["A06_SETTINGS_CASES"],*CI["A06_UA_CASES"],*CI["A06_UA_OUTBOUND_CASES"],*CI["A06_INCOGNITO_CASES"],*CI["A06_WALL_CASES"], *CI["A08_MODULE_CASES"],*CI["N04_SUSTAINED_CASES"],*CI["V02_FILTERS_CASES"],*CI["V06_PROFILES_CASES"],*CI["V10_SKIP_AUTO_CASES"],*CI["V10_SKIP_MANUAL_CASES"], *CI["V10_PLAYBACK_TAIL_CASES"], *CI["V10_OWNED_CONTROLS_CASES"], *CI["COVERAGE_CASES"][1:], *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
+                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "V06_KEEP", "P03_ENGINE", "L06_GUIDE", "N01_EXTERNAL", "L05_NUMBER", "P07_SEEK", "V02_CATEGORY", *CI["NATURAL_CASES"][1:], *CI["AV1_AB_CASES"][1:], *CI["STOCK_DETAIL_CASES"][1:], *CI["AV1_CONTROL_CASES"][1:], *CI["CONTINUITY_CASES"], *CI["FORMAT_EVIDENCE_CASES"], *CI["LOCAL_REPLAY_CASES"], *CI["VISUAL_FOLLOWUP_CASES"], *CI["SETTINGS_SUBTITLE_CASES"], *CI["COMMENTS_STORAGE_CASES"], *CI["PLAYBACK_PROOF_CASES"],*CI["SUBTITLE_OFFSET_CASES"],*CI["EXTERNAL_SEARCH_CASES"],*CI["EXTERNAL_SEARCH_TAIL_CASES"], *CI["EXTERNAL_RECENT_CASES"],*CI["P10_ONLY_CASES"],*CI["A06_SETTINGS_CASES"],*CI["A06_UA_CASES"],*CI["A06_UA_OUTBOUND_CASES"],*CI["A06_INCOGNITO_CASES"],*CI["A06_WALL_CASES"],*CI["A06_CARD_LAYOUT_CASES"], *CI["A08_MODULE_CASES"],*CI["N04_SUSTAINED_CASES"],*CI["V02_FILTERS_CASES"],*CI["V06_PROFILES_CASES"],*CI["V10_SKIP_AUTO_CASES"],*CI["V10_SKIP_MANUAL_CASES"], *CI["V10_PLAYBACK_TAIL_CASES"], *CI["V10_OWNED_CONTROLS_CASES"], *CI["COVERAGE_CASES"][1:], *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
                     failed.append(label)
                     result = "NOT_RUN"
-                    print(abi, label, "NOT_RUN no completed preference evidence" if label in (*CI["A06_SETTINGS_CASES"],*CI["A06_UA_CASES"],*CI["A06_UA_OUTBOUND_CASES"],*CI["A06_INCOGNITO_CASES"],*CI["A06_WALL_CASES"])
+                    print(abi, label, "NOT_RUN no completed preference evidence" if label in (*CI["A06_SETTINGS_CASES"],*CI["A06_UA_CASES"],*CI["A06_UA_OUTBOUND_CASES"],*CI["A06_INCOGNITO_CASES"],*CI["A06_WALL_CASES"],*CI["A06_CARD_LAYOUT_CASES"])
                           else "NOT_RUN no completed playback control evidence")
             except (Stop, ET.ParseError, OSError) as failure:
                 print(abi, label, "INCOMPLETE", failure if isinstance(failure, Stop) else type(failure).__name__)
@@ -2470,7 +2498,7 @@ def isolated(root, sdk, pair, *, mode="full"):
     home_launch_intent=profile==CI["A03_LAUNCH_INTENT_VERSION"]
     home_task=home_apps or home_launch_intent or profile==CI["A03_HOME_TASK_VERSION"]
     n02_tls_rejection=profile==CI["N02_TLS_REJECTION_VERSION"]
-    prefs_only=profile in (CI["A06_SETTINGS_VERSION"],CI["A06_UA_VERSION"],CI["A06_UA_OUTBOUND_VERSION"],CI["A06_INCOGNITO_VERSION"],CI["A06_WALL_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"])
+    prefs_only=profile in (CI["A06_SETTINGS_VERSION"],CI["A06_UA_VERSION"],CI["A06_UA_OUTBOUND_VERSION"],CI["A06_INCOGNITO_VERSION"],CI["A06_WALL_VERSION"],CI["A06_CARD_LAYOUT_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"])
     filters_only=profile==CI["V02_FILTERS_VERSION"]
     profiles_only=profile in (CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
     a07_recovery=profile==CI["A07_RECOVERY_TAIL_VERSION"]
@@ -2844,7 +2872,7 @@ def main():
                          guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"],post_sweep=profile==CI["POST_SWEEP_VERSION"],
                          return_witness=profile==CI["RETURN_WITNESS_VERSION"],stock_remote=profile==CI["STOCK_REMOTE_VERSION"],navigation=profile==CI["NAVIGATION_VERSION"],
                          coverage=profile==CI["COVERAGE_VERSION"],paging=profile==CI["PAGING_VERSION"],natural=profile==CI["NATURAL_VERSION"],av1_ab=profile==CI["AV1_AB_VERSION"],stock_detail=profile==CI["STOCK_DETAIL_VERSION"],av1_control=profile==CI["AV1_CONTROL_VERSION"],continuity=profile==CI["CONTINUITY_VERSION"],format_evidence=profile==CI["FORMAT_EVIDENCE_VERSION"],local_replay=profile==CI["LOCAL_REPLAY_VERSION"],visual_followup=profile==CI["VISUAL_FOLLOWUP_VERSION"],settings_subtitle=profile==CI["SETTINGS_SUBTITLE_VERSION"],comments_storage=profile==CI["COMMENTS_STORAGE_VERSION"],playback_proof=profile==CI["PLAYBACK_PROOF_VERSION"],subtitle_offset=profile==CI["SUBTITLE_OFFSET_VERSION"],external_search=profile==CI["EXTERNAL_SEARCH_VERSION"],
-                         external_search_tail=profile==CI["EXTERNAL_SEARCH_TAIL_VERSION"],external_recent=profile==CI["EXTERNAL_RECENT_VERSION"],p10_only=profile==CI["P10_ONLY_VERSION"],p10_returns=profile==CI["P10_RETURNS_VERSION"],a06_settings=profile==CI["A06_SETTINGS_VERSION"],a06_ua=profile==CI["A06_UA_VERSION"],a06_ua_outbound=profile==CI["A06_UA_OUTBOUND_VERSION"],a06_incognito=profile==CI["A06_INCOGNITO_VERSION"],a06_wall=profile==CI["A06_WALL_VERSION"],v02_filters=profile==CI["V02_FILTERS_VERSION"],v06_profiles=profile==CI["V06_PROFILES_VERSION"],
+                         external_search_tail=profile==CI["EXTERNAL_SEARCH_TAIL_VERSION"],external_recent=profile==CI["EXTERNAL_RECENT_VERSION"],p10_only=profile==CI["P10_ONLY_VERSION"],p10_returns=profile==CI["P10_RETURNS_VERSION"],a06_settings=profile==CI["A06_SETTINGS_VERSION"],a06_ua=profile==CI["A06_UA_VERSION"],a06_ua_outbound=profile==CI["A06_UA_OUTBOUND_VERSION"],a06_incognito=profile==CI["A06_INCOGNITO_VERSION"],a06_wall=profile==CI["A06_WALL_VERSION"],a06_card_layout=profile==CI["A06_CARD_LAYOUT_VERSION"],v02_filters=profile==CI["V02_FILTERS_VERSION"],v06_profiles=profile==CI["V06_PROFILES_VERSION"],
                          v10_skip_auto=profile==CI["V10_SKIP_AUTO_VERSION"],
                          v10_skip_manual=profile==CI["V10_SKIP_MANUAL_VERSION"],
                          v10_playback_tail=profile==CI["V10_PLAYBACK_TAIL_VERSION"],
@@ -2912,7 +2940,7 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        local_sources=regression_version(opt.mode) in (CI["A03_HOME_TASK_VERSION"],CI["A03_LAUNCH_INTENT_VERSION"],CI["A03_HOME_APPS_VERSION"],CI["A07_RECOVERY_TAIL_VERSION"],CI["A07_LOCAL_VERSION"],CI["A06_CACHE_VERSION"],CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_COLD_VERSION"],CI["P05_ASPECT_VERSION"],CI["P05_ASPECT_EXIT_VERSION"],CI["P06_TRACK_PICK_VERSION"],CI["P06_VIEW_AUDIO_VERSION"],CI["P03_RENDER_SWITCH_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["P07_DEDICATED_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["A04_HISTORY_SINGLE_DELETE_VERSION"],CI["V09_SEARCH_RETRY_VERSION"],CI["V09_DETAIL_TAIL_VERSION"],CI["A05_HIST_REMOVE_VERSION"],CI["A05_EDIT_RETURN_VERSION"],CI["P04_PLAIN_RTMP_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["GUIDE_LOGO_RENDER_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A06_UA_VERSION"],CI["A06_UA_OUTBOUND_VERSION"],CI["A06_INCOGNITO_VERSION"],CI["A06_WALL_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"],CI["N02_TLS_REJECTION_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+        local_sources=regression_version(opt.mode) in (CI["A03_HOME_TASK_VERSION"],CI["A03_LAUNCH_INTENT_VERSION"],CI["A03_HOME_APPS_VERSION"],CI["A07_RECOVERY_TAIL_VERSION"],CI["A07_LOCAL_VERSION"],CI["A06_CACHE_VERSION"],CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_COLD_VERSION"],CI["P05_ASPECT_VERSION"],CI["P05_ASPECT_EXIT_VERSION"],CI["P06_TRACK_PICK_VERSION"],CI["P06_VIEW_AUDIO_VERSION"],CI["P03_RENDER_SWITCH_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["P07_DEDICATED_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["A04_HISTORY_SINGLE_DELETE_VERSION"],CI["V09_SEARCH_RETRY_VERSION"],CI["V09_DETAIL_TAIL_VERSION"],CI["A05_HIST_REMOVE_VERSION"],CI["A05_EDIT_RETURN_VERSION"],CI["P04_PLAIN_RTMP_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["GUIDE_LOGO_RENDER_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A06_UA_VERSION"],CI["A06_UA_OUTBOUND_VERSION"],CI["A06_INCOGNITO_VERSION"],CI["A06_WALL_VERSION"],CI["A06_CARD_LAYOUT_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"],CI["N02_TLS_REJECTION_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
         pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")
