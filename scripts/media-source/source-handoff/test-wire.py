@@ -25,11 +25,20 @@ def get(origin,path,header=None):
         return json.loads(r.read())
 class Wire(unittest.TestCase):
     def test_real_receipts(self):
-        for mode in ("normal","wrong-b-header","late-a-route"):
+        for mode in ("normal","normal-a-ledger-delayed","normal-b-ledger-delayed","wrong-b-header","late-a-route"):
             with self.subTest(mode=mode),P["scoped"](Fixture) as (origin,j,armed):
                 self.assertNotIn("headers",get(origin,"/north/config.json")) # warm seed is unchanged
                 self.assertEqual(get(origin,"/south/config.json")["headers"],P["one_header"](P["MARK"]))
                 worker=[];late=[];marks=[]
+                original_complete=j.complete
+                def delayed_complete(i,*,closed):
+                    with j.lock:kind=j.rows[i].kind
+                    if armed.is_set() and (mode,kind) in (("normal-a-ledger-delayed","A_CONFIG"),("normal-b-ledger-delayed","B_HOME")):
+                        # Socket body is already flushed. Model the real worker
+                        # yielding before recording its own completion.
+                        time.sleep(.2)
+                    return original_complete(i,closed=closed)
+                j.complete=delayed_complete
                 armed.set()
                 def async_a():
                     path=get(origin,"/north/config.json")["headers"].split(origin,1)[1]
@@ -48,7 +57,7 @@ class Wire(unittest.TestCase):
                     get(origin,"/south/api.json?ac=detail&t=1&pg=1",h)
                 d=SimpleNamespace(select=select,dismiss_progress_once=lambda _o:None,confirm_warm_b=warm,
                                   proceed_category_b=browse,exit_same_owner=lambda:True)
-                if mode=="normal":
+                if mode.startswith("normal"):
                     self.assertTrue(L["flow"](d,j,wait,marks.append,time.monotonic()+100.))
                     self.assertEqual(tuple(marks),L["PARTS"])
                 else:

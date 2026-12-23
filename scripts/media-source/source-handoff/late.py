@@ -10,7 +10,7 @@ PARTS=("A_REQUEST_PENDING","NEW_B_CATALOGUE_ACCEPTED","B_POST_A_SETTLEMENT_CATAL
 APP="com.fongmi.android.tv"
 SCHEMA={"A_CONFIG","A_OPTION","A_HOME","A_CATEGORY","B_CONFIG","B_HOME","B_CATEGORY"}
 TARGETS={"north":"Atlas North TV","south":"Atlas South TV"}
-DISPLAY_TIMEOUT=24.0
+DISPLAY_TIMEOUT=46.0
 class Refused(ValueError):pass
 def need(ok,code):
     if not ok:raise Refused("TV_ORDINARY_SOURCE_"+code)
@@ -119,9 +119,18 @@ def flow(driver,wire,wait,report,deadline):
     try:
         settings=driver.select("north","south")
         a=wait(lambda:wire.observed("A_OPTION",start,now(),settled=False),"A_PENDING",8)
-        need(wire.observed("A_CONFIG",start,now()) is not None and a.end is None,"UNIQUE_A_NOT_PENDING")
-        report(PARTS[0])
         cut=min(a.begin+DISPLAY_TIMEOUT,deadline-30)
+        # The client can consume the complete socket body before the fixture
+        # worker records its own flush. Await that actual record inside the
+        # existing active cut, preserving A's pending request throughout.
+        def a_ready():
+            need(now()<cut and wire.observed("A_OPTION",start,now(),settled=False) is not None,
+                 "UNIQUE_A_NOT_PENDING")
+            return wire.observed("A_CONFIG",start,now())
+        need(now()<cut,"UNIQUE_A_NOT_PENDING")
+        wait(a_ready,"TV_ORDINARY_SOURCE_UNIQUE_A_NOT_PENDING",min(2.0,cut-now()))
+        need(a_ready() is not None and a.end is None,"UNIQUE_A_NOT_PENDING")
+        report(PARTS[0])
         need(now()+15<cut,"ACTIVE_WINDOW_TOO_SHORT")
         # Never use a generic Back if the active progress window is unproved.
         def still():
@@ -130,12 +139,22 @@ def flow(driver,wire,wait,report,deadline):
         choose=now()
         driver.select("south","north",from_settings=True);still()
         driver.confirm_warm_b(settings);still()
-        need(wire.observed("B_CONFIG",choose,now()) is not None and
-             wire.observed("B_HOME",choose,now(),owned_header=True) is not None,"B_NOT_ACCEPTED")
-        report(PARTS[1])
+        def b_ready():
+            still()
+            config=wire.observed("B_CONFIG",choose,now())
+            home=wire.observed("B_HOME",choose,now(),owned_header=True)
+            return (config,home) if config is not None and home is not None else None
+        # At most two seconds for the fixture's post-flush bookkeeping, not
+        # another UI action or an extension of the stale-source hold window.
+        wait(b_ready,"TV_ORDINARY_SOURCE_B_NOT_ACCEPTED",min(2.0,cut-now()))
+        need(b_ready() is not None,"B_NOT_ACCEPTED")
+        still();report(PARTS[1])
         wire.resume.set()
         effect=wait(lambda:wire.observed("A_OPTION",start,now()),"A_SETTLEMENT",7)
         need(effect.end is not None and effect.end>choose,"A_SETTLED_TOO_EARLY")
+        # A reset or cancelled transport is not evidence that the old body
+        # reached its consumer. Preserve the earlier B evidence only.
+        need(not effect.closed,"A_OLD_BODY_NOT_DELIVERED")
         gate=now()
         driver.proceed_category_b()
         checked=wait(lambda:wire.observed("B_CATEGORY",gate,now(),owned_header=True),"B_CATEGORY",10)

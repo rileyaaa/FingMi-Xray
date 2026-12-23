@@ -8,6 +8,8 @@ L=runpy.run_path(str(Path(__file__).with_name("late.py")))
 HEAD="X-Atlas-Profile"
 MARK="south-ready"
 SLOW="/north/late-headers.json"
+PULSE_SECONDS=2.0
+PULSE_BYTES=b" "*24  # never parseable as a JSON document
 
 def safe_json(obj):return json.dumps(obj,separators=(",",":"),ensure_ascii=True).encode("ascii")
 
@@ -43,8 +45,31 @@ class Scoped(BaseHTTPRequestHandler):
         status,kind,body,range_,fact=dest
         ledger=self.server.ledger
         heard=ledger.begin(fact,b_header=self.headers.get_all(HEAD,[])==[MARK]) if fact else None
-        if fact=="A_OPTION" and not ledger.resume.wait(22):
-            ledger.complete(heard,closed=True)
+        if fact=="A_OPTION":
+            # A slow legitimate JSON response can deliver harmless whitespace
+            # without having published a single option. Total hold is 48 s;
+            # the real App read-timeout and behavior are left untouched.
+            done=False
+            try:
+                self.send_response(status)
+                self.send_header("Content-Type",kind)
+                self.send_header("Content-Length",str(len(PULSE_BYTES)+len(body)))
+                self.send_header("Cache-Control","no-store")
+                self.send_header("Connection","close")
+                self.end_headers()
+                n=0
+                while n<len(PULSE_BYTES) and not ledger.resume.wait(PULSE_SECONDS):
+                    self.wfile.write(PULSE_BYTES[n:n+1])
+                    self.wfile.flush()
+                    n+=1
+                if n<len(PULSE_BYTES) and ledger.resume.is_set():
+                    self.wfile.write(PULSE_BYTES[n:]+body)
+                    self.wfile.flush()
+                    done=True
+            except (OSError,TimeoutError):pass
+            finally:
+                self.close_connection=True
+                ledger.complete(heard,closed=not done)
             return
         done=False
         try:

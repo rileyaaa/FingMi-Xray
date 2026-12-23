@@ -7,7 +7,7 @@ L=S["L"]
 class Test(unittest.TestCase):
     def test_stock_lease(self):
         for mode in ("ok","wrong-ak","wrong-abi","wrong-api","wrong-stamp","other-interface",
-                     "reverse-in-use","not-cleared","incomplete","short"):
+                     "reverse-in-use","not-cleared","incomplete","short","prior-product"):
             with self.subTest(mode=mode):
                 timeline=[];marks=[]
                 props={"sys.boot_completed":"1","ro.build.version.sdk":"30","ro.kernel.qemu":"1",
@@ -16,6 +16,7 @@ class Test(unittest.TestCase):
                 m={"abi":"arm64-v8a","attempt":1,"api":30,"apk":"f"*64,"generator":S["GENERATOR"]}
                 if mode=="wrong-abi":m["abi"]="armeabi-v7a"
                 if mode=="wrong-stamp":m["generator"]="c"*40
+                if mode=="prior-product":m["generator"]="7263124fa3c839d04ed2dda4eb4e33b04e70359e"
                 reverse_state=["bad" if mode=="reverse-in-use" else ""]
                 def shell(*x,timeout):
                     self.assertEqual(x[0],"getprop")
