@@ -26,7 +26,7 @@ public final class TvPlayerOutput extends FrameLayout implements DiscMenuControl
     private final Runnable refresh = this::refresh;
     private Player player, backend;
     private View surface;
-    private boolean mpvVodTexture, changingSurface;
+    private boolean ownsMpvTexture, renewMpvAfterItem, changingSurface;
     private Object textureItem;
     private TextView debug;
     private DiscMenuController disc;
@@ -124,11 +124,16 @@ public final class TvPlayerOutput extends FrameLayout implements DiscMenuControl
     }
 
     public void bind(Player next, boolean texture, boolean ownsMpvVodTexture) {
-        final boolean renew = next != null && texture && ownsMpvVodTexture;
+        bind(next, texture, ownsMpvVodTexture, ownsMpvVodTexture);
+    }
+
+    public void bind(Player next, boolean texture, boolean mpvOwner, boolean vodItemRenewal) {
+        final boolean owned = next != null && texture && mpvOwner;
+        final boolean renew = owned && vodItemRenewal;
         if (player != next) {
             Player previousPlayer = player;
             if (previousPlayer != null) previousPlayer.removeListener(this);
-            if (mpvVodTexture) {
+            if (ownsMpvTexture) {
                 replaceSurface(null);
                 if (player != previousPlayer) return; // A nested detach ended this presentation.
             }
@@ -141,11 +146,12 @@ public final class TvPlayerOutput extends FrameLayout implements DiscMenuControl
         }
         // MPV needs a genuinely empty TextureView, not just a new Surface
         // wrapper around a view that still contains the previous owner's frame.
-        if (surface == null || texture != (surface instanceof TextureView) || renew != mpvVodTexture) {
+        if (surface == null || texture != (surface instanceof TextureView) || owned != ownsMpvTexture) {
             replaceSurface(texture);
             textureItem = null;
         }
-        mpvVodTexture = renew;
+        ownsMpvTexture = owned;
+        renewMpvAfterItem = renew;
         if (renew && textureItem == null) textureItem = textureItem(next);
         sync();
     }
@@ -159,7 +165,7 @@ public final class TvPlayerOutput extends FrameLayout implements DiscMenuControl
             surface = null;
             // Keep the old MPV listener attached while the platform detaches
             // its view, so an in-use native window is retired by its owner.
-            if (previous != null && mpvVodTexture) removeView(previous);
+            if (previous != null && ownsMpvTexture) removeView(previous);
             binding.bind(player, null, false);
             if (previous != null && previous.getParent() == this) removeView(previous);
             if (texture != null && player == expectedPlayer) {
@@ -176,9 +182,10 @@ public final class TvPlayerOutput extends FrameLayout implements DiscMenuControl
     public void unbind() {
         discMenu(null, null);
         if (player != null) player.removeListener(this);
-        if (mpvVodTexture) replaceSurface(null);
+        if (ownsMpvTexture) replaceSurface(null);
         binding.bind(null, null, false);
-        mpvVodTexture = false;
+        ownsMpvTexture = false;
+        renewMpvAfterItem = false;
         textureItem = null;
         backend = null;
         player = null;
@@ -209,14 +216,14 @@ public final class TvPlayerOutput extends FrameLayout implements DiscMenuControl
 
     @Override public void onEvents(Player source, Player.Events events) {
         if (source != player || changingSurface) return;
-        if (mpvVodTexture && events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+        if (renewMpvAfterItem && events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
             Object currentItem = textureItem(source);
             if (currentItem != null) {
                 // Real timeline occurrence, not title/metadata, a repeat of
                 // the same window UID, or a transient empty playlist.
                 if (textureItem != null && !textureItem.equals(currentItem)) {
                     replaceSurface(true);
-                    if (source != player || !mpvVodTexture) return;
+                    if (source != player || !renewMpvAfterItem) return;
                 }
                 textureItem = currentItem;
             }

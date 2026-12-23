@@ -479,12 +479,12 @@ def output(src):
         if (previous != null && previous != player && renderChanged) playerView.setPlayer(null);
         playerView.setRender(render);
         playerView.setPlayer(player);""",
-              "        " + OUTPUT + "playerView).bind(player, render == OutputSetting.RENDER_TEXTURE, renewMpvVodTexture);")
+              "        " + OUTPUT + "playerView).bind(player, render == OutputSetting.RENDER_TEXTURE, mpvTextureOwner, renewVodItem);")
     src = one(src, "bindPlayerOutput(playerView, player, OutputSetting.getRender());",
-              "bindPlayerOutput(playerView, player, OutputSetting.getRender(), this instanceof VideoActivity && "
-              "player instanceof androidx.media3.mpvplayer.MpvPlayer);")
+              "bindPlayerOutput(playerView, player, OutputSetting.getRender(), "
+              "player instanceof androidx.media3.mpvplayer.MpvPlayer, this instanceof VideoActivity);")
     src = one(src, "private static void bindPlayerOutput(PlayerView playerView, Player player, int render)",
-              "private static void bindPlayerOutput(PlayerView playerView, Player player, int render, boolean renewMpvVodTexture)")
+              "private static void bindPlayerOutput(PlayerView playerView, Player player, int render, boolean mpvTextureOwner, boolean renewVodItem)")
     src = one(src, "playerView.setPlayer(null);", OUTPUT + "playerView).unbind();")
     src = one(src, "getPlayerView().getVideoSurfaceView()", OUTPUT + "getPlayerView()).surface()")
     for old, new in (("isDebugViewVisible()", "debugVisible()"), ("toggleDebugView()", "toggleDebug()")):
