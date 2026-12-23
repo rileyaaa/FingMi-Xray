@@ -19,6 +19,7 @@ public final class GuideHttp {
   record Offer(String value,int code){}
   static final class OkHttp {
     static String string(String path) {throw new AssertionError("not the user's ordinary guide client");}
+    static okhttp3.Call newCall(String path) {throw new AssertionError("must use the provided guide client");}
   }
   static final class Channel {
       final String origin; String route="/A";

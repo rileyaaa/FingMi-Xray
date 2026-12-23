@@ -102,7 +102,15 @@ class Acceptance(unittest.TestCase):
                     return True
                 return {"run":source}
             if path.name=="tv-ci-vod.py":return {"run":operation("VOD_DETAIL")}
-            if path.name=="tv-ci-engine.py":return {"run":operation("P03_ENGINE")}
+            if path.name=="tv-ci-engine.py":
+                def engine(*a,**kw):
+                    # Use the bounded, read-only return observation only in the
+                    # final existing guide sweep and the accepted post-sweep.
+                    expected=names["REPORT"].load()["v"] in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"])
+                    assert (kw.get("return_witness") is True)==expected
+                    assert not expected or callable(kw.get("note"))
+                    return operation("P03_ENGINE")()
+                return {"run":engine}
             if path.name=="tv-ci-live-guide.py":return {"run":operation("L06_GUIDE")}
             if path.name=="tv-ci-history.py":return {"run":operation("V06_HISTORY")}
             if path.name=="tv-ci-keep.py":return {"run":operation("V06_KEEP")}
@@ -122,6 +130,8 @@ class Acceptance(unittest.TestCase):
                         operation("X14_OFF")()
                         for fact in CI["SOURCE_RETURN_STEPS"]["X14_OFF"]:a[4](fact)
                         return True
+                    bundle=(not enabled and names["REPORT"].load()["v"] in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"]))
+                    assert (kw.get("bundled_off_return") is True)==bundle
                     return operation("X14_ON" if enabled else "X14_OFF")()
                 return {"run":bg}
             raise AssertionError(path.name)

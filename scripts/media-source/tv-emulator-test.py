@@ -1380,6 +1380,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             acceptance = profile in CI["FULL_ARM64_TV_VERSIONS"]
             followup = profile == CI["FOLLOWUP_VERSION"]
             post_sweep = profile == CI["POST_SWEEP_VERSION"]
+            convergence = profile == CI["GUIDE_SWEEP_VERSION"]
             source_return = profile == CI["SOURCE_RETURN_VERSION"]
             return_witness = profile == CI["RETURN_WITNESS_VERSION"]
             stock_remote = profile == CI["STOCK_REMOTE_VERSION"]
@@ -1444,7 +1445,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                                              assets["MKV"]["/tracks.mkv"],
                                              controls,lambda phase:print(abi,"P03_ENGINE",phase,"VERIFIED"),
                                              note=lambda phase:print(abi,"P03_ENGINE","OBSERVATION",phase),
-                                             **({"return_witness":True} if post_sweep else {}))
+                                             **({"return_witness":True} if post_sweep or convergence else {}))
                     except ValueError as error:
                         finite={"VOD_MEDIA_ALREADY_REQUESTED","VOD_FIXTURE_SCOPE","VOD_FIXTURE_BYTES"}
                         raise Stop(str(error) if str(error) in finite else "TV_ENGINE_PROOF_NOT_MET") from None
@@ -1568,7 +1569,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             item["run"](env,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
                                         assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON",
                                         **({"x14_note":note} if (return_witness or stock_remote) and label=="X14_OFF" else
-                                           {"bundled_off_return":True} if (post_sweep or source_return) and label=="X14_OFF" else {}))
+                                           {"bundled_off_return":True} if (post_sweep or source_return or convergence) and label=="X14_OFF" else {}))
                     return True
                 names = (("P13","N01_HOME","N01_PLAYER","N01_EXTERNAL","X14_OFF","X14_ON") if acceptance else
                          ("N01_EXTERNAL","N01_PLAYER") if followup else ("X14_OFF",) if source_return else ("N01_PLAYER","X14_OFF") if post_sweep or return_witness

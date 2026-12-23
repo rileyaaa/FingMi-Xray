@@ -74,6 +74,26 @@ def switch_return_readback(transition, sample, observed):
     }.get(result,"P03_RETURN_MEDIA_UNWITNESSED")
 
 
+def reobserve_owned_return(controls,verify,clock,transition):
+    """Observe the returning stock scene without sending a key or extending the switch."""
+    cut=transition.when+SWITCH_SECONDS-2.0  # leave the original playback-read budget
+    for _ in range(3):
+        left=cut-clock()
+        if not math.isfinite(left) or left<1.2:
+            return False
+        verify()
+        left=cut-clock()
+        if not math.isfinite(left) or left<1.0:
+            return False
+        view=controls("OWNED_FULLSCREEN",timeout=min(2.0,left-.2))
+        verify()
+        after=clock()
+        if not math.isfinite(after) or after>=cut:
+            return False
+        if view:
+            return view
+    return False
+
 def run(tv,vod,proof,mp4,mkv,controls,report,*,note=lambda _:None,return_witness=False):
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
     pkg,label,path=vod["PKG"],vod["EPISODES"][1],vod["MEDIA"][1]
@@ -109,6 +129,10 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,note=lambda _:None,return_witness
                         note("EXO_RETURN_SAME_OWNER_REOBSERVED")
                         return retry_view
                     if return_witness is True and paused_transition is not None:
+                        if recovered:=reobserve_owned_return(controls,
+                                lambda:owner.verify(tv,"TV_ENGINE_SCREEN_REPLACED"),clock,paused_transition):
+                            note("EXO_RETURN_SAME_OWNER_REOBSERVED")
+                            return recovered
                         # A normal target D-pad key was accepted. The visual
                         # proof still failed, so never send another key or infer
                         # the active engine. At most one owned media read records

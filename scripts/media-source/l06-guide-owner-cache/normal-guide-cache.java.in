@@ -25,7 +25,10 @@ class GuideCache {
   void setData(Epg e){days.removeIf(x->x.equal(e.date()));days.add(e);}
   synchronized String title(){return getData(Z).rows().stream().findFirst().map(EpgData::title).orElse("");}
  }
- static class OkHttp {static String string(String n){throw new AssertionError("wrong fixture client");}}
+ static class OkHttp {
+  static String string(String n){throw new AssertionError("wrong fixture client");}
+  static okhttp3.Call newCall(String n){throw new AssertionError("wrong fixture client");}
+ }
  static class okhttp3 {
   record Request(URI url) {
    static class Builder{URI u;Builder url(String s){u=URI.create(s);return this;}Request build(){return new Request(u);}}

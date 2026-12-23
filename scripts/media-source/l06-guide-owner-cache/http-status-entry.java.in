@@ -1,0 +1,130 @@
+package com.fongmi.android.tv.bean;
+import android.os.SystemClock;
+import com.fongmi.android.tv.utils.Formatters;
+import com.sun.net.httpserver.HttpServer;
+import okhttp3.*;
+import java.io.*;
+import java.net.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+
+public final class GuideHttpStatus {
+    static final ZoneId Z=ZoneId.of("UTC");
+    static final String DAY=LocalDate.now(Z).format(Formatters.DATE);
+    static final Set<String> PATHS=Set.of("/guide/"+DAY, "/guide/"+LocalDate.now(Z).minusDays(1).format(Formatters.DATE),
+                                     "/guide/"+LocalDate.now(Z).plusDays(1).format(Formatters.DATE));
+    static final AtomicInteger direct=new AtomicInteger(), scoped=new AtomicInteger(), today=new AtomicInteger();
+    static OkHttpClient directClient;
+    static final class OkHttp {
+        static OkHttpClient client(){direct.incrementAndGet();return directClient;}
+        /*EXACT_STOCK_TRANSPORT*/
+    }
+    static final class Channel {
+        final String origin;
+        final List<Epg> entries=new ArrayList<>();
+        Channel(String address){origin=address;}
+        String getEpg(){return origin+"/guide/{date}";}
+        String getTvgId(){return "synthetic-tv-channel";}
+        List<Epg> getDataList(){return entries;}
+        Epg getData(ZoneId z){return entries.stream().filter(e->e.equal(DAY)).findFirst().orElseGet(Epg::new);}
+        void setData(Epg data){entries.removeIf(x->x.equal(data.getDate()));entries.add(data);}
+        String title(){var list=getData(Z).getList();return list.isEmpty()?"":list.get(0).getTitle();}
+    }
+    /*EXACT_PRODUCT_ENTRY*/
+    record Offer(int code,String body){}
+    static String list(String title) {
+        return "{\"date\":\""+DAY+"\",\"epg_data\":[{\"title\":\""+title+"\",\"start\":\"00:00\",\"end\":\"23:59\"}]}";
+    }
+    static final String EMPTY="{\"date\":\""+DAY+"\",\"epg_data\":[]}";
+    static void need(boolean b,String s){if(!b)throw new AssertionError(s);}
+    static void shutdown(OkHttpClient cli){
+        cli.connectionPool().evictAll();cli.dispatcher().executorService().shutdown();
+    }
+
+    public static void main(String[] args)throws Exception {
+        var reply=new java.util.concurrent.atomic.AtomicReference<>(new Offer(503,list("Provider temporary response")));
+        var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        server.createContext("/",exchange->{
+            try{
+                var uri=exchange.getRequestURI();String path=uri.getRawPath();
+                need("GET".equals(exchange.getRequestMethod()) && uri.getRawQuery()==null && PATHS.contains(path),"synthetic fixture scope");
+                if (!path.equals("/guide/"+DAY)){exchange.sendResponseHeaders(404,-1);return;}
+                today.incrementAndGet();
+                var current=reply.get();
+                byte[] body=current.body().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type","application/json");
+                exchange.sendResponseHeaders(current.code(),body.length);
+                try(var output=exchange.getResponseBody()){output.write(body);}
+                catch(IOException closed){/* non-success body is intentionally not used */}
+            }finally{exchange.close();}
+        });
+        server.start();
+        String origin="http://127.0.0.1:"+server.getAddress().getPort();
+        var normal=new OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false)
+                .callTimeout(Duration.ofSeconds(4)).build();
+        var owner=normal.newBuilder().build();
+        directClient=normal;
+        Call.Factory trace=req->{
+            need(req.url().host().equals("127.0.0.1")&&req.url().port()==server.getAddress().getPort()
+                    &&PATHS.contains(req.url().encodedPath())&&req.url().query()==null,"owned normal path");
+            scoped.incrementAndGet();
+            return owner.newCall(req);
+        };
+        boolean old=args[0].equals("old");
+        try{
+            SystemClock.set(5000);
+            // 1–2: nonempty service error used to become a persistent cached row
+            // shared with scoped TV playback, even after a later healthy response.
+            var shared=new Channel(origin);
+            getEpg(shared,Z); need(today.get()==1,"once per today");
+            need(old ? shared.title().equals("Provider temporary response") : shared.entries.isEmpty(),"temporary response admission");
+            int priorToday=today.get(), priorDirect=direct.get();
+            reply.set(new Offer(200,list("Recovered schedule")));
+            var published=new ArrayList<String>();
+            getPlaybackEpg(shared,Z,trace,e->published.add(e.getList().isEmpty()?"":e.getList().get(0).getTitle()),Runnable::run);
+            need(direct.get()==priorDirect&&scoped.get()>=2,"owner path never falls back to the direct client");
+            need(old ? today.get()==priorToday&&published.contains("Provider temporary response")
+                     : today.get()==priorToday+1&&published.contains("Recovered schedule")&&!published.contains("Provider temporary response"),
+                    "actual playback observer after provider recovery");
+            // 3–4: even a correctly shaped empty response cannot cache a failed fetch.
+            var emptyError=new Channel(origin);reply.set(new Offer(404,EMPTY));
+            getEpg(emptyError,Z);
+            need(old?!emptyError.entries.isEmpty():emptyError.entries.isEmpty(),"404 is not a confirmed empty day");
+            priorToday=today.get();reply.set(new Offer(200,list("Restored immediately")));getEpg(emptyError,Z);
+            need(old ? emptyError.title().isEmpty()&&today.get()==priorToday
+                     : emptyError.title().equals("Restored immediately")&&today.get()==priorToday+1,
+                    "old logic suppressed today's ordinary retry for its 60s TTL");
+            // 5: intended successful explicit-empty TTL stays unchanged.
+            var confirmedEmpty=new Channel(origin);reply.set(new Offer(200,EMPTY));getEpg(confirmedEmpty,Z);
+            priorToday=today.get();reply.set(new Offer(200,list("After TTL")));
+            SystemClock.set(64999);getEpg(confirmedEmpty,Z);
+            need(confirmedEmpty.title().isEmpty()&&today.get()==priorToday,"explicit 200 empty still held");
+            SystemClock.set(65000);getEpg(confirmedEmpty,Z);
+            need(confirmedEmpty.title().equals("After TTL")&&today.get()==priorToday+1,"original bounded confirmed expiry intact");
+            // 6: already valid programme is retained without replacing or calling today again.
+            priorToday=today.get();reply.set(new Offer(503,EMPTY));getEpg(confirmedEmpty,Z);
+            need(confirmedEmpty.title().equals("After TTL")&&today.get()==priorToday,"known-good data unchanged");
+            // 7: a rejected owner never mutates schedule, even with a 200.
+            var retired=new Channel(origin);reply.set(new Offer(200,list("Retired complete result")));
+            getPlaybackEpg(retired,Z,trace,e->{},r->{});
+            need(retired.entries.isEmpty(),"retired playback owner still cannot commit");
+            // 8: caller-owned error stays rejected in old and new; no direct fallback.
+            var ownedFailure=new Channel(origin);reply.set(new Offer(500,list("Owner provider failed")));
+            priorDirect=direct.get();getPlaybackEpg(ownedFailure,Z,trace,e->{},Runnable::run);
+            need(direct.get()==priorDirect&&ownedFailure.entries.isEmpty(),"owned failure does not bypass");
+            // 9: a successful old read not yet committed cannot replace a newer good programme.
+            var racing=new Channel(origin);var commits=new ArrayList<Runnable>();
+            reply.set(new Offer(200,list("Earlier complete")));
+            getPlaybackEpg(racing,Z,trace,e->{},commits::add);
+            need(racing.entries.isEmpty()&&commits.size()==1,"defer only one legitimately completed today");
+            reply.set(new Offer(200,list("Latest complete")));getEpg(racing,Z);commits.forEach(Runnable::run);
+            need(racing.title().equals("Latest complete"),"latest same-day owner retained");
+            System.out.println((old?"TV_EPG_HTTP_BASELINE_REPRODUCED_4_DEFECTS_5_CONTROLS":"TV_EPG_HTTP_CANDIDATE_9_OF_9")
+                  +" exact Stock TV direct+playback API, locked OkHttp/Gson and true loopback; no Android");
+        }finally{
+            server.stop(0);shutdown(normal);shutdown(owner);
+        }
+    }
+}

@@ -1057,6 +1057,12 @@ def live_guide_gap_times(src):
 
 
 def live_guide_cache_owner(src):
+    # Direct TV service/browse requests enter the same positive HTTP gate as
+    # session-owned playback guides. Keep the original client for each route.
+    src = one(src, """        if (calls == null) return OkHttp.string(url);
+        try (var response = calls.newCall(new okhttp3.Request.Builder().url(url).build()).execute()) {""",
+        """        try (var response = (calls == null ? OkHttp.newCall(url)
+                : calls.newCall(new okhttp3.Request.Builder().url(url).build())).execute()) {""")
     # The response can already be decoded when the active guide's HTTP
     # client is retired. Let the owner linearize only the short cache write.
     src = one(src, """    public static void getPlaybackEpg(Channel item, ZoneId zoneId, okhttp3.Call.Factory calls, Consumer<Epg> publish) {
@@ -1578,6 +1584,89 @@ def tv_direct_vod_option_publication(src):
     private void initList(JsonObject object) {""")
 
 
+def vod_detail_preload_owner(src):
+    # A normal detail refresh may replace the episode ordering while the
+    # original player is still active. Cancel its old adjacent queue first;
+    # a late preload result must not jump over a newly inserted episode.
+    src = one(src, """    private void detailLoaded(Vod item) {
+        VodPlayRequest activeRequest = state.getActiveRequest();
+        History history = applyDetail(item);
+        if (state.hasFlags()) restoreDetail(activeRequest, history);
+        else if (!host.getVodPlayId().isEmpty()) showMissingEpisode(history, R.string.error_episode_not_found);
+        else fallbackPolicy.emptyFlag();
+    }""", """    private void detailLoaded(Vod item) {
+        VodPlayRequest activeRequest = state.getActiveRequest();
+        boolean continuing = activeRequest != null && state.getPlayingRequest() == activeRequest;
+        if (continuing) preloader.clear();
+        History history = applyDetail(item);
+        if (state.hasFlags()) restoreDetail(activeRequest, history);
+        else if (!host.getVodPlayId().isEmpty()) showMissingEpisode(history, R.string.error_episode_not_found);
+        else fallbackPolicy.emptyFlag();
+        // reverseEpisode already rebuilds the queue for reverse display.
+        // Otherwise restart only for the exact still-selected playing item.
+        if (continuing && !history.isRevSort() && state.getPlayingRequest() == activeRequest
+                && !host.isHostFinishing() && host.hasPlaybackSession() && state.hasEpisode()
+                && activeRequest.matches(host.getVodKey(), state.getFlag(), state.getEpisode()))
+            preloader.update(state.getQuality());
+    }""")
+    src = one(src, "    private boolean manualEndingTriggered;",
+        """    private boolean manualEndingTriggered;
+    private DeferredCatalogueDetail deferredCatalogueDetail;
+    private record DeferredCatalogueDetail(VodPlayRequest request, VodDetailResult detail) {}""")
+    # An Exo queue can already have advanced before the normal discontinuity
+    # callback reaches the controller. Do not discard that live media owner.
+    src = one(src, """        if (detail == null || !detail.matches(host.getVodKey(), host.getVodId())) return;
+        Result result = detail.result();""",
+        """        if (detail == null || !detail.matches(host.getVodKey(), host.getVodId())) return;
+        if (host.hasUncommittedCataloguePreload()) {
+            var pending = state.getPreload();
+            deferredCatalogueDetail = pending != null && !pending.isPending()
+                    ? new DeferredCatalogueDetail(pending.request(), detail) : null;
+            return;
+        }
+        deferredCatalogueDetail = null;
+        Result result = detail.result();""")
+    src = one(src, """        publishPlaybackMetadata(episode);
+        preloader.update(preload.result());
+    }""",
+        """        publishPlaybackMetadata(episode);
+        preloader.update(preload.result());
+        DeferredCatalogueDetail deferred = deferredCatalogueDetail;
+        if (deferred == null || deferred.request() != request || state.getPlayingRequest() != request) {
+            deferredCatalogueDetail = null;
+        } else {
+            // The manager still has normal post-transition work to finish.
+            // Replay on the next UI turn, and only if nothing replaced this token.
+            com.fongmi.android.tv.App.post(() -> {
+                if (deferredCatalogueDetail != deferred) return;
+                deferredCatalogueDetail = null;
+                if (state.getPlayingRequest() == request && !host.isHostFinishing())
+                    onDetailResult(deferred.detail());
+            });
+        }
+    }""")
+    for method in ("public void reset()", "public void requestDetail()", "public void redirectPush(String url)",
+                   "public void selectEpisode(Episode item)", "private void requestPlayer(Flag flag, Episode episode, long startPositionMs)"):
+        src = one(src, "    " + method + " {", "    " + method + " {\n        deferredCatalogueDetail = null;")
+    return src
+
+
+def vod_catalogue_host(src):
+    return one(src, "    void clearPreload();", """    void clearPreload();
+
+    default boolean hasUncommittedCataloguePreload() {
+        return false;
+    }""")
+
+
+def vod_catalogue_manager(src):
+    return one(src, "    public void clearPreload() {", """    public boolean hasUncommittedCataloguePreload() {
+        return queuedPreload != null && engine instanceof ExoPlayerEngine exo && exo.isCurrentPreload();
+    }
+
+    public void clearPreload() {""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -1589,7 +1678,8 @@ def stage(dest):
                app / "api/config/VodConfig.java": lambda s: tv_direct_vod_option_publication(tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s)))),
                app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
                app / "playback/vod/VodHistoryPolicy.java": tv_incognito_history_order,
-               app / "playback/vod/VodPlaybackController.java": vod_automatic_fallback_player,
+               app / "playback/vod/VodPlaybackController.java": lambda s: vod_detail_preload_owner(vod_automatic_fallback_player(s)),
+               app / "playback/vod/VodPlaybackHost.java": vod_catalogue_host,
                app / "api/config/LiveConfig.java": lambda s: tv_ordinary_vod_live_sync(live_config(s)),
                app / "api/parser/LiveParser.java": tv_live_child_http_status,
                app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),
@@ -1617,7 +1707,7 @@ def stage(dest):
                EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,
                EXO / "ExoPlayerEngine.java": engine, EXO / "ExoMediaSourceFactory.java": media_source,
                EXO.parent / "subtitle/PrefetchedAudioSubtitleTranslation.java": prefetch,
-               EXO.parent / "PlayerManager.java": manager,
+               EXO.parent / "PlayerManager.java": lambda s: vod_catalogue_manager(manager(s)),
                EXO.parent / "NetworkWakeRetry.java": network_wake_retry, EXO / "ExoPlayerEffect.java": effects}
     files = {}
     for path, convert in changed.items():

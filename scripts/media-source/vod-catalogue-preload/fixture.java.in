@@ -1,0 +1,262 @@
+package com.fongmi.android.tv.playback.vod;
+import androidx.media3.common.*;
+import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.bean.*;
+import com.fongmi.android.tv.playback.PlaybackResult;
+import com.sun.net.httpserver.HttpServer;
+import java.io.*;
+import java.net.*;
+import java.lang.reflect.*;
+import java.util.*;
+
+class SiteApi {static final String PUSH="push";}
+class Source {static boolean isBuiltin(String id){return false;}}
+class SourceUrl {
+  static boolean isResolved(String id){return false;}
+}
+class VodSkipPolicy {
+  static long startPositionMs(History h,Result r,long start){return 0;}
+}
+class VodPlaybackMedia {
+  static MediaMetadata metadata(History h,Flag f,Episode e,Result r){return new MediaMetadata();}
+}
+class VodHistoryPolicy {
+  void updateEpisode(History h,Flag f,Episode e){h.current=e.getUrl();}
+}
+
+public final class VodCatalogueProof {
+  static class Fixture {
+    final VodPlaybackState state=new VodPlaybackState();
+    final VodHistoryPolicy historyPolicy=new VodHistoryPolicy();
+    final ArrayList<String> bodyReads=new ArrayList<>();
+    final String origin;
+    final VodPlaybackHost host;
+    final VodDataSource data;
+    final VodPreloader preloader;
+    final VodPlaybackController controller;
+    VodPlayRequest nativeQueue,nextFetch;
+    int clears,starts,metadataTicks,naturalTransitions;
+    boolean session=true,finishing=false,retiredDuringRender=false;
+    long clock;
+    final History history=new History();
+    final ManagerGuard managerGuard=new ManagerGuard();
+    final EntryGuard entryGuard=new EntryGuard(managerGuard);
+    boolean nativeAdvancing;
+    int detailRequests;
+    Fixture(String origin,boolean prepare){
+      this.origin=origin;
+      host=(VodPlaybackHost)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class<?>[]{VodPlaybackHost.class},this::hostCall);
+      data=(VodDataSource)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class<?>[]{VodDataSource.class},(object,method,args)->{
+        switch(method.getName()){
+          case "preloadContent"->nextFetch=(VodPlayRequest)args[0];
+          case "cancelPreloadContent"->nextFetch=null;
+          case "cancelContent"->{}
+          case "detailContent"->detailRequests++;
+          default->throw new AssertionError("unexpected fixture data path "+method.getName());
+        }return null;
+      });
+      preloader=new VodPreloader(host,data,state,()->clock);
+      controller=new VodPlaybackController(this);
+      var flag=line("e1","e2","e3");state.setFlags(List.of(flag));flag.setSelected(flag);flag.toggle(true,flag.getEpisodes().get(1));
+      state.setHistory(history);
+      state.setQuality(new Result("e2"));
+      if(prepare)state.setPlayingRequest(VodPlayRequest.create("site",flag,flag.getEpisodes().get(1)));
+    }
+    Object hostCall(Object object,Method m,Object[] args)throws Exception{
+      return switch(m.getName()){
+        case "getVodKey"->"site";
+        case "getVodId"->"fixture-series";
+        case "getVodPic","getVodName","getVodMark","getVodPlayId"->"";
+        case "isHostFinishing"->finishing;
+        case "hasPlaybackSession","canPreloadNext","isPlayerPlaying"->session;
+        case "getHistoryKey"->"site/fixture-series";
+        case "hasUncommittedCataloguePreload"->{
+          managerGuard.queuedPreload=nativeQueue;managerGuard.engine=new ExoPlayerEngine(nativeAdvancing);
+          yield entryGuard.hasUncommittedCataloguePreload();
+        }
+        case "clearPreload"->{clears++;nativeQueue=null;yield null;}
+        case "preloadPlayback"->{
+          var request=(VodPlayRequest)args[3];String id=request.getId();
+          need(Set.of("e1","e2","e3","new").contains(id),"explicit synthetic episode");
+          var c=(HttpURLConnection)URI.create(origin+"/item/"+id).toURL().openConnection();
+          c.setConnectTimeout(2000);c.setReadTimeout(2000);
+          try(var bytes=c.getInputStream()){
+            need(new String(bytes.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).equals("body-"+id),"exact complete queue body");
+          }finally{c.disconnect();}
+          bodyReads.add(id);nativeQueue=request;yield true;
+        }
+        case "renderDetail"->{
+          if(retiredDuringRender){state.clearPlayRequest();session=false;}
+          yield null;
+        }
+        case "renderFlags","renderEpisodes","renderFlagSelection","renderEpisodeSelection","renderQualityVisible",
+           "renderReverseEpisodes","renderHistory","onDetailFallbackCancelled","showDetailMessage"->null;
+        default->throw new AssertionError("unexpected fixture host call "+m.getName());
+      };
+    }
+    void mature(){
+      clock+=15_001;preloader.onTimeChanged();
+    }
+    void resolve(VodPlayRequest req){preloader.onResult(new PlaybackResult<VodPlayRequest>(req,new Result(req.getId())));}
+    void refresh(Flag flag){
+      var item=new Result();item.vod=new Vod(flag);controller.onDetailResult(new VodDetailResult("site","fixture-series",item));
+    }
+    VodPlayRequest queueNormally(boolean completed){
+      preloader.update(state.getQuality());mature();var req=nextFetch;
+      need(req!=null&&req.getId().equals("e3"),"before catalogue refresh original next episode");
+      if(completed){resolve(req);need(nativeQueue==req,"original queue accepted");}
+      return req;
+    }
+    void fireNative(){fireNative(true);}
+    void fireNative(boolean drain){var q=nativeQueue;if(q==null)return;nativeQueue=null;nativeAdvancing=false;
+      controller.onPreloadTransition(q,60000,62000);
+      if(drain)com.fongmi.android.tv.App.drain();
+    }
+  }
+  static class ExoPlayerEngine {
+    final boolean advancing;ExoPlayerEngine(boolean b){advancing=b;}
+    boolean isCurrentPreload(){return advancing;}
+  }
+  static class ManagerGuard {
+    Object queuedPreload,engine;
+    /*EXACT_MANAGER_GUARD*/
+  }
+  static class EntryGuard {
+    final ManagerGuard manager;boolean owner=true,binding=true,available=true;
+    EntryGuard(ManagerGuard m){manager=m;}
+    Object service(){return available?this:null;}
+    boolean isOwner(){return owner;}boolean isBindingOwner(){return binding;}
+    ManagerGuard player(){return manager;}
+    /*EXACT_ENTRY_GUARD*/
+  }
+  // Project the exact controller methods controlling catalogue ordering and
+  // preload transition. Ordinary render, history/metadata and engine are doubles.
+  static class VodPlaybackController {
+    final Fixture f; final VodPlaybackState state;final VodPreloader preloader;final VodPlaybackHost host;
+    final VodHistoryPolicy historyPolicy;final VodDataSource dataSource;final Fallback fallbackPolicy=new Fallback();
+    History lastHistory;
+    /*DEFERRED*/
+    void clearSkipState(){}
+    VodPlaybackController(Fixture f){this.f=f;state=f.state;preloader=f.preloader;host=f.host;historyPolicy=f.historyPolicy;dataSource=f.data;}
+    static class Fallback {void emptyFlag(){}}
+    void detailEmpty(boolean b){throw new AssertionError("not an empty result in fixture");}
+    History findHistory(Vod item){return f.history;}
+    void restoreExpandedEpisodes(Flag f){} void restoreSavedEpisode(History h){}
+    void requestPlayId(History h){throw new AssertionError("ordinary fixture not explicit playback");}
+    void requestSavedEpisode(History h){throw new AssertionError("not a resolved pointer fixture");}
+    void selectFlag(Flag flag,boolean force){f.starts++;state.clearPlayRequest();preloader.clear();}
+    void showMissingEpisode(History h,int msg){throw new AssertionError("unexpected missing owner");}
+    void requestSelectedEpisode(){f.starts++;state.clearPlayRequest();}
+    void publishPlaybackMetadata(Episode e){f.metadataTicks++;}
+    void saveHistory(boolean a,long b,long c,long d){f.naturalTransitions++;}
+    void applyPlaybackState(Result r,VodPlayRequest q){state.setPlayingRequest(q);state.setQuality(r);}
+    void renderPlaybackResult(Result r,Episode ep){}
+    /*CONTROLLER*/
+  }
+  static Flag line(String... ids){var ep=new ArrayList<Episode>();for(var id:ids)ep.add(new Episode(id,"Episode "+id));return new Flag("line",ep.toArray(Episode[]::new));}
+  static void need(boolean b,String why){if(!b)throw new AssertionError(why);}
+  static void kept(Fixture f,VodPlayRequest active){
+    need(f.state.getPlayingRequest()==active&&f.state.getEpisode().getUrl().equals("e2")&&f.history.position==7125&&f.starts==0,
+         "refresh must keep playing item and must not restart it");
+  }
+  static void freshNext(Fixture f,String id){
+    need(f.nativeQueue==null&&f.nextFetch==null,"stale prepared and resolver detached");
+    f.mature();var next=f.nextFetch;need(next!=null&&next.getId().equals(id),"new catalogue chooses new adjacent episode");
+    f.resolve(next);need(f.nativeQueue==next&&f.bodyReads.getLast().equals(id),"exact new body acquired before natural transition");
+  }
+  public static void main(String[] args)throws Exception{
+    boolean old=args[0].equals("old");
+    var requested=Collections.synchronizedList(new ArrayList<String>());
+    var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+    server.createContext("/",x->{
+      try{
+        String p=x.getRequestURI().getRawPath();
+        need(x.getRequestMethod().equals("GET")&&x.getRequestURI().getRawQuery()==null&&p.matches("/item/(e[123]|new)"),"fixture exact path");
+        String id=p.substring(6);requested.add(id);byte[] b=("body-"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        x.sendResponseHeaders(200,b.length);try(var w=x.getResponseBody()){w.write(b);}
+      }finally{x.close();}
+    });
+    server.start();String origin="http://127.0.0.1:"+server.getAddress().getPort();
+    try{
+      // Actual preloader and controller both use the replaced flag's selection.
+      var insert=new Fixture(origin,true);var req=insert.queueNormally(true);var playing=insert.state.getPlayingRequest();
+      insert.refresh(line("e1","e2","new","e3"));kept(insert,playing);
+      if(old){need(insert.nativeQueue==req,"old queue retained obsolete next");insert.fireNative();
+        need(insert.state.getEpisode().getUrl().equals("e3"),"old normal transition skipped inserted episode");}
+      else{freshNext(insert,"new");insert.controller.onPreloadTransition(req,0,0);kept(insert,playing);
+        insert.fireNative();need(insert.state.getEpisode().getUrl().equals("new")&&insert.naturalTransitions==1,"new normal next updates correct episode");}
+      var missing=new Fixture(origin,true);req=missing.queueNormally(true);playing=missing.state.getPlayingRequest();
+      missing.refresh(line("e1","e2","new"));kept(missing,playing);
+      if(old){need(missing.nativeQueue==req,"removed episode still queued");missing.fireNative();
+         need(missing.state.getPlayingRequest()==playing&&missing.state.getEpisode().getUrl().equals("e2"),"removed native transition cannot reconcile controller");}
+      else{freshNext(missing,"new");missing.fireNative();need(missing.state.getEpisode().getUrl().equals("new"),"removed queue replaced");}
+      var late=new Fixture(origin,true);req=late.queueNormally(false);playing=late.state.getPlayingRequest();
+      late.refresh(line("e1","e2","new","e3"));late.resolve(req);kept(late,playing);
+      if(old){need(late.nativeQueue==req,"pending stale resolve started old body");}
+      else{freshNext(late,"new");late.controller.onPreloadTransition(req,0,0);kept(late,playing);}
+      // Previously established reverse order, foreign reply and non-playing cases.
+      var reverse=new Fixture(origin,true);reverse.queueNormally(true);reverse.history.revSort=true;
+      reverse.refresh(line("e1","e2","e3"));freshNext(reverse,"e1");
+      var unrelated=new Fixture(origin,true);req=unrelated.queueNormally(true);
+      var foreign=new Result();foreign.vod=new Vod(line("e1","e2","new","e3"));
+      int clears=unrelated.clears;
+      unrelated.controller.onDetailResult(new VodDetailResult("other","fixture-series",foreign));
+      need(unrelated.clears==clears&&unrelated.nativeQueue==req,"different source never alters active queue");
+      var same=new Fixture(origin,true);req=same.queueNormally(true);playing=same.state.getPlayingRequest();
+      same.refresh(line("e1","e2","e3"));kept(same,playing);
+      if(old)need(same.nativeQueue==req,"same next retained");else freshNext(same,"e3");
+      var end=new Fixture(origin,true);end.queueNormally(true);end.refresh(line("e1","e2"));end.mature();
+      if(!old)need(end.nativeQueue==null&&end.nextFetch==null,"last episode cannot preload anything removed");
+      var initial=new Fixture(origin,false);clears=initial.clears;initial.refresh(line("e1","e2","e3"));
+      need(initial.starts==1&&initial.clears==clears+1,"normal first selection not additional preload manipulation");
+      var lost=new Fixture(origin,true);lost.queueNormally(true);lost.retiredDuringRender=true;lost.refresh(line("e1","e2","new","e3"));lost.mature();
+      if(!old)need(lost.nativeQueue==null&&lost.nextFetch==null&&!lost.session,"no new preload for retired playback");
+      // Native Exo already advanced but the ordinary position callback has yet
+      // to arrive. A naive early queue clear would orphan that actual item.
+      var advancing=new Fixture(origin,true);req=advancing.queueNormally(true);advancing.nativeAdvancing=true;
+      advancing.refresh(line("e1","e2","new","e3"));
+      need(advancing.nativeQueue==req,"already playing preload may not be cleared");
+      if(!old)need(advancing.state.getFlag().getEpisodes().size()==3,"new catalogue deferred only until real transition");
+      advancing.fireNative(false);
+      if(!old)need(advancing.state.getFlag().getEpisodes().size()==3&&com.fongmi.android.tv.App.pending()==1,
+         "catalogue must not re-enter the native transition stack");
+      com.fongmi.android.tv.App.drain();
+      need(advancing.naturalTransitions==1&&advancing.state.getEpisode().getUrl().equals("e3")&&
+           advancing.state.getFlag().getEpisodes().size()==4,"old advance committed before applying incoming catalogue");
+      var superseded=new Fixture(origin,true);req=superseded.queueNormally(true);superseded.nativeAdvancing=true;
+      superseded.refresh(line("e1","e2","new","e3"));superseded.controller.requestDetail();
+      need(superseded.detailRequests==1&&superseded.nativeQueue==req,"legitimate new detail request does not stop current pending native advance");
+      superseded.fireNative();
+      if(!old)need(superseded.state.getFlag().getEpisodes().size()==3,"new request cancels deferred old detail");
+      var posted=new Fixture(origin,true);posted.queueNormally(true);posted.nativeAdvancing=true;
+      posted.refresh(line("e1","e2","new","e3"));posted.fireNative(false);
+      posted.controller.requestDetail();com.fongmi.android.tv.App.drain();
+      if(!old)need(posted.state.getFlag().getEpisodes().size()==3,"new request also cancels an already-posted stale publication");
+      superseded.refresh(line("e1","e2","e3","new"));need(superseded.state.getFlag().getEpisodes().size()==4,"normal fresh result still applied");
+      if(!old){
+        var state=new ManagerGuard();var guard=new EntryGuard(state);
+        state.queuedPreload=new Object();state.engine=new ExoPlayerEngine(true);
+        need(guard.hasUncommittedCataloguePreload(),"actual manager+TV owned guard");
+        state.engine=new ExoPlayerEngine(false);need(!guard.hasUncommittedCataloguePreload(),"only already-advanced item");
+        state.engine=new Object();need(!guard.hasUncommittedCataloguePreload(),"not another engine");
+        state.engine=new ExoPlayerEngine(true);guard.owner=false;need(!guard.hasUncommittedCataloguePreload(),"foreign owner");
+        guard.owner=true;guard.binding=false;need(!guard.hasUncommittedCataloguePreload(),"foreign binding");
+        guard.binding=true;state.queuedPreload=null;need(!guard.hasUncommittedCataloguePreload(),"missing queue");
+      }
+      var retired=new Fixture(origin,true);retired.queueNormally(true);retired.nativeAdvancing=true;
+      var lateData=new Result();lateData.vod=new Vod(line("e1","e2","new","e3"));
+      var liveOwner=new java.util.concurrent.atomic.AtomicBoolean(true);
+      retired.controller.onDetailResult(new VodDetailResult("site","fixture-series",lateData,liveOwner::get));
+      liveOwner.set(false);retired.fireNative();
+      if(!old)need(retired.state.getFlag().getEpisodes().size()==3,"retired source cannot apply stored reply");
+      var resetting=new Fixture(origin,true);req=resetting.queueNormally(true);resetting.nativeAdvancing=true;
+      resetting.refresh(line("e1","e2","new","e3"));resetting.controller.reset();
+      resetting.controller.onPreloadTransition(req,0,0);
+      need(!resetting.state.hasFlags()&&resetting.state.getPlayingRequest()==null&&resetting.nativeQueue==null,
+           "reset clears catalogue and rejected old callback");
+      need(requested.contains("new")==!old,"new adjacent body only in candidate");
+      System.out.println((old?"TV_VOD_CATALOGUE_BASELINE_3_PRIMARY_QUEUE_DEFECTS":"TV_VOD_CATALOGUE_CANDIDATE_15_GROUPS")+
+           " exact request/state/preloader + controller normal detail/transition, localhost complete bodies, Android/engine doubles");
+    }finally{server.stop(0);}
+  }
+}

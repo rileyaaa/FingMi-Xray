@@ -821,6 +821,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
+    public boolean hasUncommittedCataloguePreload() {
+        return service() != null && isOwner() && isBindingOwner() && player().hasUncommittedCataloguePreload();
+    }
+
+    @Override
     public void clearPreload() {
         if (service() != null && isOwner() && isBindingOwner()) player().clearPreload();
     }
