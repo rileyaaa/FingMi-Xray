@@ -79,6 +79,17 @@ def session(src):
 def engine(src):
     src = one(src, "this.navigation.getPlayer().addListener(listener);",
               "this.navigation.getPlayer().addListener(listener);\n        this.navigation.observe(listener);")
+    # TV audio sink diagnostics retain typed numeric context without exception text.
+    src = one(src, """        String message = String.valueOf(error.getMessage());
+        int end = message.offsetByCodePoints(0, Math.min(1024, message.codePointCount(0, message.length())));""",
+        """        String detail = "other";
+        if (error instanceof AudioSink.InitializationException failure) {
+            detail = "init state=" + failure.audioTrackState + " recoverable=" + failure.isRecoverable;
+        } else if (error instanceof AudioSink.WriteException failure) {
+            detail = "write code=" + failure.errorCode + " recoverable=" + failure.isRecoverable;
+        }""")
+    src = one(src, '                + " error=" + message.substring(0, end) + (end < message.length() ? " [truncated]" : ""));',
+                   '                + " diagnostic=" + detail);')
     src = one(src, "        this.effect.setPlayer(player);", "        this.effect.setPlayer(player, session.audioOutput());")
     src = one(src, "        playerView.setBackendPlayer(player);", "        " + OUTPUT + "playerView).backend(player);")
     src = one(src, "    private void onAudioOutputChanged() {", "    public " + AUDIO + " audioOutput() { return session.audioOutput(); }\n\n    private void onAudioOutputChanged() {")
