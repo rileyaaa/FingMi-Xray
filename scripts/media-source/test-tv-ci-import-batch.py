@@ -446,6 +446,46 @@ class Contract(unittest.TestCase):
                 self.assertEqual(run(None,"pair",version=version),["private-probe","signed-staging","APK_INPUT_REFUSED"])
 
 
+    def test_actual_typed_depot_isolated_dispatch_stock_only(self):
+        import textwrap
+        original=(HERE/"test-tv-ci-local-sources.py").read_text()
+        cls=next(n for n in ast.parse(original).body if isinstance(n,ast.ClassDef) and any(
+            isinstance(k,ast.FunctionDef) and k.name=="isolate_trace" for k in n.body))
+        src=ast.get_source_segment(original,next(k for k in cls.body if isinstance(k,ast.FunctionDef) and k.name=="isolate_trace"))
+        first,body=src.split("\n",1)
+        fn=first+"\n"+textwrap.indent(textwrap.dedent(body),"    ")
+        old='def stage(ci,pair,who):'
+        new='def stage(ci,pair,who,*,stock_only):\n        assert stock_only is True'
+        assert fn.count(old)==1
+        fn=fn.replace(old,new)
+        old='def run_local(ci,media,runner,report,apk,abi,pin,root,cut):'
+        new='def run_local(ci,runner,report,apk,abi,pin,source,root,cut):\n        assert source==HERE'
+        assert fn.count(old)==1
+        fn=fn.replace(old,new)
+        old='"tv-ci-local-sources.py":{"batch":run_local}'
+        assert fn.count(old)==1
+        fn=fn.replace(old,'"hosted.py":{"batch":run_local}')
+        fn=fn.replace('"ARM64 two L04 cases"','"typed Depot only"')
+        env=dict(globals());exec(compile(fn,"<typed-depot-dispatch>","exec"),env)
+        run=env["isolate_trace"];v=C["LIVE_TYPED_DEPOT_VERSION"]
+        self.assertEqual(run(None,version=v),["private-probe","signed-staging","KVM gate","new private ADB",
+                       "emulator placeholder","ANDROID_READY","typed Depot only","isolated cleanup"])
+        self.assertEqual(run(None,"pair",version=v),["private-probe","signed-staging","APK_INPUT_REFUSED"])
+        self.assertEqual(run(None,"abi",version=v)[-3:],[(ABI,"UNADVERTISED"),"isolated cleanup","INCOMPLETE_BATCH"])
+
+    def test_typed_depot_pinned_offline_inputs(self):
+        import subprocess,sys
+        for name,proof in (("test-stock-source.py","TV_DEPOT_NORMAL_SOURCE_ENTRY_HOST 8/8"),
+                           ("test-stock-sidecar.py","TV_DEPOT_STOCK_ONLY_SIDECAR_HOST 10/10"),
+                           ("test-hosted.py","TV_DEPOT_V104_SCOPE_RECEIPT_CLEANUP_HOST 9/9")):
+            with self.subTest(name=name):
+                out=subprocess.run((sys.executable,"-I","-B",str(HERE/"l04-depot-typed"/name)),
+                    check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=70)
+                self.assertEqual(out.returncode,0,out.stdout.decode(errors="replace")[-1200:])
+                self.assertTrue(out.stdout.decode().splitlines()[-1].startswith(proof))
+                print(proof,flush=True)
+
+
 def load_tests(loader, suite, _):
     suite.addTests(loader.loadTestsFromTestCase(E["ExistingImport"]))
     return suite

@@ -162,7 +162,7 @@ def regression_version(mode):
     if LANES["tv_live_guide_lifetime"](project):
         return CI["GUIDE_LOGO_RENDER_VERSION"]
     if LANES["tv_live_import"](project):
-        return CI["LIVE_EXISTING_EDIT_VERSION"]
+        return CI["LIVE_TYPED_DEPOT_VERSION"]
     if LANES["tv_local_sources"](project):
         return CI["LOCAL_SOURCES_VERSION"]
     if LANES["tv_external_returns"](project):
@@ -2500,7 +2500,8 @@ def isolated(root, sdk, pair, *, mode="full"):
         require(REPORT.who["attempt"]=="1","XRAY_CALL_PROBE_SCOPE")
         xray=runpy.run_path(str(XRAY_TEST / "call-probe/probe-runner.py"))
     profile=REPORT.load()["v"] if regression else None
-    live_import=profile in (CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"])
+    depot_typed=profile==CI["LIVE_TYPED_DEPOT_VERSION"]
+    live_import=depot_typed or profile in (CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"])
     home_apps=profile==CI["A03_HOME_APPS_VERSION"]
     home_launch_intent=profile==CI["A03_LAUNCH_INTENT_VERSION"]
     home_task=home_apps or home_launch_intent or profile==CI["A03_HOME_TASK_VERSION"]
@@ -2709,6 +2710,10 @@ def isolated(root, sdk, pair, *, mode="full"):
                 continue
             if media:
                 failures.extend(media_batch(abi, media_file, media_pin, assets, deadline, mode=mode))
+            elif depot_typed:
+                folder=Path(__file__).resolve().parent
+                typed=runpy.run_path(str(folder/"l04-depot-typed/hosted.py"))
+                failures.extend(typed["batch"](CI,dict(globals()),REPORT,local_apk,abi,local_pin,folder,root,deadline))
             elif live_import:
                 import_batch=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-import-batch.py")))
                 failures.extend(import_batch["batch"](CI,dict(globals()),REPORT,
@@ -2902,6 +2907,7 @@ def main():
                          live_m3u=profile==CI["LIVE_M3U_VERSION"],
                          live_source_recovery=profile==CI["LIVE_SOURCE_RECOVERY_VERSION"],
                          live_existing_edit=profile==CI["LIVE_EXISTING_EDIT_VERSION"],
+                         live_typed_depot=profile==CI["LIVE_TYPED_DEPOT_VERSION"],
                          local_lines=profile==CI["LOCAL_LINES_VERSION"],
                          guide_late_only=profile==CI["GUIDE_LATE_ONLY_VERSION"],
                          guide_same_station=profile==CI["GUIDE_SAME_STATION_VERSION"],
@@ -2961,7 +2967,7 @@ def main():
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
-        local_sources=regression_version(opt.mode) in (CI["A03_HOME_TASK_VERSION"],CI["A03_LAUNCH_INTENT_VERSION"],CI["A03_HOME_APPS_VERSION"],CI["A07_RECOVERY_TAIL_VERSION"],CI["A07_LOCAL_VERSION"],CI["A06_CACHE_VERSION"],CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_COLD_VERSION"],CI["P05_ASPECT_VERSION"],CI["P05_ASPECT_EXIT_VERSION"],CI["P06_TRACK_PICK_VERSION"],CI["P06_VIEW_AUDIO_VERSION"],CI["P03_RENDER_SWITCH_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["P07_DEDICATED_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["A04_HISTORY_SINGLE_DELETE_VERSION"],CI["V09_SEARCH_RETRY_VERSION"],CI["V09_DETAIL_TAIL_VERSION"],CI["A05_HIST_REMOVE_VERSION"],CI["A05_EDIT_RETURN_VERSION"],CI["P04_PLAIN_RTMP_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_SAME_STATION_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["GUIDE_LOGO_RENDER_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A06_UA_VERSION"],CI["A06_UA_OUTBOUND_VERSION"],CI["A06_INCOGNITO_VERSION"],CI["A06_WALL_VERSION"],CI["A06_CARD_LAYOUT_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"],CI["N02_TLS_REJECTION_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
+        local_sources=regression_version(opt.mode) in (CI["A03_HOME_TASK_VERSION"],CI["A03_LAUNCH_INTENT_VERSION"],CI["A03_HOME_APPS_VERSION"],CI["A07_RECOVERY_TAIL_VERSION"],CI["A07_LOCAL_VERSION"],CI["A06_CACHE_VERSION"],CI["P09_MANAGEMENT_VERSION"],CI["L05_CHANNEL_VERSION"],CI["L05_CHANNEL_TAIL_VERSION"],CI["L05_CHANNEL_KEEP_VERSION"],CI["P06_AUDIO_FOCUS_VERSION"],CI["P05_OWNED_VISUAL_VERSION"],CI["P05_ASPECT_COLD_VERSION"],CI["P05_ASPECT_VERSION"],CI["P05_ASPECT_EXIT_VERSION"],CI["P06_TRACK_PICK_VERSION"],CI["P06_VIEW_AUDIO_VERSION"],CI["P03_RENDER_SWITCH_VERSION"],CI["V04_VOD_LINES_VERSION"],CI["V04_VOD_LINES_TAIL_VERSION"],CI["P08_DUAL_TRACKS_VERSION"],CI["P07_FOCUSED_TIMEBAR_VERSION"],CI["P07_DEDICATED_VERSION"],CI["HOME_HISTORY_VIEW_VERSION"],CI["A04_HISTORY_SINGLE_DELETE_VERSION"],CI["V09_SEARCH_RETRY_VERSION"],CI["V09_DETAIL_TAIL_VERSION"],CI["A05_HIST_REMOVE_VERSION"],CI["A05_EDIT_RETURN_VERSION"],CI["P04_PLAIN_RTMP_VERSION"],CI["REPLAY_EDGES_VERSION"],CI["GUIDE_LATE_ONLY_VERSION"],CI["GUIDE_SAME_STATION_VERSION"],CI["GUIDE_LIFETIME_VERSION"],CI["GUIDE_LOGO_RENDER_VERSION"],CI["LOCAL_SOURCES_VERSION"],CI["LIVE_TYPED_DEPOT_VERSION"],CI["LIVE_IMPORT_VERSION"],CI["LIVE_M3U_VERSION"],CI["LIVE_SOURCE_RECOVERY_VERSION"],CI["LIVE_EXISTING_EDIT_VERSION"],CI["LOCAL_LINES_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A06_UA_VERSION"],CI["A06_UA_OUTBOUND_VERSION"],CI["A06_INCOGNITO_VERSION"],CI["A06_WALL_VERSION"],CI["A06_CARD_LAYOUT_VERSION"],CI["A08_MODULE_VERSION"],CI["N04_SUSTAINED_VERSION"],CI["N02_TLS_REJECTION_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])
         pair_folder = tmp / ("tv-local-sources-work/pair" if local_sources else "media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
             media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")
