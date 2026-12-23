@@ -125,9 +125,13 @@ class Guest:
             assert self.scene=="VodActivity"
             self.wms_reads+=1
             pkt=M["packet"](focus=self.window() if self.bad!="route-screen" else ("ff31",PKG,".ui.activity.VodActivity"))
-            if self.bad in ("wait-kind","unadapted","late-render-transition") and self.visits==1 and self.wms_reads in (
-                    (2,) if self.bad=="late-render-transition" else (1,)):
-                return pkt.replace("mLayoutNeeded=false","mLayoutNeeded=true")
+            if self.visits==1 and self.bad in ("wait-kind","unadapted","late-render-transition"):
+                pending=(2,3) if self.bad=="late-render-transition" else (1,2)
+                if self.wms_reads in pending:
+                    return pkt.replace("mLayoutNeeded=false","mLayoutNeeded=true")
+                if self.wms_reads>max(pending):
+                    # API30 performs the pending layout before this new epoch.
+                    return pkt.replace("mLayoutSeq=57","mLayoutSeq=58")
             if self.bad=="invalid-layout" and self.visits==1:
                 return pkt.replace("mLayoutNeeded=false","mMissingFlag=false")
             return pkt

@@ -113,5 +113,9 @@ class CategoryDispatch(unittest.TestCase):
         self.assertEqual(settle.returncode,0,(settle.stdout+settle.stderr)[-1200:])
         self.assertIn("A06_CATEGORY_API30_PASSIVE_LAYOUT_TRANSITION 14/14",settle.stdout)
         print(settle.stdout.strip())
+        epoch=subprocess.run((sys.executable,"-I","-B",str(D/"test-category-ready-epoch.py")),capture_output=True,text=True,timeout=10)
+        self.assertEqual(epoch.returncode,0,(epoch.stdout+epoch.stderr)[-1200:])
+        self.assertIn("A06_CATEGORY_LAYOUT_EPOCH_CONTRAST 18/18",epoch.stdout)
+        print(epoch.stdout.strip())
 
 if __name__=="__main__":unittest.main(verbosity=2)

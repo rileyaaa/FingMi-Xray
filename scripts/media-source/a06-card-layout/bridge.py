@@ -32,7 +32,7 @@ def identity(tv,pin):
     actual=sh("sha256sum",owned[1],timeout=7)
     return type(actual) is str and re.fullmatch(re.escape(pin)+r"[ \t]+\*?"+re.escape(owned[1]),actual) is not None
 
-WARM_LEANBACK_HOME="ae63be6b80bdfae5ce6bddb467c5400dce86f06c"
+WARM_LEANBACK_HOME="125acb53514574a508d7aea32c57b0afcbec425a"
 WARM_SOURCE="app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java"
 def warm_source(root):
     file=root.parents[1]/WARM_SOURCE

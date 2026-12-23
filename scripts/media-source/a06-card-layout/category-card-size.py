@@ -184,7 +184,7 @@ def visit(d,tv,ledger,identity,index,*,deadline,clock=time.monotonic,sleep=time.
                      index=index,expected_request=chosen,t=end)
     if passive:
         need(type(passive) is bool,"PASSIVE_FLAG")
-        W=run_path(str(D/"category-passive-settle.py"))
+        W=run_path(str(D/"category-ready-epoch.py"))
         def anchored():
             return owns(win,"VodActivity") and ledger.one_completed(arm,clock())==chosen
         def check(read,window_metrics,end):
