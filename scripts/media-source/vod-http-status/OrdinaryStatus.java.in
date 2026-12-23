@@ -1,0 +1,126 @@
+import java.io.*;
+import java.time.Duration;
+import java.util.*;
+import java.util.function.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import com.google.gson.*;
+import com.google.common.net.HttpHeaders;
+import com.sun.net.httpserver.HttpServer;
+import okhttp3.*;
+class Auth {static class Context{}}
+class OkHttp {static OkHttpClient instance; static OkHttpClient client(){return instance;}}
+class UrlUtil {static String convert(String in){return in;}}
+class Json {static JsonElement parse(String s){return JsonParser.parseString(s);}}
+class NodeRuntimeApi {record LoadedConfig(String json){}}
+class NodeRuntime {
+    static boolean isConfig(String u){return false;}static NodeRuntime get(){return new NodeRuntime();}
+    void clear(){} void prune(NodeRuntimeApi.LoadedConfig payload,List<String> urls,String url){}
+    NodeRuntimeApi.LoadedConfig loadConfig(String u){throw new AssertionError("no protected configurations in this test");}
+    void accept(NodeRuntimeApi.LoadedConfig c){throw new AssertionError("no protected configurations in this test");}
+    void fail(NodeRuntimeApi.LoadedConfig c){throw new AssertionError("no protected configurations in this test");}
+}
+class Decoder {
+    static String verify(String url,String body)throws Exception {
+        if(body.isEmpty()) throw new Exception("empty");
+        if(!Json.parse(body).isJsonObject()) throw new Exception("not an ordinary clear JSON object");
+        return body;
+    }
+    /*DECODER*/
+}
+record Depot(String value){
+    static final String ORIGIN="http://127.0.0.1:";
+    static List<Depot> arrayFrom(String s){return Json.parse(s).getAsJsonArray().asList().stream().map(v->new Depot(v.getAsString())).toList();}
+}
+class Config {
+    final String url; Config(String u){url=u;} String getUrl(){return url;}
+    static final Map<String,Config> durable=new LinkedHashMap<>();
+    static final List<String> removed=new ArrayList<>();
+    static final List<String> lookups=new ArrayList<>();
+    static List<Config> getAll(int t){return List.copyOf(durable.values());}
+    static Config find(Depot d,int t){lookups.add(d.value());return new Config(d.value());}
+    static void delete(String url,int t){removed.add(url);durable.remove(url);}
+}
+public class OrdinaryStatus {
+    static final String TAG="NormalVod";static final int VOD=0;static final BooleanSupplier CURRENT=()->true;
+    Config config; final Object noticeLock=new Object();
+    final List<String> accepted=new ArrayList<>();
+    record ParsedNotice(String text){}
+    <T>T publishLoad(BooleanSupplier current,Supplier<T> fn){if(!current.getAsBoolean())throw new AssertionError("retired ordinary test input");return fn.get();}
+    ParsedNotice parseConfig(Config item,JsonObject payload) {
+        if (!payload.has("sites"))throw new AssertionError("unexpected fixture shape");
+        accepted.add(item.url);Config.durable.put(item.url,item);
+        return new ParsedNotice(payload.get("sites").getAsJsonArray().get(0).getAsString());
+    }
+    /*PRODUCT*/
+    static void require(boolean passed,String atom){if(!passed)throw new AssertionError(atom);}
+    static Throwable caught(OrdinaryStatus a,Config cfg){try{a.readConfig(cfg,CURRENT);return null;} catch(Throwable e){return e;}}
+    public static void main(String[] args)throws Throwable {
+       boolean old=args[0].equals("stock");
+       var hits=new java.util.concurrent.ConcurrentHashMap<String,Integer>();
+       var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+       String origin="http://127.0.0.1:"+server.getAddress().getPort();
+       Set<String> allowed=Set.of("/working","/unavailable","/notice","/redirect","/unavailable-depot",
+                        "/working-depot","/bad-child","/empty");
+       server.createContext("/",c->{
+         try {
+          String path=c.getRequestURI().toString();
+          if(!allowed.contains(path)||!"GET".equals(c.getRequestMethod())){c.sendResponseHeaders(400,-1);return;}
+          hits.merge(path,1,Integer::sum);
+          if(path.equals("/redirect")){
+             c.getResponseHeaders().add("Location","/working");c.sendResponseHeaders(302,-1);return;
+          }
+          int code=switch(path) {case "/unavailable","/notice","/bad-child" -> 503;case "/unavailable-depot" -> 404;default -> 200;};
+          String payload=switch(path) {
+             case "/notice" -> "{\"msg\":\"Synthetic provider temporarily unavailable\"}";
+             case "/unavailable-depot" -> "{\"urls\":[\""+origin+"/working\"]}";
+             case "/working-depot" -> "{\"urls\":[\""+origin+"/bad-child\"]}";
+             case "/empty" -> "";
+             default -> "{\"sites\":[\"Synthetic normal catalogue\"]}";
+          };
+          byte[] b=payload.getBytes(StandardCharsets.UTF_8);
+          c.sendResponseHeaders(code,b.length);
+          try(var out=c.getResponseBody()){out.write(b);}
+         }finally{c.close();}
+       });
+       server.start();
+       OkHttp.instance=new OkHttpClient.Builder().proxy(java.net.Proxy.NO_PROXY).callTimeout(Duration.ofSeconds(3))
+          .addNetworkInterceptor(chain->{
+            var u=chain.request().url();require(u.host().equals("127.0.0.1")&&u.scheme().equals("http")&&
+               u.port()==server.getAddress().getPort()&&u.query()==null&&allowed.contains(u.encodedPath()),"only exact owned paths");
+            return chain.proceed(chain.request());
+          }).build();
+       try {
+          OrdinaryStatus a=new OrdinaryStatus();
+          Config active=new Config(origin+"/working");a.config=active;
+          require(a.readConfig(active,CURRENT).text().equals("Synthetic normal catalogue"),"ordinary 200 body accepted");
+          var failed=new Config(origin+"/unavailable");
+          Throwable q=caught(a,failed);
+          require(old?q==null&&Config.durable.containsKey(failed.url):
+                          q instanceof IOException&&!Config.durable.containsKey(failed.url)&&a.config==active,
+                  "failed ordinary HTTP JSON must not install a new catalogue");
+          var msg=caught(a,new Config(origin+"/notice"));
+          require(msg!=null&&"Synthetic provider temporarily unavailable".equals(msg.getMessage()),"provider error message path preserved");
+          int n=hits.get("/working");
+          require(a.readConfig(new Config(origin+"/redirect"),CURRENT).text().equals("Synthetic normal catalogue")
+             &&hits.get("/working")==n+1,"ordinary redirect retains final 200 response");
+          int selected=Config.lookups.size();
+          var depot=new Config(origin+"/unavailable-depot");
+          var bad=caught(a,depot);
+          require(old?bad==null&&Config.lookups.size()==selected+1&&Config.removed.contains(depot.url):
+                         bad instanceof IOException&&Config.lookups.size()==selected&&!Config.removed.contains(depot.url),
+                  "failed parent ordinary response must never enter the child selection path");
+          var valid=new Config(origin+"/working-depot");
+          var failedChild=caught(a,valid);
+          require(old?failedChild==null&&Config.removed.contains(valid.url):
+                        failedChild instanceof IOException&&!Config.removed.contains(valid.url)
+                        &&!Config.durable.containsKey(origin+"/bad-child"),
+                  "failure in an ordinary child cannot persist it or delete its parent");
+          require(caught(a,new Config(origin+"/empty"))!=null,"empty remains refused");
+          require(Config.durable.containsKey(active.url),"unrelated existing row stays present");
+          System.out.println("TV_VOD_ORDINARY_HTTP_STATUS "+args[0]+" 8/8 exact Decoder normal response and VodConfig; true local HTTP "+hits.values().stream().mapToInt(x->x).sum()+" requests; Android not run");
+       } finally {
+          server.stop(0);OkHttp.instance.connectionPool().evictAll();OkHttp.instance.dispatcher().executorService().shutdown();
+       }
+    }
+}

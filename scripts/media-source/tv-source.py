@@ -1310,6 +1310,103 @@ def tv_background_explicit_pause_activity(src):
 
 
 
+def tv_incognito_history_order(src):
+    src = one(src, "        if (Setting.isIncognito()) history.delete();",
+              "        if (Setting.isIncognito()) forgetIncognitoHistory(history);")
+    src = one(src, """        Task.executeSerial(() -> {
+            copy.merge().save();
+            if (exit) RefreshEvent.history();
+        });""", """        writeHistory(copy, exit, true);""")
+    write = """        Task.executeSerial(() -> {
+            copy.save();
+            if (exit) RefreshEvent.history();
+        });"""
+    if src.count(write) != 2:
+        raise ValueError("Review ordinary TV and disc visit writes")
+    src = src.replace(write, "        writeHistory(copy, exit, false);")
+    src = one(src, """        Task.executeSerial(() -> {
+            copy.save();
+            if (refresh) RefreshEvent.history();
+        });""", """        writeHistory(copy, refresh, false);""")
+    return one(src, """public class VodHistoryPolicy {
+""", """public class VodHistoryPolicy {
+
+    private record HistoryWriteKey(int cid, String item) {}
+    private static final class HistoryWriteFence {
+        int pending;
+        boolean retired;
+    }
+    private static final java.util.Map<HistoryWriteKey, HistoryWriteFence> historyWrites = new java.util.HashMap<>();
+
+    private static HistoryWriteKey writeKey(History history) {
+        return new HistoryWriteKey(history.getCid(), history.getKey());
+    }
+
+    private static void forgetIncognitoHistory(History history) {
+        HistoryWriteFence previous;
+        synchronized (historyWrites) {
+            previous = historyWrites.remove(writeKey(history));
+        }
+        if (previous == null) {
+            history.delete();
+            return;
+        }
+        // Only writes for this exact history row share this fence.
+        // An in-progress write finishes before the existing immediate
+        // deletion; queued older writes cannot resurrect the forgotten row.
+        synchronized (previous) {
+            previous.retired = true;
+            history.delete();
+        }
+    }
+
+    private static void retireHistoryWrite(HistoryWriteKey key, HistoryWriteFence fence) {
+        synchronized (historyWrites) {
+            if (--fence.pending == 0) historyWrites.remove(key, fence);
+        }
+    }
+
+    private static void writeHistory(History snapshot, boolean refresh, boolean merge) {
+        HistoryWriteKey key = writeKey(snapshot);
+        HistoryWriteFence fence;
+        synchronized (historyWrites) {
+            fence = historyWrites.computeIfAbsent(key, ignored -> new HistoryWriteFence());
+            fence.pending++;
+        }
+        try {
+            Task.executeSerial(() -> {
+                try {
+                    synchronized (fence) {
+                        if (fence.retired) return;
+                        if (merge) snapshot.merge().save();
+                        else snapshot.save();
+                    }
+                    if (refresh) RefreshEvent.history();
+                } finally {
+                    retireHistoryWrite(key, fence);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            retireHistoryWrite(key, fence);
+            throw rejected;
+        }
+    }
+""")
+
+
+def tv_vod_ordinary_status(src):
+    src = one(src, """            String json = node ? loaded.json() : Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);""",
+        """            Decoder.Content response = node ? null : Decoder.load(UrlUtil.convert(config.getUrl()), TAG);
+            String json = node ? loaded.json() : response.text();""")
+    return one(src, """            return checkJson(config, Json.parse(json).getAsJsonObject(), loaded, current);""",
+        """            JsonObject object = Json.parse(json).getAsJsonObject();
+            // A server-side HTTP failure may carry syntactically valid stale
+            // data. Do not let ordinary failed catalogues choose a profile.
+            // Keep the existing explicit provider message error path.
+            if (!node && !response.successful() && !object.has("msg")) throw new java.io.IOException();
+            return checkJson(config, object, loaded, current);""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -1318,8 +1415,9 @@ def stage(dest):
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
                app / "api/config/BaseConfig.java": vod_commit_base,
-               app / "api/config/VodConfig.java": vod_selection,
+               app / "api/config/VodConfig.java": lambda s: tv_vod_ordinary_status(vod_selection(s)),
                app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
+               app / "playback/vod/VodHistoryPolicy.java": tv_incognito_history_order,
                app / "playback/vod/VodPlaybackController.java": vod_automatic_fallback_player,
                app / "api/config/LiveConfig.java": live_config,
                app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),

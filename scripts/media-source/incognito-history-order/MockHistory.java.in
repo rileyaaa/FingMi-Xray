@@ -1,0 +1,42 @@
+package com.fongmi.android.tv.bean;
+import com.fongmi.android.tv.api.config.VodConfig;
+import java.util.*;
+import java.util.concurrent.*;
+
+public class History {
+    public record Row(int cid,String key){}
+    static final ConcurrentHashMap<Row,History> rows=new ConcurrentHashMap<>();
+    public static final Set<String> tracks=ConcurrentHashMap.newKeySet();
+    public static volatile CountDownLatch entered,proceed;
+    String key="",name="",pic="",flag="",remarks="",url="";
+    long time=1,pos=2100,duration=60000;int cid=1;
+    public int getCid(){return cid;}
+    public String getKey(){return key;}
+    public void setCid(int v){cid=v;} public void setKey(String v){key=v;}
+    public String getVodName(){return name;} public void setVodName(String v){name=v;}
+    public void setVodPic(String v){pic=v;} public void setVodRemarks(String v){remarks=v;}
+    public String getVodFlag(){return flag;} public void setVodFlag(String v){flag=v;}
+    public String getEpisodeUrl(){return url;} public void setEpisodeUrl(String v){url=v;}
+    public void setPosition(long v){pos=v;} public void setDuration(long v){duration=v;}
+    public void setCreateTime(long v){time=v;} public long getPosition(){return pos;}
+    public boolean canSave(){return pos>=0&&duration>0;} public boolean canScheduleSave(){return true;}
+    public void markSaveScheduled(){} public void findEpisode(List<Flag> fs){}
+    public Episode getEpisode(){return new Episode();}
+    public static History find(String k){var h=rows.get(new Row(VodConfig.cid,k));return h==null?null:h.copy();}
+    public static History row(int id,String k){return rows.get(new Row(id,k));}
+    public static void reset(){rows.clear();tracks.clear();entered=proceed=null;System.out.println("ROW_TRACE RESET");}
+    public History copy(){
+        var h=new History();h.cid=cid;h.key=key;h.name=name;h.pic=pic;h.flag=flag;h.remarks=remarks;
+        h.url=url;h.time=time;h.pos=pos;h.duration=duration;return h;
+    }
+    public History merge(){return this;}
+    public History delete(){rows.remove(new Row(cid,key));tracks.remove(key);System.out.println("ROW_TRACE DELETE "+cid+" "+key);return this;}
+    public History save(){
+        if(entered!=null){
+          entered.countDown();
+          try{if(!proceed.await(3,TimeUnit.SECONDS))throw new AssertionError("write not released");}
+          catch(InterruptedException ex){throw new AssertionError(ex);}
+        }
+        rows.put(new Row(cid,key),copy());System.out.println("ROW_TRACE UPSERT "+cid+" "+key+" "+pos);return this;
+    }
+}

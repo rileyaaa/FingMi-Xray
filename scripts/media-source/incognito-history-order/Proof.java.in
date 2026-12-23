@@ -1,0 +1,84 @@
+import java.util.concurrent.*;
+import com.fongmi.android.tv.bean.*;
+import com.fongmi.android.tv.api.config.VodConfig;
+import com.fongmi.android.tv.event.RefreshEvent;
+import com.fongmi.android.tv.setting.Setting;
+import com.fongmi.android.tv.playback.vod.VodHistoryPolicy;
+import com.github.catvod.utils.Task;
+public class Proof {
+    static VodHistoryPolicy policy;
+    static void need(boolean x,String id){if(!x)throw new AssertionError(id);}
+    static void reset(){
+        History.reset(); Task.pending.clear(); Task.reject=false; RefreshEvent.calls=0; VodConfig.cid=1;
+        Setting.off=false;policy=new VodHistoryPolicy();
+    }
+    static History create(int cid,String key,long pos){
+        var h=new History();
+        h.setCid(cid);h.setKey(key);h.setPosition(pos);h.save();
+        History.tracks.add(key);return h;
+    }
+    static void forget(String key){
+        Setting.off=true;
+        policy.findOrCreate(key,"",new Vod(),null);
+    }
+    static void flush(){while(!Task.pending.isEmpty())Task.pending.remove().run();}
+    static void normal(boolean old,int kind) {
+        reset();var a=create(1,"A",6200); var b=create(1,"B",3300);
+        var other=create(2,"OTHER",4500);
+        a.setPosition(12000);b.setPosition(9000);
+        switch(kind){
+            case 0:policy.save(a,true);break;
+            case 1:policy.saveVisit(a,true,42);break;
+            case 2:policy.saveDiscVisit(a,true,42);break;
+            case 3:policy.saveCurrent(a,true);break;
+            default:throw new AssertionError();
+        }
+        policy.saveCurrent(b,true); policy.saveCurrent(other,true);
+        need(Task.pending.size()==3,"all same existing writer");
+        forget("A");need(History.row(1,"A")==null&&!History.tracks.contains("A"),"synchronous forget unchanged");
+        flush();
+        need((History.row(1,"A")!=null)==old,"prior queued ordinary history write resurrects incognito A");
+        need(History.row(1,"B").getPosition()==9000&&History.row(2,"OTHER").getPosition()==4500
+             &&History.tracks.contains("B")&&RefreshEvent.calls==(old?3:2),"other titles and current history changes unaffected");
+    }
+    public static void main(String[] args)throws Exception {
+        boolean old=args[0].equals("old");for(int i=0;i<4;i++)normal(old,i);
+        reset();var a=create(1,"A",6200);a.setPosition(14000);policy.saveCurrent(a);
+        forget("A");Setting.off=false;a.setPosition(27000);policy.saveCurrent(a);
+        Task.pending.remove().run();need((History.row(1,"A")!=null)==old,"older A discarded before new authorized A");
+        flush();need(History.row(1,"A").getPosition()==27000,"fresh post-incognito normal A is preserved");
+        reset();var current=create(1,"A",3000);
+        History.entered=new CountDownLatch(1);History.proceed=new CountDownLatch(1);
+        policy.saveCurrent(current);
+        var worker=new Thread(Task.pending.remove());worker.start();
+        need(History.entered.await(2,TimeUnit.SECONDS),"exact write entered");
+        var erase=new Thread(()->forget("A"));erase.start();
+        if(old)erase.join(1200);
+        else {
+          long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
+          while(erase.getState()!=Thread.State.BLOCKED && System.nanoTime()<until)Thread.onSpinWait();
+          need(erase.getState()==Thread.State.BLOCKED,"candidate orders only matching running save before delete");
+        }
+        History.proceed.countDown();erase.join(1500);worker.join(1500);
+        need(!erase.isAlive()&&!worker.isAlive()&&(History.row(1,"A")!=null)==old,"active exact A write completes before forget");
+        reset();var masked=create(1,"A",1200);Setting.off=true;
+        policy.save(masked);policy.saveVisit(masked,true,42);policy.saveDiscVisit(masked,true,42);policy.saveCurrent(masked,true);
+        need(Task.pending.isEmpty()&&History.row(1,"A").getPosition()==1200,"incognito creates no writer");
+        reset();var failure=create(1,"A",5000);Task.reject=true;
+        try{policy.saveCurrent(failure);throw new AssertionError("rejected executor");}catch(RejectedExecutionException expected){}
+        Task.reject=false;forget("A");Setting.off=false;failure.setPosition(12300);
+        policy.saveCurrent(failure);flush();
+        need(History.row(1,"A").getPosition()==12300,"rejection doesn't poison later ordinary writes");
+        reset();var aBusy=create(1,"A",4300);create(1,"B",8200);
+        History.entered=new CountDownLatch(1);History.proceed=new CountDownLatch(1);
+        policy.saveCurrent(aBusy);
+        var pendingA=new Thread(Task.pending.remove());pendingA.start();
+        need(History.entered.await(2,TimeUnit.SECONDS),"A write entered");
+        var unrelated=new Thread(()->forget("B"));unrelated.start();unrelated.join(1300);
+        boolean disjoint=!unrelated.isAlive()&&History.row(1,"B")==null;
+        History.proceed.countDown();pendingA.join(1400);unrelated.join(1400);
+        need(disjoint&&!pendingA.isAlive()&&History.row(1,"A").getPosition()==4300,
+             "unrelated B forgetting is not blocked by the A writer fence");
+        System.out.println("TV_INCOGNITO_HISTORY_ORDER "+args[0]+" 9/9 exact ordinary Java pipeline, true thread interleaving, DB doubles; not Android");
+    }
+}
