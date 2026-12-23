@@ -1274,6 +1274,42 @@ def live_empty_guide_retry_api(src):
 
 
 
+def tv_background_explicit_pause_service(src):
+    src = one(src, "    private long navigationGeneration;", """    private long navigationGeneration;
+    private long directSessionPauseRevision;
+
+    public long directSessionPauseRevision() {
+        return directSessionPauseRevision;
+    }""")
+    return one(src, """            if (hasExternalPlayback()) dispatchPlayPause(playWhenReady);
+            else getPlayer().setPlayWhenReady(playWhenReady);""", """            if (hasExternalPlayback()) dispatchPlayPause(playWhenReady);
+            else {
+                Player target = getPlayer();
+                // A controller can explicitly pause our already auto-paused item.
+                // Media3 has no changed-state event in that case.
+                if (!playWhenReady && target == player.getPlayer() && player.getScopedPlaybackCalls() == null) {
+                    directSessionPauseRevision++;
+                }
+                target.setPlayWhenReady(playWhenReady);
+            }""")
+
+
+def tv_background_explicit_pause_activity(src):
+    src = one(src, """            captured = new PlaybackResume(current, current.getCurrentMediaItem(), player().getScopedPlaybackCalls(), this::onBackgroundPlaybackRestarted);""",
+        """            captured = new PlaybackResume(current, current.getCurrentMediaItem(), player().getScopedPlaybackCalls(),
+                    mService.directSessionPauseRevision(), this::onBackgroundPlaybackRestarted);""")
+    src = one(src, """    private record PlaybackResume(Player player, MediaItem item, okhttp3.Call.Factory calls,
+                                  java.util.function.Consumer<PlaybackResume> restarted)""",
+        """    private record PlaybackResume(Player player, MediaItem item, okhttp3.Call.Factory calls,
+                                  long pauseRevision, java.util.function.Consumer<PlaybackResume> restarted)""")
+    return one(src, """            if (!resume.matches(current) || current.getPlayWhenReady() || !canResume(current)) return;
+            // A service or profile change can retire the route while the same media is still attached.""",
+        """            if (!resume.matches(current) || current.getPlayWhenReady() || !canResume(current)) return;
+            if (resume.calls() == null && resume.pauseRevision() != mService.directSessionPauseRevision()) return;
+            // A service or profile change can retire the route while the same media is still attached.""")
+
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -1297,7 +1333,8 @@ def stage(dest):
                EXO.parent / "media/MediaItemFactory.java": media_item,
                EXO / "ExoCommand.java": command,
                EXO / "ExoSubtitleController.java": secondary_caption_canvas,
-               app / "ui/activity/PlaybackActivity.java": comments,
+               app / "ui/activity/PlaybackActivity.java": lambda s: tv_background_explicit_pause_activity(comments(s)),
+               app / "service/PlaybackService.java": tv_background_explicit_pause_service,
                app / "ui/custom/LiveSubtitleOverlay.java": overlay,
                app / "setting/PlayerSetting.java": mpv_selector,
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
