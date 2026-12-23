@@ -1,0 +1,120 @@
+package androidx.media3.ui;
+
+import androidx.media3.common.VideoTransform;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+final class SurfaceReentry {
+    static final Object A=new Object(), B=new Object(), C=new Object();
+    static final Object X=new Object(), Y=new Object(), Z=new Object();
+    static int cases;
+
+    /**
+     * Public Media3-style surface output happens before the synchronous caller
+     * inspects player state. Model only that timing and route; no libmpv.
+     */
+    static class Port implements TvSurfaceBinding.Link<Object,Object> {
+        final Map<Object,Object> presented=new IdentityHashMap<>();
+        final List<Object> clears=new ArrayList<>();
+        final TvSurfaceBinding<Object,Object> view=new TvSurfaceBinding<>(this);
+        Runnable onAttach,onClear;
+        Object trigger,fail;
+        int attachCount;
+
+        public void attach(Object owner,Object surface) {
+            if(owner==null||surface==null)throw new IllegalStateException("invalid attach");
+            attachCount++;
+            if(fail==surface)throw new IllegalArgumentException("renderer unavailable");
+            presented.put(owner,surface);
+            if(surface==trigger&&onAttach!=null) {
+                var next=onAttach;
+                onAttach=null;
+                next.run();
+            }
+        }
+
+        public void clear(Object owner,Object surface) {
+            if(owner==null)throw new IllegalStateException("lost original owner");
+            clears.add(surface);
+            if(presented.get(owner)==surface)presented.remove(owner);
+            if(onClear!=null) {
+                var next=onClear;
+                onClear=null;
+                next.run();
+            }
+        }
+
+        void show(Object a,Object v){view.bind(a,v,true);}
+        void remove(){view.bind(null,null,false);}
+        boolean sole(Object a,Object b){return presented.size()==1&&presented.get(a)==b;}
+    }
+
+    static void yes(boolean good,String reason){if(!good)throw new AssertionError(reason);}
+    static void proved(boolean good,String reason){yes(good,reason);cases++;}
+
+    public static void main(String[] args) {
+        boolean base=args[0].equals("baseline");
+        Port ordinary=new Port();
+        ordinary.show(A,X);
+        ordinary.show(A,X);
+        ordinary.view.override(1.85f);
+        ordinary.show(A,Y);
+        yes((ordinary.attachCount==2&&ordinary.sole(A,Y)&&ordinary.view.override()==1.85f),"ordinary replacement keeps aspect");
+        ordinary.show(B,Z);
+        proved(ordinary.sole(B,Z)&&ordinary.view.override()==0&&ordinary.clears.equals(List.of(X,Y)),
+              "normal detach order and aspect owner reset");
+
+        Port same=new Port();
+        same.trigger=X;same.onAttach=()->same.show(A,X);
+        same.show(A,X);
+        proved(same.attachCount==(base?2:1)&&same.sole(A,X),"same-owner reentry must not attach twice");
+        same.remove();
+        proved(same.presented.isEmpty()&&same.clears.equals(List.of(X)),"same-output clear exactly once");
+
+        Port exiting=new Port();
+        exiting.trigger=X;exiting.onAttach=exiting::remove;
+        exiting.show(A,X);
+        proved(base?exiting.sole(A,X):exiting.presented.isEmpty(),
+              "normal close during the state callback must not keep its old surface");
+        boolean broken=false;
+        try{exiting.show(B,Y);}catch(IllegalStateException e){if(!base)throw e;broken=true;}
+        proved(base?broken:exiting.sole(B,Y),"next ordinary owner cannot clear a stale surface via null owner");
+
+        Port changed=new Port();
+        changed.trigger=X;changed.onAttach=()->changed.show(B,Y);
+        changed.show(A,X);
+        changed.remove();
+        proved(base?changed.presented.get(B)==Y:changed.presented.isEmpty(),
+              "new owner installed within callback can still release its own view");
+
+        Port oldClear=new Port();oldClear.show(A,X);
+        oldClear.onClear=()->oldClear.show(C,Z);
+        oldClear.show(B,Y);
+        proved(base?(oldClear.presented.get(B)==Y&&oldClear.presented.get(C)==Z):oldClear.sole(C,Z),
+              "a callback's later real owner cannot be replaced by the retired outer operation");
+
+        Port noOp=new Port();noOp.show(A,X);
+        noOp.onClear=()->noOp.view.bind(A,null,false);
+        noOp.show(B,Y);
+        proved(noOp.sole(B,Y),"already-cleared same-owner callback does not interrupt next view");
+
+        Port repeated=new Port();repeated.fail=X;
+        boolean rejected=false;
+        try{repeated.show(A,X);}catch(IllegalArgumentException e){rejected=true;}
+        yes(rejected,"real renderer refusal is not hidden");
+        repeated.fail=null;repeated.show(A,X);
+        proved(repeated.sole(A,X)&&repeated.attachCount==2,"failed attach does not mark view as owned");
+
+        Port command=new Port();command.show(A,X);command.view.override(2);
+        command.view.bind(A,X,false);
+        proved(command.presented.isEmpty()&&command.view.override()==2,
+              "loss of surface command clears the actual target without resetting same-owner aspect");
+        command.show(A,X);
+        command.remove();
+        proved(command.presented.isEmpty()&&command.clears.size()==2,
+              "command restoration reattaches once, and conventional exit remains idempotent");
+        System.out.println("TV_SURFACE_CALLBACK_OWNERSHIP "+args[0]+" "+cases+"/11; exact renderer binding plus Java callback fixture; not Android");
+    }
+}

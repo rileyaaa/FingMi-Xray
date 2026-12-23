@@ -154,10 +154,13 @@ public class Catalogue {
     }
     static final String OLD=json("Old Guide","Old Extra","old marker",true);
     static final String NEW=json("New Guide","New Second","new marker",false);
+    static String emptyOptions(String input) {
+        return input.replaceFirst("[{]","{\"headers\":[],\"proxy\":[],\"rules\":[],\"hosts\":[],");
+    }
     static final String TEXT="#EXTM3U\n#EXTINF:-1,Synthetic new text\n/ordinary-fixture.ts\n";
     static final String OLD_TEXT=TEXT.replace("new text","old text");
     static final Set<String> PATHS=Set.of("/old","/new","/text","/empty","/unavailable","/msg",
-           "/same","/same-text","/redir","/legacy","/depot","/bad-depot","/child");
+           "/same","/same-text","/redir","/legacy","/old-empty-options","/new-empty-options","/depot","/bad-depot","/child");
     static final AtomicInteger same=new AtomicInteger(), sameText=new AtomicInteger(), hits=new AtomicInteger(), children=new AtomicInteger();
     static <T>T withGate(String label,Callable<T> action)throws Exception{
         Gate current=new Gate(label);gate=current;
@@ -184,6 +187,7 @@ public class Catalogue {
     static void done(boolean yes,String label){ok(yes,label);tests++;}
     public static void main(String[] args)throws Throwable {
         boolean stock=args[0].equals("stock");
+        boolean previouslyExcluded=stock||args[0].equals("previous");
         var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         server.setExecutor(http);
         String host="http://127.0.0.1:"+server.getAddress().getPort();
@@ -202,7 +206,9 @@ public class Catalogue {
               case "/same-text" -> sameText.incrementAndGet()==1?OLD_TEXT:NEW;
               case "/empty" -> "{\"lives\":[]}";
               case "/msg" -> "{\"msg\":\"Synthetic provider offline\"}";
-              case "/legacy" -> NEW.replaceFirst("[{]","{\"rules\":[],");
+              case "/legacy" -> NEW.replaceFirst("[{]","{\"rules\":[{}],");
+              case "/old-empty-options" -> emptyOptions(OLD);
+              case "/new-empty-options" -> emptyOptions(NEW);
               case "/depot","/bad-depot" -> "{\"urls\":[\""+host+"/child\"]}";
               case "/child" -> {children.incrementAndGet();yield NEW;}
               default -> NEW;
@@ -298,6 +304,26 @@ public class Catalogue {
                      "normal cancellation keeps catalogue cleared");
                 return null;
             });
+            Config placeholder=path.apply("/new-empty-options");
+            c.clear().config(placeholder);
+            int fetches=c.listOptions.get();
+            requireReady(c,placeholder);
+            done(is(c,"New Guide") && c.getAds().equals(List.of("new marker")),
+                 "explicit empty option arrays preserve ordinary catalogue");
+            boolean matchingPlaceholderParser=c.listOptions.get()-fetches==(previouslyExcluded?3:0);
+            ConfigEvent.boots.set(0);
+            withGate("Old Guide",()->{
+                Config old=path.apply("/old-empty-options"), next=path.apply("/text");
+                c.clear().config(old);
+                var pending=later(c,old,c.currentLoad(old));
+                c.clear().config(next);safeReady(c,next);
+                Throwable result=finish(pending);
+                done(previouslyExcluded?result==null&&is(c,"Old Guide")&&ConfigEvent.boots.get()==1:
+                     result instanceof CancellationException&&is(c,"text")&&ConfigEvent.boots.get()==0,
+                     "late catalogue with explicit empty metadata must not overwrite active M3U");
+                return null;
+            });
+            ok(matchingPlaceholderParser,"placeholder loader scope");
             Config b=path.apply("/legacy");
             c.clear().config(b); int options=c.listOptions.get();
             requireReady(c,b);
@@ -320,7 +346,7 @@ public class Catalogue {
             if(delivery!=null) delivery.run();
             done(is(c,"New Guide")&&c.getConfig().url.equals(host+"/child")&&children.get()==1&&deleted.get()==1,
                 "ordinary successful depot still publishes its actual child");
-            System.out.println("TV_LIVE_INLINE_CATALOGUE "+args[0]+" "+tests+"/11; real localhost "+hits.get()
+            System.out.println("TV_LIVE_INLINE_CATALOGUE "+args[0]+" "+tests +"/13; real localhost "+hits.get()
                 +" responses; real Java scheduling; Android not run");
         }finally{
             server.stop(0);http.shutdownNow();calls.shutdownNow();

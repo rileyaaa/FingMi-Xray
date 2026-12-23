@@ -1,0 +1,157 @@
+import com.google.gson.JsonParser;
+import com.sun.net.httpserver.HttpServer;
+import okhttp3.*;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.util.*;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.*;
+class Auth {
+    static final class Context {static final Context NONE=new Context();}
+    static Context capture(String a,Map<String,String>b,String c,String d){return Context.NONE;}
+}
+class HttpHeaders {static final String AUTHORIZATION="Authorization";}
+class BaseLoader {
+    static BaseLoader get(){return new BaseLoader();}
+    void requireProxy(String u){if(!u.startsWith("http://127.0.0.1:"))throw new AssertionError("not ordinary local input");}
+}
+class UrlUtil {static String convert(String u){return u;}}
+class ExtractException extends Exception {ExtractException(String s){super(s);}}
+class Json {
+    static boolean isArray(String s){return s.startsWith("[");}
+}
+class OkHttp {
+    static OkHttpClient client;
+    static Call newCall(String url,Map<String,String> w,Auth.Context c){return client.newCall(new Request.Builder().url(url).build());}
+}
+class Catchup {
+    static Catchup create(){return new Catchup();}
+    static Catchup decide(Catchup a,Catchup b){return a;}
+    void setType(String s){} void setSource(String s){} void setReplace(String s){}
+}
+class Live {
+    final String url;
+    Auth.Context auth;
+    final List<Group> groups=new ArrayList<>();
+    String epg="";
+    boolean pass;
+    Live(){this("");}
+    Live(String s){url=s;}
+    void setAuth(Auth.Context a){auth=a;}
+    String getUrl(){return url;}
+    String getApi(){return "";}
+    Spider spider(){throw new AssertionError("source plugins cannot run");}
+    static class Spider {String liveContent(String ignored){throw new AssertionError("source plugins cannot run");}}
+    Map<String,String>getHeaders(){return Map.of();}
+    List<Group> getGroups(){return groups;}
+    void setPass(boolean p){pass=p;}
+    boolean isPass(){return pass;}
+    String getEpg(){return epg;}
+    void setEpg(String s){epg=s;}
+    Group find(Group g){
+        for(Group old:groups)if(old.name.equals(g.name))return old;
+        groups.add(g);return g;
+    }
+}
+class Group {
+    final String name;
+    final List<Channel> channels=new ArrayList<>();
+    Group(String s){name=s;}
+    static Group create(String s,boolean ignored){return new Group(s);}
+    Group trans(){return this;}
+    List<Channel>getChannel(){return channels;}
+    Channel find(Channel a){for(Channel c:channels)if(c.name.equals(a.name))return c;channels.add(a);return a;}
+}
+class Channel {
+    final String name;
+    String number="";
+    final List<String> urls=new ArrayList<>();
+    static Channel create(String s){return new Channel(s);}
+    Channel(String s){name=s;}
+    Channel trans(){return this;}
+    void live(Live a,Live b){}
+    String getNumber(){return number;}
+    List<String>getUrls(){return urls;}
+    void setNumber(int n){number=""+n;} void setNumber(String v){number=v;}
+    void setUa(String s){} void setLogo(String s){} void setTvgName(String s){} void setTvgId(String s){}
+    void setCatchup(Catchup c){}
+}
+public class ChildHttp {
+    private static final Pattern M3U=Pattern.compile("^(?!.*#genre#).*#EXTM3U.*",Pattern.MULTILINE);
+    private static final Pattern LEGACY_NAME=Pattern.compile(".*,(.+?)$");
+    /*PRODUCT*/
+    private static class Setting {
+        static Setting create(){return new Setting();}
+        boolean find(String s){return false;} // no custom directives in this ordinary fixture
+        void check(String s){throw new AssertionError();}
+        Setting copy(Channel c){return this;}
+        void headers(String s){throw new AssertionError();}
+        void clear(){}
+    }
+    static void json(Live l,String s){throw new AssertionError("only ordinary M3U in this fixture");}
+    static void txt(Live l,String s){throw new AssertionError("only ordinary M3U in this fixture");}
+    static void ok(boolean p,String text){if(!p)throw new AssertionError(text);}
+    static Throwable read(Live r){try{start(r);return null;}catch(Throwable t){return t;}}
+    static boolean correct(Live r,String label,String body){
+        return r.groups.size()==1 && r.groups.get(0).name.equals("Local QA") && r.groups.get(0).channels.size()==1 &&
+           r.groups.get(0).channels.get(0).name.equals(label) && r.groups.get(0).channels.get(0).number.equals("8") &&
+           r.groups.get(0).channels.get(0).urls.equals(List.of(body));
+    }
+    public static void main(String[] args)throws Exception{
+        boolean old=args[0].equals("stock");
+        var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        String origin="http://127.0.0.1:"+server.getAddress().getPort(), media=origin+"/sample.ts";
+        Set<String> accepted=Set.of("/ok.m3u","/maintenance.m3u","/missing.m3u","/redirect.m3u");
+        Map<String,AtomicInteger> requests=new java.util.concurrent.ConcurrentHashMap<>();
+        server.createContext("/",x->{
+            try {
+                String route=x.getRequestURI().toString();
+                if(!accepted.contains(route)||!x.getRequestMethod().equals("GET")){x.sendResponseHeaders(404,-1);return;}
+                requests.computeIfAbsent(route,unused->new AtomicInteger()).incrementAndGet();
+                if(route.equals("/redirect.m3u")){
+                    x.getResponseHeaders().set("Location","/ok.m3u");
+                    x.sendResponseHeaders(302,-1);return;
+                }
+                int status=route.equals("/maintenance.m3u")?503:route.equals("/missing.m3u")?404:200;
+                String label=status==200?"Actual Good Channel":"Stale catalogue returned during error";
+                byte[] bytes=("#EXTM3U\n#EXTINF:-1 group-title=\"Local QA\" tvg-chno=\"8\","+label+"\n"+media+"\n")
+                             .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                x.sendResponseHeaders(status,bytes.length);
+                try(var body=x.getResponseBody()){body.write(bytes);}
+            }finally{x.close();}
+        });
+        server.start();
+        OkHttp.client=new OkHttpClient.Builder().proxy(java.net.Proxy.NO_PROXY)
+            .callTimeout(java.time.Duration.ofSeconds(4))
+            .addNetworkInterceptor(chain->{
+                var t=chain.request().url();
+                ok(t.host().equals("127.0.0.1")&&t.scheme().equals("http")&&t.port()==server.getAddress().getPort()&&
+                   t.query()==null&&accepted.contains(t.encodedPath()),"only fixed local catalogue paths");
+                return chain.proceed(chain.request());
+            }).build();
+        int tests=0;
+        try{
+            Live healthy=new Live(origin+"/ok.m3u");
+            ok(read(healthy)==null&&correct(healthy,"Actual Good Channel",media)&&healthy.auth!=null,"normal successful child");tests++;
+            ok(read(healthy)==null&&requests.get("/ok.m3u").get()==1,"avoid reloading existing healthy catalogue");tests++;
+            for(String bad:List.of("/missing.m3u","/maintenance.m3u")){
+                Live next=new Live(origin+bad);var err=read(next);
+                ok(old?err==null&&correct(next,"Stale catalogue returned during error",media):
+                       err instanceof IOException&&next.groups.isEmpty()&&err.getMessage()==null,
+                   "ordinary non-2xx child must not publish catalogue rows");
+                tests++;
+                ok(next.auth==null,"normal error path does not keep an authorization marker");tests++;
+            }
+            Live redir=new Live(origin+"/redirect.m3u");
+            ok(read(redir)==null&&correct(redir,"Actual Good Channel",media)&&requests.get("/ok.m3u").get()==2,
+               "ordinary redirect final HTTP200 is accepted");tests++;
+            ok(healthy.groups.size()==1&&correct(healthy,"Actual Good Channel",media),"separate good catalogue unaffected");tests++;
+            System.out.println("TV_NESTED_LIVE_HTTP_STATUS "+args[0]+" "+tests+"/8, real localhost five requests and exact product M3U parser; Android not run");
+        }finally{
+            server.stop(0);
+            OkHttp.client.dispatcher().executorService().shutdown();
+            OkHttp.client.connectionPool().evictAll();
+        }
+    }
+}

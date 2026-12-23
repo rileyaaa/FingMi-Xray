@@ -700,6 +700,19 @@ def local_strm(src):
         return target.startsWith("\uFEFF") ? target.substring(1) : target;''')
 
 
+def tv_live_child_http_status(src):
+    # A built-in Live JSON list can fetch a child M3U after the top-level
+    # request succeeded. An error response from that child is not a list.
+    src = one(src, "import java.util.HashMap;", "import java.io.IOException;\nimport java.util.HashMap;")
+    return one(src, """            if (live.getUrl().startsWith("proxy://") && !response.isSuccessful()) throw new ExtractException(text);
+            if (response.isSuccessful()) live.setAuth(Auth.capture(live.getUrl(), headers, response.request().url().toString(), response.request().header(HttpHeaders.AUTHORIZATION)));""",
+               """            if (!response.isSuccessful()) {
+                if (live.getUrl().startsWith("proxy://")) throw new ExtractException(text);
+                throw new IOException();
+            }
+            live.setAuth(Auth.capture(live.getUrl(), headers, response.request().url().toString(), response.request().header(HttpHeaders.AUTHORIZATION)));""")
+
+
 def live_config(src):
     # A failed HTTP response must not replace a usable TV catalog, even
     # when the provider returned a syntactically valid cached playlist.
@@ -749,8 +762,15 @@ def live_config(src):
     }
 
     private static boolean isInlineCatalog(JsonObject object) {
-        return Json.safeString(object, "spider").isEmpty() && !object.has("headers")
-                && !object.has("proxy") && !object.has("rules") && !object.has("hosts");
+        return Json.safeString(object, "spider").isEmpty() && emptyOption(object, "headers")
+                && emptyOption(object, "proxy") && emptyOption(object, "rules") && emptyOption(object, "hosts");
+    }
+
+    private static boolean emptyOption(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        // Placeholders emitted by ordinary JSON serializers are no-op lists.
+        // A non-empty list, an external path, null or malformed input still uses the old decoder.
+        return value == null || (value.isJsonArray() && value.getAsJsonArray().size() == 0);
     }
 
     private Live publishInlineCatalog(Config config, JsonObject object, Read request) {
@@ -1477,6 +1497,7 @@ def stage(dest):
                app / "playback/vod/VodHistoryPolicy.java": tv_incognito_history_order,
                app / "playback/vod/VodPlaybackController.java": vod_automatic_fallback_player,
                app / "api/config/LiveConfig.java": live_config,
+               app / "api/parser/LiveParser.java": tv_live_child_http_status,
                app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),
                app / "bean/Epg.java": lambda s: live_empty_guide_retry_data(live_guide_gap_times(s)),
                app / "model/LiveViewModel.java": live_guide_view_owner,

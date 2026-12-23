@@ -27,7 +27,7 @@ def between(raw,start,end):
     begin=raw.index(start)
     return raw[begin:raw.index(end,begin+len(start))].rstrip()
 
-def run(expected_legacy=False):
+def run(mode="candidate"):
     a=runpy.run_path(str(HERE/"tv-source.py"))["live_config"](content(BASE+"LiveConfig.java"))
     config=content(BASE+"BaseConfig.java")
     decoder=content("catvod/src/main/java/com/github/catvod/utils/Decoder.java")
@@ -58,9 +58,11 @@ def run(expected_legacy=False):
         java=["java","--add-modules","jdk.httpserver","-cp",tmp+os.pathsep+cp,"Catalogue"]
         subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","--add-modules","jdk.httpserver",
                         "-cp",cp,"-d",tmp,str(j)],check=True,timeout=32)
-        subprocess.run(java+["stock" if expected_legacy else "candidate"],check=True,timeout=35)
+        subprocess.run(java+[mode],check=True,timeout=35)
 
 if __name__=="__main__":
     args=tuple(sys.argv[1:])
-    if args not in ((),("--expect-baseline-defect",)):raise SystemExit("unknown scope")
-    run(bool(args))
+    modes={(): "candidate", ("--expect-baseline-defect",): "stock",
+           ("--expect-empty-options-baseline",): "previous"}
+    if args not in modes:raise SystemExit("unknown scope")
+    run(modes[args])

@@ -13,6 +13,7 @@ final class TvSurfaceBinding<P, S> {
     private final Link<P, S> link;
     private P owner;
     private S output;
+    private long bindingRevision;
     private float override;
     private VideoTransform transform = VideoTransform.DEFAULT;
 
@@ -21,20 +22,31 @@ final class TvSurfaceBinding<P, S> {
     }
 
     void bind(P next, S nextSurface, boolean canAttach) {
+        S target = next != null && canAttach ? nextSurface : null;
+        if (next == owner && target == output) return;
+        long request = ++bindingRevision;
         if (next != owner) {
             unbind();
+            if (request != bindingRevision) return;
             owner = next;
             transform = VideoTransform.DEFAULT;
             override = 0;
         }
-        if (owner == null || !canAttach || nextSurface == null) {
+        if (target == null) {
             unbind();
             return;
         }
-        if (nextSurface == output) return;
         unbind();
-        link.attach(owner, nextSurface);
-        output = nextSurface;
+        if (request != bindingRevision) return;
+        // Media3 may deliver state changes before attach returns. A nested
+        // normal stop must see the current pair, not leave a stale surface.
+        output = target;
+        try {
+            link.attach(next, target);
+        } catch (RuntimeException | Error failure) {
+            if (request == bindingRevision) output = null;
+            throw failure;
+        }
     }
 
     private void unbind() {
