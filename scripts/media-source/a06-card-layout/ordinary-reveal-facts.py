@@ -77,7 +77,7 @@ def in_leanback_row(child,grid,parent):
         if v is grid:return F["inside"](F["bounds"](grid),F["bounds"](child))
     return False
 
-def home(frame,*,clipped):
+def home(frame,*,clipped,header_route=False):
     nodes,parent,role,root,grid,focus=parse(frame)
     title,toolbar=role("title"),role("toolbar")
     need(parent.get(title) is toolbar and title.get("text")=="Atlas card size","SOURCE_TITLE")
@@ -106,8 +106,30 @@ def home(frame,*,clipped):
     # padding, the next card image bottom would be outside the viewport.
     # Do not infer clipping merely from a missing title or an AndroidX guess.
     expected=F["design"](*frame.viewport,3)[1]
-    need(rb[3]+expected>=gb[3],"CLIP_NOT_PROVEN")
-    return names,items[0],rb
+    if header_route is not True:
+        need(rb[3]+expected>=gb[3],"CLIP_NOT_PROVEN")
+        return names,items[0],rb
+    # Separate hypothesis, not a clip witness: an exact stock Home navigation
+    # anchor with empty history/recommendation shells permits one non-activating
+    # Down. Unknown/incomplete controls, even invisible history labels, are
+    # not allowed to masquerade as the target. Success still requires both
+    # actual sizes on distinct nonfocused cards after the supplied ordinary key.
+    need(rb[3]+expected<gb[3],"HEADER_ROUTE_CLIP")
+    passive_classes=("android.widget.TextView","com.google.android.material.textview.MaterialTextView")
+    need(all(n.get("class") in passive_classes and len(n)==0 and
+             n.get("focusable")==n.get("clickable")==n.get("focused")=="false" for n in (hist,head)),
+         "HEADER_ROUTE_ROLE")
+    branch=menu
+    while parent.get(branch) is not grid:
+        branch=parent[branch]  # in_leanback_row() has already verified the bounded path.
+    need(tuple(grid)==(branch,hist,head),"HEADER_ROUTE_ROWS")
+    in_menu=set(menu.iter("node"))
+    # The root grid may be focusable as a container, but must not own focus
+    # (already independently proved to be the Settings function cell).
+    need(not any(n is not grid and F["active"](n) and
+        (n.get("focused")=="true" or n.get("focusable")=="true" or n.get("clickable")=="true")
+        for n in nodes if n not in in_menu),"HEADER_ROUTE_OBSCURED")
+    return names,items[0],(F["bounds"](menu),F["bounds"](hist),rb,gb)
 
 def opposite_card(frame):
     nodes,parent,role,_root,grid,focus=parse(frame)
@@ -136,7 +158,7 @@ def opposite_card(frame):
         and abs(dims[0]-w)<=1 and abs(dims[1]-h)<=1,"UNFOCUSED_DIMENSIONS")
     return i,(dims,c,b,t)
 
-def contrast(driver,*,owner,source_receipt,deadline):
+def contrast(driver,*,owner,source_receipt,deadline,header_route=False):
     """Driver is disposable, foreground/receipt verified; no Android wiring supplied."""
     need(driver.scope=="A06_WARM_EXTRA_SYNTHETIC" and type(owner) is tuple and
         len(owner)==2 and F["WINDOW"].fullmatch(owner[0]) and F["PID"].fullmatch(owner[1]) and
@@ -163,8 +185,8 @@ def contrast(driver,*,owner,source_receipt,deadline):
         focus,geometry=x
         return focus,CardWitness(1-focus,geometry[0],(a.at,b.at))
     first=read()
-    opening=home(first,clipped=True)
-    need(home(read(),clipped=True)==opening,"HOME_ANCHOR_CHANGED")
+    opening=home(first,clipped=True,header_route=header_route)
+    need(home(read(),clipped=True,header_route=header_route)==opening,"HOME_ANCHOR_CHANGED")
     key("DPAD_DOWN")
     i,a=stable_opposite()
     key("DPAD_RIGHT" if i==0 else "DPAD_LEFT")

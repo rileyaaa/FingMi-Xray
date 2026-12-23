@@ -30,13 +30,18 @@ def owned_tree(nodes):
 @dataclass(frozen=True)
 class ClipFinding:
     frame:object
+    header_route:bool=False
 
 def clip_finding(xml,entrance,token,screen,dpi,at):
     if (type(token) is not tuple or len(token)!=2 or token[0] not in (1,2)
         or (screen,dpi)!=((1920,1080),320)):return None
     frame=Frame((entrance[0][0],entrance[1]),token,(screen,dpi),at,xml)
     try:P["home"](frame,clipped=True)
-    except ValueError:return None
+    except ValueError as e:
+        if str(e)!="A06_REVEAL_CLIP_NOT_PROVEN":return None
+        try:P["home"](frame,clipped=True,header_route=True)
+        except ValueError:return None
+        return ClipFinding(frame,True)
     return ClipFinding(frame)
 
 class Bridge:
@@ -101,6 +106,8 @@ class Bridge:
 
 def run(stock_driver,catalogue_read,verify_app,*,deadline,finding,clock=time.monotonic):
     d=Bridge(stock_driver,catalogue_read,verify_app,deadline=deadline,finding=finding,clock=clock)
-    result=P["contrast"](d,owner=d.expected,source_receipt=d.token,deadline=deadline)
+    result=P["contrast"](d,owner=d.expected,source_receipt=d.token,deadline=deadline,header_route=finding.header_route)
     P["witness"](result)
+    if finding.header_route:
+        print("A06_EXTRA_HEADER_ROUTE_GEOMETRY_WITNESSED",flush=True)
     return result
