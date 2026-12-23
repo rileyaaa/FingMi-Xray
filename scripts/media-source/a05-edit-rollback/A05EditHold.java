@@ -97,10 +97,15 @@ final class A05EditHold {
                     if(t<begin||t>=cut)break;
                     if(seen!=null){
                         if(seen.edit()&&seen.window()>=0&&seen.window()!=initial.window()&&seen.shape()!=null&&
-                           initial.localSource().equals(seen.localSource()))opened=seen;
-                        break; // do not follow or re-key an unrelated window
-                    }
-                    if(!dev.unsettledWindowRead())break;
+                           initial.localSource().equals(seen.localSource())){
+                            opened=seen;
+                            break;
+                        }
+                        // One final publication of the exact original owned Settings frame
+                        // can straddle the window handoff. Only observe: UP is already sent.
+                        // Never follow a different Settings frame, source, or unrelated window.
+                        if(!initial.equals(seen))break;
+                    }else if(!dev.unsettledWindowRead())break;
                     dev.pause(55);
                 }
             }catch(InterruptedException e){

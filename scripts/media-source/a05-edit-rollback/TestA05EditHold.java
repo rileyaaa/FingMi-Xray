@@ -11,6 +11,8 @@ public final class TestA05EditHold {
         final ArrayList<String> key=new ArrayList<>();
         int reads,postReads;
         boolean sent=true,release=true;
+        boolean pendingWindowRead;
+        public boolean unsettledWindowRead(){return pendingWindowRead;}
         public long now(){return at;}
         public long threshold(){return delay;}
         public A05EditHold.Frame read(){
@@ -19,6 +21,18 @@ public final class TestA05EditHold {
             if(first==0&&policy.equals("wrong-precheck")&&reads==2)return new A05EditHold.Frame(false,101,"replacement",GOOD);
             if(first==0&&policy.equals("too-late-before")&&reads==2){at+=236;return VIEW;}
             if(first==0||at-first<trigger)return VIEW;
+            pendingWindowRead=false;
+            if(policy.startsWith("post-release-")){
+                if(key.size()==1){pendingWindowRead=true;return null;}
+                if(policy.equals("post-release-original-then-edit"))return ++postReads==1?VIEW:EDIT;
+                if(policy.equals("post-release-original-only"))return VIEW;
+                if(policy.equals("post-release-foreign"))return ++postReads==1?
+                    new A05EditHold.Frame(false,101,"other settings root",GOOD):EDIT;
+                if(policy.equals("post-release-modal-replaced")){
+                    postReads++;
+                    return postReads==1?VIEW:postReads>=4?new A05EditHold.Frame(true,103,"other editor",GOOD):EDIT;
+                }
+            }
             return switch(policy){
                 case "missing"->null;
                 case "different-url"->new A05EditHold.Frame(true,102,"edit root",GOOD.replace("19341","19342"));
@@ -59,6 +73,10 @@ public final class TestA05EditHold {
         d=new D();d.policy="move-second-read";test(d,"EDIT_WINDOW_CHANGED_AFTER_RELEASE","D","U_CANCEL");
         d=new D();d.delay=1300;test(d,"PRECHECK_UNWITNESSED");
         d=new D();d.policy="before";test(d,"PRECHECK_UNWITNESSED");
+        d=new D();d.policy="post-release-original-then-edit";test(d,"EDIT_AND_HELD_RELEASE","D","U_CANCEL");
+        d=new D();d.policy="post-release-original-only";test(d,"EDIT_POST_RELEASE_WINDOW_UNWITNESSED","D","U_CANCEL");
+        d=new D();d.policy="post-release-foreign";test(d,"EDIT_POST_RELEASE_WINDOW_UNWITNESSED","D","U_CANCEL");
+        d=new D();d.policy="post-release-modal-replaced";test(d,"EDIT_WINDOW_CHANGED_AFTER_RELEASE","D","U_CANCEL");
         for(String candidate:List.of("http://127.0.0.1:00193/a05/known-a.json","http://127.0.0.1:1000/a05/known-a.json",
                  "http://127.0.0.1:65536/a05/known-a.json",GOOD+"?a=1",GOOD.replace("127.0.0.1","localhost"),
                  GOOD.replace("known-a","known-b"))){
