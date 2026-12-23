@@ -1731,6 +1731,71 @@ def tv_live_depot_restore(src):
         }""")
 
 
+def tv_live_station_base(src):
+    # Source identity survives a cancellation of the current HTTP task, but
+    # not a changed selection or a successful profile restore.
+    return one(src, "    /** Publish only already prepared source state, serialized with cancellation/submission. */", """    protected final BooleanSupplier selectionOwner() {
+        synchronized (loadLock) {
+            Object selection = loadSelection;
+            return () -> loadSelection == selection;
+        }
+    }
+
+    /** Publish only already prepared source state, serialized with cancellation/submission. */""")
+
+
+def tv_live_station_owner(src):
+    src = one(src, "    private Live home;", """    private Live home;
+    private BooleanSupplier homeSelection;""")
+    src = one(src, "            home = null;", """            home = null;
+            homeSelection = null;""")
+    src = one(src, """    public void setKeep(Channel channel) {
+        if (home != null && !channel.getGroup().isHidden()) home.keep(channel).save();
+    }""", """    public void setKeep(Channel channel) {
+        if (channel == null) return;
+        Group group = channel.getGroup();
+        if (group == null || group.isHidden()) return;
+        // An old visible controller can still refresh between worker
+        // publication of B and the normal UI reset. Groups from distinct
+        // feeds may compare equal by title. Only the actual published list
+        // and still-current selection may update its own last station.
+        try {
+            publishLoad(() -> true, () -> {
+                Live current = home;
+                if (current != null && homeSelection != null && homeSelection.getAsBoolean()) {
+                    for (Group owned : new ArrayList<>(current.getGroups())) {
+                        if (owned != group) continue;
+                        current.keep(channel).save();
+                        break;
+                    }
+                }
+                return null;
+            });
+        } catch (java.util.concurrent.CancellationException retired) {
+            // A retired caller cannot write the bookmark. Normal playback
+            // selection and error handling remain with its existing owner.
+        }
+    }""")
+    src = one(src, """    private void applyHome(Config config, Live live, boolean save) {
+        home = live;
+        home.setSelected(true);
+        config.setHome(home.getName());
+        if (save) config.save();
+        getLives().forEach(item -> item.setSelected(home));
+    }""", """    private void applyHome(Config config, Live live, boolean save) {
+        publishLoad(() -> true, () -> {
+            home = live;
+            homeSelection = selectionOwner();
+            home.setSelected(true);
+            config.setHome(home.getName());
+            if (save) config.save();
+            getLives().forEach(item -> item.setSelected(home));
+            return null;
+        });
+    }""")
+    return src
+
+
 def tv_backup_manager(src):
     src = one(src, "import com.fongmi.android.tv.App;", "import com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.api.config.VodConfig;")
     return one(src, "        if (valid) backup.restore();", "        if (valid) VodConfig.restoreSourceState(backup::restore);")
@@ -1743,14 +1808,14 @@ def stage(dest):
     original = REPO / "app/src/main/java"
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
-               app / "api/config/BaseConfig.java": lambda s: tv_backup_source_base(vod_commit_base(s)),
+               app / "api/config/BaseConfig.java": lambda s: tv_live_station_base(tv_backup_source_base(vod_commit_base(s))),
                app / "db/BackupManager.java": tv_backup_manager,
                app / "api/config/VodConfig.java": lambda s: tv_vod_backup_source(tv_direct_vod_option_publication(tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s))))),
                app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
                app / "playback/vod/VodHistoryPolicy.java": tv_incognito_history_order,
                app / "playback/vod/VodPlaybackController.java": lambda s: vod_detail_preload_owner(vod_automatic_fallback_player(s)),
                app / "playback/vod/VodPlaybackHost.java": vod_catalogue_host,
-               app / "api/config/LiveConfig.java": lambda s: tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s))),
+               app / "api/config/LiveConfig.java": lambda s: tv_live_station_owner(tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s)))),
                app / "api/parser/LiveParser.java": tv_live_child_http_status,
                app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),
                app / "bean/Epg.java": lambda s: live_empty_guide_retry_data(live_guide_gap_times(s)),

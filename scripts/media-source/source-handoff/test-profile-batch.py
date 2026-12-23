@@ -127,6 +127,10 @@ class SourceProfile(unittest.TestCase):
                         self.assertFalse(obs)
                 finally:P["S"]["flow"]=original
 
+    def test_current_live_last_station_publication(self):
+        subprocess.run(["python3","-I","-B",str(HERE.parent/"live-station-owner/check.py")],
+                       check=True,timeout=45)
+
     def test_local_normal_source_flow(self):
         subprocess.run(["python3","-I","-B",str(HERE/"test-source-switch-outcomes.py")],
                        check=True,timeout=25)

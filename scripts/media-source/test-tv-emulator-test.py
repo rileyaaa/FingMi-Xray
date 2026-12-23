@@ -77,7 +77,7 @@ class Test(ut.TestCase):
             trials = (
                 ("regression", "isolated", "full", 1500),
                 ("followup", "isolated", "full", 1500),
-                ("acceptance", "isolated", "full", 1620),
+                ("acceptance", "isolated", "full", 2740),
                 ("acceptance", "isolated", "synthetic-mkv", 1230),
                 ("acceptance", "preflight-probe", "synthetic-mkv", 90),
             )
@@ -94,6 +94,10 @@ class Test(ut.TestCase):
                                          [f"RuntimeMaxSec={expected}"])
                 self.assertEqual(T["hosted_limits"]("isolated","full",T["CI"]["GUIDE_SWEEP_VERSION"]),
                                  (1620,1380))
+                self.assertEqual(T["hosted_limits"]("isolated","full",T["CI"]["NORMAL_DELIVERY_VERSION"]),
+                                 (2740,2500))
+                self.assertEqual(T["hosted_limits"]("isolated","full",T["CI"]["SOURCE_PROFILE_VERSION"]),
+                                 (1500,1120))
                 self.assertEqual(T["hosted_limits"]("isolated","full",T["CI"]["FOLLOWUP_VERSION"]),
                                  (1500,1120))
 

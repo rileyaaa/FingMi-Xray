@@ -1,0 +1,130 @@
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.*;
+class StationOwner {
+    @interface Nullable {}
+    static class TextUtils {static boolean isEmpty(String v){return v==null||v.isEmpty();}}
+    static class Config {
+        String home; void setHome(String s){home=s;} void save(){}
+    }
+    static class Channel {
+        final String name, current; Group group;
+        Channel(String name,String current){this.name=name;this.current=current;}
+        String getName(){return name;}
+        String getCurrent(){return current;}
+        /*CHANNEL*/
+    }
+    static class Group {
+        String name="Section",pass="";
+        List<Channel> channel=new ArrayList<>();
+        Group(String line){channel.add(new Channel("Same channel",line).group(this));}
+        /*GROUP*/
+    }
+    static class Live {
+        String name,keep;boolean selected;
+        List<Group> groups=new ArrayList<>();
+        Live(String name,Group g){this.name=name;groups.add(g);}
+        /*LIVE_BEAN*/
+    }
+    static class AppDatabase {
+        static final String SYMBOL="@@@";static final AppDatabase db=new AppDatabase();
+        static AppDatabase get(){return db;} final Map<String,String> rows=new ConcurrentHashMap<>();
+        final List<String> events=Collections.synchronizedList(new ArrayList<>());
+        AppDatabase getLiveDao(){return this;}
+        void insertOrUpdate(Live l){rows.put(l.getName(),l.getKeep());events.add(l.getName()+":"+l.getKeep().split("@@@",3)[2]);}
+        void seed(String name,String line){rows.put(name,"Section@@@Same channel@@@"+line);events.add(name+":"+line);}
+        void reset(){rows.clear();events.clear();}
+        String last(String name){return rows.getOrDefault(name,"@@@").split("@@@",3).length==3?rows.getOrDefault(name,"@@@").split("@@@",3)[2]:"";}
+    }
+    static class BaseConfig {
+        private final AtomicInteger taskId=new AtomicInteger();
+        private final Object loadLock=new Object();
+        protected volatile Config config=new Config();
+        private volatile Object loadSelection=new Object();
+        volatile Future<?> future;
+        String getTag(){return "normal";}
+        void cancelLoad(){}
+        /*BASE*/
+        void changeSelectionForNormalUse(){changeLoadSelection(()->{});}
+    }
+    static class OkHttp {static void cancel(String name){}}
+    static class VodConfig extends BaseConfig {static final VodConfig only=new VodConfig();static VodConfig get(){return only;}}
+    static class WallConfig extends BaseConfig {static final WallConfig only=new WallConfig();static WallConfig get(){return only;}}
+    static class LiveConfig extends BaseConfig {
+        static final LiveConfig only=new LiveConfig();static LiveConfig get(){return only;}
+        /*HOME_FIELDS*/
+        List<Live> getLives(){return lives;}
+        /*LIVE_CONFIG*/
+        void publishNormalCatalogue(Live l){publishLoad(()->true,()->{lives=List.of(l);applyHome(config,l,false);return null;});}
+        void clearForNext(){changeLoadSelection(()->{home=null;/*CLEAR_OWNER*/lives=List.of();});}
+    }
+    static class LivePlayRequest {
+        static LivePlayRequest live(Channel c,long position){return new LivePlayRequest();}
+    }
+    static class C {static final long TIME_UNSET=-9223372036854775807L;}
+    static class LivePlaybackState {Channel channel;Channel getChannel(){return channel;}}
+    static class Controller {
+        final LivePlaybackState state=new LivePlaybackState();int requests;
+        Controller(Channel c){state.channel=c;}
+        void requestPlayback(LivePlayRequest req,boolean show){if(!show)throw new AssertionError();requests++;}
+        void refresh(){int previous=requests;requestLive();if(requests!=previous+1)throw new AssertionError("PLAYBACK_ROUTE_CHANGED");}
+        /*CONTROLLER*/
+    }
+    static final AppDatabase db=AppDatabase.get();static final LiveConfig cfg=LiveConfig.get();
+    static final Group ga=new Group("lineA"),gb=new Group("lineB");
+    static final Live a=new Live("A",ga),b=new Live("B",gb);
+    static final Controller ca=new Controller(ga.channel.get(0)),cb=new Controller(gb.channel.get(0));
+    static int count,bad;
+    static void begin(){db.reset();cfg.clearForNext();db.seed("A","restoredA");db.seed("B","restoredB");cfg.publishNormalCatalogue(a);}
+    static boolean actual(String profile,String line){return line.equals(db.last(profile));}
+    static void check(String name,String profile,String wanted,boolean oldShouldFail,boolean baseline){
+        boolean ok=actual(profile,wanted);count++;
+        if(!ok)bad++;
+        if(ok==(oldShouldFail&&baseline))throw new AssertionError(name+" unexpected "+db.last(profile));
+        System.out.println("STATION_CONTROL "+name+" "+(ok?"VERIFIED":"BASELINE_CORRUPTED"));
+        // Finite normal test data, independently replayed into an actual SQLite
+        // Live table keyed by name, exactly as the product DAO.
+        System.out.println("STATION_SQL "+name+" "+profile+" "+wanted+" "+String.join(",",db.events));
+    }
+    static void run(boolean old) throws Exception {
+        if(ga==gb||!ga.equals(gb))throw new AssertionError("same labels fixture");
+        begin();ca.refresh();check("ordinary_a","A","lineA",false,old);
+        begin();cfg.publishNormalCatalogue(b);ca.refresh();check("old_a_after_b","B","restoredB",true,old);
+        begin();cfg.publishNormalCatalogue(b);cb.refresh();check("ordinary_b","B","lineB",false,old);
+        begin();cfg.changeSelectionForNormalUse();ca.refresh();check("pending_selection","A","restoredA",true,old);
+        begin();BaseConfig.restoreSelections(()->{db.reset();db.seed("A","restoredA");db.seed("B","restoredB");});ca.refresh();
+        check("late_old_after_restore","A","restoredA",true,old);
+        cfg.publishNormalCatalogue(b);cb.refresh();check("ordinary_b_after_restore","B","lineB",false,old);
+        begin();cfg.cancel();ca.refresh();check("cancel_without_new_selection","A","lineA",false,old);
+        begin();Group fresh=new Group("freshA");a.groups=List.of(fresh);cfg.publishNormalCatalogue(a);ca.refresh();
+        check("same_live_reparsed_old_group","A","restoredA",true,old);
+        new Controller(fresh.channel.get(0)).refresh();check("same_live_reparsed_new_group","A","freshA",false,old);
+        a.groups=new ArrayList<>(List.of(ga));
+        begin();ga.pass="hidden";ca.refresh();check("hidden_group","A","restoredA",false,old);ga.pass="";
+        // A playing favorite retains its group even if row objects are rebuilt.
+        begin();Channel before=ga.channel.get(0);ga.channel.set(0,new Channel("Same channel","favoriteNew").group(ga));
+        new Controller(before).refresh();check("existing_playing_favorite_rebuilt","A","lineA",false,old);ga.channel.set(0,before);
+        begin();CountDownLatch published=new CountDownLatch(1),release=new CountDownLatch(1),started=new CountDownLatch(1);
+        ExecutorService pool=Executors.newFixedThreadPool(2);
+        try{
+            Future<?> worker=pool.submit(()->cfg.publishLoad(()->true,()->{
+                cfg.publishNormalCatalogue(b);published.countDown();
+                try{if(!release.await(3,TimeUnit.SECONDS))throw new AssertionError("release");}
+                catch(InterruptedException e){throw new AssertionError(e);}
+                return null;
+            }));
+            if(!published.await(3,TimeUnit.SECONDS))throw new AssertionError("publication");
+            Future<?> late=pool.submit(()->{started.countDown();ca.refresh();});
+            if(!started.await(3,TimeUnit.SECONDS))throw new AssertionError("started");
+            // Under the baseline no bookmark lock exists; it must finish
+            // while B's publication still owns the lock. Candidate waits.
+            if(old)late.get(3,TimeUnit.SECONDS);
+            release.countDown();worker.get(3,TimeUnit.SECONDS);late.get(3,TimeUnit.SECONDS);
+            check("worker_b_old_a_refresh","B","restoredB",true,old);
+        }finally{release.countDown();pool.shutdownNow();}
+        if(count!=12||bad!=(old?5:0))throw new AssertionError("unexpected controls "+count+"/"+bad);
+        System.out.println("LAST_STATION_EXACT_METHODS "+(count-bad)+"/"+count+" ANDROID_NOT_RUN");
+    }
+    public static void main(String[] args)throws Exception {run("baseline".equals(args[0]));}
+}

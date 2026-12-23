@@ -94,7 +94,7 @@ class Acceptance(unittest.TestCase):
         def chosen(path):
             path=Path(path)
             if (path.parent.name,path.name)==("source-handoff","profile-batch.py"):
-                assert profile==CI["SOURCE_PROFILE_VERSION"]
+                assert profile in (CI["SOURCE_PROFILE_VERSION"],CI["NORMAL_DELIVERY_VERSION"])
                 def source(tv,abi,pin,folder,report,observe,*,deadline):
                     assert (abi,pin)==("arm64-v8a",APK)
                     assert 0<deadline-time.monotonic()<=430
@@ -124,7 +124,7 @@ class Acceptance(unittest.TestCase):
                 def engine(*a,**kw):
                     # Use the bounded, read-only return observation only in the
                     # final existing guide sweep and the accepted post-sweep.
-                    expected=names["REPORT"].load()["v"] in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"])
+                    expected=names["REPORT"].load()["v"] in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"],CI["NORMAL_DELIVERY_VERSION"])
                     assert (kw.get("return_witness") is True)==expected
                     assert not expected or callable(kw.get("note"))
                     return operation("P03_ENGINE")()
@@ -148,9 +148,9 @@ class Acceptance(unittest.TestCase):
                         operation("X14_OFF")()
                         for fact in CI["SOURCE_RETURN_STEPS"]["X14_OFF"]:a[4](fact)
                         return True
-                    bundle=(not enabled and names["REPORT"].load()["v"] in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"]))
+                    bundle=(not enabled and names["REPORT"].load()["v"] in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"],CI["NORMAL_DELIVERY_VERSION"]))
                     assert (kw.get("bundled_off_return") is True)==bundle
-                    assert callable(kw.get("x14_gap_note"))==(not enabled and profile==CI["GUIDE_SWEEP_VERSION"])
+                    assert callable(kw.get("x14_gap_note"))==(not enabled and profile in (CI["GUIDE_SWEEP_VERSION"],CI["NORMAL_DELIVERY_VERSION"]))
                     return operation("X14_ON" if enabled else "X14_OFF")()
                 return {"run":bg}
             raise AssertionError(path.name)
@@ -223,6 +223,55 @@ class Acceptance(unittest.TestCase):
                 self.assertEqual(body["tests"]["arm64-v8a"]["cases"]["P03_ENGINE"],"VERIFIED")
                 self.assertEqual(body["final"],"INCOMPLETE")
                 self.assertEqual(trace[-1],"UNINSTALL")
+
+
+class NormalDelivery(unittest.TestCase):
+    version=CI["NORMAL_DELIVERY_VERSION"]
+    order=(*CI["GUIDE_SWEEP_CASES"],*CI["SOURCE_PROFILE_CASES"][1:])
+    def prepare(self,path,*,profile):
+        self.assertEqual(profile,self.version)
+        r=CI["Receipt"](path,WHO)
+        r.start(regression=True,guide_sweep=True,normal_delivery=True)
+        for phase in ("RUNNER_READY","AVD_READY","ANDROID_READY"):r.advance(phase)
+        return r
+
+    def run_cohort(self,**kwargs):
+        t=Acceptance();t.prepare=self.prepare
+        return t.rehearse(profile=self.version,**kwargs)
+
+    def test_existing_19_core_then_two_approved_source_cases_same_install(self):
+        failed,body,trace=self.run_cohort(budget=2500)
+        self.assertEqual(failed,[])
+        self.assertEqual(CI["case_order"](self.version),self.order)
+        self.assertEqual(tuple(i for i in trace if i not in {"INSTALL","UNINSTALL","FRESH","START"}),self.order)
+        self.assertEqual((trace.count("INSTALL"),trace.count("UNINSTALL"),trace.count("FRESH")),(1,1,19))
+        self.assertEqual(body["tests"]["arm64-v8a"]["apk_sha256"],APK)
+        self.assertEqual(body["tests"]["arm64-v8a"]["proof"],{k:list(v) for k,v in CI["SOURCE_PROFILE_STEPS"].items()})
+        self.assertEqual(body["final"],"VERIFIED_TV_ARM64_NORMAL_DELIVERY")
+        self.assertLessEqual(len(CI["encode"](body)),8192)
+        self.assertEqual(CI["case_order"](CI["GUIDE_SWEEP_VERSION"]),self.order[:-2])
+
+    def test_core_fail_or_time_limit_never_implies_delivery(self):
+        for case in ("P03_ENGINE","X14_OFF","VOD_SOURCE_SWITCH","A05_SOURCE_BACKUP"):
+            with self.subTest(case=case):
+                failed,body,trace=self.run_cohort(budget=2500,fails=case)
+                self.assertEqual(failed,[case])
+                self.assertEqual(body["final"],"INCOMPLETE")
+                self.assertEqual(body["tests"]["arm64-v8a"]["cases"][case],"ASSERTION_NOT_MET")
+                self.assertEqual(trace[-1],"UNINSTALL")
+        failed,body,trace=self.run_cohort(budget=1125)
+        self.assertEqual(failed,list(self.order[2:-2]))
+        self.assertEqual(body["final"],"INCOMPLETE")
+        self.assertEqual(body["tests"]["arm64-v8a"]["cases"]["A05_SOURCE_BACKUP"],"VERIFIED")
+        self.assertEqual(trace[-1],"UNINSTALL")
+
+    def test_fixed_time_partitions_and_no_new_abi_or_marker(self):
+        self.assertEqual(RUNNER["hosted_limits"]("isolated","full",self.version),(2740,2500))
+        self.assertEqual(RUNNER["hosted_limits"]("isolated","full",CI["GUIDE_SWEEP_VERSION"]),(1620,1380))
+        self.assertEqual(RUNNER["hosted_limits"]("isolated","full",CI["SOURCE_PROFILE_VERSION"]),(1500,1120))
+        self.assertEqual(CI["expected_abis"](self.version),("arm64-v8a",))
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(ValueError):CI["Receipt"](Path(d)/"denied",WHO).start(regression=True,normal_delivery=True)
 
 
 if __name__=="__main__":

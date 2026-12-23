@@ -25,6 +25,7 @@ GUIDE_SWEEP_VERSION = 18
 POST_SWEEP_VERSION = 19
 SOURCE_RETURN_VERSION = 124
 SOURCE_PROFILE_VERSION = 125
+NORMAL_DELIVERY_VERSION = 126
 RETURN_WITNESS_VERSION = 20
 STOCK_REMOTE_VERSION = 21
 NAVIGATION_VERSION = 22
@@ -117,7 +118,7 @@ A03_LAUNCH_INTENT_VERSION = 98
 A03_HOME_APPS_VERSION = 81
 A07_RECOVERY_TAIL_VERSION = 78
 L05_CHANNEL_VERSION = 60
-FULL_ARM64_TV_VERSIONS = (ACCEPTANCE_VERSION, GUIDE_SWEEP_VERSION)
+FULL_ARM64_TV_VERSIONS = (ACCEPTANCE_VERSION, GUIDE_SWEEP_VERSION, NORMAL_DELIVERY_VERSION)
 ARM64_TV_VERSIONS = (*FULL_ARM64_TV_VERSIONS, FOLLOWUP_VERSION, POST_SWEEP_VERSION, SOURCE_RETURN_VERSION, SOURCE_PROFILE_VERSION, RETURN_WITNESS_VERSION, STOCK_REMOTE_VERSION, NAVIGATION_VERSION, COVERAGE_VERSION, PAGING_VERSION, NATURAL_VERSION, AV1_AB_VERSION, STOCK_DETAIL_VERSION, AV1_CONTROL_VERSION, CONTINUITY_VERSION, FORMAT_EVIDENCE_VERSION, LOCAL_REPLAY_VERSION, VISUAL_FOLLOWUP_VERSION, SETTINGS_SUBTITLE_VERSION, COMMENTS_STORAGE_VERSION, PLAYBACK_PROOF_VERSION, SUBTITLE_OFFSET_VERSION, EXTERNAL_SEARCH_VERSION, EXTERNAL_SEARCH_TAIL_VERSION, EXTERNAL_RECENT_VERSION, A06_SETTINGS_VERSION, A06_UA_VERSION, A06_UA_OUTBOUND_VERSION, A06_INCOGNITO_VERSION, A06_WALL_VERSION, A06_CARD_LAYOUT_VERSION, A06_CATEGORY_SIZE_VERSION, P10_ONLY_VERSION, P10_RETURNS_VERSION, V02_FILTERS_VERSION, V06_PROFILES_VERSION, V10_SKIP_AUTO_VERSION, V10_SKIP_MANUAL_VERSION, V10_PLAYBACK_TAIL_VERSION, V10_REDRAW_MANUAL_VERSION, V10_OWNED_CONTROLS_VERSION, LIVE_M3U_VERSION, LIVE_SOURCE_RECOVERY_VERSION, LIVE_EXISTING_EDIT_VERSION, LOCAL_SOURCES_VERSION, LIVE_IMPORT_VERSION, LOCAL_LINES_VERSION, GUIDE_LIFETIME_VERSION, REPLAY_EDGES_VERSION, HOME_HISTORY_VIEW_VERSION,A04_HISTORY_SINGLE_DELETE_VERSION,V09_SEARCH_RETRY_VERSION,V09_DETAIL_TAIL_VERSION,V09_FIRST_WATCH_VERSION,V09_FINITE_DETAIL_VERSION,V09_METADATA_ONLY_VERSION,A05_HIST_REMOVE_VERSION,A05_EDIT_RETURN_VERSION,A05_VALID_EDIT_VERSION,P04_RTMP_CLOCK_LEGACY_VERSION,P04_PLAIN_RTMP_VERSION, GUIDE_LOGO_RENDER_VERSION, GUIDE_LATE_ONLY_VERSION, GUIDE_SAME_STATION_VERSION, LIVE_TYPED_DEPOT_VERSION, LIVE_DEPOT_COLD_VERSION, L05_CHANNEL_VERSION,P06_AUDIO_FOCUS_VERSION,L05_CHANNEL_TAIL_VERSION,P05_OWNED_VISUAL_VERSION,L05_CHANNEL_KEEP_VERSION,P08_DUAL_TRACKS_VERSION,P07_FOCUSED_TIMEBAR_VERSION, P07_DEDICATED_VERSION,P07_OWNED_FOREGROUND_VERSION,P05_ASPECT_COLD_VERSION,P05_ASPECT_VERSION,P05_ASPECT_EXIT_VERSION,P06_TRACK_PICK_VERSION,P06_VIEW_AUDIO_VERSION,P03_RENDER_SWITCH_VERSION,V04_VOD_LINES_VERSION,V04_VOD_LINES_TAIL_VERSION,P09_MANAGEMENT_VERSION,A08_MODULE_VERSION,N04_SUSTAINED_VERSION,N02_TLS_REJECTION_VERSION,A06_CACHE_VERSION,A07_LOCAL_VERSION,A07_DIRECT_FILE_VERSION,A07_DIRECT_GRANTED_VERSION,A07_COMPACT_FILE_VERSION,A07_RECOVERY_VERSION,A03_HOME_TASK_VERSION,A03_LAUNCH_INTENT_VERSION,A03_HOME_APPS_VERSION,A07_RECOVERY_TAIL_VERSION)
 FOLLOWUP_SUITE = "TV593_ANDROID11_SYNTHETIC_ARM64_KEEP_WIFI_FOLLOWUP"
 FOLLOWUP_CASES = ("A02", "V06_KEEP", "N01_EXTERNAL", "N01_PLAYER")
@@ -548,6 +549,9 @@ ACCEPTANCE_CASES = ("A02", "A03-A07", "V06_KEEP", "N01_EXTERNAL", "D07", "D08", 
                     "N01_PLAYER", "X14_OFF", "X14_ON", "P03_ENGINE")
 GUIDE_SWEEP_SUITE = "TV593_ANDROID11_SYNTHETIC_ARM64_TV_GUIDE_SWEEP"
 GUIDE_SWEEP_CASES = (*ACCEPTANCE_CASES[:-1], "L06_GUIDE", ACCEPTANCE_CASES[-1])
+NORMAL_DELIVERY_CASES = (*GUIDE_SWEEP_CASES, *SOURCE_PROFILE_CASES[1:])
+NORMAL_DELIVERY_SUITE = "TV593_ANDROID11_STOCK_ARM64_NORMAL_DELIVERY"
+SCOPED_STEPS[NORMAL_DELIVERY_VERSION] = SOURCE_PROFILE_STEPS
 ENGINE_SUITE = "TV593_ANDROID11_SYNTHETIC_DUAL_ABI_ENGINE"
 ENGINE_CASES = ("A02", "P03_ENGINE")
 HISTORY_SUITE = "TV593_ANDROID11_SYNTHETIC_DUAL_ABI_HISTORY"
@@ -661,6 +665,8 @@ def expected_abis(version):
 
 
 def case_order(version):
+    if version == NORMAL_DELIVERY_VERSION:
+        return NORMAL_DELIVERY_CASES
     if version == SOURCE_PROFILE_VERSION:
         return SOURCE_PROFILE_CASES
     if version == SOURCE_RETURN_VERSION:
@@ -871,6 +877,8 @@ def case_order(version):
 
 
 def completed_label(body):
+    if body["v"] == NORMAL_DELIVERY_VERSION:
+        return "VERIFIED_TV_ARM64_NORMAL_DELIVERY"
     if body["v"] == SOURCE_PROFILE_VERSION:
         return "VERIFIED_TV_ARM64_SOURCE_PROFILE"
     if body["v"] == SOURCE_RETURN_VERSION:
@@ -912,6 +920,8 @@ def complete(body):
         for row in body["tests"].values())
 
 def suite_for(version):
+    if version == NORMAL_DELIVERY_VERSION:
+        return NORMAL_DELIVERY_SUITE
     if version == SOURCE_PROFILE_VERSION:
         return SOURCE_PROFILE_SUITE
     if version == SOURCE_RETURN_VERSION:
@@ -930,7 +940,7 @@ def check(body):
     row_keys = {"install","cases","observations"} if media else {"install","cases","apk_sha256"} if acceptance else {"install","cases"}
     return_witness = body["v"] in (RETURN_WITNESS_VERSION,STOCK_REMOTE_VERSION)
     if return_witness: row_keys.add("diagnostics")
-    source_profile = body["v"] == SOURCE_PROFILE_VERSION
+    source_profile = body["v"] in (SOURCE_PROFILE_VERSION,NORMAL_DELIVERY_VERSION)
     if source_profile: row_keys.add("source_settlement")
     scoped_steps=SCOPED_STEPS.get(body["v"])
     if scoped_steps: row_keys.add("proof")
@@ -1134,7 +1144,8 @@ class Receipt:
         self.folder, self.who = Path(folder), who
         exact_identity(who)
 
-    def start(self, *, media=False, adaptive_release=False, hls_only=False, mkv_only=False, mkv_visual=False, mkv_owned=False, regression=False, catalog=False, catalog_focus=False, lifecycle=False, recovery=False, history=False, engine=False, acceptance=False, followup=False, guide_sweep=False, post_sweep=False, return_witness=False, stock_remote=False, navigation=False, coverage=False, paging=False, natural=False, av1_ab=False, stock_detail=False, av1_control=False, continuity=False, format_evidence=False, local_replay=False, visual_followup=False, settings_subtitle=False, comments_storage=False, playback_proof=False, subtitle_offset=False, external_search=False, external_search_tail=False, external_recent=False, p10_only=False, p10_returns=False, a06_settings=False, a06_ua=False, a06_ua_outbound=False, a06_incognito=False,a06_wall=False,a06_card_layout=False, a06_category_size=False, v02_filters=False, v06_profiles=False, v10_skip_auto=False, v10_skip_manual=False,v10_playback_tail=False, v10_redraw_manual=False, v10_owned_controls=False, local_sources=False, live_import=False, live_m3u=False, live_source_recovery=False, live_existing_edit=False, live_typed_depot=False, live_depot_cold=False, local_lines=False, guide_lifetime=False, guide_logo_render=False, replay_edges=False, home_history_view=False,a04_single_delete=False,v09_search_retry=False,v09_detail_tail=False, v09_first_watch=False,v09_finite_detail=False,v09_metadata_only=False,a05_hist_remove=False,a05_edit_return=False, a05_valid_edit=False,p04_plain_rtmp=False, guide_late_only=False,guide_same_station=False,l05_channel=False, p06_audio_focus=False,l05_channel_tail=False,p05_owned_visual=False,l05_channel_keep=False,p08_dual_tracks=False,p07_focused_timebar=False,p07_dedicated=False,p05_aspect=False,p05_aspect_cold=False,p05_aspect_exit=False,p06_track_pick=False,p06_view_audio=False,p03_render_switch=False,v04_vod_lines=False,v04_vod_lines_tail=False,p09_management=False,a08_module=False,n04_sustained=False,n02_tls_rejection=False,a06_cache=False,a07_local=False,a07_direct=False,a07_direct_granted=False,a07_compact_file=False,a07_recovery=False,a03_home_task=False,a03_launch_intent=False,a03_home_apps=False, p07_owned_foreground=False, source_return=False, source_profile=False):
+    def start(self, *, media=False, adaptive_release=False, hls_only=False, mkv_only=False, mkv_visual=False, mkv_owned=False, regression=False, catalog=False, catalog_focus=False, lifecycle=False, recovery=False, history=False, engine=False, acceptance=False, followup=False, guide_sweep=False, post_sweep=False, return_witness=False, stock_remote=False, navigation=False, coverage=False, paging=False, natural=False, av1_ab=False, stock_detail=False, av1_control=False, continuity=False, format_evidence=False, local_replay=False, visual_followup=False, settings_subtitle=False, comments_storage=False, playback_proof=False, subtitle_offset=False, external_search=False, external_search_tail=False, external_recent=False, p10_only=False, p10_returns=False, a06_settings=False, a06_ua=False, a06_ua_outbound=False, a06_incognito=False,a06_wall=False,a06_card_layout=False, a06_category_size=False, v02_filters=False, v06_profiles=False, v10_skip_auto=False, v10_skip_manual=False,v10_playback_tail=False, v10_redraw_manual=False, v10_owned_controls=False, local_sources=False, live_import=False, live_m3u=False, live_source_recovery=False, live_existing_edit=False, live_typed_depot=False, live_depot_cold=False, local_lines=False, guide_lifetime=False, guide_logo_render=False, replay_edges=False, home_history_view=False,a04_single_delete=False,v09_search_retry=False,v09_detail_tail=False, v09_first_watch=False,v09_finite_detail=False,v09_metadata_only=False,a05_hist_remove=False,a05_edit_return=False, a05_valid_edit=False,p04_plain_rtmp=False, guide_late_only=False,guide_same_station=False,l05_channel=False, p06_audio_focus=False,l05_channel_tail=False,p05_owned_visual=False,l05_channel_keep=False,p08_dual_tracks=False,p07_focused_timebar=False,p07_dedicated=False,p05_aspect=False,p05_aspect_cold=False,p05_aspect_exit=False,p06_track_pick=False,p06_view_audio=False,p03_render_switch=False,v04_vod_lines=False,v04_vod_lines_tail=False,p09_management=False,a08_module=False,n04_sustained=False,n02_tls_rejection=False,a06_cache=False,a07_local=False,a07_direct=False,a07_direct_granted=False,a07_compact_file=False,a07_recovery=False,a03_home_task=False,a03_launch_intent=False,a03_home_apps=False, p07_owned_foreground=False, source_return=False, source_profile=False, normal_delivery=False):
+        require(type(normal_delivery) is bool and (not normal_delivery or guide_sweep is True), "RECEIPT_LANE_MISMATCH")
         require(type(source_profile) is bool and (not source_profile or source_return is True), "RECEIPT_LANE_MISMATCH")
         require(type(source_return) is bool and (not source_return or post_sweep is True), "RECEIPT_LANE_MISMATCH")
         require(type(mkv_owned) is bool and (not mkv_owned or (media and mkv_only and not mkv_visual)), "RECEIPT_LANE_MISMATCH")
@@ -1149,6 +1160,9 @@ class Receipt:
         if source_return:
             require(version == POST_SWEEP_VERSION, "RECEIPT_LANE_MISMATCH")
             version = SOURCE_PROFILE_VERSION if source_profile else SOURCE_RETURN_VERSION
+        if normal_delivery:
+            require(version == GUIDE_SWEEP_VERSION, "RECEIPT_LANE_MISMATCH")
+            version = NORMAL_DELIVERY_VERSION
         body = dict(v=version,suite=suite_for(version),
                     identity=self.who, phase="INITIAL", cause=None, final=None,
                     tests={a:dict(install="NOT_RUN",cases={}) for a in expected_abis(version)})
@@ -1156,7 +1170,7 @@ class Receipt:
             for row in body["tests"].values():row["apk_sha256"] = None
         if version in SCOPED_STEPS:
             for row in body["tests"].values():row["proof"] = {}
-        if version == SOURCE_PROFILE_VERSION:
+        if version in (SOURCE_PROFILE_VERSION,NORMAL_DELIVERY_VERSION):
             for row in body["tests"].values():row["source_settlement"] = None
         if version in (RETURN_WITNESS_VERSION,STOCK_REMOTE_VERSION):
             for row in body["tests"].values():row["diagnostics"] = {}
@@ -1231,7 +1245,7 @@ class Receipt:
 
     def source_settlement(self, abi, outcome):
         def update(body):
-            require(body["v"]==SOURCE_PROFILE_VERSION,"SOURCE_PROFILE_SETTLEMENT_SCOPE")
+            require(body["v"] in (SOURCE_PROFILE_VERSION,NORMAL_DELIVERY_VERSION),"SOURCE_PROFILE_SETTLEMENT_SCOPE")
             row=body["tests"][abi]
             require(row["cases"].get("VOD_SOURCE_SWITCH")=="STARTED" and row["source_settlement"] is None
                     and tuple(row["proof"].get("VOD_SOURCE_SWITCH",()))==SOURCE_PROFILE_STEPS["VOD_SOURCE_SWITCH"][:2]
