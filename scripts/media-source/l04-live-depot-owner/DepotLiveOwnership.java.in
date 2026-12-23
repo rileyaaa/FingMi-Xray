@@ -53,7 +53,7 @@ class DepotLiveOwnership {
   final AtomicLong order=new AtomicLong();
   record Read(long order, Config requested, BooleanSupplier current) {}
   record TextPublication(Read request, Live live){}
-  private TextPublication textPublication;
+  private long catalogOrder;
   LIVE_METHODS
   volatile boolean delayRead=false;
   final CountDownLatch childSeen=new CountDownLatch(1), childReturn=new CountDownLatch(1);

@@ -1,0 +1,118 @@
+import java.net.*;
+import java.net.http.*;
+import java.time.Duration;
+import java.lang.reflect.Type;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.*;
+import java.nio.charset.StandardCharsets;
+import com.sun.net.httpserver.HttpServer;
+import com.google.gson.*;
+import com.google.gson.reflect.TypeToken;
+import com.google.gson.annotations.SerializedName;
+class DepotRestore {
+  static final int LIVE=1;
+  static final class TextUtils{static boolean isEmpty(String s){return s==null||s.isEmpty();}}
+  static class App{static Gson gson(){return new Gson();}}
+  static final class Config {
+    int id,type;
+    String url,name;
+    Config(){}
+    Config(String url,int type){this.url=url;this.type=type;}
+    Config type(int v){type=v;return this;} Config url(String v){url=v;return this;} Config name(String n){name=n;return this;}
+    void setId(int v){id=v;} String getUrl(){return url;}
+    /*CONFIG*/
+  }
+  static final class Depot {
+    @SerializedName("url") private String url;
+    @SerializedName("name") private String name;
+    static CountDownLatch decoded,release;
+    /*DEPOT*/
+    static List<Depot> arrayFrom(String s){
+      var rows=decode(s);
+      if(decoded!=null){decoded.countDown();await(release);}
+      return rows;
+    }
+  }
+  static final class AppDatabase{
+    static ConfigDao db;
+    static AppDatabase get(){return new AppDatabase();}
+    ConfigDao getConfigDao(){return db;}
+  }
+  static final class ConfigDao {
+    final List<String> trace=new CopyOnWriteArrayList<>();
+    Config find(String url,int type){return null;}
+    long insert(Config row){
+      need(row.getUrl().endsWith("/child")&&row.type==LIVE,"normal known child");
+      trace.add("insert");return 4L;
+    }
+    void delete(String url,int type){
+      need(url.endsWith("/parent")&&type==LIVE,"typed parent");trace.add("delete");
+    }
+  }
+  static class Base {
+    final AtomicInteger taskId=new AtomicInteger();
+    final Object loadLock=new Object();
+    private volatile Object loadSelection=new Object();
+    protected volatile Config config;
+    /*BASE*/
+    void select(Config c){changeLoadSelection(()->config=c);}
+  }
+  static final class Live{}
+  static final class LiveConfig extends Base{
+    long catalogOrder;
+    final AtomicLong readOrder=new AtomicLong();
+    record Read(long order,Config requested,BooleanSupplier current){}
+    /*LIVE*/
+    AtomicInteger childReads=new AtomicInteger();
+    Live read(Config c,Read r)throws Exception{
+      need(r.current().getAsBoolean(),"child request owner");
+      need(http(c.getUrl()).contains("Fixture live"),"complete child body");childReads.incrementAndGet();return new Live();
+    }
+    Live load(Config c,JsonObject j,Read r)throws Throwable{return parseDepot(c,j,r);}
+    Read request(Config c){return new Read(readOrder.incrementAndGet(),c,loadOwner());}
+  }
+  static void need(boolean ok,String why){if(!ok)throw new AssertionError(why);}
+  static void await(CountDownLatch l){try{need(l.await(4,TimeUnit.SECONDS),"fixture schedule");}catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError();}}
+  static String http(String url)throws Exception{
+    URI u=URI.create(url);need(u.getScheme().equals("http")&&u.getHost().equals("127.0.0.1"),"only synthetic loopback");
+    var c=HttpClient.newBuilder().proxy(ProxySelector.of(null)).connectTimeout(Duration.ofSeconds(2)).build();
+    var r=c.send(HttpRequest.newBuilder(u).GET().timeout(Duration.ofSeconds(3)).build(),HttpResponse.BodyHandlers.ofString());
+    need(r.statusCode()==200,"complete local HTTP");return r.body();
+  }
+  static void scenario(String kind,boolean fixed)throws Exception {
+    var svr=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);var count=new AtomicInteger();
+    String base="http://127.0.0.1:"+svr.getAddress().getPort();
+    svr.createContext("/",x->{try{
+      String route=x.getRequestURI().getPath();String body=switch(route){
+        case "/parent"->"{\"urls\":[{\"url\":\""+base+"/child\",\"name\":\"fixture\"}]}";
+        case "/child"->"#EXTM3U\n#EXTINF:-1,Fixture live\n"+base+"/unused\n";
+        default->throw new java.io.IOException("fixture");};
+      byte[] b=body.getBytes(StandardCharsets.UTF_8);x.sendResponseHeaders(200,b.length);x.getResponseBody().write(b);count.incrementAndGet();
+    }finally{x.close();}});svr.start();
+    var p=new Config(base+"/parent",LIVE);var model=new LiveConfig();AppDatabase.db=new ConfigDao();
+    model.select(p);var request=model.request(p);
+    Depot.decoded=kind.equals("normal")?null:new CountDownLatch(1);Depot.release=new CountDownLatch(1);
+    var workers=Executors.newSingleThreadExecutor();
+    try{
+      var json=JsonParser.parseString(http(p.getUrl())).getAsJsonObject();
+      var task=workers.submit(()->{try{return model.load(p,json,request);}catch(CancellationException expected){return null;}catch(Throwable t){throw new CompletionException(t);}});
+      if(!kind.equals("normal")){
+        await(Depot.decoded);
+        if(kind.equals("retired"))model.select(new Config(base+"/other",LIVE));
+        else model.publishLoad(request.current(),()->{model.catalogOrder=request.order()+1;return null;});
+      }
+      Depot.release.countDown();var loaded=task.get(3,TimeUnit.SECONDS);
+      List<String> want=kind.equals("normal")?List.of("insert","delete"):fixed?List.of():List.of("insert");
+      need(AppDatabase.db.trace.equals(want),"OLD_DEPOT_ROW_REINSERTED");
+      need((loaded!=null)==kind.equals("normal"),"accepted only correct current child");
+      need(model.childReads.get()==(kind.equals("normal")?1:0)&&count.get()==(kind.equals("normal")?2:1),"exact complete HTTP");
+      System.out.println("DEPOT SQL "+kind+" "+(want.isEmpty()?"NONE":String.join(",",want)));
+    }finally{Depot.release.countDown();workers.shutdownNow();svr.stop(0);}
+  }
+  public static void main(String[] args)throws Exception{
+    boolean fixed=args[0].equals("fixed");
+    for(String kind:List.of("normal","retired","newer"))scenario(kind,fixed);
+  }
+}

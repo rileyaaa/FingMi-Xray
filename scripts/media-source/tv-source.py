@@ -1680,6 +1680,62 @@ def vod_catalogue_manager(src):
     public void clearPreload() {""")
 
 
+
+def tv_backup_source_base(src):
+    # A valid restored source archive is a normal source ownership boundary.
+    # All three short source-publication locks follow the existing VOD ->
+    # Live -> Wall order; no network read or new source load runs here.
+    # A failed database restore leaves the previous request identity intact.
+    src = one(src, """        } else if (config.equals(this.config)) config.update();
+        String notice = showNotice""", """        } else {
+            synchronized (loadLock) {
+                if (Thread.currentThread().isInterrupted() || !current.getAsBoolean()) return;
+                if (config.equals(this.config)) config.update();
+            }
+        }
+        String notice = showNotice""")
+    return one(src, """    /** Retire readiness when a source selection is reset or replaced outside the task queue. */""", """    protected static void restoreSelections(Runnable restore) {
+        BaseConfig vod = VodConfig.get(), live = LiveConfig.get(), wall = WallConfig.get();
+        synchronized (vod.loadLock) {
+            synchronized (live.loadLock) {
+                synchronized (wall.loadLock) {
+                    restore.run();
+                    vod.invalidateLoadSelection();
+                    live.invalidateLoadSelection();
+                    wall.invalidateLoadSelection();
+                }
+            }
+        }
+    }
+
+    /** Retire readiness when a source selection is reset or replaced outside the task queue. */""")
+
+
+def tv_vod_backup_source(src):
+    return one(src, "    public VodConfig init() {", """    public static void restoreSourceState(Runnable restore) {
+        restoreSelections(restore);
+    }
+
+    public VodConfig init() {""")
+
+
+def tv_live_depot_restore(src):
+    # Creating a Depot's child history entry is a database publication too.
+    # A request retired by another selection or a successful restore must
+    # never reinsert that old history row after the boundary.
+    return one(src, "        for (Depot item : items) configs.add(Config.find(item, LIVE));", """        for (Depot item : items) {
+            Config child = publishLoad(request.current(), () ->
+                    newerCatalogPublished(request) ? null : Config.find(item, LIVE));
+            if (child == null) return null;
+            configs.add(child);
+        }""")
+
+
+def tv_backup_manager(src):
+    src = one(src, "import com.fongmi.android.tv.App;", "import com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.api.config.VodConfig;")
+    return one(src, "        if (valid) backup.restore();", "        if (valid) VodConfig.restoreSourceState(backup::restore);")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -1687,13 +1743,14 @@ def stage(dest):
     original = REPO / "app/src/main/java"
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
-               app / "api/config/BaseConfig.java": vod_commit_base,
-               app / "api/config/VodConfig.java": lambda s: tv_direct_vod_option_publication(tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s)))),
+               app / "api/config/BaseConfig.java": lambda s: tv_backup_source_base(vod_commit_base(s)),
+               app / "db/BackupManager.java": tv_backup_manager,
+               app / "api/config/VodConfig.java": lambda s: tv_vod_backup_source(tv_direct_vod_option_publication(tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s))))),
                app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
                app / "playback/vod/VodHistoryPolicy.java": tv_incognito_history_order,
                app / "playback/vod/VodPlaybackController.java": lambda s: vod_detail_preload_owner(vod_automatic_fallback_player(s)),
                app / "playback/vod/VodPlaybackHost.java": vod_catalogue_host,
-               app / "api/config/LiveConfig.java": lambda s: tv_ordinary_vod_live_sync(live_config(s)),
+               app / "api/config/LiveConfig.java": lambda s: tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s))),
                app / "api/parser/LiveParser.java": tv_live_child_http_status,
                app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),
                app / "bean/Epg.java": lambda s: live_empty_guide_retry_data(live_guide_gap_times(s)),

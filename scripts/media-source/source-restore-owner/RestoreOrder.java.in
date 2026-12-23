@@ -1,0 +1,225 @@
+import java.io.*;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import java.util.zip.*;
+import com.google.gson.*;
+import com.google.gson.annotations.SerializedName;
+
+public final class RestoreOrder {
+    @interface NonNull {}
+    static class TextUtils {static boolean isEmpty(String s){return s==null||s.isEmpty();}}
+    static class App {
+        static final Queue<Runnable> ui=new ConcurrentLinkedQueue<>();
+        static com.google.gson.Gson gson(){return new Gson();}
+        static void post(Runnable r){ui.add(r);}
+        static void drain(){Runnable r;while((r=ui.poll())!=null)r.run();}
+    }
+    static final class Notify{static void show(String n){}}
+    static final class Callback{int count,errors;void success(){count++;} void error(){errors++;}}
+    static final class Task { static void executeSerial(Runnable r){r.run();} }
+    static final class Log { static void w(String t,String m){} }
+    static class Config {
+        int id,type;
+        long time;
+        String url;
+        transient CountDownLatch inside,release;
+        Config(){}
+        Config(int type,String url,long time){id=type+1;this.type=type;this.url=url;this.time=time;}
+        int getType(){return type;} int getId(){return id;}
+        String getUrl(){return url;} String getNotice(){return null;}
+        void setTime(long x){time=x;}
+        /*CONFIG*/
+        public boolean equals(Object o){boolean same=o instanceof Config c&&c.id==id;
+            if(inside!=null){inside.countDown();await(release);}return same;}
+        public int hashCode(){return id;}
+    }
+    static class Site {}
+    static class Live {}
+    static class Keep {}
+    static class History {}
+    static class AppDatabase {
+        static AppDatabase self;
+        final ArrayList<String> order=new ArrayList<>();
+        final Map<String,Object> prefs=new HashMap<>();
+        final Rows<Config> config=new Rows<>(this,true);
+        final Rows<Site> site=new Rows<>(this,false);
+        final Rows<Live> live=new Rows<>(this,false);
+        final Rows<Keep> keep=new Rows<>(this,false);
+        final Rows<History> history=new Rows<>(this,false);
+        boolean fail;
+        static AppDatabase get(){return self;}
+        Rows<Config> getConfigDao(){return config;} Rows<Site> getSiteDao(){return site;}
+        Rows<Live> getLiveDao(){return live;} Rows<Keep> getKeepDao(){return keep;} Rows<History> getHistoryDao(){return history;}
+        synchronized void runInTransaction(Runnable r){
+            var original=new ArrayList<>(config.values);
+            var trace=new ArrayList<>(order);
+            try{r.run();if(fail)throw new IllegalStateException("synthetic storage refusal");}
+            catch(RuntimeException e){config.values.clear();config.values.addAll(original);order.clear();order.addAll(trace);throw e;}
+        }
+        synchronized void clearAllTables(){
+            config.values.clear();site.values.clear();live.values.clear();keep.values.clear();history.values.clear();
+            order.add("CLEAR");
+        }
+        synchronized String chosen(int type){
+            return config.values.stream().filter(c->c.type==type).max(Comparator.comparingLong(c->c.time)).orElseThrow().url;
+        }
+    }
+    static final class Rows<T> {
+        final AppDatabase database; final boolean isConfig; final ArrayList<T> values=new ArrayList<>();
+        Rows(AppDatabase database,boolean isConfig){this.database=database;this.isConfig=isConfig;}
+        List<T> findAll(){synchronized(database){return new ArrayList<>(values);}}
+        void insertOrUpdate(List<T> items){for(var v:items)insertOrUpdate(v);}
+        void insertOrUpdate(T item){synchronized(database){
+            if(isConfig){
+                Config c=(Config)item;
+                values.removeIf(x->((Config)x).id==c.id);
+                database.order.add("W@"+c.id+"@"+c.type+"@"+c.url+"@"+c.time);
+            }
+            values.add(item);
+        }}
+    }
+    static class Prefers{
+        static class Values {Map<String,Object> getAll(){return new HashMap<>(AppDatabase.get().prefs);}}
+        static Values getPrefers(){return new Values();}
+        static void put(String key,Object value){AppDatabase.get().prefs.put(key,value);}
+    }
+    /*BACKUP*/
+    static class Path {
+        static String read(InputStream is)throws IOException{return new String(is.readAllBytes(),StandardCharsets.UTF_8);}
+    }
+    static final class Archive {
+        /*READ_GZIP*/
+    }
+    static class BaseConfig {
+        public static final int VOD=0,LIVE=1,WALL=2;
+        private final AtomicInteger taskId=new AtomicInteger();
+        private final Object loadLock=new Object();
+        private volatile Object loadSelection=new Object(),completedSelection;
+        private volatile int completedLoadId;
+        protected volatile Config config;
+        record Ticket(int id,Object selection,Config config,BooleanSupplier current){}
+        Ticket select(Config c){changeLoadSelection(()->config=c);
+            synchronized(loadLock){int id=taskId.incrementAndGet();Object owner=loadSelection;
+                return new Ticket(id,owner,c,()->taskId.get()==id&&loadSelection==owner);}}
+        void finish(Ticket t,Callback c){completeLoad(t.id(),t.selection(),t.config(),c,null,t.current());}
+        /*BASE*/
+    }
+    static final class VodConfig extends BaseConfig {
+        static VodConfig self; static VodConfig get(){return self;} /*VOD_WRAPPER*/
+    }
+    static final class LiveConfig extends BaseConfig {static LiveConfig self; static LiveConfig get(){return self;}}
+    static final class WallConfig extends BaseConfig {static WallConfig self; static WallConfig get(){return self;}}
+    static final class Manager { static final String TAG="BackupManager"; /*MANAGER*/ }
+    static void truth(boolean yes,String code){if(!yes)throw new AssertionError(code);}
+    static void await(CountDownLatch l){
+        try{truth(l.await(4,TimeUnit.SECONDS),"fixture timeout");}
+        catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError();}
+    }
+    static void write(File p,String data)throws IOException{
+        try(var out=new GZIPOutputStream(new FileOutputStream(p))){out.write(data.getBytes(StandardCharsets.UTF_8));}
+    }
+    static BaseConfig load(int type){return switch(type){case 0->VodConfig.get();case 1->LiveConfig.get();case 2->WallConfig.get();default->throw new IllegalArgumentException();};}
+    static File reset(File directory)throws Exception{
+        App.drain(); AppDatabase.self=new AppDatabase(); VodConfig.self=new VodConfig(); LiveConfig.self=new LiveConfig(); WallConfig.self=new WallConfig();
+        for(int type=0;type<3;type++){var c=new Config(type,"A",1);c.save();Prefers.put("config_"+type,"A");}
+        // Actual Backup.create + serialization are the ordinary archive, no real data.
+        File p=new File(directory,"synthetic.tv");write(p,Backup.create().toString());
+        for(int type=0;type<3;type++){var c=new Config(type,"C",2);c.save();Prefers.put("config_"+type,"C");}
+        return p;
+    }
+    static void verify(String label,int type,String wanted){
+        var db=AppDatabase.get();
+        truth(db.chosen(type).equals(wanted)&&wanted.equals(db.prefs.get("config_"+type)),"RETIRED_SOURCE_REPLACED_RESTORE");
+        System.out.println("RESTORE SQL "+label+" "+type+" "+wanted+" "+String.join(",",db.order));
+    }
+    static void pending(File dir,int type,boolean fixed)throws Exception{
+        File p=reset(dir);var model=load(type);var t=model.select(new Config(type,"B",3));
+        var cb=new Callback();truth(t.current().getAsBoolean(),"prior in-flight source");
+        // Restore transaction happens on serial worker; ordinary UI callback has not run.
+        var backupCb=new Callback();Manager.restore(p,backupCb);
+        truth(backupCb.count==0&&backupCb.errors==0,"actual backup result still queued for UI");
+        truth(AppDatabase.get().chosen(type).equals("A"),"restore reached database");
+        model.finish(t,cb);App.drain();
+        verify("pending",type,fixed?"A":"B");
+        truth(backupCb.count==1&&backupCb.errors==0&&cb.count==(fixed?0:1),"late UI callback ownership");
+    }
+    static void invalid(File dir,boolean storageFailure)throws Exception{
+        File p=reset(dir);var model=load(0);var t=model.select(new Config(0,"B",3));var cb=new Callback();
+        var backupCb=new Callback();
+        if(storageFailure){
+            AppDatabase.get().fail=true; Manager.restore(p,backupCb);
+            AppDatabase.get().fail=false;
+            truth(AppDatabase.get().chosen(0).equals("C"),"old transaction rolled back");
+        }else{
+            write(p,"{}");Manager.restore(p,backupCb);
+        }
+        truth(t.current().getAsBoolean(),"failed restore must not retire an otherwise valid selection");
+        model.finish(t,cb);App.drain();
+        truth(backupCb.count==0&&backupCb.errors==1&&cb.count==1,"normal failed restore and pending callback");
+        verify(storageFailure?"io-refused":"empty-refused",0,"B");
+    }
+    static void overlap(File dir,int type,boolean fixed)throws Exception{
+        File p=reset(dir);var model=load(type);Config old=new Config(type,"B",3);
+        old.inside=new CountDownLatch(1);old.release=new CountDownLatch(1);
+        var t=model.select(old);var cb=new Callback();
+        ExecutorService threads=Executors.newFixedThreadPool(2);
+        try{
+            var finishing=threads.submit(()->model.finish(t,cb));await(old.inside);
+            var started=new CountDownLatch(1);var restore=threads.submit(()->{started.countDown();return Manager.restore(p);});
+            await(started);
+            if(!fixed)truth(restore.get(2,TimeUnit.SECONDS),"unfenced restore crossed prior writer");
+            else{
+                // The candidate must not report restored while a prior source holds its publication.
+                try{restore.get(350,TimeUnit.MILLISECONDS);throw new AssertionError("restore crossed writer");}
+                catch(TimeoutException correct){}
+            }
+            old.release.countDown();finishing.get(3,TimeUnit.SECONDS);
+            truth(restore.get(3,TimeUnit.SECONDS),"restore returns after prior publication");
+            App.drain();verify("overlap",type,fixed?"A":"B");
+            truth(cb.count==(fixed?0:1),"prior callback must retire if backup won");
+        }finally{old.release.countDown();threads.shutdownNow();}
+    }
+    static void afterRestore(File dir,boolean fixed)throws Exception{
+        File p=reset(dir);var model=load(0);var prior=model.select(new Config(0,"B",3));var c=new Callback();
+        truth(Manager.restore(p),"valid restore before later explicit source");
+        var next=model.select(new Config(0,"D",4));
+        model.finish(next,c);model.finish(prior,new Callback());App.drain();
+        truth(c.count==1,"new user action after backup accepted");
+        verify("later-user-selection",0,"D");
+    }
+    static void lockChain(File dir)throws Exception{
+        File file=reset(dir);var vod=load(0);var wall=load(2);var ticket=vod.select(new Config(0,"B",3));
+        var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
+        var child=new AtomicReference<BaseConfig.Ticket>();
+        ExecutorService workers=Executors.newFixedThreadPool(2);
+        try{
+            // Normal VOD metadata publication can select its Wall profile;
+            // the restore must wait for VOD first, never hold Wall in reverse.
+            var old=workers.submit(()->vod.publishLoad(ticket.current(),()->{
+                entered.countDown();await(release);
+                child.set(wall.select(new Config(2,"B",3)));return null;}));
+            await(entered);
+            var backup=workers.submit(()->Manager.restore(file));
+            try{backup.get(350,TimeUnit.MILLISECONDS);throw new AssertionError("restore crossed VOD owner");}
+            catch(TimeoutException expected){}
+            release.countDown();old.get(3,TimeUnit.SECONDS);
+            truth(backup.get(3,TimeUnit.SECONDS),"VOD to Wall lock order must not deadlock");
+            truth(child.get()!=null&&!ticket.current().getAsBoolean()&&!child.get().current().getAsBoolean(),"all older selections retired");
+            truth(AppDatabase.get().chosen(0).equals("A")&&AppDatabase.get().chosen(2).equals("A"),"restored selection intact");
+            System.out.println("RESTORE_LOCK_CHAIN 1/1");
+        }finally{release.countDown();workers.shutdownNow();}
+    }
+    public static void main(String[] args)throws Exception{
+        boolean fixed=args[0].equals("new");File dir=new File(args[1]);
+        for(int type=0;type<3;type++)pending(dir,type,fixed);
+        invalid(dir,false);invalid(dir,true);
+        for(int type=0;type<3;type++)overlap(dir,type,fixed);
+        afterRestore(dir,fixed);
+        if(fixed)lockChain(dir);
+    }
+}

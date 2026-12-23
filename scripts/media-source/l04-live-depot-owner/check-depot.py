@@ -27,13 +27,15 @@ sql={k:key for k,key in (
  ("delete-any",'DELETE FROM Config WHERE url = :url'),
  ("delete-1",'DELETE FROM Config WHERE url = :url AND type = :type'))}
 assert all(f'@Query("{v}")' in dao for v in sql.values())
-before="        if (publishLoad(request.current(), () -> !newerTextPublished(request))) Config.delete(config.getUrl());"
+original="        if (publishLoad(request.current(), () -> !newerTextPublished(request))) Config.delete(config.getUrl());"
+before="        if (publishLoad(request.current(), () -> !newerCatalogPublished(request))) Config.delete(config.getUrl());"
 after="""        publishLoad(request.current(), () -> {
-            if (!newerTextPublished(request)) Config.delete(config.getUrl(), LIVE);
+            if (!newerCatalogPublished(request)) Config.delete(config.getUrl(), LIVE);
             return null;
         });"""
-assert live.count(before)==1
-actual=runpy.run_path(str(ROOT/"scripts/media-source/tv-source.py"))["live_config"](live)
+assert live.count(original)==1
+generator=runpy.run_path(str(ROOT/"scripts/media-source/tv-source.py"))
+actual=generator["tv_live_depot_restore"](generator["tv_ordinary_vod_live_sync"](generator["live_config"](live)))
 assert actual.count(after)==1 and before not in actual
 with tempfile.TemporaryDirectory(prefix="live-depot-normal-") as tmp:
  for variant in ("published","candidate"):
@@ -43,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix="live-depot-normal-") as tmp:
   text=text.replace("BASE_METHODS",blocks(base,"    protected final BooleanSupplier loadOwner(",
        "    protected final void changeLoadSelection(","    protected final void invalidateLoadSelection(","    protected final <T> T publishLoad("))
   text=text.replace("CONFIG_DELETE",blocks(config,"    public static void delete(String url)","    public static void delete(String url, int type)"))
-  text=text.replace("LIVE_METHODS",blocks(m,"    private Live parseDepot(","    private boolean newerTextPublished("))
+  text=text.replace("LIVE_METHODS",blocks(m,"    private Live parseDepot(","    private boolean newerCatalogPublished("))
   p=Path(tmp)/"DepotLiveOwnership.java";p.write_text(text)
   out=subprocess.check_output(["java","--add-modules","jdk.httpserver",str(p),variant],timeout=45,text=True)
   print(out,end="",flush=True)
