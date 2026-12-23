@@ -1,0 +1,42 @@
+package com.fongmi.android.tv.bean;
+import java.time.*;
+import java.util.*;
+import java.util.function.*;
+import com.google.gson.*;
+public final class SyntheticZoneChecks{
+ static String json(String d,String...rows){
+    var a=new JsonArray(); for(String row:rows){String[] p=row.split("[|]",-1);var o=new JsonObject();o.addProperty("title",p[0]);o.addProperty("start",p[1]);o.addProperty("end",p[2]);a.add(o);}
+    var r=new JsonObject();r.addProperty("date",d);r.add("epg_data",a);return r.toString();
+ }
+ static Epg epg(String d,String z,String...r){return Epg.objectFrom(json(d,r),"owned-programme",d,ZoneId.of(z));}
+ static void ok(boolean b){if(!b)throw new AssertionError();}
+ static void clock(EpgData p,String s,String e){ok(p.getStartTime()==Instant.parse(s).toEpochMilli());ok(p.getEndTime()==Instant.parse(e).toEpochMilli());}
+ static EpgData only(Epg r){ok(r.getList().size()==1);return r.getList().get(0);}
+ static void range(EpgData p,String begin,String end){long a=Instant.parse(begin).toEpochMilli(),b=Instant.parse(end).toEpochMilli();ok(p.isInRange(a));ok(p.isInRange(b-1));ok(!p.isInRange(a-1));ok(!p.isInRange(b));}
+ static int count, failures;
+ static void check(String n,Runnable f){count++;try{f.run();System.out.println(n+" OK");}catch(AssertionError e){failures++;System.out.println(n+" FAIL");}}
+ public static void main(String[] args){
+   check("TAIPEI_DATE_NORMAL",()->clock(only(epg("2026-12-23","Asia/Taipei","A|00:10|00:30")),"2026-12-22T16:10:00Z","2026-12-22T16:30:00Z"));
+   check("KATHMANDU_QUARTER_AND_MONOTONIC_MATCH",()->{var p=only(epg("2026-12-23","Asia/Kathmandu","A|00:10|00:30"));clock(p,"2026-12-22T18:25:00Z","2026-12-22T18:45:00Z");range(p,"2026-12-22T18:25:00Z","2026-12-22T18:45:00Z");});
+   check("CHATHAM_CROSS_45_MINUTE_DATE",()->clock(only(epg("2026-12-23","Pacific/Chatham","A|23:50|00:15")),"2026-12-23T10:05:00Z","2026-12-23T10:30:00Z"));
+   check("MIDNIGHT_24H_END_EXPLICIT",()->clock(only(epg("2026-12-23","Asia/Taipei","A|23:45:00|24:00:00")),"2026-12-23T15:45:00Z","2026-12-23T16:00:00Z"));
+   check("WALL_LABELS_SAME_ON_DISTINCT_DATES",()->{var a=only(epg("2026-12-22","Asia/Taipei","A|23:45|00:15"));var b=only(epg("2026-12-23","Asia/Taipei","A|23:45|00:15"));ok(a.equals(b)&&!a.sameAiring(b));});
+   check("DST_FORWARD_LEGIT_CROSS_MIDNIGHT",()->clock(only(epg("2026-03-07","America/New_York","A|23:40|03:10")),"2026-03-08T04:40:00Z","2026-03-08T07:10:00Z"));
+   check("DST_FORWARD_LEGIT_SPAN",()->clock(only(epg("2026-03-08","America/New_York","A|01:45|03:15")),"2026-03-08T06:45:00Z","2026-03-08T07:15:00Z"));
+   check("LORD_HOWE_NON_HOUR_DST_TRANSITION",()->clock(only(epg("2026-10-04","Australia/Lord_Howe","A|01:55|02:35")),"2026-10-03T15:25:00Z","2026-10-03T15:35:00Z"));
+   check("LORD_HOWE_GAP_IS_NOT_AN_AIRING",()->{var e=only(epg("2026-10-04","Australia/Lord_Howe","Gap start|02:20|02:40","Actual|03:20|04:00"));ok(e.getTitle().equals("Actual"));});
+   check("DST_BACK_LEGIT_SPAN",()->clock(only(epg("2026-11-01","America/New_York","A|00:30|02:30")),"2026-11-01T04:30:00Z","2026-11-01T07:30:00Z"));
+   check("DST_GAP_START_DOES_NOT_CREATE_GHOST",()->{var e=only(epg("2026-03-08","America/New_York","Gap start|02:45|03:15","Actual|03:20|04:00"));ok(e.getTitle().equals("Actual"));});
+   check("DST_GAP_END_SAME_DAY_DOES_NOT_CREATE_GHOST",()->{var e=only(epg("2026-03-08","America/New_York","Gap end|01:45|02:15","Actual|03:20|04:00"));ok(e.getTitle().equals("Actual"));});
+   check("DST_GAP_END_NEXT_DAY_DOES_NOT_CREATE_GHOST",()->{var e=only(epg("2026-03-07","America/New_York","Gap end tomorrow|23:10|02:15","Actual|23:30|00:45"));ok(e.getTitle().equals("Actual"));});
+   check("FALL_BACK_AMBIGUOUS_EARLIER_OFFSET_UNCHANGED",()->clock(only(epg("2026-11-01","America/New_York","A|01:10|01:30")),"2026-11-01T05:10:00Z","2026-11-01T05:30:00Z"));
+   check("WRONG_DAY_AND_EMPTY_CONTRACT",()->{var z=ZoneId.of("Asia/Taipei");var a=Epg.objectFrom(json("2026-12-23","A|10:50|11:20"),"owned","2026-12-24",z);
+       var empty=Epg.objectFrom(json("2026-12-23"),"owned","2026-12-23",z);ok(a.getDate().isEmpty()&&a.getList().isEmpty()&&empty.getDate().equals("2026-12-23")&&empty.getList().isEmpty());});
+   check("DUPLICATE_INTERVAL_AND_EQUAL_VALUES",()->{var r=epg("2026-12-23","Asia/Taipei","First|15:00|15:20","First|15:00:00|15:20:00","Invalid|13:00|13:00");ok(r.getList().size()==1);});
+   for(EpgData ghost:epg("2026-03-08","America/New_York","Gap start|02:45|03:15","Gap end|01:45|02:15","Actual|03:20|04:00").getList()){
+      if(ghost.getTitle().startsWith("Gap"))System.out.println("GHOST_LOCAL_ONLY "+ghost.getTitle()+" "+Duration.ofMillis(ghost.getEndTime()-ghost.getStartTime()));
+   }
+   System.out.printf("L06_PROVIDER_TIMEZONE_REAL_GSON_JVM %d/%d%n",count-failures,count);
+   if (failures>0)System.exit(2);
+ }
+}

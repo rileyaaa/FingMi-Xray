@@ -899,6 +899,22 @@ import java.util.function.BooleanSupplier;""")
     return src
 
 
+def live_guide_gap_times(src):
+    # A calendar gap must not be normalized into an airing at a different
+    # wall time. Keep the original earlier-offset behavior for overlaps.
+    src = one(src, "import java.time.LocalDateTime;", "import java.time.Instant;\nimport java.time.LocalDateTime;")
+    src = one(src, "        if (item.getEndTime() < item.getStartTime()) item.checkDay(zoneId);",
+        """        if (item.getEndTime() < item.getStartTime()) {
+            var onNextDay = Instant.ofEpochMilli(end).atZone(zoneId).toLocalDateTime().plusDays(1);
+            if (zoneId.getRules().getValidOffsets(onNextDay).isEmpty()) return false;
+            item.checkDay(zoneId);
+        }""")
+    return one(src, "            return LocalDateTime.parse(source, fmt).atZone(zoneId).toInstant().toEpochMilli();",
+        """            var local = LocalDateTime.parse(source, fmt);
+            if (zoneId.getRules().getValidOffsets(local).isEmpty()) return null;
+            return local.atZone(zoneId).toInstant().toEpochMilli();""")
+
+
 def live_guide_cache_owner(src):
     # The response can already be decoded when the active guide's HTTP
     # client is retired. Let the owner linearize only the short cache write.
@@ -1071,6 +1087,7 @@ def stage(dest):
                app / "api/config/VodConfig.java": vod_selection,
                app / "api/config/LiveConfig.java": live_config,
                app / "api/LiveApi.java": live_guide_cache_owner,
+               app / "bean/Epg.java": live_guide_gap_times,
                app / "model/LiveViewModel.java": live_guide_view_owner,
                app / "api/config/WallConfig.java": wall_config,
                app / "player/extractor/Strm.java": local_strm,
