@@ -34,6 +34,7 @@ class Guest:
         self.bad=bad;self.scene="HomeActivity";self.focus="setting";self.name="FongMi-Xray"
         self.ed="";self.modal=False;self.pid=101001;self.restart=0;self.idx=2;self.visits=0
         self.route=None;self.xml={};self.actions=[];self.route_calls=[];self.keys=[];self.foreign=False;self.wms_reads=0
+        self.submit_done=None;self.return_reads=0
     def window(self):
         a={"HomeActivity":1,"SettingActivity":9 if self.modal else 4,
            "VodActivity":16+self.visits}[self.scene]
@@ -100,6 +101,7 @@ class Guest:
                 assert self.focus=="text";self.focus="positive";return result()
             assert k=="DPAD_CENTER" and self.focus=="positive" and self.ed.endswith(K["CONFIG"])
             self.fetch(K["CONFIG"]);self.fetch(K["CAT"]);self.modal=False
+            self.submit_done=len(self.keys)
             self.name=K["TITLE"];self.focus="size";return result()
         assert k=="DPAD_CENTER"
         if self.focus=="vod" and self.name=="FongMi-Xray":
@@ -120,7 +122,16 @@ class Guest:
             n=str(self.pid) if self.pid>0 else ""
             return n if check else result(n,0 if n else 1)
         if a==("dumpsys","window"):
-            t,p,c=self.window();return "mCurrentFocus=Window{%s u0 %s/%s}"%(t,p,c)
+            t,p,c=self.window()
+            if self.submit_done is not None and self.scene=="SettingActivity":
+                self.return_reads+=1
+                if self.bad=="original-lingers" and self.return_reads<=5 or self.bad=="original-never":
+                    t=hex(self.pid+9)[2:]
+                elif self.bad=="same-class-peer":
+                    t=hex(self.pid+37)[2:]
+                elif self.bad=="foreign-before-original" and self.return_reads==1:
+                    t,p,c="ace1","com.android.settings",".Settings"
+            return "mCurrentFocus=Window{%s u0 %s/%s}"%(t,p,c)
         if a==("sh","-c",M["G"]["COMMAND"]):
             assert self.scene=="VodActivity"
             self.wms_reads+=1
@@ -208,3 +219,26 @@ for bad,n,tail in (
         assert [(s,k) for s,f,k in d.keys if s=="VodActivity"]==[("VodActivity","BACK")]*4
         assert d.route_calls.count(("reverse","--no-rebind"))==d.route_calls.count(("reverse","--remove"))==1
 print("A06_CATEGORY_HOSTED_ADAPTER_REAL_LOOPBACK 17/17; exact two UI readers, WMS packet, stock config, fake Android")
+
+BASELINE=__import__("os").environ.get("ATLAS_CONFIG_BASELINE")=="1"
+for defect,old_status,new_status,new_count in (
+    ("original-lingers","V02_LOCAL_CONFIG_RETURN",H["PHASES"][-1],3),
+    ("original-never","V02_LOCAL_CONFIG_RETURN","V02_LOCAL_CONFIG_RETURN",0),
+    ("same-class-peer","V02_LOCAL_CONFIG_RETURN","V02_LOCAL_CONFIG_RETURN_FOREIGN",0),
+    ("foreign-before-original",H["PHASES"][-1],"V02_LOCAL_CONFIG_RETURN_FOREIGN",0),
+):
+    d=Guest(defect);facts=[]
+    tv={"PKG":PKG,"shell":d.sh,"adb":d.adb,"wait":d.wait,"require":require,"Stop":ValueError}
+    try:
+        found=H["run"](D.parent,tv,OK,pin=PIN,report=facts.append,
+             deadline=time.monotonic()+1000.,interfaces=lambda:((1,"lo"),),passive=True)
+    except ValueError as e:found=str(e)
+    count=(3 if old_status==H["PHASES"][-1] else 0) if BASELINE else new_count
+    assert found==(old_status if BASELINE else new_status) and len(facts)==count,(defect,found,facts)
+    assert type(d.submit_done) is int and not d.route and not d.xml
+    later=d.keys[d.submit_done:]
+    if count:
+        assert later and later[0]==("SettingActivity","size","BACK") and d.visits==4 and d.restart==2
+    else:assert not later,(defect,later)
+    print("CONFIG_RETURN_CONTRAST",defect,"OLD" if BASELINE else "CANDIDATE",found)
+print("A06_CONFIG_RETURN_SAME_ORIGINAL_WINDOW 4/4; real HTTP, fake API30 WMS, no Android")

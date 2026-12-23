@@ -67,7 +67,8 @@ def run(root,tv,approval,*,pin,report,deadline,interfaces=socket.if_nameindex,pa
                 need(name==J["C"]["TITLE"] and address==origin+J["C"]["CONFIG"] and
                      identity(),"HOSTED_SEED_SCOPE")
                 x=category_driver(pid,cut,home)
-                source["config"](x,ledger,address,vod)
+                restore=run_path(str(D/"config-return-owned.py"))["seed"]
+                restore(source["config"],x,ledger,address,vod)
                 x.wait(lambda:ledger.read(pid,time.monotonic()),"A06_CATEGORY_SIZE_HOSTED_SEED_BODY",12)
                 return identity() and d.pid==x.pid==x.sh("pidof",PKG,timeout=3)==pid and x.owns(PKG,"HomeActivity")==home
 
