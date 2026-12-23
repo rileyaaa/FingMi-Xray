@@ -1542,6 +1542,42 @@ def tv_vod_live_handoff(src):
         Config temp""")
 
 
+def tv_direct_vod_option_publication(src):
+    # Ordinary URL options can be overtaken by another selection while
+    # reading a linked list. Retain the established read/apply order as
+    # later reads may rely on an earlier header or proxy; never hold the
+    # selection lock across fetching or decoding an options document.
+    src = one(src, """        initList(object);
+        initLive(config, object, ordinary, current);""", """        if (ordinary) initOwnedOptions(object, current);
+        else initList(object);
+        initLive(config, object, ordinary, current);""")
+    return one(src, "    private void initList(JsonObject object) {", """    private void initOwnedOptions(JsonObject object, BooleanSupplier current) {
+        var headers = Header.arrayFrom(fetchArray(object, "headers"));
+        applyOption(current, () -> setHeaders(headers));
+        var proxy = Proxy.arrayFrom(fetchArray(object, "proxy"));
+        applyOption(current, () -> setProxy(proxy));
+        var rules = Rule.arrayFrom(fetchArray(object, "rules"));
+        applyOption(current, () -> setRules(rules));
+        var doh = Doh.arrayFrom(fetchArray(object, "doh"));
+        applyOption(current, () -> setDoh(doh));
+        var flags = Json.safeListString(object, "flags");
+        applyOption(current, () -> setFlags(flags));
+        var hosts = Json.safeListString(object, "hosts");
+        applyOption(current, () -> setHosts(hosts));
+        var ads = Json.safeListString(object, "ads");
+        applyOption(current, () -> setAds(ads));
+    }
+
+    private void applyOption(BooleanSupplier current, Runnable publication) {
+        publishLoad(current, () -> {
+            publication.run();
+            return null;
+        });
+    }
+
+    private void initList(JsonObject object) {""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -1550,7 +1586,7 @@ def stage(dest):
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
                app / "api/config/BaseConfig.java": vod_commit_base,
-               app / "api/config/VodConfig.java": lambda s: tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s))),
+               app / "api/config/VodConfig.java": lambda s: tv_direct_vod_option_publication(tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s)))),
                app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
                app / "playback/vod/VodHistoryPolicy.java": tv_incognito_history_order,
                app / "playback/vod/VodPlaybackController.java": vod_automatic_fallback_player,

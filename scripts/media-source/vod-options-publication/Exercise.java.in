@@ -1,0 +1,194 @@
+import com.google.gson.JsonObject;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.net.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.*;
+import com.sun.net.httpserver.HttpServer;
+import java.nio.charset.StandardCharsets;
+
+public final class Exercise {
+  final Object loadLock = new Object();
+  final AtomicInteger taskId = new AtomicInteger();
+  volatile Object loadSelection;
+  private void invalidateLoadSelection() {loadSelection=new Object();}
+  static class Config {
+    final String name;
+    Config(String name){this.name=name;}
+    void setLogo(String x){}
+    void setNotice(String x){}
+    void setDanmaku(String x){}
+    void setService(Service x){}
+  }
+  static class Service {static Service objectFrom(JsonElement j){return new Service();}}
+  record ParsedNotice(String value){}
+  static class Header {static List<String> arrayFrom(JsonArray a){return Json.list(a);}}
+  static class Proxy {static List<String> arrayFrom(JsonArray a){return Json.list(a);}}
+  static class Rule {static List<String> arrayFrom(JsonArray a){return Json.list(a);}}
+  static class Doh {static List<String> arrayFrom(JsonArray a){return Json.list(a);}}
+  static class Json {
+    static JsonElement parse(String s){return JsonParser.parseString(s);}
+    static String safeString(JsonObject j,String s){return j.has(s)?j.get(s).getAsString():"";}
+    static List<String> safeListString(JsonObject j,String s){return j.has(s)?list(j.getAsJsonArray(s)):List.of();}
+    static List<String> list(JsonArray a){var l=new ArrayList<String>();for(var e:a)l.add(e.isJsonObject()?e.getAsJsonObject().get("value").getAsString():e.getAsString());return List.copyOf(l);}
+  }
+  static class UrlUtil {static String convert(String x){return x;}}
+  static class OkHttp {
+    static String string(String url)throws IOException {
+      URI u=URI.create(url);
+      if (!"http".equals(u.getScheme())||!"127.0.0.1".equals(u.getHost())||u.getPort()<=0||u.getUserInfo()!=null)throw new IOException("fixture scope");
+      HttpURLConnection c=(HttpURLConnection)u.toURL().openConnection(ProxySelectorClass.NO);
+      c.setConnectTimeout(2000);c.setReadTimeout(3500);c.setInstanceFollowRedirects(false);
+      try {
+        if(c.getResponseCode()!=200)throw new IOException("fixture non-200");
+        try(var f=c.getInputStream()) { return new String(f.readNBytes(1024),StandardCharsets.UTF_8); }
+      }finally{c.disconnect();}
+    }
+  }
+  static class ProxySelectorClass {static final java.net.Proxy NO=java.net.Proxy.NO_PROXY;}
+  void initLive(Config config,JsonObject object,boolean ordinary,BooleanSupplier current){}
+  void initWall(Config config,JsonObject object){}
+  void initSite(Config config,JsonObject object){sites=config.name;}
+  void initParse(Config config,JsonObject object){}
+  volatile String sites;
+  volatile List<String> h,p,r,d,f,o,a;
+  void setHeaders(List<String> x){h=x;}
+  void setProxy(List<String> x){p=x;}
+  void setRules(List<String> x){r=x;}
+  void setDoh(List<String> x){d=x;}
+  void setFlags(List<String> x){f=x;}
+  void setHosts(List<String> x){o=x;}
+  void setAds(List<String> x){a=x;}
+  /*BASE*/
+  /*PRODUCTION*/
+  void read(String uri,Config c,BooleanSupplier identity,boolean ordinary)throws IOException {
+    parseConfig(c,Json.parse(OkHttp.string(uri)).getAsJsonObject(),ordinary,identity);
+  }
+  static void check(boolean p,String description){if(!p)throw new AssertionError(description);}
+  static void send(com.sun.net.httpserver.HttpExchange x,String body)throws IOException{
+    byte[] b=body.getBytes(StandardCharsets.UTF_8);
+    x.sendResponseHeaders(200,b.length);try(var stream=x.getResponseBody()){stream.write(b);}
+  }
+  String owner(){return sites+"|"+h+"|"+p+"|"+r+"|"+d+"|"+f+"|"+o+"|"+a;}
+  private static final String[] FIELDS={"headers","proxy","rules","doh"};
+  static String values(String side,int cut,String origin) {
+    var object=new JsonObject();
+    for(int i=0;i<FIELDS.length;i++){
+      String label=FIELDS[i];var v=new JsonArray();var row=new JsonObject();row.addProperty("value",side+"-"+label);v.add(row);
+      if(i==cut)object.addProperty(label,origin+"/late");
+      else object.add(label,v);
+    }
+    for (String label:new String[]{"flags","hosts","ads"}) {
+      var v=new JsonArray();v.add(side+"-"+label);object.add(label,v);
+    }
+    return object.toString();
+  }
+  static void race(int cut,boolean fixed,boolean selectSameUrl)throws Exception {
+    var pending=new CountDownLatch(1);var release=new CountDownLatch(1);
+    var requests=new AtomicInteger();var sent=new AtomicInteger();var selection=new AtomicInteger();
+    var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+    var servers=Executors.newFixedThreadPool(2);server.setExecutor(servers);
+    var origin="http://127.0.0.1:"+server.getAddress().getPort();
+    var actor=Executors.newSingleThreadExecutor();
+    server.createContext("/",x->{
+      requests.incrementAndGet();
+      try{
+        switch(x.getRequestURI().getPath()){
+          case "/A"->send(x, selection.getAndIncrement()==0 ? values("A",cut,origin) : values("B",-1,origin));
+          case "/B"->send(x,values("B",-1,origin));
+          case "/late"->{
+            pending.countDown();
+            if(!release.await(3,TimeUnit.SECONDS))throw new IOException("fixture timeout");
+            send(x,"[{\"value\":\"A-"+FIELDS[cut]+"\"}]");sent.incrementAndGet();
+          }
+          default->throw new IOException("wrong fixture route");
+        }
+      }catch(InterruptedException e){Thread.currentThread().interrupt();}finally{x.close();}
+    });
+    server.start();
+    try {
+      var x=new Exercise();
+      x.changeLoadSelection(()->{});
+      var once=x.loadOwner();
+      var task=actor.submit(()->{
+        try{x.read(origin+"/A",new Config("old"),once,true);return true;}
+        catch(CancellationException e){return false;}
+      });
+      check(pending.await(2,TimeUnit.SECONDS),"original public request entered exact linked option");
+      var previous=Arrays.asList(x.h,x.p,x.r,x.d);
+      for(int i=0;i<FIELDS.length;i++)
+        check(i<cut? previous.get(i).equals(List.of("A-"+FIELDS[i])) : previous.get(i)==null,
+          "prior setters still occur before following HTTP in original order");
+      x.changeLoadSelection(()->{});
+      check(!once.getAsBoolean(),"ordinary newer selection, including reload, changes ownership");
+      x.read(origin+(selectSameUrl?"/A":"/B"),new Config("new"),x.loadOwner(),true);
+      String target="new|[B-headers]|[B-proxy]|[B-rules]|[B-doh]|[B-flags]|[B-hosts]|[B-ads]";
+      check(x.owner().equals(target),"new selection complete before old network body");
+      release.countDown();
+      check(task.get(3,TimeUnit.SECONDS)!=fixed,"old published only under original implementation");
+      check(sent.get()==1&&requests.get()==3,"all three exact requests were served");
+      if(fixed)check(x.owner().equals(target),"new active state intact after retired request");
+      else check(!x.owner().equals(target)&&x.sites.equals("old"),"original reproduces stale site");
+    }finally {release.countDown();actor.shutdownNow();server.stop(0);servers.shutdownNow();}
+  }
+  public static void main(String[] args)throws Exception {
+    boolean candidate=args[0].equals("new");
+    CountDownLatch sawLink=new CountDownLatch(1),release=new CountDownLatch(1);
+    AtomicInteger requests=new AtomicInteger(),finished=new AtomicInteger();
+    HttpServer s=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+    var servers=Executors.newFixedThreadPool(2);s.setExecutor(servers);
+    String origin="http://127.0.0.1:"+s.getAddress().getPort();
+    String old="{\"headers\":[{\"value\":\"A-header\"}],\"proxy\":\""+origin+"/late-option\",\"flags\":[\"A-flag\"],\"ads\":[\"A-ad\"]}";
+    String now="{\"headers\":[{\"value\":\"B-header\"}],\"proxy\":[{\"value\":\"B-option\"}],\"flags\":[\"B-flag\"],\"ads\":[\"B-ad\"]}";
+    s.createContext("/",x->{
+      requests.incrementAndGet();
+      try {
+        String p=x.getRequestURI().getPath();
+        if(p.equals("/late-option")){
+          sawLink.countDown();
+          if(!release.await(3,TimeUnit.SECONDS))throw new IOException("test timed out");
+          send(x,"[{\"value\":\"A-option\"}]");finished.incrementAndGet();
+        } else if(p.equals("/A.json"))send(x,old);
+        else if(p.equals("/B.json"))send(x,now);
+        else throw new IOException("test route");
+      }catch(InterruptedException e){Thread.currentThread().interrupt();}finally{x.close();}
+    });
+    s.start();
+    var pool=Executors.newSingleThreadExecutor();
+    try {
+      Exercise x=new Exercise();Config first=new Config("A"),second=new Config("B");
+      x.changeLoadSelection(()->{});
+      BooleanSupplier a=x.loadOwner();
+      Future<String> stale=pool.submit(()->{
+        try{x.read(origin+"/A.json",first,a,true);return "OLD_APPLIED";}
+        catch(CancellationException e){return "OLD_DISMISSED";}
+      });
+      check(sawLink.await(2,TimeUnit.SECONDS),"real linked option accepted");
+      check(x.h.equals(List.of("A-header")), "prior valid options retain the exact order before a later linked read");
+      // Normal chooser selects a second catalogue while earlier options are pending.
+      x.changeLoadSelection(()->{});
+      check(!a.getAsBoolean(),"normal source change retires prior token");
+      x.read(origin+"/B.json",second,x.loadOwner(),true);
+      String expected="B|[B-header]|[B-option]|[]|[]|[B-flag]|[]|[B-ad]";
+      check(x.owner().equals(expected),"B already complete before releasing old catalogue");
+      release.countDown();
+      check(stale.get(3,TimeUnit.SECONDS).equals(candidate?"OLD_DISMISSED":"OLD_APPLIED"),"observed exact production return");
+      check(x.owner().equals(candidate?expected:"A|[B-header]|[A-option]|[]|[]|[A-flag]|[]|[A-ad]"),"stale options either refused or reproduced");
+      check(finished.get()==1&&requests.get()==3,"both normal catalogues plus real completed late linked body");
+      Exercise fresh=new Exercise();fresh.changeLoadSelection(()->{});
+      fresh.read(origin+"/B.json",second,fresh.loadOwner(),true);
+      check(fresh.owner().equals(expected),"ordinary single profile remains unchanged");
+      Exercise legacy=new Exercise();legacy.changeLoadSelection(()->{});
+      legacy.read(origin+"/B.json",second,()->false,false);
+      check(legacy.owner().equals(expected),"stock legacy branch remains unchanged");
+      System.out.println("TV_VOD_PLAIN_OPTIONS "+args[0]+" 8/8 real localhost linked body + real exact normal parser methods; no Android");
+    }finally{release.countDown();pool.shutdownNow();s.stop(0);servers.shutdownNow();}
+    for(int option=0;option<FIELDS.length;option++)
+      for(boolean same:new boolean[]{false,true})race(option,candidate,same);
+    System.out.println("TV_VOD_OPTION_ENDPOINT_MATRIX "+args[0]+" 8/8 real localhost, four linked fields, same-source and new-source selection; no Android");
+  }
+}
