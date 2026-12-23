@@ -14,7 +14,7 @@ NAMES=("tv-ci-resource-runtime.py","tv-ci-resource-fixture.py","tv-ci-resource-b
        "v06-profile/session-release.py")
 PINS=("58b1781b352b2b0df33aaf6ad2451804ad0898dd","b70e5a08e46705103ff6c85c1118a4f816fe8c3e",
       "22254d36ad8e41edbdb98728b7c5384943e1f42c","afb2d37be9534f30c14f7bc0cd70608fb8488604",
-      "bc82f73cf90b7ae00e05805a3ece38f1eec51807","6c1b68a201775bf8082e832c835aabecc4f30b40",
+      "b1b2bf020bb91e8d5dbb211e8bd66b6d94eb42aa","6c1b68a201775bf8082e832c835aabecc4f30b40",
       "a80be362c5a7d1dbcc74dd4f7367c38614170362")
 PKG="com.fongmi.android.tv"
 USER="AtlasUA593"
