@@ -1,0 +1,75 @@
+"""Unwired bridge to the already-admitted TV stock+WholeProof A07 shelf."""
+import re
+from pathlib import Path
+from runpy import run_path
+from tempfile import TemporaryDirectory
+import secrets
+
+HERE=Path(__file__).resolve().parent
+BASE=HERE.parent.parent
+D=run_path(str(HERE/"direct-entry.py"))
+W=run_path(str(HERE/"direct-watch.py"))
+APP=D["APP"]; F=D["F"]; J=D["J"]
+PROFILE="A07_OWNED_STOCK_DIRECT_FILE"
+FIRST="A07_DIRECT_VIDEO_OWNER"
+FACTS=(FIRST,W["FACT"],W["EXIT"])
+def need(b,c):D["need"](b,c)
+
+def exercise(tv,media,report,apk,pin,phase,active_cut,file_cut,enter_cleanup,clock,sleep,*,reserved_test=None):
+    """Caller must first attest run, branch, ABI, stock bytes, entry and existing helper.
+       Terminal evidence is *returned*, not emitted; the existing caller must check
+       helper removal, stock uninstall and active deadline before publishing it."""
+    def load(path):return run_path(str(BASE/path))
+    if reserved_test is not None:
+        # Only offline host fixture may supply a test bundle. Runtime must
+        # leave this unset, consuming the already-imported exact sibling files.
+        need(type(reserved_test) is tuple and len(reserved_test)==6,"BRIDGE_FIXTURE")
+        fixture_runner,stock,storage,proof,session,service=reserved_test
+    else:
+        fixture_runner=load("tv-ci-live-import.py")
+        stock=load("tv-ci-local-sources.py")
+        storage=load("tv-ci-source-storage.py")
+        proof=load("tv-ci-media-proof.py")
+        session=load("v06-profile/session-release.py")
+        service=load("l05-channel/release.py")
+    need(type(pin) is str and re.fullmatch("[a-f0-9]{64}",pin) is not None and
+         type(active_cut) is float and type(file_cut) is float and
+         170<=active_cut-clock()<=960 and active_cut+35<=file_cut and callable(phase),"BRIDGE_SCOPE")
+    active=fixture_runner["Bound"](tv,active_cut,clock,sleep)
+    cleanup=fixture_runner["Bound"](tv,file_cut,clock,sleep)
+    nonce=secrets.token_hex(8)
+    d=fixture_runner["driver"](storage,{},active,cleanup,nonce,existing_edit=True)
+    d.pid=pid=active.sh("pidof",APP,timeout=4)
+    need(type(pid) is str and J["PID"].fullmatch(pid) is not None,"BRIDGE_PID")
+
+    def checked():return stock["same_install"](active.sh,pin) is True
+    def released():
+        return (session["complete_stack_absent"](active.sh("dumpsys","media_session",timeout=5),0) and
+            service["service_status"](active.sh("dumpsys","activity","services",J["SERVICE"],timeout=5))=="RELEASED")
+    seen=[]
+    def mark(fact):
+        need(len(seen)<2 and fact==FACTS[len(seen)] and clock()<active_cut,"BRIDGE_PHASE_ORDER")
+        phase(fact)
+        seen.append(fact)
+    terminal=None
+    with TemporaryDirectory(prefix="atlas-direct-local-view-",dir=apk.parent) as owned_host:
+        source=Path(owned_host)/F["LEAVES"][-1]
+        source.write_bytes(F["pinned_bytes"]())
+        with media["helper"](tv,apk.parent,report.who) as controls:
+            need(callable(controls),"BRIDGE_HELPER")
+            with J["shelf"](active,cleanup,nonce,source,F["PIN"],enter_cleanup) as location:
+                try:
+                    entry=D["enter"](d,active,nonce,location,checked_package=checked,
+                        no_player=released,clock=clock,cut=active_cut)
+                    mark(FIRST)
+                    terminal=W["watch"](d,active,proof,controls,released,location,entry,checked,
+                        clock=clock,cut=active_cut,emit=mark)
+                finally:
+                    if d.grant_possible:
+                        enter_cleanup()
+                        r=fixture_runner["driver"](storage,{},cleanup,cleanup,nonce+"-rev",existing_edit=True)
+                        r.pid=pid
+                        need(r.revoke() is True,"BRIDGE_REVOCATION")
+            need(clock()<file_cut,"BRIDGE_FILE_CLEANUP")
+    need(terminal==FACTS[2] and tuple(seen)==FACTS[:2] and d.grant_possible and clock()<file_cut,"BRIDGE_TERMINAL")
+    return terminal

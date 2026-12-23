@@ -227,4 +227,15 @@ class Assertions(unittest.TestCase):
         ):
             self.assertFalse(check(params[0],**params[1]))
 
-if __name__=="__main__":unittest.main(verbosity=2)
+def test_direct_view_local_prerequisites():
+    import subprocess,sys
+    from pathlib import Path
+    h=Path(__file__).resolve().parent/"direct-view"
+    for case in ("test-direct-entry.py","test-direct-watch.py","test-direct-bridge.py","test-hosted.py"):
+        rc=subprocess.run([sys.executable,"-I","-B",str(h/case)],check=False,capture_output=True,text=True,timeout=25)
+        if rc.returncode:raise AssertionError((rc.stdout+rc.stderr)[-2300:])
+        print(rc.stdout.rstrip(),flush=True)
+
+if __name__=="__main__":
+    test_direct_view_local_prerequisites()
+    unittest.main(verbosity=2)
