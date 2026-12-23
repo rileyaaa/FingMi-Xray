@@ -42,6 +42,19 @@ def own_reverse(adb,mapping):
     finally:
         if not cleanup():raise ValueError("L06_SAME_CHANNEL_REVERSE_CLEANUP_UNWITNESSED")
 
+def bind_normal_import(ui,storage,media_proof,lower,clean,nonce,pid):
+    """Give the existing import adapter only this job's verified current Home owner."""
+    if type(pid) is not str or not re.fullmatch(r"[1-9][0-9]{0,8}",pid):
+        raise ValueError("L06_SAME_CHANNEL_NORMAL_PID_SCOPE")
+    d=ui["driver"](storage,media_proof,lower,clean,nonce)
+    if d.pid!="":
+        raise ValueError("L06_SAME_CHANNEL_NORMAL_DRIVER_PREBOUND")
+    d.pid=pid
+    owner=d.owns(PACKAGE,"HomeActivity")
+    if owner is None or d.owns(PACKAGE,"HomeActivity")!=owner:
+        raise ValueError("L06_SAME_CHANNEL_NORMAL_HOME_OWNER")
+    return d
+
 def run(media,runner,root,apk,expected,who,deadline,*,clock=time.monotonic,sleep=time.sleep,
         load=runpy.run_path,if_names=socket.if_nameindex):
     """Stock case runs only within the existing disposable guide-late batch.
@@ -87,7 +100,7 @@ def run(media,runner,root,apk,expected,who,deadline,*,clock=time.monotonic,sleep
             ledger=led["Ledger"](nonce,clip,day,evidence=ev,engine=exact_range,deadline=active,clock=clock)
             lower=ui["Bound"](timed,active,clock,sleep)
             clean=ui["Bound"](timed,gateway_cut,clock,sleep)
-            setup=ui["driver"](storage,media_proof,lower,clean,nonce)
+            setup=bind_normal_import(ui,storage,media_proof,lower,clean,nonce,pid)
             with media["helper"](timed,apk.parent,who) as controls:
                 if not callable(controls):return "L06_SAME_CHANNEL_EXISTING_HELPER_UNWITNESSED"
                 with led["only_loopback"](ledger) as (origin,port):
