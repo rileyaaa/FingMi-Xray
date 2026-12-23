@@ -1003,3 +1003,9 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 ### A06 卡片尺寸的實際佈局，普通設定入口
 - [#51145819637](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51145819637)（`b86027a4`，job `157953125778`，attempt 1，2026-12-22 19:29:50 UTC 結案）：依賴、全 App 型別檢查、一次性試簽及標準 Android 準備通過；19:28:33 KVM x86_64 Android 11 API30 開機、ARM64 轉譯實裝 SHA-256 `8a5e3377a80f428b661480dabc03bd51f7140a479834d4d229a3fbf9a30b3c0d`。按所執行測具的順序，已完成正常輸入合成來源並取得新目錄回應；19:29:45 在第一組卡片取證前止於 `A06_LAYOUT_DISPLAY_CONTEXT`，**0／4**。此碼未區分有效顯示資料、視窗一致性或採樣截止，不判實際卡片尺寸錯；未執行尺寸變更、暖變更／兩次冷啟／還原證明，不影響先前設定保存與桌布結果。
 - 本輪只跑卡片設定，不需要額外助手 APK，既有試簽暫存清理已過。[唯一 530 B 合成工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51145819637/artifacts/17586001472) ZIP SHA-256 `b585febe64d41ee8b8e50a10054497a5d2d9a4b815362bef36a52d905d9a10f1`；單一 543 B v102 JSON SHA-256 `8f9b4f68f1cdd71b0c21c5b1a22dbc9b0c6e94c0d440b8845b106ddcea1c007a`，run／attempt／提交／實裝／零證據一致，`ANDROID_READY／INCOMPLETE／ASSERTION_NOT_MET`。沒有 APK、影像或真資料。仍未核 Android 9 或海信；正式 32 通過／6 未達標／31 待驗（69）。
+
+### 2026-12-23 00:31 UTC：同址直播／點播 Depot 歷史（L04，stock ARM64）
+
+- [#51204850288](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51204850288)（`b32f07cb`，job `158156641615`，attempt 1）：既有依賴、TV 型別檢查、試簽及 SDK 前置成功。Android 11 API 30 KVM x86_64／ARM64 轉譯於 00:27:55 UTC 真開機，00:28:07 驗明本輪試簽包安裝 SHA-256 `2d27427c34458324340681f3c687cab1134167f49602149ca47d37f37be0e5f9`。沒有安裝額外測試助手。
+- **1/4**：00:30:17，從正常 TV 設定輸入同一合成網址的直播端；收到完整新媒體、同一工作階段時間前進、按普通 Back 並雙讀確認停止和服務釋放。點播端已取得該網址的 Depot、子設定與片庫完整回覆，且同程序首頁取得正確子站標題；00:31:43 停在 `DEPOT_TV_DEVICE_HOME_VOD_CARD`，未取得指定推薦卡可見證據。無法據此判定畫面一定沒有卡片或判為產品故障。冷啟兩類來源各自讀回、冷啟後直播實播與釋放均**未執行**。
+- 清理成功。[唯一合成工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51204850288/artifacts/17611695964) ZIP 541 B、SHA-256 `a8abb97d515c4c9f57d35d8badf2a4ad9ee796b5c8ae40832c672af5cb17b3b7`；本機重讀單一 598 B v104 JSON 已核對同 run／attempt／APK 及 1 筆事實，結論 `INCOMPLETE`。L04 仍未整列通過；正式總表 32 通過／6 未達標／31 待驗。Android 9、海信、真實來源及聲音實出未驗。
