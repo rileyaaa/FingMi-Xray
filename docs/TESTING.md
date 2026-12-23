@@ -1082,3 +1082,11 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - **未達 2 項**：`X14_OFF` 已證關閉背景、同集實播及離開時停位；返回後取得同播放位置的新 PLAYING 首樣本，下一次發布距離超過原 6 秒門檻（`BG_OFF_RETURN_PUBLICATION_GAP`），不能判為實際畫面跳位或續播播錯。 `P03_ENGINE` 已證 EXO→MPV、同集不回退與暫停持位；切回 EXO 的選擇按鍵已接受，但正常全螢幕返回未證（`ENGINE_RETURN_UNWITNESSED`），後續未證 EXO 讀回、停位、明確續播和正常退出；不能判成已知產品切換失敗。19 項全部執行，**無未跑案例、崩潰或 ANR**。
 - 試簽測試包已清除；只上傳唯一 [638 B 合成 ZIP](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51351021672/artifacts/17673612110)，SHA-256 `ad7516e8cfb8702ff69b91d1bfca7cc51371138d8806635544198702b430e164`。當中單一 920 B v18 JSON SHA-256 `5524cbddab469dfd75f009f67ed34d1dcb98ce3da9aef5fd864f9344655189a9`，已核對同次與實裝雜湊、 `ANDROID_READY / INCOMPLETE / INCOMPLETE_BATCH`。不包含 APK、圖片、聲音或使用者來源。
 - 這是一輪同產物核心整合，不是完整正式 69 列。正式仍 **32 通過／6 未達標／31 待驗**；維持既有較廣列的其他條件。Android 9、海信、真聲響、真來源及本批範圍外的設定與硬體行為未執行。
+
+### 2026-12-23 15:23 UTC：舊核心批次後續，第一次背景 OFF 返回已證，仍未達整項
+
+- [`4d9cafd5`／#51362078650](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51362078650)（job `158684697892`、attempt 1）：只改 TV 測具，用既有 `tv-followup`，不重跑 19 項。14:56:26–15:23:25 UTC，真 Java 741 單元零診斷，15:16:53 開機並在 15:17:06 以同輪試簽／實裝 SHA-256 `b3d081aadf804ccdd46fc036b8797bfaf3ce99803fe77a40cc617d122a4c1866` 開始 Android 11 API30 ARM64 轉譯。結果 **3 通過／2 未達／0 未跑，無崩潰或 ANR**；既有旁證 `A02`、`N01_PLAYER`、`L06_GUIDE` 通過，不重複計入正式總表。
+- `X14_OFF`：原樣以正常首頁鍵停在同集與原位，第一次返回有同集、原位及新發布的實際進度（`OFF_RESUMED_ORIGINAL_TIME`）；不同於 #51351021672 停在兩筆發布的時間跨度。後續快速返回未獲合格時鐘（`BG_PROGRESS_UNCONFIRMED`），未完成本案正常 Back，不能宣稱整個背景關閉路徑修好或失效。
+- `P03_ENGINE`：EXO→MPV 同集保進度、正常暫停持位，再次成立。切回 EXO 的鍵已送達並獲接受，仍沒有完整返回視窗讀回（`ENGINE_RETURN_UNWITNESSED`）；新增唯讀觀測也未取得符合原集及擁有權的媒體樣本（`P03_RETURN_MEDIA_UNWITNESSED`）。沒有重送選擇或按續播，不推論 EXO 實際切換失敗或成功。
+- 試簽包已清。唯一 [552 B 合成 ZIP](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51362078650/artifacts/17678076277) SHA-256 `16419300a3270d2739c2c01ea6b8eaca154da771950e0002fa653786f1f8413b`；612 B v19 單一 JSON SHA-256 `599f8a084fd06cf6378afefa2f77051222588361705f7aa3015ea0493d39ab35` 已核同次、實裝及 `ANDROID_READY / INCOMPLETE / INCOMPLETE_BATCH`。只上傳收據；沒有 APK、影像或真實來源。
+- 保留此前同 APK 的 17／19 結果與正式 **32／6／31（69）**。本次同產品輸入但重新組包／試簽，APK 位元不同，不合算成同一產物全過；Android 9、海信和正式發版仍未執行。
