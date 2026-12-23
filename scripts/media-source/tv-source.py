@@ -1234,6 +1234,46 @@ def vod_automatic_fallback_player(src):
 
 
 
+def live_empty_guide_retry_data(src):
+    return one(src, "    private int width;", """    private int width;
+
+    private static final long TV_EMPTY_GUIDE_TTL_MS = 60_000;
+    private transient long nextConfirmedEmptyGuideFetch;
+
+    public boolean hasUsableTvGuide(long now) {
+        return !getList().isEmpty() || now < nextConfirmedEmptyGuideFetch;
+    }
+
+    public void markConfirmedEmptyTvGuide(long now) {
+        if (getList().isEmpty()) nextConfirmedEmptyGuideFetch = now + TV_EMPTY_GUIDE_TTL_MS;
+    }""")
+
+
+def live_empty_guide_retry_api(src):
+    src = one(src, """                for (Epg cached : item.getDataList()) {
+                    if (!cached.equal(date)) continue;
+                    if (!key.equals(cached.getKey()) || !cached.getList().isEmpty() || day.getList().isEmpty()) return;
+                }
+                item.setData(day);""", """                long now = android.os.SystemClock.elapsedRealtime();
+                for (Epg cached : item.getDataList()) {
+                    if (!cached.equal(date)) continue;
+                    if (!key.equals(cached.getKey()) || !cached.getList().isEmpty()) return;
+                    // Don't extend the TTL while the existing empty result is still usable.
+                    // Replace it after expiry instead of modifying the old guide instance.
+                    if (day.getList().isEmpty() && cached.hasUsableTvGuide(now)) return;
+                }
+                day.markConfirmedEmptyTvGuide(now);
+                item.setData(day);""")
+    return one(src, """    private static boolean hasDay(Channel item, String date) {
+        return item.getDataList().stream().anyMatch(epg -> epg.equal(date));
+    }""", """    private static boolean hasDay(Channel item, String date) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        return item.getDataList().stream().anyMatch(epg -> epg.equal(date) && epg.hasUsableTvGuide(now));
+    }""")
+
+
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -1246,8 +1286,8 @@ def stage(dest):
                app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
                app / "playback/vod/VodPlaybackController.java": vod_automatic_fallback_player,
                app / "api/config/LiveConfig.java": live_config,
-               app / "api/LiveApi.java": live_guide_cache_owner,
-               app / "bean/Epg.java": live_guide_gap_times,
+               app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),
+               app / "bean/Epg.java": lambda s: live_empty_guide_retry_data(live_guide_gap_times(s)),
                app / "model/LiveViewModel.java": live_guide_view_owner,
                app / "api/config/WallConfig.java": wall_config,
                app / "player/extractor/Strm.java": local_strm,

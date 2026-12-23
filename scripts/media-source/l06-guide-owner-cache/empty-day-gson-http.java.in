@@ -1,0 +1,133 @@
+package com.fongmi.android.tv.bean;
+import android.os.SystemClock;
+import com.fongmi.android.tv.utils.Formatters;
+import com.sun.net.httpserver.HttpServer;
+import java.net.*;
+import java.io.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+
+public final class GuideHttp {
+  static final ZoneId Z=ZoneId.of("UTC");
+  static final LocalDate DAY=LocalDate.parse("2026-12-23");
+  static final String EMPTY="{\"date\":\"2026-12-23\",\"epg_data\":[]}";
+  static final String AVAILABLE="{\"date\":\"2026-12-23\",\"epg_data\":[{\"title\":\"Late available\",\"start\":\"02:20\",\"end\":\"04:00\"}]}";
+  static final String BEFORE="{\"date\":\"2026-12-23\",\"epg_data\":[{\"title\":\"Known before\",\"start\":\"02:20\",\"end\":\"04:00\"}]}";
+  static final String WRONG_DAY="{\"date\":\"2026-12-24\",\"epg_data\":[{\"title\":\"Wrong day\",\"start\":\"02:20\",\"end\":\"04:00\"}]}";
+  record Offer(String value,int code){}
+  static final class OkHttp {
+    static String string(String path) {throw new AssertionError("not the user's ordinary guide client");}
+  }
+  static final class Channel {
+      final String origin; String route="/A";
+      final List<Epg> data=new ArrayList<>();
+      Channel(String base){this.origin=base;}
+      String getEpg(){return origin+route+"/guide/{date}";}
+      String getTvgId(){return "synthetic-station";}
+      List<Epg> getDataList(){return data;}
+      void setData(Epg r){data.removeIf(d->d.getDate().equals(r.getDate()));data.add(r);}
+      String title(){return data.isEmpty()||data.get(0).getList().isEmpty()?"":data.get(0).getList().get(0).getTitle();}
+  }
+  /*SCOPE_METHODS*/
+  static void need(boolean v,String why){if(!v)throw new AssertionError(why);}
+  static final Consumer<Runnable> ORDINARY=Runnable::run;
+  public static void main(String[] args)throws Exception {
+    boolean old=args[0].equals("stock");
+    var hits=new AtomicInteger();var bodies=new AtomicInteger();
+    var offer=new java.util.concurrent.atomic.AtomicReference<Offer>(new Offer(EMPTY,200));
+    var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+    server.createContext("/",x->{
+       try {
+         need(x.getRequestMethod().equals("GET")&&Set.of("/A/guide/2026-12-23","/B/guide/2026-12-23").contains(x.getRequestURI().toString()),"own only synthetic guide source");
+         hits.incrementAndGet();
+         var next=offer.get();
+         if(next.code()!=200){x.sendResponseHeaders(next.code(),-1);return;}
+         byte[] b=next.value().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+         x.sendResponseHeaders(200,b.length);try(var stream=x.getResponseBody()){stream.write(b);}
+       }finally{x.close();}
+    });
+    server.start();
+    int port=server.getAddress().getPort();String origin="http://127.0.0.1:"+port;
+    var client=new okhttp3.OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
+        .callTimeout(java.time.Duration.ofSeconds(3)).eventListener(new okhttp3.EventListener(){
+            public void responseBodyEnd(okhttp3.Call call,long size){if(size>0)bodies.incrementAndGet();}
+        }).build();
+    okhttp3.Call.Factory wire=req->{
+       var k=req.url();need(k.scheme().equals("http")&&k.host().equals("127.0.0.1")&&k.port()==port
+              &&Set.of("/A/guide/2026-12-23","/B/guide/2026-12-23").contains(k.encodedPath())&&k.query()==null,
+                           "scope only synthetic exact host, path");
+       return client.newCall(req);
+    };
+    Consumer<Channel> read=c->fetchEpgDay(c,Z,DAY,wire,ORDINARY);
+    try {
+       SystemClock.set(5000);
+       var normal=new Channel(origin);read.accept(normal);
+       need(normal.data.size()==1&&normal.title().isEmpty()&&hits.get()==1&&bodies.get()==1,"explicit empty is read and remembered");
+       offer.set(new Offer(AVAILABLE,200));
+       SystemClock.set(64999);read.accept(normal);
+       need(hits.get()==1&&normal.title().isEmpty(),"reopen within TTL never retries");
+       SystemClock.set(65000);read.accept(normal);
+       need(old ? hits.get()==1&&normal.title().isEmpty() : hits.get()==2&&normal.title().equals("Late available"),
+         "cached explicit empty cannot hide newly available schedule after bounded delay");
+       int begin=hits.get();
+       var renew=new Channel(origin);offer.set(new Offer(EMPTY,200));SystemClock.set(100000);read.accept(renew);
+       SystemClock.set(159999);read.accept(renew);
+       need(hits.get()==begin+1,"short period no network");
+       SystemClock.set(160000);read.accept(renew);
+       SystemClock.set(160500);read.accept(renew);
+       need(hits.get()==begin+(old?1:2),"confirmed emptiness renews once");
+       offer.set(new Offer(AVAILABLE,200));
+       SystemClock.set(219999);read.accept(renew);
+       need(renew.title().isEmpty(),"renewed negative cache still holds");
+       SystemClock.set(220000);read.accept(renew);
+       need(old?renew.title().isEmpty():renew.title().equals("Late available"),"later normal entry reaches restored provider");
+       int count=hits.get();offer.set(new Offer(BEFORE,200));var nonempty=new Channel(origin);read.accept(nonempty);
+       offer.set(new Offer(AVAILABLE,200));SystemClock.set(1_000_000);read.accept(nonempty);
+       need(nonempty.title().equals("Known before")&&hits.get()==count+1,"do not expire nonempty existing guide");
+       for(var refuse:List.of(new Offer("{}",200),new Offer(WRONG_DAY,200),new Offer("",404),
+            new Offer("{\"date\":\"2026-12-23\",\"epg_data\":[null]}",200))){
+          var fresh=new Channel(origin);offer.set(refuse);int was=hits.get();read.accept(fresh);
+          need(fresh.data.isEmpty(),"non-authoritative failure was never a cache entry");
+          offer.set(new Offer(AVAILABLE,200));read.accept(fresh);
+          need(hits.get()==was+2&&fresh.title().equals("Late available"),"ordinary next open can use actual data immediately");
+       }
+       var rejected=new Channel(origin);offer.set(new Offer(EMPTY,200));int was=hits.get();
+       fetchEpgDay(rejected,Z,DAY,wire,r->{});
+       need(hits.get()==was+1&&rejected.data.isEmpty(),"retired owner must not publish an empty indication");
+       offer.set(new Offer(AVAILABLE,200));read.accept(rejected);
+       need(hits.get()==was+2&&rejected.title().equals("Late available"),"current owner remains active");
+       var changed=new Channel(origin);offer.set(new Offer(BEFORE,200));int prior=hits.get();
+       fetchEpgDay(changed,Z,DAY,wire,r->{changed.route="/B";r.run();});
+       need(changed.data.isEmpty()&&hits.get()==prior+1,"source change rejects old complete body");
+       read.accept(changed);need(changed.title().equals("Known before")&&hits.get()==prior+2,"new guide route accepted");
+       // The server returned both genuinely complete bodies before their callbacks.
+       // Replaying a delayed empty result cannot erase a newer nonempty day.
+       var delayedEmpty=new Channel(origin);var deferred=new ArrayList<Runnable>();
+       offer.set(new Offer(EMPTY,200));
+       fetchEpgDay(delayedEmpty,Z,DAY,wire,deferred::add);
+       need(delayedEmpty.data.isEmpty()&&deferred.size()==1,"hold old complete empty without publishing");
+       offer.set(new Offer(AVAILABLE,200));read.accept(delayedEmpty);deferred.get(0).run();
+       need(delayedEmpty.title().equals("Late available"),"late empty does not replace current nonempty");
+       // Likewise a valid nonempty response already reading in flight can fill
+       // an empty day even before the retry interval, preserving normal latency.
+       var delayedData=new Channel(origin);deferred.clear();
+       fetchEpgDay(delayedData,Z,DAY,wire,deferred::add);
+       offer.set(new Offer(EMPTY,200));read.accept(delayedData);
+       deferred.get(0).run();
+       need(delayedData.title().equals("Late available"),"actual in-flight good body can replace a cached empty day");
+       // Two old empty bodies did not create a periodic refresh; the second
+       // callback during the quiet window must not renew the first expiry.
+       var racing=new Channel(origin);deferred.clear();SystemClock.set(2_000_000);
+       fetchEpgDay(racing,Z,DAY,wire,deferred::add);
+       fetchEpgDay(racing,Z,DAY,wire,deferred::add);
+       need(deferred.size()==2&&racing.data.isEmpty(),"both callbacks collected for same owner");
+       deferred.get(0).run();SystemClock.set(2_059_999);deferred.get(1).run();
+       offer.set(new Offer(AVAILABLE,200));SystemClock.set(2_060_000);read.accept(racing);
+       need(old?racing.title().isEmpty():racing.title().equals("Late available"),"delayed repeated empty cannot keep extending TTL");
+       System.out.println("TV_EPG_DATED_EMPTY "+args[0]+" 12/12 expected behaviours, actual locked Gson/OkHttp, true local HTTP "+hits.get()+" requests, no Android");
+    }finally{server.stop(0);client.connectionPool().evictAll();client.dispatcher().executorService().shutdown();}
+  }
+}
+
