@@ -12,6 +12,9 @@ class Double:
     def __init__(self,c):
         self.time=100.;self.case=c;self.events=[];self.seen=[];self.staged=None
     def now(self):return self.time
+    def get(self,key,default=None):
+        assert key=="Stop"
+        return default
     def bound(self,t,cut,now,sleep):
         need=self
         def sh(*a,timeout):
@@ -26,7 +29,7 @@ class Double:
         def revoke():
             assert len(a[4])==20 and self.events[-1]=="POST_VIEW_BUDGET"
             self.events.append("REVOKE")
-            return self.case!="revocation"
+            return self.case not in ("revocation","revocation-both")
         return N(revoke=revoke,grant_possible=False)
     def cleanup(self):self.events.append("POST_VIEW_BUDGET")
     @contextmanager
@@ -63,7 +66,7 @@ class Double:
     def phase(self,value):
         assert value!=B["FACTS"][2],"terminal is not allowed here"
         self.seen.append(value)
-    def exercise(self,root,*,picker=False):
+    def exercise(self,root,*,picker=False,compact=False):
         D["enter"]=self.enter;W["watch"]=self.captured;J["shelf"]=self.shelf
         def tested_api(*a):return (a[1]==PIN)
         original=B["exercise"].__globals__["run_path"]
@@ -81,9 +84,23 @@ class Double:
         def inject(path):
             assert Path(path).name=="picker-grant.py"
             return {"seed":seed,"enter":enter}
-        if picker:B["exercise"].__globals__["run_path"]=inject
+        def observe(d,a,proof,location,entry,valid,*,clock,cut,emit):
+            assert valid() and entry==("home","video",100)
+            self.events.append("NO_INPUT_CLOCK")
+            if self.case in ("not-playing","revocation-both"):raise ValueError("A07_DIRECT_EARLY_FRAME")
+            emit(B["COMPACT"][0])
+            return True
+        def leave(d,a,release,entry,valid,*,clock,cut):
+            assert valid() and entry==("home","video",100) and release()
+            self.events.append("ONE_BACK_AND_RELEASE")
+            if self.case=="no-back":raise ValueError("A07_DIRECT_RELEASE_NOT_WITNESSED")
+            return B["COMPACT"][-1]
+        if compact:
+            B["X"]["observation"]=observe
+            B["X"]["ordinary_exit"]=leave
+        if picker or compact:B["exercise"].__globals__["run_path"]=inject
         try:return B["exercise"](self,{"helper":self.helper},N(who={"run":"offline"}),root/"arm64-v8a.apk",
-             PIN,self.phase,350.,460.,self.cleanup,self.now,lambda _:None,picker_grant=picker,reserved_test=(
+             PIN,self.phase,350.,460.,self.cleanup,self.now,lambda _:None,picker_grant=picker,compact=compact,reserved_test=(
                  {"Bound":self.bound,"driver":self.driver},{"same_install":tested_api},{},{},
                  {"complete_stack_absent":lambda a,v:a=="clean" and v==0},{"service_status":lambda a:"RELEASED"}))
         finally:B["exercise"].__globals__["run_path"]=original
@@ -113,3 +130,18 @@ with TemporaryDirectory(prefix="a07-actually-wired-picker-") as tmp:
         assert "ENTRY" not in d.events and "REVOKE" in d.events
         assert d.events[-2:]==["FILES_CLEAN","HELPER_CLEAN"]
 print("A07_WARM_PICKER_BRIDGE_HOST_6_OF_6; separate seed, no final on revoke or media cleanup failure")
+
+
+with TemporaryDirectory(prefix="a07-compact-no-helper-") as t:
+    for mode,n,back in (("good",1,True),("not-playing",0,False),("no-back",1,True),
+                        ("entry-refused",0,False),("revocation",1,True),("revocation-both",0,False),
+                        ("file-cleanup",1,True)):
+        d=Double(mode)
+        try:got=d.exercise(Path(t),compact=True)
+        except ValueError as e:got=str(e)
+        assert (got==B["COMPACT"][-1])==(mode=="good"),(mode,got,d.events)
+        assert d.seen==list(B["COMPACT"][:n]) and "REVOKE" in d.events,(mode,d.events,d.seen)
+        assert ("ONE_BACK_AND_RELEASE" in d.events) is back,(mode,d.events)
+        assert "HELPER" not in d.events and "HELPER_CLEAN" not in d.events and d.events[-1]=="FILES_CLEAN"
+        assert d.events.index("REVOKE")<d.events.index("FILES_CLEAN")
+print("A07_V113_ACTUAL_COMPACT_BRIDGE_NO_HELPER 7/7; stock window/clock callbacks only, final after all teardown")

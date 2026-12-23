@@ -12,6 +12,8 @@ GRANTED_CASE="A07_DIRECT_FILE_VIEW_AFTER_PICKER_GRANT"
 GRANTED_FACTS=("A07_PICKER_GRANT_CANCEL_UNCHANGED","A07_GRANTED_DIRECT_VIDEO_OWNER",
                "A07_GRANTED_DIRECT_FRAMES_ADVANCED","A07_GRANTED_DIRECT_RELEASED")
 FACTS=("A07_DIRECT_VIDEO_OWNER","A07_DIRECT_VOD_FRAMES_ADVANCED","A07_DIRECT_VOD_EXIT_RELEASED")
+COMPACT_CASE="A07_COMPACT_DIRECT_FILE_CLOCK"
+COMPACT_FACTS=("A07_DIRECT_FILE_OWNED_POSITION_ADVANCED","A07_COMPACT_DIRECT_RELEASED")
 MIN=795.
 APP_OUT=65.
 HELPER_OUT=42.
@@ -24,8 +26,10 @@ def batch(ci,media,runner,report,apk,abi,pin,base,deadline,*,
           clock=time.monotonic,sleep=time.sleep,load=run_path,interfaces=socket.if_nameindex):
     x=report.load()
     granted=x["v"]==ci.get("A07_DIRECT_GRANTED_VERSION")
+    compact=x["v"]==ci.get("A07_COMPACT_FILE_VERSION")
     case,facts,version,registry=(GRANTED_CASE,GRANTED_FACTS,"A07_DIRECT_GRANTED_VERSION",
-        "A07_DIRECT_GRANTED_STEPS") if granted else (CASE,FACTS,VERSION,"A07_DIRECT_FILE_STEPS")
+        "A07_DIRECT_GRANTED_STEPS") if granted else ((COMPACT_CASE,COMPACT_FACTS,"A07_COMPACT_FILE_VERSION",
+            "A07_COMPACT_FILE_STEPS") if compact else (CASE,FACTS,VERSION,"A07_DIRECT_FILE_STEPS"))
     need(type(deadline) is float and math.isfinite(deadline) and 0<deadline-clock()<=1120 and BASE==base
          and type(pin) is str and re.fullmatch("[0-9a-f]{64}",pin) and abi==ABI and apk.name==ABI+".apk"
          and ci[registry]=={case:facts}
@@ -62,7 +66,7 @@ def batch(ci,media,runner,report,apk,abi,pin,base,deadline,*,
             print(abi,case,f,"VERIFIED",flush=True)
         with stock["line_gateway"](runner,helper,apk.parent/"media-helper.apk",lambda:scope[0],due,clock) as tv:
             outcome=bridge["exercise"](tv,media,report,apk,pin,phase,action,files,cleanup,clock,sleep,
-                                       **({"picker_grant":True} if granted else {}))
+                                       **({"picker_grant":True} if granted else {"compact":True} if compact else {}))
         need(outcome==facts[-1] and tuple(log)==facts[:-1] and
              stock["clean_handoff"](runner,helper,min(deadline-31.,clock()+15.),clock),"BATCH_TERMINAL_OR_HELPER")
         completed=True

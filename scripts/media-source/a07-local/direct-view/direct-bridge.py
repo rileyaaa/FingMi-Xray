@@ -1,5 +1,6 @@
 """Unwired bridge to the already-admitted TV stock+WholeProof A07 shelf."""
 import re
+from contextlib import nullcontext
 from pathlib import Path
 from runpy import run_path
 from tempfile import TemporaryDirectory
@@ -9,20 +10,22 @@ HERE=Path(__file__).resolve().parent
 BASE=HERE.parent.parent
 D=run_path(str(HERE/"direct-entry.py"))
 W=run_path(str(HERE/"direct-watch.py"))
+X=run_path(str(HERE/"compact-clock.py"))
 APP=D["APP"]; F=D["F"]; J=D["J"]
 PROFILE="A07_OWNED_STOCK_DIRECT_FILE"
 FIRST="A07_DIRECT_VIDEO_OWNER"
 FACTS=(FIRST,W["FACT"],W["EXIT"])
+COMPACT=(X["FACT"],X["EXIT"])
 GRANTED=("A07_PICKER_GRANT_CANCEL_UNCHANGED","A07_GRANTED_DIRECT_VIDEO_OWNER",
          "A07_GRANTED_DIRECT_FRAMES_ADVANCED","A07_GRANTED_DIRECT_RELEASED")
 def need(b,c):D["need"](b,c)
 
-def exercise(tv,media,report,apk,pin,phase,active_cut,file_cut,enter_cleanup,clock,sleep,*,reserved_test=None,picker_grant=False):
+def exercise(tv,media,report,apk,pin,phase,active_cut,file_cut,enter_cleanup,clock,sleep,*,reserved_test=None,picker_grant=False,compact=False):
     """Caller must first attest run, branch, ABI, stock bytes, entry and existing helper.
        Terminal evidence is *returned*, not emitted; the existing caller must check
        helper removal, stock uninstall and active deadline before publishing it."""
-    need(type(picker_grant) is bool,"PICKER_MODE_SCOPE")
-    facts=GRANTED if picker_grant else FACTS
+    need(type(picker_grant) is bool and type(compact) is bool and not (picker_grant and compact),"PICKER_MODE_SCOPE")
+    facts=COMPACT if compact else GRANTED if picker_grant else FACTS
     def load(path):return run_path(str(BASE/path))
     if reserved_test is not None:
         # Only offline host fixture may supply a test bundle. Runtime must
@@ -55,36 +58,52 @@ def exercise(tv,media,report,apk,pin,phase,active_cut,file_cut,enter_cleanup,clo
         need(len(seen)<len(facts)-1 and fact==facts[len(seen)] and clock()<active_cut,"BRIDGE_PHASE_ORDER")
         phase(fact)
         seen.append(fact)
+    def revoke():
+        if not d.grant_possible:return True
+        enter_cleanup()
+        r=fixture_runner["driver"](storage,{},cleanup,cleanup,nonce+"-rev",existing_edit=True)
+        r.pid=pid
+        return r.revoke() is True
+
     terminal=None
     with TemporaryDirectory(prefix="atlas-direct-local-view-",dir=apk.parent) as owned_host:
         source=Path(owned_host)/F["LEAVES"][-1]
         source.write_bytes(F["pinned_bytes"]())
-        with media["helper"](tv,apk.parent,report.who) as controls:
-            need(callable(controls),"BRIDGE_HELPER")
+        helper_context=nullcontext(None) if compact else media["helper"](tv,apk.parent,report.who)
+        with helper_context as controls:
+            need(controls is None if compact else callable(controls),"BRIDGE_HELPER")
             with J["shelf"](active,cleanup,nonce,source,F["PIN"],enter_cleanup) as location:
-                try:
-                    if picker_grant:
+                if compact:
+                    def normal_compact():
                         picker=run_path(str(HERE/"picker-grant.py"))
-                        granted=picker["seed"](d,storage,active,checked,released,clock,active_cut)
-                        mark(GRANTED[0])
-                        entry=picker["enter"](d,active,nonce,location,granted,checked,released,clock,active_cut)
-                        mark(GRANTED[1])
-                        def optic(name):
-                            need(name==W["FACT"],"PICKER_WRONG_OPTICAL_PHASE")
-                            mark(GRANTED[2])
-                    else:
-                        entry=D["enter"](d,active,nonce,location,checked_package=checked,
-                            no_player=released,clock=clock,cut=active_cut)
-                        mark(FIRST)
-                        optic=mark
-                    terminal=W["watch"](d,active,proof,controls,released,location,entry,checked,
-                        clock=clock,cut=active_cut,emit=optic)
-                finally:
-                    if d.grant_possible:
-                        enter_cleanup()
-                        r=fixture_runner["driver"](storage,{},cleanup,cleanup,nonce+"-rev",existing_edit=True)
-                        r.pid=pid
-                        need(r.revoke() is True,"BRIDGE_REVOCATION")
+                        prior=picker["seed"](d,storage,active,checked,released,clock,active_cut)
+                        entry=picker["enter"](d,active,nonce,location,prior,checked,released,clock,active_cut)
+                        need(X["observation"](d,active,proof,location,entry,checked,
+                             clock=clock,cut=active_cut,emit=mark) is True,"COMPACT_NO_POSITION")
+                        return X["ordinary_exit"](d,active,released,entry,checked,clock=clock,cut=active_cut)
+                    terminal=X["scoped_outcome"](normal_compact,revoke,
+                          note=lambda code:print("A07_DIRECT_COMPACT_OBSERVATION",code,flush=True),
+                          stop_type=tv.get("Stop",ValueError))
+                else:
+                    try:
+                        if picker_grant:
+                            picker=run_path(str(HERE/"picker-grant.py"))
+                            granted=picker["seed"](d,storage,active,checked,released,clock,active_cut)
+                            mark(GRANTED[0])
+                            entry=picker["enter"](d,active,nonce,location,granted,checked,released,clock,active_cut)
+                            mark(GRANTED[1])
+                            def optic(name):
+                                need(name==W["FACT"],"PICKER_WRONG_OPTICAL_PHASE")
+                                mark(GRANTED[2])
+                        else:
+                            entry=D["enter"](d,active,nonce,location,checked_package=checked,
+                                no_player=released,clock=clock,cut=active_cut)
+                            mark(FIRST)
+                            optic=mark
+                        terminal=W["watch"](d,active,proof,controls,released,location,entry,checked,
+                            clock=clock,cut=active_cut,emit=optic)
+                    finally:
+                        need(revoke() is True,"BRIDGE_REVOCATION")
             need(clock()<file_cut,"BRIDGE_FILE_CLEANUP")
-    need(terminal==FACTS[2] and tuple(seen)==facts[:-1] and d.grant_possible and clock()<file_cut,"BRIDGE_TERMINAL")
+    need(terminal==(COMPACT[-1] if compact else FACTS[2]) and tuple(seen)==facts[:-1] and d.grant_possible and clock()<file_cut,"BRIDGE_TERMINAL")
     return facts[-1]

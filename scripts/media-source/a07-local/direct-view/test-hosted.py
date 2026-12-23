@@ -77,7 +77,7 @@ def selection(root):
     assert len(nodes)==2
     namespace={"LANES":L,"CI":C,"Path":Path,"__file__":str(root/"scripts/media-source/tv-emulator-test.py")}
     exec(compile(ast.Module(body=nodes,type_ignores=[]),"regression_version","exec"),namespace)
-    assert namespace["regression_version"]("full")==110
+    assert namespace["regression_version"]("full")==113
     assert CASE in C["case_order"](107) and C["case_order"](75)==("A07_LOCAL_PICKER",)
 
 def scenario(root,key,count):
@@ -144,3 +144,47 @@ with TemporaryDirectory(prefix="a07-v110-normal-picker-") as t:
         z=root/(mode+"-out")/"receipt.json"
         assert list(z.parent.iterdir())==[z] and z.stat().st_size<=8192 and b"http" not in z.read_bytes()
 print("A07_WARM_PICKER_V110_STOCK_HOSTED_11_OF_11; same admitted helper, new stage requires ordinary grant/cancel, final after cleanup only")
+
+
+class Compact(Device):
+    def exercise(self,t,m,r,apk,expected,phase,active,files,next_cut,clock,sleep,*,compact=False):
+        assert compact is True and expected==PIN and t=={"STUB_TV":True} and active+35<files
+        assert self.actions[-1]=="GATE"
+        self.actions.append("COMPACT_CLOCK")
+        steps=R["COMPACT_FACTS"]
+        if self.mode=="no-clock":raise ValueError("A07_DIRECT_COMPACT_POSITION_UNWITNESSED")
+        phase(steps[0] if self.mode!="wrong-fact" else R["GRANTED_FACTS"][0])
+        if self.mode=="wrong-terminal":return R["GRANTED_FACTS"][-1]
+        return steps[-1]
+
+with TemporaryDirectory(prefix="a07-v113-same-signer-") as t:
+    root=Path(t)
+    for mode,n in (("ok",2),("too-short",0),("network",0),("prior",0),("home",0),
+                   ("wrong-fact",0),("no-clock",0),("wrong-terminal",1),("helper-live",1),("uninstall",1)):
+        who={"run":"11300","attempt":"1","job":"android-test","source":"7"*40}
+        o=C["Receipt"](root/mode,who)
+        o.start(regression=True,a07_compact_file=True)
+        for stage in ("RUNNER_READY","AVD_READY","ANDROID_READY"):o.advance(stage)
+        d=Compact(mode)
+        with redirect_stdout(StringIO()):
+            try:ret=d.run(o,root,885. if mode=="too-short" else 1050.)
+            except (ValueError,Stop) as e:ret=str(e)
+        assert (ret==[])==(mode=="ok"),(mode,ret)
+        o.finish();a=o.export(root/(mode+"-out"),"success" if mode=="ok" else "failure")
+        row=a["tests"][ABI]
+        assert a["v"]==113 and not set(row["cases"])&{CASE,"A07_LOCAL_PICKER",R["GRANTED_CASE"]}
+        assert tuple(row["proof"].get(R["COMPACT_CASE"],()))==R["COMPACT_FACTS"][:n],(mode,row,d.actions)
+        assert (a["final"]=="VERIFIED_TV_ARM64_A07_COMPACT_FILE_CLOCK")==(mode=="ok")
+        if mode=="ok":
+            assert d.actions==["INSTALL","GATE","COMPACT_CLOCK","GATE_CLOSED","UNINSTALL"] and not d.app
+            print("A07_FAKE_V113_SINGLE_RECEIPT_BYTES",(root/(mode+"-out")/"receipt.json").stat().st_size)
+        if mode in ("too-short","prior","network"):assert d.actions==[]
+        z=root/(mode+"-out")/"receipt.json"
+        assert list(z.parent.iterdir())==[z] and z.stat().st_size<=8192 and b"http" not in z.read_bytes()
+    for flags in ({"a07_compact_file":True},{"regression":True,"a07_compact_file":True,"a07_direct_granted":True},
+                  {"regression":True,"a07_compact_file":True,"a06_category_size":True}):
+        r=C["Receipt"](root/"mixed",{"run":"11301","attempt":"1","job":"android-test","source":"8"*40})
+        try:r.start(**flags)
+        except ValueError:pass
+        else:raise AssertionError(flags)
+print("A07_V113_STOCK_HOSTED_10_OF_10; signature untouched, three cross-scope negatives, single receipt after teardown")
