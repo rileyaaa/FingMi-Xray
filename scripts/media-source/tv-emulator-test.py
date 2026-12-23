@@ -210,7 +210,7 @@ def regression_version(mode):
     if LANES["tv_return"](project):
         return CI["RETURN_WITNESS_VERSION"]
     if LANES["tv_followup"](project):
-        return CI["POST_SWEEP_VERSION"]
+        return CI["SOURCE_RETURN_VERSION"]
     if LANES["tv_acceptance"](project):
         return CI["GUIDE_SWEEP_VERSION"]
     if LANES["tv_engine"](project):
@@ -1380,6 +1380,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             acceptance = profile in CI["FULL_ARM64_TV_VERSIONS"]
             followup = profile == CI["FOLLOWUP_VERSION"]
             post_sweep = profile == CI["POST_SWEEP_VERSION"]
+            source_return = profile == CI["SOURCE_RETURN_VERSION"]
             return_witness = profile == CI["RETURN_WITNESS_VERSION"]
             stock_remote = profile == CI["STOCK_REMOTE_VERSION"]
             navigation = profile == CI["NAVIGATION_VERSION"]
@@ -1401,7 +1402,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             def stage(case,p):
                 REPORT.local_phase(abi,case,p)
                 print(abi,case,p,"VERIFIED")
-            if post_sweep or return_witness or stock_remote or navigation or coverage or paging or natural or av1_ab or stock_detail or av1_control:
+            if source_return or post_sweep or return_witness or stock_remote or navigation or coverage or paging or natural or av1_ab or stock_detail or av1_control:
                 plan = base[:1]
             if continuity or format_evidence or local_replay or visual_followup or settings_subtitle or comments_storage or playback_proof or subtitle_offset or external_search:
                 plan = ()
@@ -1449,7 +1450,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         raise Stop(str(error) if str(error) in finite else "TV_ENGINE_PROOF_NOT_MET") from None
                     return True
                 plan=(*plan[:len(base)],("P03_ENGINE",engine_switch),*plan[len(base):]) if acceptance else (*base[:1],("P03_ENGINE",engine_switch))
-            if isolated_tv and not (post_sweep or return_witness or stock_remote or navigation or coverage or paging or natural or av1_ab or stock_detail or av1_control or continuity or format_evidence or local_replay or visual_followup or settings_subtitle or comments_storage or playback_proof or subtitle_offset):
+            if isolated_tv and not (source_return or post_sweep or return_witness or stock_remote or navigation or coverage or paging or natural or av1_ab or stock_detail or av1_control or continuity or format_evidence or local_replay or visual_followup or settings_subtitle or comments_storage or playback_proof or subtitle_offset):
                 def vod_keep():
                     if deadline-time.monotonic()<140:
                         print(abi,"V06_KEEP","NOT_RUN_TIME")
@@ -1491,13 +1492,42 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         raise Stop(str(error) if str(error) in req else "TV_HISTORY_PROOF_NOT_MET") from None
                     return True
                 plan=(*(plan if acceptance else base[:1]),("V06_HISTORY",vod_history))
+            if source_return:
+                def source_handoff():
+                    # Leave the unchanged background journey and cleanup
+                    # at least 300 seconds; never extend the existing job.
+                    left=deadline-time.monotonic()
+                    if left<800:
+                        print(abi,"VOD_SOURCE_HANDOFF","NOT_RUN_TIME")
+                        return False
+                    folder=Path(__file__).resolve().parent
+                    adapter=runpy.run_path(str(folder/"source-handoff/hosted.py"))
+                    try:
+                        return adapter["run"](dict(globals()),abi,expected,folder,
+                              lambda fact:stage("VOD_SOURCE_HANDOFF",fact),
+                              deadline=min(deadline-300,time.monotonic()+630))
+                    except (OSError,ValueError,sp.SubprocessError) as problem:
+                        code=str(problem)
+                        if isinstance(problem,ValueError) and re.fullmatch(r"(?:TV_ORDINARY_SOURCE|V06_PROFILE)_[A-Z0-9_]{3,56}",code):
+                            raise Stop(code) from None
+                        raise Stop("SOURCE_HANDOFF_EVIDENCE_NOT_MET") from None
+                plan=(*base[:1],("VOD_SOURCE_HANDOFF",source_handoff))
             if not (navigation or coverage or paging or natural or av1_ab or stock_detail or av1_control or continuity or format_evidence or local_replay or visual_followup or settings_subtitle or comments_storage or playback_proof or subtitle_offset) and profile in (*CI["LIFECYCLE_VERSIONS"],*CI["ARM64_TV_VERSIONS"]):
                 def lifecycle_case(label):
                     if deadline-time.monotonic()<125:
                         print(abi,label,"NOT_RUN_TIME")
                         return False
                     env={**globals(),"proof":MEDIA["MEDIA"]}
-                    report=lambda stage:print(abi,label,stage,"VERIFIED")
+                    def report(fact):
+                        if source_return:
+                            if fact in CI["SOURCE_RETURN_STEPS"][label]:
+                                stage(label,fact)
+                            elif fact=="OFF_RETURN_COALESCED_PUBLICATION_RECOVERED":
+                                print(abi,label,"OBSERVATION",fact)
+                            else:
+                                raise Stop("SOURCE_RETURN_UNRECOGNIZED_STAGE")
+                        else:
+                            print(abi,label,fact,"VERIFIED")
                     def note(phase):
                         print(abi,label,"OBSERVATION",phase)
                         if (return_witness or stock_remote) and phase in CI["RETURN_TRACE_OUTCOMES"].get(label, ()):
@@ -1538,10 +1568,10 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             item["run"](env,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
                                         assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON",
                                         **({"x14_note":note} if (return_witness or stock_remote) and label=="X14_OFF" else
-                                           {"bundled_off_return":True} if post_sweep and label=="X14_OFF" else {}))
+                                           {"bundled_off_return":True} if (post_sweep or source_return) and label=="X14_OFF" else {}))
                     return True
                 names = (("P13","N01_HOME","N01_PLAYER","N01_EXTERNAL","X14_OFF","X14_ON") if acceptance else
-                         ("N01_EXTERNAL","N01_PLAYER") if followup else ("N01_PLAYER","X14_OFF") if post_sweep or return_witness
+                         ("N01_EXTERNAL","N01_PLAYER") if followup else ("X14_OFF",) if source_return else ("N01_PLAYER","X14_OFF") if post_sweep or return_witness
                          else ("X14_OFF",) if stock_remote else CI["case_order"](profile)[1:])
                 plan=(*(plan if isolated_tv else base[:1]),*((label,lambda label=label:lifecycle_case(label)) for label in names))
             if stock_remote or navigation:
@@ -2290,11 +2320,13 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     ("D08", lambda: media_suite(abi, root, False)),
                     ("D07", lambda: direct_live_suite(abi, root, apk.parent)),
                     ("D09", lambda: media_suite(abi, root, True, route=True)))
+        if profile==CI["SOURCE_RETURN_VERSION"]:
+            require(tuple(label for label,_ in plan)==CI["SOURCE_RETURN_CASES"],"SOURCE_RETURN_UNEXPECTED_PLAN")
         for label, task in plan:
             result = "VERIFIED"
             if REPORT is not None:
                 REPORT.case(abi, label, "STARTED")
-            if profile in (*CI["FULL_ARM64_TV_VERSIONS"], CI["POST_SWEEP_VERSION"], CI["RETURN_WITNESS_VERSION"], CI["STOCK_REMOTE_VERSION"], CI["NAVIGATION_VERSION"], CI["COVERAGE_VERSION"],CI["PAGING_VERSION"],CI["NATURAL_VERSION"],CI["AV1_AB_VERSION"],CI["STOCK_DETAIL_VERSION"],CI["AV1_CONTROL_VERSION"],CI["CONTINUITY_VERSION"],CI["FORMAT_EVIDENCE_VERSION"],CI["LOCAL_REPLAY_VERSION"],CI["VISUAL_FOLLOWUP_VERSION"],CI["SETTINGS_SUBTITLE_VERSION"],CI["COMMENTS_STORAGE_VERSION"],CI["PLAYBACK_PROOF_VERSION"],CI["SUBTITLE_OFFSET_VERSION"],CI["EXTERNAL_SEARCH_VERSION"],CI["EXTERNAL_SEARCH_TAIL_VERSION"],CI["EXTERNAL_RECENT_VERSION"],CI["P10_ONLY_VERSION"],CI["P10_RETURNS_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A06_UA_VERSION"],CI["A06_UA_OUTBOUND_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"]):
+            if profile in (*CI["FULL_ARM64_TV_VERSIONS"], CI["POST_SWEEP_VERSION"], CI["SOURCE_RETURN_VERSION"], CI["RETURN_WITNESS_VERSION"], CI["STOCK_REMOTE_VERSION"], CI["NAVIGATION_VERSION"], CI["COVERAGE_VERSION"],CI["PAGING_VERSION"],CI["NATURAL_VERSION"],CI["AV1_AB_VERSION"],CI["STOCK_DETAIL_VERSION"],CI["AV1_CONTROL_VERSION"],CI["CONTINUITY_VERSION"],CI["FORMAT_EVIDENCE_VERSION"],CI["LOCAL_REPLAY_VERSION"],CI["VISUAL_FOLLOWUP_VERSION"],CI["SETTINGS_SUBTITLE_VERSION"],CI["COMMENTS_STORAGE_VERSION"],CI["PLAYBACK_PROOF_VERSION"],CI["SUBTITLE_OFFSET_VERSION"],CI["EXTERNAL_SEARCH_VERSION"],CI["EXTERNAL_SEARCH_TAIL_VERSION"],CI["EXTERNAL_RECENT_VERSION"],CI["P10_ONLY_VERSION"],CI["P10_RETURNS_VERSION"],CI["A06_SETTINGS_VERSION"],CI["A06_UA_VERSION"],CI["A06_UA_OUTBOUND_VERSION"],CI["V02_FILTERS_VERSION"],CI["V06_PROFILES_VERSION"],CI["V10_SKIP_AUTO_VERSION"],CI["V10_SKIP_MANUAL_VERSION"],CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"]):
                 print(abi,"TV_ACCEPTANCE_CASE_START",label)
             if isolated_tv and label not in ("A02", "A03-A07") and (
                     deadline-time.monotonic()<36 or profile==CI["A06_SETTINGS_VERSION"] and deadline-time.monotonic()<480
@@ -2343,6 +2375,9 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 elif label not in ("A02", "A03-A07"):
                     clean_activity()
                 outcome = task()
+                if profile==CI["SOURCE_RETURN_VERSION"] and label in CI["SOURCE_RETURN_STEPS"] and outcome is not True:
+                    failed.append(label)
+                    result = "NOT_RUN"
                 if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", "V06_HISTORY", "V06_KEEP", "P03_ENGINE", "L06_GUIDE", "N01_EXTERNAL", "L05_NUMBER", "P07_SEEK", "V02_CATEGORY", *CI["NATURAL_CASES"][1:], *CI["AV1_AB_CASES"][1:], *CI["STOCK_DETAIL_CASES"][1:], *CI["AV1_CONTROL_CASES"][1:], *CI["CONTINUITY_CASES"], *CI["FORMAT_EVIDENCE_CASES"], *CI["LOCAL_REPLAY_CASES"], *CI["VISUAL_FOLLOWUP_CASES"], *CI["SETTINGS_SUBTITLE_CASES"], *CI["COMMENTS_STORAGE_CASES"], *CI["PLAYBACK_PROOF_CASES"],*CI["SUBTITLE_OFFSET_CASES"],*CI["EXTERNAL_SEARCH_CASES"],*CI["EXTERNAL_SEARCH_TAIL_CASES"], *CI["EXTERNAL_RECENT_CASES"],*CI["P10_ONLY_CASES"],*CI["A06_SETTINGS_CASES"],*CI["A06_UA_CASES"],*CI["A06_UA_OUTBOUND_CASES"],*CI["A06_INCOGNITO_CASES"],*CI["A06_WALL_CASES"],*CI["A06_CARD_LAYOUT_CASES"], *CI["A06_CATEGORY_SIZE_CASES"], *CI["A08_MODULE_CASES"],*CI["N04_SUSTAINED_CASES"],*CI["V02_FILTERS_CASES"],*CI["V06_PROFILES_CASES"],*CI["V10_SKIP_AUTO_CASES"],*CI["V10_SKIP_MANUAL_CASES"], *CI["V10_PLAYBACK_TAIL_CASES"], *CI["V10_OWNED_CONTROLS_CASES"], *CI["COVERAGE_CASES"][1:], *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
                     failed.append(label)
                     result = "NOT_RUN"
@@ -2977,7 +3012,8 @@ def main():
                          lifecycle=profile==CI["LIFECYCLE_VERSION"], recovery=profile==CI["RECOVERY_VERSION"],
                          history=profile==CI["HISTORY_VERSION"], engine=profile==CI["ENGINE_VERSION"],
                          acceptance=profile==CI["ACCEPTANCE_VERSION"], followup=profile==CI["FOLLOWUP_VERSION"],
-                         guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"],post_sweep=profile==CI["POST_SWEEP_VERSION"],
+                         guide_sweep=profile==CI["GUIDE_SWEEP_VERSION"],post_sweep=profile in (CI["POST_SWEEP_VERSION"],CI["SOURCE_RETURN_VERSION"]),
+                         source_return=profile==CI["SOURCE_RETURN_VERSION"],
                          return_witness=profile==CI["RETURN_WITNESS_VERSION"],stock_remote=profile==CI["STOCK_REMOTE_VERSION"],navigation=profile==CI["NAVIGATION_VERSION"],
                          coverage=profile==CI["COVERAGE_VERSION"],paging=profile==CI["PAGING_VERSION"],natural=profile==CI["NATURAL_VERSION"],av1_ab=profile==CI["AV1_AB_VERSION"],stock_detail=profile==CI["STOCK_DETAIL_VERSION"],av1_control=profile==CI["AV1_CONTROL_VERSION"],continuity=profile==CI["CONTINUITY_VERSION"],format_evidence=profile==CI["FORMAT_EVIDENCE_VERSION"],local_replay=profile==CI["LOCAL_REPLAY_VERSION"],visual_followup=profile==CI["VISUAL_FOLLOWUP_VERSION"],settings_subtitle=profile==CI["SETTINGS_SUBTITLE_VERSION"],comments_storage=profile==CI["COMMENTS_STORAGE_VERSION"],playback_proof=profile==CI["PLAYBACK_PROOF_VERSION"],subtitle_offset=profile==CI["SUBTITLE_OFFSET_VERSION"],external_search=profile==CI["EXTERNAL_SEARCH_VERSION"],
                          external_search_tail=profile==CI["EXTERNAL_SEARCH_TAIL_VERSION"],external_recent=profile==CI["EXTERNAL_RECENT_VERSION"],p10_only=profile==CI["P10_ONLY_VERSION"],p10_returns=profile==CI["P10_RETURNS_VERSION"],a06_settings=profile==CI["A06_SETTINGS_VERSION"],a06_ua=profile==CI["A06_UA_VERSION"],a06_ua_outbound=profile==CI["A06_UA_OUTBOUND_VERSION"],a06_incognito=profile==CI["A06_INCOGNITO_VERSION"],a06_wall=profile==CI["A06_WALL_VERSION"],a06_card_layout=profile==CI["A06_CARD_LAYOUT_VERSION"],a06_category_size=profile==CI["A06_CATEGORY_SIZE_VERSION"],v02_filters=profile==CI["V02_FILTERS_VERSION"],v06_profiles=profile==CI["V06_PROFILES_VERSION"],

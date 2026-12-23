@@ -434,10 +434,14 @@ class Lifecycle:
         self.req((ident,held)==(self.record,self.service),"BG_RECORD_CHANGED")
         return Point(point,self.clock(),wire,clock_window if self.witness_window==clock_window else None)
 
-    def advance(self,scene,*,after=None,accept=lambda _: True,seconds=10,off_return_note=None):
+    def advance(self,scene,*,after=None,accept=lambda _: True,seconds=10,off_return_note=None,quick_off=False):
         anchor=last=None
         coalesced=False
-        off_limit=self.clock()+seconds if off_return_note is not None else None
+        # The rapid OFF return is another normal HOME → Launcher cycle. Observe
+        # it through the same bounded transaction without reporting first-return
+        # phases twice. None of these reads can repeat or issue a key.
+        off_observed=off_return_note is not None or (quick_off and self.bundled_off_return)
+        off_limit=self.clock()+seconds if off_observed else None
         def measure():
             nonlocal anchor,last,coalesced
             if off_limit is not None:
@@ -449,7 +453,7 @@ class Lifecycle:
             if point is None:
                 return None
             if not is_playing(self.proof,point.media):
-                if off_return_note is not None and anchor is not None:
+                if off_observed and anchor is not None:
                     self.req(False,"BG_OFF_RETURN_PLAY_STATE_CHANGED")
                 return None
             if after is not None and point.media.updated<=after.media.updated:
@@ -463,7 +467,7 @@ class Lifecycle:
                 self.req(accept(point),"BG_POSITION_CONTINUITY_UNPROVEN")
                 anchor=last=point
                 return None
-            if off_return_note is not None:
+            if off_observed:
                 previous, current=last.media,point.media
                 self.req(current.updated>=previous.updated,"BG_OFF_RETURN_PUBLICATION_REGRESSED")
                 self.req(current.position>=previous.position,"BG_OFF_RETURN_POSITION_REWOUND")
@@ -490,7 +494,7 @@ class Lifecycle:
             if proof=="POSITION_PUBLICATION_STALE":
                 return None
             self.req(proof=="POSITION_ADVANCED","BG_PROGRESS_UNCONFIRMED")
-            if coalesced:
+            if coalesced and off_return_note is not None:
                 off_return_note("OFF_RETURN_COALESCED_PUBLICATION_RECOVERED")
             return point
         return self.wait(measure,"BG_PLAYBACK_NOT_ADVANCING",seconds)
@@ -569,7 +573,7 @@ class Lifecycle:
         self.req(restored.media.position<=FIXTURE_HEADROOM,"BG_FIXTURE_HEADROOM")
         away=self.away()
         self.back(quick_since=away)
-        self.advance("foreground",after=restored,accept=lambda p:self.follows(restored,p,6500))
+        self.advance("foreground",after=restored,accept=lambda p:self.follows(restored,p,6500),quick_off=True)
         report("OFF_QUICK_RETURN_ORIGINAL")
 
     def enabled(self,baseline,report):

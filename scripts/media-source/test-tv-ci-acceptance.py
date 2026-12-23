@@ -93,6 +93,14 @@ class Acceptance(unittest.TestCase):
             raise AssertionError(a)
         def chosen(path):
             path=Path(path)
+            if (path.parent.name,path.name)==("source-handoff","hosted.py"):
+                def source(tv,abi,pin,folder,report,*,deadline):
+                    assert profile==CI["SOURCE_RETURN_VERSION"] and (abi,pin)==("arm64-v8a",APK)
+                    assert 480<=deadline-time.monotonic()<=630
+                    operation("VOD_SOURCE_HANDOFF")()
+                    for fact in CI["SOURCE_RETURN_STEPS"]["VOD_SOURCE_HANDOFF"]:report(fact)
+                    return True
+                return {"run":source}
             if path.name=="tv-ci-vod.py":return {"run":operation("VOD_DETAIL")}
             if path.name=="tv-ci-engine.py":return {"run":operation("P03_ENGINE")}
             if path.name=="tv-ci-live-guide.py":return {"run":operation("L06_GUIDE")}
@@ -109,6 +117,11 @@ class Acceptance(unittest.TestCase):
                 def bg(*a,enabled,**kw):
                     if profile==CI["STOCK_REMOTE_VERSION"]:
                         assert not enabled and callable(kw.get("x14_note"))
+                    if profile==CI["SOURCE_RETURN_VERSION"]:
+                        assert not enabled and kw.get("bundled_off_return") is True and callable(a[4])
+                        operation("X14_OFF")()
+                        for fact in CI["SOURCE_RETURN_STEPS"]["X14_OFF"]:a[4](fact)
+                        return True
                     return operation("X14_ON" if enabled else "X14_OFF")()
                 return {"run":bg}
             raise AssertionError(path.name)
