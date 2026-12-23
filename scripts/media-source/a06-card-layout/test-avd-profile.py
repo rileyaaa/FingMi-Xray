@@ -69,9 +69,10 @@ class ProfileTests(unittest.TestCase):
         hooks=[n for n in ast.walk(fn) if isinstance(n,ast.If)
                and any(isinstance(x,ast.Constant) and x.value==marker for x in ast.walk(n))
                and isinstance(n.test,ast.Compare) and len(n.test.comparators)==1
-               and isinstance(n.test.comparators[0],ast.Subscript)
-               and isinstance(n.test.comparators[0].slice,ast.Constant)
-               and n.test.comparators[0].slice.value=="A06_CARD_LAYOUT_VERSION"]
+               and isinstance(n.test.ops[0],ast.In)
+               and isinstance(n.test.comparators[0],ast.Tuple)
+               and tuple(ast.literal_eval(x.slice) for x in n.test.comparators[0].elts
+                         if isinstance(x,ast.Subscript))==("A06_CARD_LAYOUT_VERSION","A06_CATEGORY_SIZE_VERSION")]
         self.assertEqual(len(hooks),1)
         return compile(ast.Module(body=hooks,type_ignores=[]),str(R),"exec")
     def test_exact_runner_two_hooks_preserve_other_scope(self):
@@ -95,6 +96,13 @@ class ProfileTests(unittest.TestCase):
                 exec(a,{**v,"display_profile":value});exec(b,{**v,"profile":value})
                 if setting!="A06_CARD_LAYOUT_VERSION":
                     self.assertEqual((marks,reads),([],[]))
+            self.assertEqual(marks,[("A06_CARD_DISPLAY_PLAN",*SIZE),("A06_CARD_DISPLAY_PHYSICAL",*SIZE)])
+            self.assertEqual(reads,[("wm","size"),("wm","density")])
+            marks.clear();reads.clear()
+            separate=root/"category"
+            self.folder(separate,SAMPLE)
+            exec(a,{**v,"root":separate,"display_profile":C["A06_CATEGORY_SIZE_VERSION"]})
+            exec(b,{**v,"root":separate,"profile":C["A06_CATEGORY_SIZE_VERSION"]})
             self.assertEqual(marks,[("A06_CARD_DISPLAY_PLAN",*SIZE),("A06_CARD_DISPLAY_PHYSICAL",*SIZE)])
             self.assertEqual(reads,[("wm","size"),("wm","density")])
             with self.assertRaisesRegex(ValueError,"A06_AVD_PROFILE_PHYSICAL_UNWITNESSED"):

@@ -26,7 +26,7 @@ class Verify(unittest.TestCase):
             l=T["LANES"]
             self.assertTrue(l["tv_stock_only_pack"](p)); self.assertFalse(l["tv_stock_with_helper_pack"](p))
             with patch.dict(reg.__globals__,__file__=str(p/"scripts/media-source/tv-emulator-test.py")):
-                self.assertEqual(reg("full"),V)
+                self.assertEqual(reg("full"),111)
         workflow=M.parents[1]/".github/workflows/fingmi593-tv-test.yml"
         import hashlib
         b=workflow.read_bytes()
@@ -114,4 +114,5 @@ class Verify(unittest.TestCase):
         print("A06_EXACT_PAIR_CONTRAST 17/17; host only",flush=True)
 if __name__=="__main__":
     AvdProfileTests=runpy.run_path(str(D/"test-avd-profile.py"))["ProfileTests"]
+    CategoryDispatch=runpy.run_path(str(D/"test-category-dispatch.py"))["CategoryDispatch"]
     unittest.main(verbosity=2)
