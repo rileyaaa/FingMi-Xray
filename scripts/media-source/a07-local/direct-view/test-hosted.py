@@ -77,7 +77,7 @@ def selection(root):
     assert len(nodes)==2
     namespace={"LANES":L,"CI":C,"Path":Path,"__file__":str(root/"scripts/media-source/tv-emulator-test.py")}
     exec(compile(ast.Module(body=nodes,type_ignores=[]),"regression_version","exec"),namespace)
-    assert namespace["regression_version"]("full")==107
+    assert namespace["regression_version"]("full")==110
     assert CASE in C["case_order"](107) and C["case_order"](75)==("A07_LOCAL_PICKER",)
 
 def scenario(root,key,count):
@@ -103,4 +103,44 @@ with TemporaryDirectory(prefix="a07-v107-synthetic-no-device-") as temp:
     for mode,n in (("ok",3),("too-short",0),("network",0),("old-receipt",0),("prior",0),("home",0),
                    ("wrong-fact",0),("first-only",1),("wrong-terminal",2),("helper-live",2),("uninstall",2)):
         scenario(root,mode,n)
-print("A07_DIRECT_STOCK_V107 12/12: exact marker/actual receipt + fake ADB, final fact after uninstall only")
+print("A07_DIRECT_STOCK_V107 12/12: old receipt/runner fixed, final fact after uninstall only")
+
+class Granted(Device):
+    def exercise(self,t,m,r,apk,expected,phase,active,files,next_cut,clock,sleep,*,picker_grant=False):
+        assert picker_grant is True and expected==PIN and t=={"STUB_TV":True} and active+35<files
+        assert self.actions[-1]=="GATE"
+        self.actions.append("NORMAL_PICKER_GRANT_AND_CANCEL")
+        steps=R["GRANTED_FACTS"]
+        phase(steps[0] if self.mode!="wrong-fact" else F[0])
+        if self.mode=="first-only":raise ValueError("A07_DIRECT_FILE_OWNER")
+        self.actions.append("DIRECT_AFTER_PICKER")
+        phase(steps[1])
+        if self.mode=="before-frames":raise ValueError("A07_DIRECT_FRAME_UNWITNESSED")
+        phase(steps[2])
+        return F[-1] if self.mode=="wrong-terminal" else steps[-1]
+
+with TemporaryDirectory(prefix="a07-v110-normal-picker-") as t:
+    root=Path(t)
+    for mode,n in (("ok",4),("too-short",0),("network",0),("prior",0),("home",0),("wrong-fact",0),
+                   ("first-only",1),("before-frames",2),("wrong-terminal",3),("helper-live",3),("uninstall",3)):
+        who={"run":"11000","attempt":"1","source":"7"*40,"job":"android-test"}
+        o=C["Receipt"](root/mode,who)
+        o.start(regression=True,a07_direct_granted=True)
+        for stage in ("RUNNER_READY","AVD_READY","ANDROID_READY"):o.advance(stage)
+        d=Granted(mode)
+        with redirect_stdout(StringIO()):
+            try:ret=d.run(o,root,885. if mode=="too-short" else 1050.)
+            except (ValueError,Stop) as e:ret=str(e)
+        assert (ret==[])==(mode=="ok"),(mode,ret)
+        o.finish();a=o.export(root/(mode+"-out"),"success" if mode=="ok" else "failure")
+        row=a["tests"][ABI]
+        assert a["v"]==110 and CASE not in row["cases"] and "A07_LOCAL_PICKER" not in row["cases"]
+        assert tuple(row["proof"].get(R["GRANTED_CASE"],()))==R["GRANTED_FACTS"][:n],(mode,row,d.actions)
+        assert (a["final"]=="VERIFIED_TV_ARM64_DIRECT_GRANTED")==(mode=="ok")
+        if mode=="ok":
+            assert d.actions==["INSTALL","GATE","NORMAL_PICKER_GRANT_AND_CANCEL","DIRECT_AFTER_PICKER","GATE_CLOSED","UNINSTALL"]
+            assert not d.app
+        if mode in ("too-short","prior","network"):assert d.actions==[]
+        z=root/(mode+"-out")/"receipt.json"
+        assert list(z.parent.iterdir())==[z] and z.stat().st_size<=8192 and b"http" not in z.read_bytes()
+print("A07_WARM_PICKER_V110_STOCK_HOSTED_11_OF_11; same admitted helper, new stage requires ordinary grant/cancel, final after cleanup only")

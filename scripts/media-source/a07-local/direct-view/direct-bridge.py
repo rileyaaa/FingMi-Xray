@@ -13,12 +13,16 @@ APP=D["APP"]; F=D["F"]; J=D["J"]
 PROFILE="A07_OWNED_STOCK_DIRECT_FILE"
 FIRST="A07_DIRECT_VIDEO_OWNER"
 FACTS=(FIRST,W["FACT"],W["EXIT"])
+GRANTED=("A07_PICKER_GRANT_CANCEL_UNCHANGED","A07_GRANTED_DIRECT_VIDEO_OWNER",
+         "A07_GRANTED_DIRECT_FRAMES_ADVANCED","A07_GRANTED_DIRECT_RELEASED")
 def need(b,c):D["need"](b,c)
 
-def exercise(tv,media,report,apk,pin,phase,active_cut,file_cut,enter_cleanup,clock,sleep,*,reserved_test=None):
+def exercise(tv,media,report,apk,pin,phase,active_cut,file_cut,enter_cleanup,clock,sleep,*,reserved_test=None,picker_grant=False):
     """Caller must first attest run, branch, ABI, stock bytes, entry and existing helper.
        Terminal evidence is *returned*, not emitted; the existing caller must check
        helper removal, stock uninstall and active deadline before publishing it."""
+    need(type(picker_grant) is bool,"PICKER_MODE_SCOPE")
+    facts=GRANTED if picker_grant else FACTS
     def load(path):return run_path(str(BASE/path))
     if reserved_test is not None:
         # Only offline host fixture may supply a test bundle. Runtime must
@@ -48,7 +52,7 @@ def exercise(tv,media,report,apk,pin,phase,active_cut,file_cut,enter_cleanup,clo
             service["service_status"](active.sh("dumpsys","activity","services",J["SERVICE"],timeout=5))=="RELEASED")
     seen=[]
     def mark(fact):
-        need(len(seen)<2 and fact==FACTS[len(seen)] and clock()<active_cut,"BRIDGE_PHASE_ORDER")
+        need(len(seen)<len(facts)-1 and fact==facts[len(seen)] and clock()<active_cut,"BRIDGE_PHASE_ORDER")
         phase(fact)
         seen.append(fact)
     terminal=None
@@ -59,11 +63,22 @@ def exercise(tv,media,report,apk,pin,phase,active_cut,file_cut,enter_cleanup,clo
             need(callable(controls),"BRIDGE_HELPER")
             with J["shelf"](active,cleanup,nonce,source,F["PIN"],enter_cleanup) as location:
                 try:
-                    entry=D["enter"](d,active,nonce,location,checked_package=checked,
-                        no_player=released,clock=clock,cut=active_cut)
-                    mark(FIRST)
+                    if picker_grant:
+                        picker=run_path(str(HERE/"picker-grant.py"))
+                        granted=picker["seed"](d,storage,active,checked,released,clock,active_cut)
+                        mark(GRANTED[0])
+                        entry=picker["enter"](d,active,nonce,location,granted,checked,released,clock,active_cut)
+                        mark(GRANTED[1])
+                        def optic(name):
+                            need(name==W["FACT"],"PICKER_WRONG_OPTICAL_PHASE")
+                            mark(GRANTED[2])
+                    else:
+                        entry=D["enter"](d,active,nonce,location,checked_package=checked,
+                            no_player=released,clock=clock,cut=active_cut)
+                        mark(FIRST)
+                        optic=mark
                     terminal=W["watch"](d,active,proof,controls,released,location,entry,checked,
-                        clock=clock,cut=active_cut,emit=mark)
+                        clock=clock,cut=active_cut,emit=optic)
                 finally:
                     if d.grant_possible:
                         enter_cleanup()
@@ -71,5 +86,5 @@ def exercise(tv,media,report,apk,pin,phase,active_cut,file_cut,enter_cleanup,clo
                         r.pid=pid
                         need(r.revoke() is True,"BRIDGE_REVOCATION")
             need(clock()<file_cut,"BRIDGE_FILE_CLEANUP")
-    need(terminal==FACTS[2] and tuple(seen)==FACTS[:2] and d.grant_possible and clock()<file_cut,"BRIDGE_TERMINAL")
-    return terminal
+    need(terminal==FACTS[2] and tuple(seen)==facts[:-1] and d.grant_possible and clock()<file_cut,"BRIDGE_TERMINAL")
+    return facts[-1]

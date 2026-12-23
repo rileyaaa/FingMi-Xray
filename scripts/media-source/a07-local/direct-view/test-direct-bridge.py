@@ -63,13 +63,30 @@ class Double:
     def phase(self,value):
         assert value!=B["FACTS"][2],"terminal is not allowed here"
         self.seen.append(value)
-    def exercise(self,root):
+    def exercise(self,root,*,picker=False):
         D["enter"]=self.enter;W["watch"]=self.captured;J["shelf"]=self.shelf
         def tested_api(*a):return (a[1]==PIN)
-        return B["exercise"](self,{"helper":self.helper},N(who={"run":"offline"}),root/"arm64-v8a.apk",
-             PIN,self.phase,350.,460.,self.cleanup,self.now,lambda _:None,reserved_test=(
+        original=B["exercise"].__globals__["run_path"]
+        def seed(d,storage,active,checked,released,clock,cut):
+            assert checked() and released() and not d.grant_possible
+            self.events.append("FIRST_NORMAL_GRANT")
+            d.grant_possible=True
+            if self.case=="picker-refused":raise ValueError("A07_VISIBLE_PICKER_ORIGINAL_VALUE")
+            return "owned-grant"
+        def enter(d,active,nonce,location,grant,check,release,clock,cut):
+            assert grant=="owned-grant" and d.grant_possible and check() and release()
+            self.events.append("AFTER_PICKER_VIEW")
+            if self.case=="entry-refused":raise ValueError("A07_GRANTED_DIRECT_VIDEO_OWNER")
+            return ("home","video",100)
+        def inject(path):
+            assert Path(path).name=="picker-grant.py"
+            return {"seed":seed,"enter":enter}
+        if picker:B["exercise"].__globals__["run_path"]=inject
+        try:return B["exercise"](self,{"helper":self.helper},N(who={"run":"offline"}),root/"arm64-v8a.apk",
+             PIN,self.phase,350.,460.,self.cleanup,self.now,lambda _:None,picker_grant=picker,reserved_test=(
                  {"Bound":self.bound,"driver":self.driver},{"same_install":tested_api},{},{},
                  {"complete_stack_absent":lambda a,v:a=="clean" and v==0},{"service_status":lambda a:"RELEASED"}))
+        finally:B["exercise"].__globals__["run_path"]=original
 with TemporaryDirectory(prefix="a07-direct-bridge-test-") as tmp:
     for mode,count,revoked in (
         ("good",2,True),("early",0,False),("post-grant",0,True),("wrong-phase",1,True),
@@ -83,3 +100,16 @@ with TemporaryDirectory(prefix="a07-direct-bridge-test-") as tmp:
         if revoked:assert t.events.index("REVOKE")<t.events.index("FILES_CLEAN")
         assert t.events[-2:]==["FILES_CLEAN","HELPER_CLEAN"] and t.staged is not None and not t.staged.exists(),t.events
 print("A07_DIRECT_BRIDGE_HOST 8/8: real control-file bytes only, doubles at Android boundary; no terminal before external stock cleanup")
+
+with TemporaryDirectory(prefix="a07-actually-wired-picker-") as tmp:
+    for mode,n,attempted in (("good",3,True),("picker-refused",0,False),("entry-refused",1,True),
+                            ("partial",3,True),("revocation",3,True),("file-cleanup",3,True)):
+        d=Double(mode)
+        try:got=d.exercise(Path(tmp),picker=True)
+        except ValueError as e:got=str(e)
+        assert (got==B["GRANTED"][-1])==(mode=="good"),(mode,got,d.events)
+        assert d.seen==list(B["GRANTED"][:n]),(mode,d.events,d.seen)
+        assert ("AFTER_PICKER_VIEW" in d.events)==attempted
+        assert "ENTRY" not in d.events and "REVOKE" in d.events
+        assert d.events[-2:]==["FILES_CLEAN","HELPER_CLEAN"]
+print("A07_WARM_PICKER_BRIDGE_HOST_6_OF_6; separate seed, no final on revoke or media cleanup failure")
