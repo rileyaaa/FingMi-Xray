@@ -71,17 +71,20 @@ def load_assets(folder, who, *, hls_only=False, mkv_only=False):
 
 def build(folder, who, *, hls_only=False):
     expected = HLS if hls_only else FILES
-    folder.mkdir(mode=0o700)
     os.umask(0o077)
+    if hls_only:
+        runpy.run_path(str(Path(__file__).resolve().parent/"hls-picture/make-hls.py"))["compile_fixture"](folder)
+    else:
+        folder.mkdir(mode=0o700)
     def run(args):
         sp.run(["ffmpeg","-hide_banner","-loglevel","error","-nostdin","-f","lavfi","-i","testsrc2=s=320x180:r=12",
                 "-f","lavfi","-i","sine=frequency=431:sample_rate=44100",*args],
                cwd=folder,check=True,timeout=60)
     common=["-map","0:v","-map","1:a","-c:v","libx264","-preset","veryfast","-threads","2",
             "-g","36","-keyint_min","36","-sc_threshold","0","-c:a","aac","-b:a","64k","-map_metadata","-1"]
-    run([*common,"-t","22","-f","hls","-hls_time","3","-hls_playlist_type","vod",
-         "-hls_segment_filename","s%02d.ts","index.m3u8"])
     if not hls_only:
+        run([*common,"-t","22","-f","hls","-hls_time","3","-hls_playlist_type","vod",
+             "-hls_segment_filename","s%02d.ts","index.m3u8"])
         run([*common,"-t","22","-f","dash","-seg_duration","3","-init_seg_name","i$RepresentationID$.m4s",
              "-media_seg_name","m$RepresentationID$-$Number%02d$.m4s","manifest.mpd"])
         cue=folder/"cue.srt"

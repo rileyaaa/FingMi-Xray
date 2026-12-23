@@ -39,6 +39,8 @@ if args.checkout_fixtures:
           "LOCAL_CODEC_WITNESS; NOT ANDROID")
 elif args.hls_only:
     assert set(SOL) == {"HLS"}
+    subprocess.run([sys.executable,"-I","-B",str(HERE/"hls-picture/test-stock-camera.py"),str(FOLDER)],
+                   check=True,timeout=45)
     for path, data in SOL["HLS"].items():
         if not path.endswith(".ts"):
             continue
@@ -564,7 +566,10 @@ def run(name, *, hls_only=False):
             assets["MKV"]["/tracks.mkv"]=bytes(len(assets["MKV"]["/tracks.mkv"]))
         attest=(T["attest_media_checkout"] if args.checkout_fixtures else
                 deny if hls_only else Mock())  # standard generator fixture tests don't model checkout provenance
+        pic=Mock(return_value="HLS_PICTURE_OFF_PATTERN" if name=="HLS_BLACK_PICTURE" else
+                 "HLS_PICTURE_TWO_PHASES_VERIFIED")
         with patch.dict(scope,REPORT=report,shell=f.shell,adb=f.adb,wait=f.wait,attest_media_checkout=attest,
+             observe_stock_hls_picture=pic,
              probe=Mock(),sdk_tools=sdk,call=Mock(),time=SimpleNamespace(monotonic=f.clock,sleep=f.sleep),
              **dict.fromkeys(("batch","manifest","resume_suite","qr_suite","media_suite","draft_suite",
                              "xray_setup","xray_switch","one_worker","core_state","make_clip","failure_codes"),deny)), \
@@ -590,16 +595,23 @@ def run(name, *, hls_only=False):
         s=row["observations"]
         media={k[6:]:v for k,v in row["cases"].items() if k!="MEDIA_HOME"}
         if hls_only:
-            assert body["v"]==C["HLS_VERSION"] and set(body["tests"])=={ABI}
+            assert body["v"]==C["HLS_PICTURE_VERSION"] and set(body["tests"])=={ABI}
+            if s.get("MEDIA_HLS_PLAYBACK")=="VERIFIED":
+                assert pic.call_count==1 and pic.call_args.kwargs["pin"]==f.sha, (name, "PICTURE_READ_COUNT_OR_PIN")
+            else:
+                assert pic.call_count==0,(name,"PICTURE_READ_WITHOUT_PLAYBACK")
             assert set(media) <= {"HLS"} and not f.controls
             views=[t for t in f.trace if t[:6]==("shell","am","start","-W","-a","android.intent.action.VIEW")]
             assert len(views)<=1 and (not views or views==[("shell",*view("HLS"))])
             assert all(t[:3]!=("shell","am","instrument") and
                        "media-helper.apk" not in t and "armeabi-v7a.apk" not in t for t in f.trace)
             if name in ("EXPECTED","HLS_RANGED_SUCCESS","HLS_PUBLISHED_AFTER_3S"):
-                assert media=={"HLS":"VERIFIED"} and body["final"]=="VERIFIED_HLS"
+                assert media=={"HLS":"VERIFIED"} and body["final"]=="VERIFIED_HLS_PICTURE" and s["MEDIA_HLS_PICTURE_PAIR"]=="VERIFIED"
                 expected=expected_trace(hls_only=True,extra_publications=4 if name=="HLS_PUBLISHED_AFTER_3S" else 1)
                 assert f.trace==expected,f.trace
+            elif name=="HLS_BLACK_PICTURE":
+                assert media=={"HLS":"ASSERTION_NOT_MET"} and body["final"]=="INCOMPLETE"
+                assert s.get("MEDIA_HLS_PLAYBACK")=="VERIFIED" and s.get("MEDIA_HLS_PICTURE_PAIR")=="ASSERTION_NOT_MET"
             elif name in ("OLD_APK","NO_APK","NO_STAGED_PAIR","BOOT_WAIT","UNEXPECTED_HELPER"):
                 assert body["final"]=="NOT_RUN" and row["install"]=="NOT_RUN" and not media
             elif name in ("WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI"):
@@ -610,7 +622,7 @@ def run(name, *, hls_only=False):
                 assert body["final"]=="NOT_RUN" and body["cause"]=="ADB_PRECONDITION" and not media
                 assert f.trace==[("adb","start-server"),("adb","kill-server")] and not spawn.called
             elif name=="MEDIA_ADB_EMU_KILL_TIMEOUT":
-                assert body["final"]=="VERIFIED_HLS" and media=={"HLS":"VERIFIED"}
+                assert body["final"]=="VERIFIED_HLS_PICTURE" and media=={"HLS":"VERIFIED"}
                 assert f.trace==expected_trace(hls_only=True,extra_publications=1)
                 f.proc.wait.assert_called_once_with(timeout=18)
             elif name=="MEDIA_ADB_STOP_REFUSED":
@@ -633,7 +645,7 @@ def run(name, *, hls_only=False):
                     assert s["MEDIA_HLS_POSITION"]=="POSITION_SECOND_PUBLICATION_PENDING"
                 if name in ("HLS_IMPLAUSIBLE_PUBLICATION_CLOCK","HLS_CLOCK_LAG_SMALL","HLS_CLOCK_LAG_3S"):
                     assert s["MEDIA_HLS_POSITION"]=="POSITION_PUBLICATION_INVALID"
-            report.export(root/"export","success" if body["final"]=="VERIFIED_HLS" else "failure")
+            report.export(root/"export","success" if body["final"]=="VERIFIED_HLS_PICTURE" else "failure")
             span=(root/"export/receipt.json").stat().st_size
             assert 0<span<=C["BOUND"] and C["Receipt"](root/"export",WHY).load()==body
             print("FAKE_HLS",name,body["final"],body["cause"] or "NONE",len(f.trace),
@@ -781,6 +793,13 @@ def rejects(action,msg):
 
 if args.hls_only:
     accepted=run("EXPECTED",hls_only=True)
+    rejected=run("HLS_BLACK_PICTURE",hls_only=True)
+    missing=copy.deepcopy(accepted)
+    del missing["tests"][ABI]["observations"]["MEDIA_HLS_PICTURE_PAIR"]
+    rejects(lambda:C["encode"](missing),"HLS_PICTURE_NOT_WITNESSED")
+    legacy=copy.deepcopy(missing)
+    legacy["v"]=C["HLS_VERSION"];legacy["suite"]=C["suite_for"](legacy["v"]);legacy["final"]="VERIFIED_HLS"
+    C["encode"](legacy)  # Existing v5 receipts, not retrospectively picture-validated.
     seed=mp["parse"](status("AtlasAdaptiveH",300,updated=777),"AtlasAdaptiveH")
     upd=mp["parse"](status("AtlasAdaptiveH",3300,updated=3777),"AtlasAdaptiveH")
     pp=mp["publication_pair"]
@@ -821,7 +840,7 @@ if args.hls_only:
     rejects(lambda:C["encode"](mutant),"MEDIA_PLAYBACK_EVIDENCE")
     rejects(lambda:A["load_assets"](FOLDER,{**WHY,"attempt":"2"},hls_only=True),"MEDIA_IDENTITY")
     rejects(lambda:A["load_assets"](FOLDER,WHY),"MEDIA_FILE_SET")
-    print("EXACT_HLS_ONLY_TRACE ARM64_INSTALL=1 HLS_VIEW=1 DASH=0 MKV=0 HELPER=0 LEGACY=0; SCHEMA_V5")
+    print("EXACT_HLS_ONLY_TRACE ARM64_INSTALL=1 HLS_VIEW=1 DASH=0 MKV=0 HELPER=0 LEGACY=0; SCHEMA_V121")
     raise SystemExit(0)
 
 runpy.run_path(str(HERE / "test-tv-ci-track-gate.py"))

@@ -2372,7 +2372,15 @@ def batch(abi, apk, root, expected=None, *, regression=None):
     return failed
 
 
-def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, visual=None, transport_only=False, record=True, cue_catalog=False):
+def observe_stock_hls_picture(env, reader, eligible, *, pin, deadline):
+    source=Path(__file__).resolve().parent / "hls-picture/stock-camera.py"
+    return runpy.run_path(str(source))["observe"](env,reader,eligible,pin=pin,deadline=deadline,
+             exe=Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb",clock=time.monotonic,sleep=time.sleep)
+
+
+def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, visual=None, transport_only=False, record=True, cue_catalog=False, hls_picture=None):
+    require(hls_picture is None or (record and family=="HLS" and REPORT.load()["v"]==CI["HLS_PICTURE_VERSION"]),
+            "HLS_PICTURE_TEST_SCOPE")
     env=dict(globals())
     prefix="MEDIA_"+family
     if visual is None:
@@ -2400,7 +2408,8 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, vi
     def report(kind, field, value):
         if record and (field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"] or field in CI["MKV_TRANSPORT"]
                        or (tracks_only and field in CI["MKV_TRACK_STEPS"]) or
-                       (visual and field in CI["MKV_CUE_STEPS"])):
+                       (visual and field in CI["MKV_CUE_STEPS"])
+               or (hls_picture is not None and field=="PICTURE_PAIR")):
             # Keep the broad-media receipt vocabulary. The precise finite
             # position reason is still printed; the HLS-only lane stores it.
             receipt_value = ("POSITION_NOT_CONFIRMED" if field == "POSITION"
@@ -2408,6 +2417,9 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, vi
                              and value in CI["HLS_PUBLICATION_OUTCOMES"] else value)
             REPORT.observe(abi,prefix+"_"+field,receipt_value)
         print(abi,"MEDIA",kind,field,value)
+    if hls_picture is not None:
+        env["hls_picture"]=lambda reader,hit:observe_stock_hls_picture(
+            env,reader,hit,pin=hls_picture,deadline=limit)
     with contextlib.ExitStack() as stack:
         controls=None
         # The dual-ABI trial enters TV's normal fullscreen Center path;
@@ -2460,7 +2472,8 @@ def media_batch(abi, apk, pin, assets, deadline, *, mode="synthetic-media"):
             family = case.removeprefix("MEDIA_")
             REPORT.case(abi, case, "STARTED")
             try:
-                ok = run_media_case(abi, apk.parent, assets, family, deadline, tracks_only=mode==LANES["MKV_MODE"])
+                ok = run_media_case(abi, apk.parent, assets, family, deadline, tracks_only=mode==LANES["MKV_MODE"],
+                                    hls_picture=pin if mode=="synthetic-hls" else None)
                 result = "VERIFIED" if ok else "NOT_RUN"
             except (Stop, OSError, ValueError):
                 print(abi, case, "ASSERTION_NOT_MET")

@@ -388,6 +388,14 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
             require(proof=="POSITION_ADVANCED","EXACT_PLAY_ADVANCE_NOT_WITNESSED")
             report(family,"PLAYBACK","VERIFIED")
             if family!="MKV":
+                if family=="HLS" and "hls_picture" in tv:
+                    decision=tv["hls_picture"](owned_snapshot,lambda:server.media_delivery.eligible("HLS"))
+                    seen=decision=="HLS_PICTURE_TWO_PHASES_VERIFIED"
+                    require(type(decision) is str and re.fullmatch(r"HLS_PICTURE_[A-Z0-9_]{1,45}",decision),
+                            "HLS_PICTURE_WIRE_SCOPE")
+                    report(family,"PICTURE_REASON",decision)
+                    report(family,"PICTURE_PAIR","VERIFIED" if seen else "ASSERTION_NOT_MET")
+                    require(seen,"HLS_PICTURE_NOT_WITNESSED")
                 return True
             if not tracks_only:
                 def transport_gate(value):
