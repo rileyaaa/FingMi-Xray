@@ -1139,6 +1139,101 @@ def private_playback_error_fields(src):
     private static void addText(JsonObject body, String name, String value) {""")
 
 
+def vod_automatic_fallback_policy(src):
+    src = one(src, """    private void fallbackToNextLineOrSource() {
+        if (!host.isSiteChangeable()) return;""", """    private void fallbackToNextLineOrSource() {
+        if (host.isHostFinishing() || !host.isSiteChangeable()) return;""")
+    return one(src, """    private boolean fallbackToNextLine() {
+        int position = state.getFlagPosition() + 1;
+        if (position >= state.getFlags().size()) return false;
+        Flag flag = state.getFlags().get(position);
+        host.showSwitchLine(flag);
+        controller.selectFlag(flag);
+        return true;
+    }""", """    private boolean fallbackToNextLine() {
+        for (int i = state.getFlagPosition() + 1; i < state.getFlags().size(); i++) {
+            if (controller.autoSelectMatchingLine(state.getFlags().get(i))) return true;
+        }
+        return false;
+    }""")
+
+
+def vod_automatic_fallback_player(src):
+    return one(src, """    public void selectFlag(Flag item) {
+        selectFlag(item, false);
+    }""", """    public void selectFlag(Flag item) {
+        selectFlag(item, false);
+    }
+
+    boolean autoSelectMatchingLine(Flag flag) {
+        if (flag.isSelected() || host.isHostFinishing()) return false;
+        History history = state.getHistory();
+        if (!ownsHistory(history)) return false;
+        String label = history.getVodRemarks();
+        Episode target = uniqueFallbackEpisode(flag, label);
+        if (target == null || target.isSelected()) return false;
+        Flag previous = state.getFlag();
+        preloader.clear();
+        if (host.isHostFinishing() || !ownsHistory(history) || !label.equals(history.getVodRemarks())
+                || !state.hasFlags() || state.getFlag() != previous
+                || state.getFlags().stream().noneMatch(row -> row == flag)) return true;
+        bindFlag(flag);
+        if (!ownsFallbackChoice(history, label, flag, target)) return true;
+        host.showSwitchLine(flag);
+        if (!ownsFallbackChoice(history, label, flag, target)) return true;
+        // The stored label can differ only by a verified episode number. Keep
+        // the same progression policy as a genuine seamless line change.
+        history.setVodRemarks(target.getName());
+        selectEpisode(target);
+        return true;
+    }
+
+    private boolean ownsFallbackChoice(History history, String label, Flag flag, Episode target) {
+        return !host.isHostFinishing() && ownsHistory(history)
+                && label.equals(history.getVodRemarks()) && state.hasFlags() && state.getFlag() == flag
+                && flag.getEpisodes().stream().anyMatch(row -> row == target);
+    }
+
+    private static Episode uniqueFallbackEpisode(Flag flag, String label) {
+        if (label == null || !visibleFallbackLabel(label)) return null;
+        int number = Util.getNumber(label);
+        boolean numericAlias = number >= 0 && explicitEpisodeOrdinal(label);
+        Episode choice = null;
+        int best = 0;
+        boolean tied = false;
+        for (Episode row : flag.getEpisodes()) {
+            if (row.getUrl().isEmpty()) continue;
+            if (!visibleFallbackLabel(row.getName())) continue;
+            int score = row.getScore(label, number);
+            // The existing 100/80 exact-label or episode-number signals are
+            // usable. A sole row, an ordinal, or partial text is not proof.
+            if (score < 80 || score < best) continue;
+            if (score == 80 && (!numericAlias || !explicitEpisodeOrdinal(row.getName()))) continue;
+            if (score == best) tied = true;
+            else {
+                best = score;
+                choice = row;
+                tied = false;
+            }
+        }
+        return tied ? null : choice;
+    }
+
+    private static boolean visibleFallbackLabel(String label) {
+        return label.codePoints().anyMatch(c -> !Character.isWhitespace(c) && !Character.isSpaceChar(c));
+    }
+
+    private static boolean explicitEpisodeOrdinal(String label) {
+        // Using short unqualified episode aliases prevents S09E02 and S01E02
+        // from matching just because the generic parser found the same number.
+        String text = label.trim();
+        return text.length() <= 32
+                && text.matches("(?i)(?:(?:episode|ep|e) *[0-9]{1,4}|第 *[0-9]{1,4} *[集話话]|[0-9]{1,4})");
+    }""")
+
+
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -1148,6 +1243,8 @@ def stage(dest):
     changed = {app / "App.java": mpv_app,
                app / "api/config/BaseConfig.java": vod_commit_base,
                app / "api/config/VodConfig.java": vod_selection,
+               app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
+               app / "playback/vod/VodPlaybackController.java": vod_automatic_fallback_player,
                app / "api/config/LiveConfig.java": live_config,
                app / "api/LiveApi.java": live_guide_cache_owner,
                app / "bean/Epg.java": live_guide_gap_times,
