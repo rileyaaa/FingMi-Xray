@@ -287,6 +287,23 @@ def network_wake_retry(src):
 
 def manager(src):
     src = live_metadata_wake(src)
+    src = one(src, """        public void onTracksChanged(@NonNull Tracks tracks) {
+            if (tracks.isEmpty()) return;""",
+              """        public void onTracksChanged(@NonNull Tracks tracks) {
+            if (tracks.isEmpty()) {
+                // MPV builds new TrackGroup owners when the same item gets a
+                // fresh Surface. Re-resolve saved choices against the new catalog.
+                MediaItem current = player.getCurrentMediaItem();
+                if (initTrack && engine != null && engine.getType() == PlayerEngine.Type.MPV
+                        && spec != null && spec.getScopedCalls() == null
+                        && player.getPlaybackState() == Player.STATE_BUFFERING
+                        && current != null && Objects.equals(current.mediaId, spec.getKey())
+                        && player.getCurrentTracks().equals(tracks)) {
+                    initTrack = false;
+                    trackSelectionRestorer.clear();
+                }
+                return;
+            }""")
     src = one(src, "private final Player.Listener listener = new Player.Listener() {",
               "private final Player.Listener listener = new DiscMenuController.Listener() {")
     src = one(src, "return player.getCurrentMediaEditions();",
@@ -450,6 +467,52 @@ def command(src):
     return src
 
 
+def background_resume_owner(src):
+    # Only the TV source projection gets this observer. The normal pause, same
+    # item/player checks and scoped route check are deliberately unchanged.
+    stale = "pendingResume = null;"
+    if src.count(stale) != 9:
+        raise ValueError("Review changed TV pending-resume retirement sites")
+    src = src.replace(stale, "takePendingPlaybackResume();")
+    consume = "PlaybackResume resume = pendingResume;\n        takePendingPlaybackResume();"
+    if src.count(consume) != 2:
+        raise ValueError("Review changed TV pending-resume consumption sites")
+    src = src.replace(consume, "PlaybackResume resume = takePendingPlaybackResume();")
+    src = one(src, """        if (!isFinishing() && current != null && current.getPlayWhenReady() && canResume(current) && current.getCurrentMediaItem() != null) pendingResume = new PlaybackResume(current, current.getCurrentMediaItem(), player().getScopedPlaybackCalls());
+        player().pause();""", """        PlaybackResume captured = null;
+        if (!isFinishing() && current != null && current.getPlayWhenReady() && canResume(current) && current.getCurrentMediaItem() != null) {
+            takePendingPlaybackResume();
+            captured = new PlaybackResume(current, current.getCurrentMediaItem(), player().getScopedPlaybackCalls(), this::onBackgroundPlaybackRestarted);
+            pendingResume = captured;
+        }
+        player().pause();
+        // Observe only new actions on this exact player, after our own pause.
+        if (captured != null && captured.calls() == null && pendingResume == captured) current.addListener(captured);""")
+    src = one(src, """    private record PlaybackResume(Player player, MediaItem item, okhttp3.Call.Factory calls) {
+        boolean matches(Player current) {""", """    private PlaybackResume takePendingPlaybackResume() {
+        PlaybackResume resume = pendingResume;
+        pendingResume = null;
+        if (resume != null && resume.calls() == null) resume.player().removeListener(resume);
+        return resume;
+    }
+
+    private void onBackgroundPlaybackRestarted(PlaybackResume resume) {
+        // A system MediaSession Play can be followed by Pause before the TV
+        // returns. This Activity must not override that last explicit intent.
+        if (pendingResume == resume && isNativePlaybackCurrent() && resume.matches(player().getPlayer())) takePendingPlaybackResume();
+    }
+
+    private record PlaybackResume(Player player, MediaItem item, okhttp3.Call.Factory calls,
+                                  java.util.function.Consumer<PlaybackResume> restarted) implements Player.Listener {
+        @Override public void onPlayWhenReadyChanged(boolean playing, int reason) {
+            if (playing && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) restarted.accept(this);
+        }
+
+        boolean matches(Player current) {""")
+    return src
+
+
+
 def output(src):
     src = one(src, "MediaController.Listener, Player.Listener, ServiceConnection",
               "MediaController.Listener, DiscMenuController.Listener, ServiceConnection")
@@ -492,7 +555,7 @@ def output(src):
         if src.count(call) != 2:
             raise ValueError("Review debug overlay owner")
         src = src.replace(call, OUTPUT + "getPlayerView())." + new)
-    return src
+    return background_resume_owner(src)
 
 
 def comments(src):
