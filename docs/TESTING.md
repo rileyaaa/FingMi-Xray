@@ -1015,3 +1015,9 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - [#51211188948](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51211188948)（`fa5e30bc`，job `158177970045`，attempt 1）真 Android 11 API 30 KVM x86_64／ARM64 轉譯：00:58:29 UTC 開機，00:58:39 驗 stock 試驗包 SHA-256 `ab513107cde2827ea6d9a5f8b62e8513f2106803a299a1f3843b5c601aed5df7`；無額外助手、正式簽章或 APK 工件。
 - **通過 3/3**：01:01:37 經正常方式核到正確 Depot 子站片目／可見影片卡；01:02:10，新程序以原選擇冷開、不重新輸入來源，於開直播前已取到原直播完整清單及獨立的點播子設定／片庫；01:02:38，再由正常直播入口播放，同台新媒體完整返回、同一工作階段時計實際前進、普通 Back、服務／播放工作階段與測具清理均過。沒有重跑上一輪已過的暖播，暖播與冷啟來自兩次不同的試驗包；不冒稱是哪一種片目觀測支線、畫面像素或實際聲音已驗。
 - [唯一合成工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51211188948/artifacts/17613795440) ZIP 558 B、SHA-256 `e52f426c76318c8300864aaed1605033d96337281f8385aec3c0823a74816e59`；本機重讀 666 B 單一 v105 JSON，SHA-256 `2f8a75510f00c82b05ed2fe90e91c0030e0f3ea75dc3efc30f9db18012c36253`，同 run／attempt／APK 與三個官方步驟一致。這只補足 L04 同址分型的暖播至冷啟子功能；L04 其餘驗收、Android 9、海信與真實來源未驗，正式總表仍 32 通過／6 未達標／31 待驗。
+
+### 2026-12-23 01:28 UTC：A06 初始兩張 Large 重新實測，暖機 Extra 仍未到卡片見證
+
+- [#51215102849](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51215102849)（`bdfad8c9`，job `158191049976`，attempt 1）：TV 編譯、既有試驗包組裝與 SDK 前置成功；01:25:52 UTC 真的啟動 Android 11 API30 KVM x86_64／ARM64 轉譯，物理顯示回讀 1080×1920／320dpi，01:26:05 驗同輪試驗包 SHA-256 `e803a83efca186efecd5b7b6bcaa5a7595af1d7a7582a939956404dd9ce91204`。
+- **1/4**：01:27:23 兩張初始未聚焦 Large 的相同幾何通過；正常設定 Extra 的前置後，01:28:16 暖機首頁停在 `A06_CARD_LABEL`，未取得暖機卡片大小；冷啟 Extra 與還原 Large 未執行。未見本輪新加入的慢讀／同窗整列位移補讀標記，不能逆推舊穩定守門的原因，也不能判定位移、商品圖卡或尺寸保存有產品故障。
+- 唯一 [合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51215102849/artifacts/17615430831) ZIP 549 B／SHA-256 `8f8f29f81e0c8b9b9e4fb5bcad2535ad5ff717068b7c9c4eb2172fffe33b2ab1`；本機重讀單一 605 B JSON／SHA-256 `ab630b95c89b7b037c1e64ac73ed72930436e96f91fd1a0f67e280e5f8d157ea`，v102、同 run／attempt／APK、1 項事實、`INCOMPLETE`。本輪受控清理已過；正式總表仍 32／6／31。Android 9、海信、暖機後的幾何與冷啟設定未認定通過。
