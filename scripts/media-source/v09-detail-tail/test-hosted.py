@@ -141,4 +141,58 @@ class Cases(unittest.TestCase):
                 self.assertLessEqual(len(CI["encode"](m)),8192)
         print("V09_V106_STOCK_ONLY_HOSTED_7_OF_7; approval, no old facts, release before final")
 
+    def test_finite_unavailable_media_requires_owned_metadata_synopsis_and_release(self):
+        import subprocess,sys
+        t=subprocess.run([sys.executable,"-I","-B",str(D/"test-finite-metadata.py")],
+                         text=True,capture_output=True,timeout=45)
+        self.assertEqual(t.returncode,0,(t.stdout+t.stderr)[-1800:])
+        self.assertIn("V09_FINITE_UNAVAILABLE_FIRST_DETAIL_HOST 15/15",t.stdout)
+        variant="V09_FINITE_DETAIL_VIEW"
+        phases=CI["V09_FINITE_DETAIL_STEPS"][variant]
+        for mode in ("success","wrong-old-fact","wrong-order","partial","cleanup",
+                     "bad-hash","bad-network","budget","preexisting"):
+            with self.subTest(mode=mode),TemporaryDirectory() as d:
+                root=Path(d);dev=Device(mode);r=CI["Receipt"](root/"state",WHO)
+                r.start(regression=True,v09_finite_detail=True)
+                for stage in ("RUNNER_READY","AVD_READY","ANDROID_READY"):r.advance(stage)
+                def run_once(app,vod,emit,abi,pin,deadline):
+                    dev.run_calls.append("FINITE_DETAIL")
+                    self.assertTrue(dev.app)
+                    self.assertEqual(abi,ABI)
+                    self.assertEqual(pin,PIN)
+                    emit(STEPS[0] if mode=="wrong-old-fact" else phases[1] if mode=="wrong-order" else phases[0])
+                    return mode!="partial"
+                runner={"shell":dev.shell,"adb":dev.adb,"package_info":dev.install,"Stop":Stop,"HOME":HOME}
+                action=lambda:S["batch"](CI,runner,r,root/(ABI+".apk"),ABI,PIN,
+                            650. if mode=="budget" else 980.,clock=dev.clock,sleep=lambda _:None,
+                            run=run_once,isolated=lambda:mode!="bad-network")
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    if mode in ("bad-network","preexisting"):
+                        with self.assertRaisesRegex(ValueError,"V09_TAIL_STAGING_PROOF_SCOPE" if mode=="bad-network"
+                                                    else "V09_TAIL_APP_PREEXISTING"):
+                            action()
+                    else:self.assertEqual(action(),[] if mode=="success" else [variant])
+                r.finish()
+                m=r.export(root/"output","success" if mode=="success" else "failure")
+                row=m["tests"][ABI]
+                self.assertEqual(m["v"],108)
+                self.assertNotIn(CASE,row["cases"])
+                self.assertNotIn("V09_FIRST_WATCH",row["cases"])
+                self.assertEqual(m["final"]=="VERIFIED_TV_ARM64_V09_FINITE_DETAIL",mode=="success")
+                self.assertEqual(tuple(row["proof"].get(variant,())),phases if mode=="success" else
+                                 phases[:1] if mode in ("partial","cleanup") else ())
+                if mode in ("bad-network","budget","bad-hash","preexisting"):self.assertEqual(dev.run_calls,[])
+                if mode=="success":
+                    self.assertEqual(dev.events.count(("uninstall",PKG)),1)
+                    self.assertFalse(dev.app)
+                    self.assertIn(" ".join((variant,phases[-1],"VERIFIED")),out.getvalue())
+                elif mode=="cleanup":
+                    self.assertTrue(dev.app)
+                    self.assertIn("V09_TAIL_OWNED_CLEANUP_FAILED",out.getvalue())
+                receipt=root/"output"/"receipt.json"
+                self.assertEqual([p.name for p in receipt.parent.iterdir()],["receipt.json"])
+                self.assertLessEqual(receipt.stat().st_size,8192)
+                self.assertNotIn(b"http",receipt.read_bytes())
+        print("V09_V108_STOCK_ONLY_HOSTED_9_OF_9; no playback score; bounded single receipt, no old proof or final before cleanup")
+
 if __name__=="__main__":unittest.main(verbosity=2)
