@@ -83,6 +83,7 @@ class ActualBoundary(unittest.TestCase):
                          [("dumpsys","meminfo","-s","--local",f.pid)]*4)
         self.assertIn("N04_OWNED_MEMORY_KB play_30:217000/281000 play_120:217000/281000 play_210:217000/281000 home_release:217000/281000",trace)
         self.assertNotIn(b"owned_memory",raw.lower())
+        print("N04_REAL_BATCH_FAKE_ANDROID_TRUE_HTTP",len(raw),"B receipt, one normal launch/back")
 
     def test_optional_memory_failure_does_not_reduce_playback_or_retry(self):
         for mode in ("MEMINFO_TIMEOUT","MEMINFO_WRONG_PID"):
@@ -95,7 +96,6 @@ class ActualBoundary(unittest.TestCase):
                                  [("dumpsys","meminfo","-s","--local",f.pid)])
                 self.assertEqual(trace.count("N04_OWNED_MEMORY_NOT_WITNESSED"),1)
                 self.assertEqual((f.opens,f.backs,f.removed,f.installed),(1,1,1,False))
-        print("N04_REAL_BATCH_FAKE_ANDROID_TRUE_HTTP",len(raw),"B receipt, one normal launch/back")
     def test_too_short_after_boot_is_not_run_and_does_not_reset_play_or_claim_port(self):
         f=Emulator()
         fail,body,_,_=f.batch(500.)
