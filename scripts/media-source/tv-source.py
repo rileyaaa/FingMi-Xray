@@ -714,6 +714,7 @@ def tv_live_child_http_status(src):
 
 
 def live_config(src):
+    src = one(src, "import com.google.gson.JsonObject;", "import com.google.gson.JsonElement;\nimport com.google.gson.JsonObject;")
     # A failed HTTP response must not replace a usable TV catalog, even
     # when the provider returned a syntactically valid cached playlist.
     # Keep explicit JSON errors and deliberately empty 2xx declarations.
@@ -1484,6 +1485,63 @@ def tv_vod_ordinary_status(src):
             return checkJson(config, object, loaded, current);""")
 
 
+
+def tv_ordinary_vod_live_sync(live):
+    return one(live, "    private Live parseDepot(", """    private record VodLiveHandoff(Live selected, BooleanSupplier current) { }
+
+    boolean adoptOrdinaryVodLives(Config vod, JsonObject object, BooleanSupplier vodCurrent) {
+        if (!isInlineCatalog(object)) return false;
+        if (!vodCurrent.getAsBoolean()) return true;
+        BooleanSupplier priorLive = loadOwner();
+        long order = readOrder.incrementAndGet();
+        List<Live> prepared = null;
+        if (needSync(vod.getUrl())) {
+            prepared = Json.safeListElement(object, "lives").stream()
+                    .map(e -> Live.objectFrom(e, "")).distinct().collect(Collectors.toCollection(ArrayList::new));
+            Map<String, Live> items = Live.findAll().stream().collect(Collectors.toMap(Live::getName, Function.identity()));
+            prepared.forEach(live -> live.sync(items.get(live.getName())));
+        }
+        List<Live> ready = prepared;
+        VodLiveHandoff active = publishLoad(() -> true, () -> {
+            if (!vodCurrent.getAsBoolean()) return null;
+            // Keep the linked source available in Live history without choosing it.
+            Config linked = Config.find(vod, LIVE).save();
+            if (ready == null || !priorLive.getAsBoolean() || !needSync(vod.getUrl())
+                    || catalogOrder > order || !vodCurrent.getAsBoolean()) return null;
+            // Persisting the regular Live selection and replacing the visible rows
+            // must be one Live-owned operation, not config().parse() on two owners.
+            config(linked.update());
+            setLives(ready);
+            Live selected = ready.isEmpty() ? new Live() : ready.stream()
+                    .filter(item -> item.getName().equals(linked.getHome())).findFirst().orElse(ready.get(0));
+            applyHome(linked, selected, false);
+            textPublication = null;
+            catalogOrder = order;
+            return new VodLiveHandoff(selected, currentLoad(linked));
+        });
+        if (active != null) maybeBootText(active.selected(), active.current());
+        return true;
+    }
+
+    private Live parseDepot(""")
+
+
+def tv_vod_live_handoff(src):
+    src = one(src, "        ParsedNotice result = parseConfig(config, object);",
+              "        ParsedNotice result = parseConfig(config, object, loaded == null, current);")
+    src = one(src, """    private ParsedNotice parseConfig(Config config, JsonObject object) {
+        initList(object);
+        initLive(config, object);""", """    private ParsedNotice parseConfig(Config config, JsonObject object, boolean ordinary, BooleanSupplier current) {
+        initList(object);
+        initLive(config, object, ordinary, current);""")
+    return one(src, """    private void initLive(Config config, JsonObject object) {
+        if (Json.isEmpty(object, "lives")) return;
+        Config temp""", """    private void initLive(Config config, JsonObject object, boolean ordinary, BooleanSupplier current) {
+        if (Json.isEmpty(object, "lives")) return;
+        if (ordinary && LiveConfig.get().adoptOrdinaryVodLives(config, object, current)) return;
+        Config temp""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -1492,11 +1550,11 @@ def stage(dest):
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
                app / "api/config/BaseConfig.java": vod_commit_base,
-               app / "api/config/VodConfig.java": lambda s: tv_vod_ordinary_status(vod_selection(s)),
+               app / "api/config/VodConfig.java": lambda s: tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s))),
                app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
                app / "playback/vod/VodHistoryPolicy.java": tv_incognito_history_order,
                app / "playback/vod/VodPlaybackController.java": vod_automatic_fallback_player,
-               app / "api/config/LiveConfig.java": live_config,
+               app / "api/config/LiveConfig.java": lambda s: tv_ordinary_vod_live_sync(live_config(s)),
                app / "api/parser/LiveParser.java": tv_live_child_http_status,
                app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),
                app / "bean/Epg.java": lambda s: live_empty_guide_retry_data(live_guide_gap_times(s)),

@@ -1,4 +1,7 @@
-import com.google.gson.*;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonParser;
+/*PRODUCTION_JSON_ELEMENT_IMPORT*/
 import com.sun.net.httpserver.HttpServer;
 import okhttp3.*;
 import java.io.IOException;
@@ -28,11 +31,12 @@ class Decoder {
 class UrlUtil {static String convert(String s){return s;}}
 class UriUtil {static String getName(String s){return s.substring(s.lastIndexOf('/')+1);}}
 class Json {
-    static JsonElement parse(String s){return JsonParser.parseString(s);}
+    static com.google.gson.JsonElement parse(String s){return JsonParser.parseString(s);}
     static boolean isObj(String s){return s.trim().startsWith("{");}
+    static boolean isEmpty(JsonObject o,String k){return safeListElement(o,k).isEmpty();}
     static String safeString(JsonObject o,String k){return o.has(k)?o.get(k).getAsString():"";}
-    static List<JsonElement> safeListElement(JsonObject o,String k){return o.has(k)?o.getAsJsonArray(k).asList():List.of();}
-    static List<String> safeListString(JsonObject o,String k){return safeListElement(o,k).stream().map(JsonElement::getAsString).toList();}
+    static List<com.google.gson.JsonElement> safeListElement(JsonObject o,String k){return o.has(k)?o.getAsJsonArray(k).asList():List.of();}
+    static List<String> safeListString(JsonObject o,String k){return safeListElement(o,k).stream().map(com.google.gson.JsonElement::getAsString).toList();}
 }
 record Depot(String address){
     static List<Depot> arrayFrom(String a){return Json.parse(a).getAsJsonArray().asList().stream().map(x->new Depot(x.getAsString())).toList();}
@@ -46,7 +50,11 @@ class Config {
     String getHome(){return home;}
     String getNotice(){return notice;}
     void setHome(String name){home=name;}
-    void save(){throw new AssertionError("not an explicit save fixture");}
+    static final AtomicReference<String> selected=new AtomicReference<>("");
+    static final Set<String> registered=ConcurrentHashMap.newKeySet();
+    Config save(){registered.add(url);return this;}
+    Config update(){selected.set(url);return save();}
+    static Config find(Config c,int type){if(type!=1)throw new AssertionError();return new Config(c.url);}
     static Config find(Depot d,int type){return new Config(d.address());}
     static void delete(String url,int type){Catalogue.deleted.incrementAndGet();}
 }
@@ -65,7 +73,7 @@ class Live {
     Live sync(Live prior){if(prior!=null) keep=prior.keep;return this;}
     void setAuth(Auth.Context c){}
     static List<Live> findAll(){return saved;}
-    static Live objectFrom(JsonElement e,String spider) {
+    static Live objectFrom(com.google.gson.JsonElement e,String spider) {
         if(!spider.isEmpty()) throw new AssertionError("no custom source code is loaded");
         JsonObject j=e.getAsJsonObject();String title=j.get("name").getAsString();
         Catalogue.block(title);
@@ -90,7 +98,7 @@ class BaseLoader{
     static BaseLoader get(){return new BaseLoader();}
     void parseJar(String s,boolean p){if(!s.isEmpty()||p)throw new AssertionError("modules out of scope");}
 }
-class VodConfig {static String getUrl(){return "";}}
+class VodConfig {static volatile String url="";static String getUrl(){return url;}}
 class RuleConfig {
     static final RuleConfig self=new RuleConfig();
     static RuleConfig get(){return self;}
@@ -121,7 +129,9 @@ public class Catalogue {
     void setProxy(List<Proxy> l){ok(l.isEmpty(),"no proxy in fixture");}
     /*LOCK*/
     /*OWNER*/
+    /*NEED_SYNC*/
     /*PRODUCT*/
+    /*INCOMING_VOD*/
     static final ExecutorService calls=Executors.newCachedThreadPool();
     static final ExecutorService http=Executors.newFixedThreadPool(2);
     static volatile Gate gate;
@@ -185,6 +195,90 @@ public class Catalogue {
     }
     static int tests;
     static void done(boolean yes,String label){ok(yes,label);tests++;}
+    static Future<Void> incoming(Catalogue c,Config vod,AtomicBoolean current)throws Exception{
+        VodConfig.url=vod.getUrl();
+        Future<Void> f=calls.submit(()->{
+            // Normal body is actually fetched, decoded and parsed before the candidate transfer.
+            var response=Decoder.load(vod.getUrl(),TAG,Auth.Context.NONE);
+            if(!response.successful())throw new AssertionError("require healthy ordinary VOD fixture");
+            c.initLive(vod,Json.parse(response.text()).getAsJsonObject(),true,current::get);
+            return null;
+        });
+        ok(gate.entered().await(4,TimeUnit.SECONDS),"exact ordinary VOD ready-to-publish gate entered");
+        return f;
+    }
+    static void finishIncoming(Future<Void> worker)throws Exception{
+        gate.release().countDown();
+        worker.get(6,TimeUnit.SECONDS);
+    }
+    static void liveHandoff(Catalogue c,Function<String,Config> path, boolean before)throws Throwable{
+        VodConfig.url="";
+        var vod=path.apply("/old");
+        var empty=new Config("");
+        ConfigEvent.boots.set(0);
+        c.clear().config(empty);
+        c.initLive(vod,Json.parse(OLD).getAsJsonObject(),true,()->true);
+        done(is(c,"Old Guide")&&Config.selected.get().equals(vod.url)&&ConfigEvent.boots.get()==1,
+             "ordinary VOD with no prior Live source still enables its built-in Live channels");
+        withGate("Old Guide",()->{
+            ConfigEvent.boots.set(0);Config.selected.set("");
+            c.clear().config(new Config(""));
+            var pending=incoming(c,vod,new AtomicBoolean(true));
+            Config chosen=path.apply("/text");
+            c.clear().config(chosen);safeReady(c,chosen);chosen.update();
+            finishIncoming(pending);
+            done(c.config==chosen&&Config.selected.get().equals(chosen.url)&&
+                 (before?is(c,"Old Guide")&&ConfigEvent.boots.get()==1:
+                         is(c,"text")&&c.getHome().text.equals(TEXT)&&ConfigEvent.boots.get()==0),
+                 "old ordinary VOD must not replace visible channels after a direct Live change");
+            return null;
+        });
+        withGate("Old Guide",()->{
+            ConfigEvent.boots.set(0);
+            c.clear().config(new Config(""));
+            var pending=incoming(c,vod,new AtomicBoolean(true));
+            c.clear();
+            finishIncoming(pending);
+            done(before?is(c,"Old Guide")&&!c.getLives().isEmpty():c.getLives().isEmpty()&&ConfigEvent.boots.get()==0,
+                 "normal Live cancellation cannot be undone by a retired VOD-to-Live transfer");
+            return null;
+        });
+        withGate("Old Guide",()->{
+            ConfigEvent.boots.set(0);Config.selected.set("");
+            var emptyEntry=new Config("");
+            c.clear().config(emptyEntry);
+            var owner=new AtomicBoolean(true);
+            var pending=incoming(c,vod,owner);
+            owner.set(false);
+            finishIncoming(pending);
+            done(before?is(c,"Old Guide")&&Config.selected.get().equals(vod.url):
+                         c.config==emptyEntry&&c.getLives().isEmpty()&&Config.selected.get().isEmpty()&&ConfigEvent.boots.get()==0,
+                 "an ordinary VOD owner replaced while preparing has no right to choose Live");
+            return null;
+        });
+        withGate("Old Guide",()->{
+            ConfigEvent.boots.set(0);
+            same.set(0);
+            var item=path.apply("/same");
+            VodConfig.url=item.url;
+            c.clear().config(item);
+            var pending=incoming(c,path.apply("/same"),new AtomicBoolean(true));
+            safeReady(c,c.config);
+            finishIncoming(pending);
+            done(before?is(c,"Old Guide"):c.config==item&&is(c,"New Guide")&&ConfigEvent.boots.get()==0,
+                 "old VOD-to-Live may not replace a newer catalogue publish of the same Live owner");
+            return null;
+        });
+        ConfigEvent.boots.set(0);VodConfig.url="";
+        var independent=path.apply("/text");
+        c.clear().config(independent);
+        requireReady(c,independent);independent.update();
+        c.initLive(vod,Json.parse(OLD).getAsJsonObject(),true,()->true);
+        done(c.config==independent&&is(c,"text")&&Config.selected.get().equals(independent.url)&&
+             Config.registered.contains(vod.url)&&ConfigEvent.boots.get()==0,
+             "ordinary independent Live stays selected; VOD-linked source remains available in history");
+        VodConfig.url="";
+    }
     public static void main(String[] args)throws Throwable {
         boolean stock=args[0].equals("stock");
         boolean previouslyExcluded=stock||args[0].equals("previous");
@@ -346,7 +440,12 @@ public class Catalogue {
             if(delivery!=null) delivery.run();
             done(is(c,"New Guide")&&c.getConfig().url.equals(host+"/child")&&children.get()==1&&deleted.get()==1,
                 "ordinary successful depot still publishes its actual child");
-            System.out.println("TV_LIVE_INLINE_CATALOGUE "+args[0]+" "+tests +"/13; real localhost "+hits.get()
+            if (args[0].equals("candidate")||args[0].startsWith("handoff")) {
+                int before=tests;
+                liveHandoff(c,path,args[0].equals("handoff-stock"));
+                System.out.println("TV_ORDINARY_VOD_TO_LIVE_HANDOFF "+args[0]+" "+(tests-before)+"/6");
+            }
+            System.out.println("TV_LIVE_INLINE_CATALOGUE "+args[0]+" "+tests +"/"+(args[0].equals("candidate")||args[0].startsWith("handoff")?19:13)+"; real localhost "+hits.get()
                 +" responses; real Java scheduling; Android not run");
         }finally{
             server.stop(0);http.shutdownNow();calls.shutdownNow();
