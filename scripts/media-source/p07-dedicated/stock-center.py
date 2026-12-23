@@ -19,7 +19,9 @@ SZ=re.compile(r"^[ ]+init=[1-9][0-9]{2,3}x[1-9][0-9]{2,3} [1-9][0-9]{1,3}dpi(?: 
 STAMP=re.compile(r"^[ ]+mLayoutSeq=([1-9][0-9]{0,9})[ ]*$")
 FOCUS=re.compile(r"^[ ]+mCurrentFocus=Window\{([0-9a-f]{1,16}) u0 ("+Y["COMP"]+r")\}[ ]*$")
 LAYOUT=re.compile(r"^[ ]+deferred=(true|false) mLayoutNeeded=(true|false) mTouchExcludeRegion=[^\r\n]{1,4096}$")
-ROT=re.compile(r"^  mRotation=([0-3])[ ]*$")
+# API30 WindowManagerService writes the orientation with rotation, then the
+# config-waiting flag on the immediately following global-summary line.
+ROT=re.compile(r"^  mRotation=([0-3])  mLastOrientation=(-?[0-9]{1,2})$")
 
 def must(v,s):
     if not v:P["fail"]("OWNED_CENTER_"+s)
@@ -27,6 +29,16 @@ def must(v,s):
 def one(lines,rex):
     hits=[m for text in lines if (m:=rex.fullmatch(text))]
     return hits[0] if len(hits)==1 else None
+
+def normal_rotation(raw):
+    # Only the root Windows summary; the independent pin() still proves the
+    # current one-app surface, epoch and absence of a shown higher window.
+    rows=raw.splitlines()
+    rotations=[i for i,line in enumerate(rows) if line.startswith("  mRotation=")]
+    waiting=[i for i,line in enumerate(rows) if line.startswith(" waitingForConfig=")]
+    if len(rotations)!=1 or waiting!=[rotations[0]+1]:return None
+    r=ROT.fullmatch(rows[rotations[0]])
+    return int(r[1]) if r and -2<=int(r[2])<=14 and rows[waiting[0]]==" waitingForConfig=false" else None
 
 def display(text,seen):
     if type(text) is not str or not 130<=len(text)<=216000 or "\0" in text:return None
@@ -85,13 +97,13 @@ class Capture:
         comp,seq,port=view
         raw=self.io.cmd("dumpsys","window","windows",timeout=5)
         d=Y["pin"](raw,k.window,comp)
-        r=one(raw.splitlines(),ROT)
+        r=normal_rotation(raw)
         if d is None or r is None or d.rect!=port or d.owner.pid!=k.pid or d.seq!=seq:return None
         fresh=self.d.read()
         if (not P["same"](k,fresh) or k.status!=fresh.status or fresh.published<k.published or
             (k.status=="PAUSED" and abs(k.position-fresh.position)>120)):
             return None
-        owner=F["Owner"](k.window,comp,k.pid,k.record,k.title,0,port,int(r[1]))
+        owner=F["Owner"](k.window,comp,k.pid,k.record,k.title,0,port,r)
         return owner,seq,fresh
     def one(self):
         a=self.snapshot_owner()

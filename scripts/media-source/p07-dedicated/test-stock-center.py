@@ -30,6 +30,10 @@ class Guest(REF["Shell"]):
             self.advance(10)
             if self.mode=="change-pid":pid=6121
             else:pid=self.pid
+            rotation="  mRotation=1  mLastOrientation=-1\n waitingForConfig=false"
+            if self.mode=="rotation-pending":rotation=rotation.replace("Config=false","Config=true")
+            if self.mode=="rotation-duplicate":rotation=rotation+"\n"+rotation
+            if self.mode=="rotation-missing-fields":rotation="  mRotation=1"
             return f"""WINDOW MANAGER WINDOWS (dumpsys window windows)
   Window #0 Window{{aabb u0 {COMPONENT}}}:
     mDisplayId=0 rootTaskId=81 mSession=Session{{b119 {pid}:u0a10168}} mClient=android.os.BinderProxy@b827041
@@ -45,7 +49,7 @@ class Guest(REF["Shell"]):
       mDrawState=HAS_DRAWN mLastHidden=false
     mForceSeamlesslyRotate=false seamlesslyRotate: pending=null finishedFrameNumber=21
   mGlobalConfiguration=generic
-  mRotation=1
+{rotation}
 """
         if a[0] in ("test","uiautomator","cat","rm") and a[-1].startswith("/data/local/tmp/tv593-p07-"):
             self.advance(10); f=a[-1]
@@ -98,7 +102,8 @@ class Spec(unittest.TestCase):
         result=self.walk("normal")
         self.assertEqual(result,("ALL",["KEYCODE_DPAD_CENTER",P["FORWARD"],P["REWIND"],"KEYCODE_DPAD_CENTER","KEYCODE_BACK"],list(P["PHASES"]),8))
     def test_modal_wrong_rotation_or_pid_refuses_before_any_key(self):
-        for bad in ("wrong rotation","change-pid","no focus","control visible","slow"):
+        for bad in ("wrong rotation","change-pid","no focus","control visible","slow",\
+                    "rotation-pending","rotation-duplicate","rotation-missing-fields"):
             with self.subTest(bad=bad):
                 r=self.walk(bad);self.assertTrue(r[0].startswith("P07_DEDICATED_OWNED_CENTER_"),r[0])
                 self.assertEqual(r[1:3],([],[]))
