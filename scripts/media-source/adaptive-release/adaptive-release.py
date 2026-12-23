@@ -132,18 +132,21 @@ class Probe:
         except (ValueError,OSError,self.tv["Stop"]):
             return "READ_NOT_WITNESSED"
 
-    def back(self,reader,complete,traffic,*,family,position_proved):
+    def back(self,reader,complete,traffic,*,family,position_proved,checked_video=None):
         # The caller owns the new server, starts the normal stock VIEW and obtains
         # the two prior genuine published increments. This code does not authorize
         # another media acquisition or infer playback from HTTP alone.
-        if (type(family) is not str or family not in ("HLS","DASH") or position_proved is not True
+        if (type(family) is not str or not (family in ("HLS","DASH") and checked_video is None
+                or family=="MKV" and isinstance(checked_video,Owner) and checked_video.component==VIDEO)
+            or position_proved is not True
             or self.home is None or self.sent or self.cut-self.now()<19.
             or self.tv.get("PKG")!=PKG or {name for _,name in self.links()}!={"lo"}):
             return "BUDGET_NOT_RUN"
         try:
             limit=min(self.cut,self.now()+8.0)
             video=self.own(VIDEO,limit)
-            if video is None or video.pid!=self.home.pid or video.task!=self.home.task:
+            if (video is None or video.pid!=self.home.pid or video.task!=self.home.task
+                    or checked_video is not None and video!=checked_video):
                 return "OWNER_NOT_WITNESSED"
             sample=reader(timeout=min(2.0,max(.09,limit-self.now())))
             if (complete() is not True or not M["same_control_target"](sample)

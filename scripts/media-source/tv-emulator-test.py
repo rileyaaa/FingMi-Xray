@@ -2378,12 +2378,15 @@ def observe_stock_hls_picture(env, reader, eligible, *, pin, deadline):
              exe=Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb",clock=time.monotonic,sleep=time.sleep)
 
 
-def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, visual=None, transport_only=False, record=True, cue_catalog=False, hls_picture=None, adaptive_exit=None):
+def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, visual=None, transport_only=False, record=True, cue_catalog=False, hls_picture=None, adaptive_exit=None, mkv_exit=None):
     require(hls_picture is None or (record and family=="HLS" and REPORT.load()["v"]==CI["HLS_PICTURE_VERSION"]),
             "HLS_PICTURE_TEST_SCOPE")
     require(adaptive_exit is None or (record and family in ("HLS","DASH")
             and hls_picture is None and REPORT.load()["v"]==CI["ADAPTIVE_RELEASE_VERSION"]),
             "ADAPTIVE_EXIT_SCOPE")
+    require(mkv_exit is None or (record and family=="MKV" and transport_only and not tracks_only
+            and adaptive_exit is None and hls_picture is None and REPORT.load()["v"]==CI["MKV_OWNED_CONTROL_VERSION"]),
+            "MKV_EXIT_SCOPE")
     env=dict(globals())
     prefix="MEDIA_"+family
     if visual is None:
@@ -2413,7 +2416,7 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, vi
                        or (tracks_only and field in CI["MKV_TRACK_STEPS"]) or
                        (visual and field in CI["MKV_CUE_STEPS"])
                or (hls_picture is not None and field=="PICTURE_PAIR")
-               or (adaptive_exit is not None and field=="BACK_RELEASE")):
+               or ((adaptive_exit is not None or mkv_exit is not None) and field=="BACK_RELEASE")):
             # Keep the broad-media receipt vocabulary. The precise finite
             # position reason is still printed; the HLS-only lane stores it.
             receipt_value = ("POSITION_NOT_CONFIRMED" if field == "POSITION"
@@ -2430,14 +2433,28 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, vi
         env["adaptive_seed"]=lambda:release.normal_home(adaptive_exit)
         env["adaptive_release"]=release.back
         env["adaptive_codes"]=tool["RESULTS"]
+    if mkv_exit is not None:
+        src=Path(__file__).resolve().parent
+        tools=runpy.run_path(str(src/"mkv-controls/tail.py"))
+        probe=tools["A"]["Probe"](env,limit,now=time.monotonic,nap=time.sleep)
+        tail=tools["Tail"](probe,shell)
+        env.update(adaptive_seed=lambda:probe.normal_home(mkv_exit),adaptive_codes=tools["A"]["RESULTS"],
+                   foreground=tail.foreground, mkv_release=tail.back, mkv_release_codes=tools["RESULTS"])
     with contextlib.ExitStack() as stack:
         controls=None
         # The dual-ABI trial enters TV's normal fullscreen Center path;
         # archived generic lanes continue to require global key routing.
-        transport_dpad=transport_only and not record
+        transport_dpad=transport_only and (not record or mkv_exit is not None)
         if family=="MKV" and (not transport_only or transport_dpad):
             try:
                 controls=stack.enter_context(MEDIA["helper"](env,pair,REPORT.who))
+                if mkv_exit is not None and controls is not None:
+                    companion=controls
+                    def controls(mode,*,timeout=13):
+                        if mode not in ("FULL","OWNED_FULLSCREEN") or not tail.foreground():
+                            return MEDIA["ControlEvidence"](False,"TARGET_CHANGED")
+                        result=companion(mode,timeout=timeout)
+                        return result if tail.foreground() else MEDIA["ControlEvidence"](False,"TARGET_CHANGED")
             except (Stop,OSError,ValueError):
                 print(abi,"MEDIA MKV HELPER NOT_RUN")
         try:
@@ -2482,7 +2499,10 @@ def media_batch(abi, apk, pin, assets, deadline, *, mode="synthetic-media"):
             family = case.removeprefix("MEDIA_")
             REPORT.case(abi, case, "STARTED")
             try:
-                ok = run_media_case(abi, apk.parent, assets, family, deadline, tracks_only=mode==LANES["MKV_MODE"],
+                owned_mkv=mode==LANES["MKV_MODE"] and REPORT.load()["v"]==CI["MKV_OWNED_CONTROL_VERSION"]
+                ok = run_media_case(abi, apk.parent, assets, family, deadline,
+                                    tracks_only=mode==LANES["MKV_MODE"] and not owned_mkv,
+                                    transport_only=owned_mkv,mkv_exit=pin if owned_mkv else None,
                                     hls_picture=pin if mode=="synthetic-hls" else None,
                                     adaptive_exit=pin if mode=="synthetic-media"
                                         and REPORT.load()["v"]==CI["ADAPTIVE_RELEASE_VERSION"]
@@ -2950,7 +2970,7 @@ def main():
             require(profile is None or report.who["attempt"]=="1","TV_REGRESSION_FIRST_ATTEMPT")
             report.start(media=media, adaptive_release=opt.mode=="synthetic-media",
                          hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"],
-                         mkv_visual=opt.mode==LANES["MKV_MODE"], regression=profile is not None,
+                         mkv_owned=opt.mode==LANES["MKV_MODE"], regression=profile is not None,
                          catalog=profile==CI["CATALOG_VERSION"], catalog_focus=profile==CI["CATALOG_FOCUS_VERSION"],
                          lifecycle=profile==CI["LIFECYCLE_VERSION"], recovery=profile==CI["RECOVERY_VERSION"],
                          history=profile==CI["HISTORY_VERSION"], engine=profile==CI["ENGINE_VERSION"],

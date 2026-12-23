@@ -76,6 +76,12 @@ class MediaDelivery:
             if len(merged) <= 64:
                 self.ranges[path] = merged
 
+    def initial_body(self,path):
+        with self.lock:
+            covered=self.ranges.get(path,())
+            return bool(path in self.sizes and covered and covered[0][0]==0
+                        and covered[0][1]+1>=min(65_536,self.sizes[path]))
+
     def eligible(self, family):
         with self.lock:
             # MKV permits progressive, partial reads; the adaptive fixtures
@@ -296,6 +302,7 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
     require((not (tracks_only or transport_only) or family=="MKV") and
             (not transport_only or not (tracks_only or visual)) and
             (not transport_dpad or transport_only), "MEDIA_MKV_SCOPE")
+    require("mkv_release" not in tv or family=="MKV" and transport_dpad,"MKV_RELEASE_SCOPE")
     title,path,kind=FORMATS[family]
     sh=tv["shell"]; wait=tv["wait"]; pkg=tv["PKG"]
     wait_no_previous=lambda: MEDIA["parse"](sh("dumpsys","media_session"),title).status=="SESSION_MISSING"
@@ -323,6 +330,8 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
             report(family,"FOREGROUND","VERIFIED")
             wait(lambda:requested(family,server.media_delivery.eligible(family)),
                  "NEW_SEGMENTS_NOT_WITNESSED",26)
+            if "mkv_release" in tv:
+                wait(lambda:server.media_delivery.initial_body(path),"MKV_INITIAL_BODY_NOT_WITNESSED",12)
             report(family,"REQUESTS","VERIFIED")
             def first():
                 began=clock()
@@ -446,7 +455,15 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
                 report(family,"PAUSE",pause)
                 report(family,"RESUME",resume)
                 if transport_only:
-                    return pause == resume == "VERIFIED"
+                    if pause != "VERIFIED" or resume != "VERIFIED":return False
+                    if "mkv_release" in tv:
+                        code=tv["mkv_release"](owned_snapshot,lambda:server.media_delivery.initial_body(path),
+                                               server.media_delivery.traffic,controls)
+                        require(type(code) is str and code in tv["mkv_release_codes"],"MKV_RELEASE_WIRE_SCOPE")
+                        report(family,"BACK_REASON",code)
+                        report(family,"BACK_RELEASE","VERIFIED" if code=="VERIFIED" else "ASSERTION_NOT_MET")
+                        return code=="VERIFIED"
+                    return True
 
             def current():
                 return MEDIA["same_control_target"](owned_snapshot())

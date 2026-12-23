@@ -446,6 +446,12 @@ if __name__=="__main__":
             forbid.assert_not_called()
             print("V6_RUNNER_REJECTS_UNIMPLEMENTED_V8_BEFORE_PROBE")
         else:
-            assert C["version_for_mode"](MODE)==8
+            assert C["version_for_mode"](MODE)==123
+            for gate in (C, T["CI"]):
+                prior=gate["version_for_mode"]
+                gate["version_for_mode"]=lambda m,prior=prior: 8 if m==MODE else prior(m)
             assert c.staged_fixtures is not None, "supply the previously staged MKV-only folder"
             corrupted_receipts(C,hosted_cases(s,T,G,C,F,c.staged_fixtures.resolve(strict=True)))
+            additional=s/"mkv-controls"
+            runpy.run_path(str(additional/"test-tail.py"))["check"]()
+            runpy.run_path(str(additional/"test-runner.py"))["check"](c.staged_fixtures.resolve(strict=True),WHO)
