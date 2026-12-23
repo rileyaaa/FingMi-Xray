@@ -1902,8 +1902,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
                     }
                 }
             }
-            // Preserve existing dispatch on DOWN; the seek itself is release-only.
-            return false;
+            // Keep an owned seek release-only; do not also send DOWN to the session.
+            MediaSeekPress press = mMediaSeekPresses.get(key);
+            return press != null && press.downTime() == event.getDownTime();
         }
         if (!KeyUtil.isActionUp(event)) return false;
         MediaSeekPress press = mMediaSeekPresses.get(key);

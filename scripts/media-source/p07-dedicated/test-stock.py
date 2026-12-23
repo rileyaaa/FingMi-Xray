@@ -105,4 +105,13 @@ class Cases(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError,"^P07_DEDICATED_"+reason+"$"):run()
                     self.assertEqual(tuple(guest.actions),keys)
                     self.assertEqual(tuple(seen),p["PHASES"][:facts])
-if __name__=="__main__":unittest.main(verbosity=2)
+if __name__=="__main__":
+    # The existing preflight calls this file; keep the pinned old tests,
+    # and add the independent stock adapter + scoped receipt gates only.
+    loader=unittest.defaultTestLoader
+    suite=loader.loadTestsFromTestCase(Cases)
+    for name,case_class in (("test-stock-center.py","Spec"),("test-owned-admission.py","Gates")):
+        scope=runpy.run_path(str(D/name))
+        suite.addTests(loader.loadTestsFromTestCase(scope[case_class]))
+    result=unittest.TextTestRunner(verbosity=2).run(suite)
+    raise SystemExit(0 if result.wasSuccessful() else 1)
