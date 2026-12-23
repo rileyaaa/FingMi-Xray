@@ -1,0 +1,62 @@
+  static String plain(String owner){
+    var d=new JsonObject();
+    var rows=new JsonArray();var item=new JsonObject();item.addProperty("key",owner);rows.add(item);d.add("sites",rows);
+    rows=new JsonArray();item=new JsonObject();item.addProperty("name",owner+"-parse");rows.add(item);d.add("parses",rows);
+    d.addProperty("wallpaper","fixture-"+owner+".jpg");
+    d.addProperty("notice",owner+"-notice");
+    return d.toString();
+  }
+  String state(){
+    return (home==null?"NONE":home.getKey())+"|"+(parse==null?"NONE":parse.getName())+"|"+wall+"|"+
+        (WallConfig.get().selected==null?"NONE":WallConfig.get().selected.name);
+  }
+  static String correct(String x){return x+"|"+x+"-parse|fixture-"+x+".jpg|fixture-"+x+".jpg";}
+  static void scenario(boolean fixed,boolean same,boolean retired)throws Exception {
+    var requests=new AtomicInteger();var bodies=new AtomicInteger();var sameCount=new AtomicInteger();
+    var srv=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+    var threads=Executors.newFixedThreadPool(2);srv.setExecutor(threads);
+    srv.createContext("/",exchange->{
+      requests.incrementAndGet();
+      try{String path=exchange.getRequestURI().getPath();
+        String val=switch(path){case "/A"->"A";case "/B"->"B";case "/same"->sameCount.getAndIncrement()==0?"A":"B";default->throw new IOException("fixture");};
+        send(exchange,plain(val));bodies.incrementAndGet();
+      }finally{exchange.close();}
+    });srv.start();
+    var worker=Executors.newSingleThreadExecutor();
+    try{
+      WallConfig.get().selected=null;
+      Exercise model=new Exercise();
+      String base="http://127.0.0.1:"+srv.getAddress().getPort();
+      model.pending=new CountDownLatch(1);model.release=new CountDownLatch(1);
+      model.changeLoadSelection(()->{});var old=model.loadOwner();
+      var t=worker.submit(()->{try{model.read(base+(same?"/same":"/A"),new Config("A"),old,true);return true;}
+        catch(CancellationException e){return false;}});
+      check(model.pending.await(2,TimeUnit.SECONDS),"A complete and old worker reached ordinary boundary");
+      model.changeLoadSelection(()->{});
+      check(!old.getAsBoolean(),"ordinary source change retires selection");
+      if(!retired){
+        model.read(base+(same?"/same":"/B"),new Config("B"),model.loadOwner(),true);
+        check(model.state().equals(correct("B")),"REAL_B_CATALOGUE");
+      }
+      model.release.countDown();
+      boolean stale=t.get(3,TimeUnit.SECONDS);
+      check(stale==!fixed,"STALE_PLAIN_CATALOGUE");
+      String expected=fixed?(retired?"NONE|NONE|null|NONE":correct("B")):correct("A");
+      check(model.state().equals(expected),"actual site/home, parse, wallpaper metadata");
+      check(requests.get()==(retired?1:2)&&bodies.get()==requests.get(),"exact completed HTTP bodies");
+      System.out.println("PLAIN_TAIL "+(same?"same-source-reload":retired?"retired":"new-source")+" "+(fixed?"CURRENT_ONLY":"STALE_REPRODUCED"));
+      model.pending=null;
+      model.changeLoadSelection(()->{});
+      model.read(base+"/B",new Config("B"),model.loadOwner(),true);
+      check(model.state().equals(correct("B")),"normal fresh selection preserved");
+      // Synthetic control: unchanged legacy parse path, no module or remote service.
+      model.read(base+"/B",new Config("B"),()->false,false);
+      check(model.state().equals(correct("B")),"legacy control unchanged");
+    }finally{worker.shutdownNow();srv.stop(0);threads.shutdownNow();}
+  }
+  public static void main(String[] args)throws Exception{
+    boolean fixed=args[0].equals("fixed");
+    scenario(fixed,false,false);scenario(fixed,true,false);scenario(fixed,false,true);
+    System.out.println("PLAIN_SOURCE_TAIL "+args[0]+" 9/9; exact product methods, local HTTP, Android NOT_RUN");
+  }
+}

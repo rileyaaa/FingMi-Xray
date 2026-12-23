@@ -11,8 +11,9 @@ public final class TestA05EditHold {
         final ArrayList<String> key=new ArrayList<>();
         int reads,postReads;
         boolean sent=true,release=true;
-        boolean pendingWindowRead;
+        boolean pendingWindowRead,emptyPublication;
         public boolean unsettledWindowRead(){return pendingWindowRead;}
+        public boolean emptyWindowPublication(){return emptyPublication;}
         public long now(){return at;}
         public long threshold(){return delay;}
         public A05EditHold.Frame read(){
@@ -21,7 +22,16 @@ public final class TestA05EditHold {
             if(first==0&&policy.equals("wrong-precheck")&&reads==2)return new A05EditHold.Frame(false,101,"replacement",GOOD);
             if(first==0&&policy.equals("too-late-before")&&reads==2){at+=236;return VIEW;}
             if(first==0||at-first<trigger)return VIEW;
-            pendingWindowRead=false;
+            pendingWindowRead=false;emptyPublication=false;
+            if(policy.startsWith("post-release-safe-")){
+                if(key.size()==1){pendingWindowRead=true;emptyPublication=true;return null;}
+                if(policy.equals("post-release-safe-original"))return VIEW;
+                if(policy.equals("post-release-safe-missing")){pendingWindowRead=true;emptyPublication=true;return null;}
+                if(policy.equals("post-release-safe-foreign"))return new A05EditHold.Frame(false,101,"other settings root",GOOD);
+                if(policy.equals("post-release-safe-ambiguous")){pendingWindowRead=true;return null;}
+                if(policy.equals("post-release-safe-edit"))return EDIT;
+                throw new AssertionError();
+            }
             if(policy.startsWith("post-release-")){
                 if(key.size()==1){pendingWindowRead=true;return null;}
                 if(policy.equals("post-release-original-then-edit"))return ++postReads==1?VIEW:EDIT;
@@ -77,6 +87,14 @@ public final class TestA05EditHold {
         d=new D();d.policy="post-release-original-only";test(d,"EDIT_POST_RELEASE_WINDOW_UNWITNESSED","D","U_CANCEL");
         d=new D();d.policy="post-release-foreign";test(d,"EDIT_POST_RELEASE_WINDOW_UNWITNESSED","D","U_CANCEL");
         d=new D();d.policy="post-release-modal-replaced";test(d,"EDIT_WINDOW_CHANGED_AFTER_RELEASE","D","U_CANCEL");
+        for(String safe:List.of("post-release-safe-original","post-release-safe-missing")){
+            d=new D();d.policy=safe;test(d,"EDIT_RELEASED_SAFE_UI_PENDING","D","U_CANCEL");
+        }
+        for(String bad:List.of("post-release-safe-foreign","post-release-safe-ambiguous")){
+            d=new D();d.policy=bad;test(d,"EDIT_POST_RELEASE_WINDOW_UNWITNESSED","D","U_CANCEL");
+        }
+        d=new D();d.policy="post-release-safe-edit";test(d,"EDIT_AND_HELD_RELEASE","D","U_CANCEL");
+        d=new D();d.policy="post-release-safe-original";d.release=false;test(d,"RELEASE_UNWITNESSED","D","U_CANCEL");
         for(String candidate:List.of("http://127.0.0.1:00193/a05/known-a.json","http://127.0.0.1:1000/a05/known-a.json",
                  "http://127.0.0.1:65536/a05/known-a.json",GOOD+"?a=1",GOOD.replace("127.0.0.1","localhost"),
                  GOOD.replace("known-a","known-b"))){

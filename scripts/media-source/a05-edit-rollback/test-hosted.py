@@ -163,7 +163,9 @@ class Tests(unittest.TestCase):
         cmd=[sys.executable,"-I","-B",str(D/"test-valid-edit.py")]
         test=subprocess.run(cmd,capture_output=True,text=True,timeout=45)
         self.assertEqual(test.returncode,0,(test.stdout+test.stderr)[-1800:])
-        self.assertIn("Ran 4 tests",test.stderr)
+        self.assertIn("Ran 6 tests",test.stderr)
+        self.assertIn("test_safe_released_window_only_readback_can_prove_valid_edit",test.stderr)
+        self.assertIn("test_default_invalid_rollback_keeps_old_no_match_gate",test.stderr)
         case="A05_VALID_EDIT_DEFAULT"
         steps=CI["A05_VALID_EDIT_STEPS"][case]
         for mode in ("normal","partial","wrong-order","old-proof","no-cold","past-cut","reverse-fail",

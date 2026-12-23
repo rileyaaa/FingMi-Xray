@@ -33,6 +33,7 @@ final class A05EditHold {
         Frame read();
         default String blockedBeforeDown(){return "PRECHECK_UNWITNESSED";}
         default boolean unsettledWindowRead(){return false;}
+        default boolean emptyWindowPublication(){return false;}
         boolean down(long start);
         boolean release(long start,boolean cancel);
         void pause(long ms) throws InterruptedException;
@@ -51,7 +52,7 @@ final class A05EditHold {
         Frame again=dev.read();
         if(!initial.equals(again)||dev.now()<init||dev.now()-init>235)return "PRECHECK_UNSTABLE";
         long previous=dev.now(), start=previous, end=start+timeout+820;
-        boolean sent=false,ack=false,checkReleasedWindow=false;
+        boolean sent=false,ack=false,checkReleasedWindow=false,safeWindowPending=false;
         Frame opened=null;
         try {
             sent=dev.down(start);
@@ -68,6 +69,7 @@ final class A05EditHold {
                     // transient window registry read may be followed solely
                     // by observation after the cancelled UP.
                     checkReleasedWindow=after-start>=timeout&&dev.unsettledWindowRead();
+                    safeWindowPending=checkReleasedWindow&&dev.emptyWindowPublication();
                     break;
                 }
                 if(current.shape()==null||!initial.localSource().equals(current.localSource()))break;
@@ -90,11 +92,14 @@ final class A05EditHold {
         if(!sent)return "DOWN_UNWITNESSED";
         if(opened==null&&checkReleasedWindow){
             long begin=dev.now(),cut=Math.min(end,begin+240);
+            int observed=0;
+            boolean safe=safeWindowPending;
             try{
                 for(int i=0;i<4&&dev.now()<cut;i++){
                     var seen=dev.read();
                     long t=dev.now();
-                    if(t<begin||t>=cut)break;
+                    if(t<begin||t>=cut){safe=false;break;}
+                    observed++;
                     if(seen!=null){
                         if(seen.edit()&&seen.window()>=0&&seen.window()!=initial.window()&&seen.shape()!=null&&
                            initial.localSource().equals(seen.localSource())){
@@ -104,16 +109,28 @@ final class A05EditHold {
                         // One final publication of the exact original owned Settings frame
                         // can straddle the window handoff. Only observe: UP is already sent.
                         // Never follow a different Settings frame, source, or unrelated window.
-                        if(!initial.equals(seen))break;
-                    }else if(!dev.unsettledWindowRead())break;
+                        if(!initial.equals(seen)){safe=false;break;}
+                    }else{
+                        if(!dev.unsettledWindowRead()){safe=false;break;}
+                        if(!dev.emptyWindowPublication())safe=false;
+                    }
                     dev.pause(55);
                 }
             }catch(InterruptedException e){
+                safe=false;
                 Thread.currentThread().interrupt();
             }catch(RuntimeException refused){
+                safe=false;
                 opened=null;
             }
-            if(opened==null)return "EDIT_POST_RELEASE_WINDOW_UNWITNESSED";
+            if(opened==null){
+                // Only an acknowledged, cancelled UP after the long-press
+                // threshold, and absence/same-original reads, may hand off
+                // to a separate ordinary host observation. This is NO_MATCH,
+                // not proof the dialog opened or permission to send a key.
+                if(safe&&observed>0&&dev.now()<end)return "EDIT_RELEASED_SAFE_UI_PENDING";
+                return "EDIT_POST_RELEASE_WINDOW_UNWITNESSED";
+            }
         }
         if(opened==null)return "EDIT_WINDOW_UNWITNESSED";
         if(dev.now()>=end)return "EDIT_WINDOW_LATE";
@@ -234,14 +251,16 @@ final class A05EditHold {
         return new SettingsPair(row,address,null);
     }
 
-    static Frame read(UiAutomation ui){return read(ui,false,ignore->{});}
+    static Frame read(UiAutomation ui){return read(ui,false,ignore->{},ignore->{});}
     private static Frame no(java.util.function.Consumer<Miss> retain,Miss cause){
         retain.accept(cause);
         return null;
     }
-    private static Frame read(UiAutomation ui,boolean cold,java.util.function.Consumer<Miss> retain){
+    private static Frame read(UiAutomation ui,boolean cold,java.util.function.Consumer<Miss> retain,
+                              java.util.function.Consumer<Boolean> empty){
         var active=ui.getRootInActiveWindow();
-        if(active==null||active.getWindowId()<0||!owns(active,active.getWindowId()))return no(retain,Miss.ROOT);
+        if(active==null){empty.accept(true);return no(retain,Miss.ROOT);}
+        if(active.getWindowId()<0||!owns(active,active.getWindowId()))return no(retain,Miss.ROOT);
         int window=active.getWindowId();
         var windows=ui.getWindows();
         // Registration can expose the exact active Settings root before
@@ -255,7 +274,8 @@ final class A05EditHold {
             active=again;
             windows=ui.getWindows();
         }
-        if(windows==null||windows.isEmpty()||windows.size()>20)return no(retain,Miss.WINDOW_LIST);
+        if(windows==null||windows.isEmpty()){empty.accept(true);return no(retain,Miss.WINDOW_LIST);}
+        if(windows.size()>20)return no(retain,Miss.WINDOW_LIST);
         var ids=new HashSet<Integer>();
         AccessibilityWindowInfo unique=null;
         for(var w:windows){
@@ -267,7 +287,9 @@ final class A05EditHold {
             }
         }
         if(unique==null)return no(retain,Miss.WINDOW_FOCUS);
-        if(!active.equals(unique.getRoot()))return no(retain,Miss.WINDOW_ROOT);
+        var registeredRoot=unique.getRoot();
+        if(registeredRoot==null){empty.accept(true);return no(retain,Miss.WINDOW_ROOT);}
+        if(!active.equals(registeredRoot))return no(retain,Miss.WINDOW_ROOT);
         var area=new Rect();unique.getBoundsInScreen(area);
         if(area.width()<160||area.height()<110||area.width()>4096||area.height()>4096)return no(retain,Miss.WINDOW_BOUNDS);
         for(var w:windows)if(w.getId()!=window&&w.getLayer()>=unique.getLayer()){
@@ -311,26 +333,29 @@ final class A05EditHold {
         }
         if(!local(url))return no(retain,Miss.SOURCE_VALUE);
         if(!area.contains(bounds(control))||!area.contains(bounds(field)))return no(retain,Miss.SOURCE_BOUNDS);
-        if(!active.equals(ui.getRootInActiveWindow()))return no(retain,Miss.ROOT_CHANGED);
+        var finalRoot=ui.getRootInActiveWindow();
+        if(finalRoot==null){empty.accept(true);return no(retain,Miss.ROOT_CHANGED);}
+        if(!active.equals(finalRoot))return no(retain,Miss.ROOT_CHANGED);
         return new Frame(edited,window,new Shape(active,control,field,area),url);
     }
     static String android(UiAutomation ui,String mode){
         if(mode==null||!MODE.contains(mode))return "MODE_REFUSED";
         return run(new Device(){
-            private boolean first=true;
+            private boolean first=true,lastEmpty;
             private Miss firstMiss,lastMiss;
             public long now(){return SystemClock.uptimeMillis();}
             public long threshold(){return ViewConfiguration.getLongPressTimeout();}
             public Frame read(){
                 boolean opening=first;
                 first=false;
-                lastMiss=null;
-                return A05EditHold.read(ui,opening,note->{lastMiss=note;if(opening)firstMiss=note;});
+                lastMiss=null;lastEmpty=false;
+                return A05EditHold.read(ui,opening,note->{lastMiss=note;if(opening)firstMiss=note;},empty->lastEmpty=empty);
             }
             public boolean unsettledWindowRead(){
                 return lastMiss==Miss.ROOT||lastMiss==Miss.WINDOW_LIST||lastMiss==Miss.WINDOW_FOCUS||
                        lastMiss==Miss.WINDOW_ROOT||lastMiss==Miss.ROOT_CHANGED;
             }
+            public boolean emptyWindowPublication(){return lastEmpty;}
             public String blockedBeforeDown(){
                 return firstMiss==null?"PRECHECK_UNWITNESSED":"PRECHECK_"+firstMiss.name();
             }

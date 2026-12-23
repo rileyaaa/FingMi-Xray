@@ -1557,6 +1557,19 @@ def tv_direct_vod_option_publication(src):
         initLive(config, object, ordinary, current);""", """        if (ordinary) initOwnedOptions(object, current);
         else initList(object);
         initLive(config, object, ordinary, current);""")
+    # A plain inline catalogue still has a second publication boundary after
+    # the option reads and optional linked Live state. A retired whole source
+    # must not replace the current site's home/parse or wallpaper metadata.
+    # No external spider loading is brought into the selection lock.
+    src = one(src, """        initLive(config, object, ordinary, current);
+        initWall(config, object);""", """        initLive(config, object, ordinary, current);
+        if (ordinary && Json.safeString(object, "spider").isEmpty())
+            return publishLoad(current, () -> publishCatalogue(config, object));
+        return publishCatalogue(config, object);
+    }
+
+    private ParsedNotice publishCatalogue(Config config, JsonObject object) {
+        initWall(config, object);""")
     return one(src, "    private void initList(JsonObject object) {", """    private void initOwnedOptions(JsonObject object, BooleanSupplier current) {
         var headers = Header.arrayFrom(fetchArray(object, "headers"));
         applyOption(current, () -> setHeaders(headers));

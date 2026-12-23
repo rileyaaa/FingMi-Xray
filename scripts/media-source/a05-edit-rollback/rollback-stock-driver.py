@@ -20,7 +20,7 @@ PRECHECK_REASONS=frozenset("PRECHECK_"+reason for reason in (
  "ROW_TREE_BOUND","ROW_TREE_UNAVAILABLE","ROW_TREE_FOREIGN","ROW_TREE_EDIT_PRESENT",
  "ROW_TREE_DUPLICATE","ROW_TREE_ANCESTRY","ROW_TREE_MISSING","ROW_TREE_BOUNDS"))
 NO_MATCH=PRECHECK_REASONS|frozenset(("PRECHECK_UNWITNESSED","PRECHECK_UNSTABLE","RELEASE_UNWITNESSED",
- "DOWN_UNWITNESSED","EDIT_WINDOW_UNWITNESSED","EDIT_POST_RELEASE_WINDOW_UNWITNESSED",
+ "DOWN_UNWITNESSED","EDIT_WINDOW_UNWITNESSED","EDIT_POST_RELEASE_WINDOW_UNWITNESSED","EDIT_RELEASED_SAFE_UI_PENDING",
  "EDIT_WINDOW_LATE","EDIT_WINDOW_CHANGED_AFTER_RELEASE",
  "EDIT_RECHECK_INTERRUPTED","A05_EDIT_HOLD_UNAVAILABLE"))
 def held_status(result):
@@ -49,7 +49,7 @@ class StockDriver:
   P(old==self.origin+J["A"],"A05_EDIT_ORIGINAL_URL_SCOPE")
   name,at=self.stock.save_source(SOURCE,old)
   return self.stock.get_pid(),name,at
- def enter_edit_owned(self,old,pid):
+ def enter_edit_owned(self,old,pid,*,observe_after_released=False):
   P(self.stock.identity() is True and old==self.origin+J["A"] and pid==self.stock.get_pid()
     and SOURCE==self.stock.name and old==self.stock.active and self.editor is None and self.setting is None,
     "A05_EDIT_HELD_START_OWNED")
@@ -65,9 +65,14 @@ class StockDriver:
   P(self.view_tool() is True,"A05_EDIT_HELPER_NOT_OWNED")
   receipt=self.stock.sh("am","instrument","-w","-r","-e","mode",MODE,INST,timeout=5,check=False)
   label=held_status(receipt)
-  P(label=="EDIT_AND_HELD_RELEASE",label)
-  P(self.stock.get_pid()==pid and self.view_tool() is True,"A05_EDIT_HELD_OWNER_CHANGED")
+  observe=(observe_after_released is True and label=="A05_EDIT_HELD_EDIT_RELEASED_SAFE_UI_PENDING")
+  # The exact helper's safe NO_MATCH is only permission to observe, not
+  # proof of an edit, success of a long press, or another injected key.
+  P(label=="EDIT_AND_HELD_RELEASE" or observe,label)
+  P(self.stock.get_pid()==pid and self.view_tool() is True and
+    (not observe or self.stock.identity() is True),"A05_EDIT_HELD_OWNER_CHANGED")
   def opened():
+   if observe and self.stock.get_pid()!=pid:return None
    v.phase="EDITOR"
    token=v.token()
    if token is None or token[0]!="SettingActivity" or token[1]==start:return None
@@ -79,7 +84,9 @@ class StockDriver:
    if field.get("class")!="android.widget.EditText" or field.get("focused")!="true" or not self.n["focusable"](field):return None
    return token[1]
   result=v.until(opened,"A05_EDIT_NEW_DIALOG_NOT_WITNESSED",17)
-  P(opened()==result,"A05_EDIT_NEW_DIALOG_CHANGED")
+  P(opened()==result and (not observe or (self.stock.get_pid()==pid and self.stock.identity() is True
+                                         and self.view_tool() is True)),"A05_EDIT_NEW_DIALOG_CHANGED")
+  if observe:print("A05_VALID_EDIT_POST_RELEASE_VISIBLE_MODAL_OWNED")
   self.editor=result;self.edit_pid=pid
   return pid,result
  def type_as_user(self,view,old,bad):

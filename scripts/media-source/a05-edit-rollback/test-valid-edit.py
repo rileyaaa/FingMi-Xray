@@ -14,7 +14,29 @@ class Device(I["Guest"]):
         super().__init__(origin,case)
         self.phase_b=False
         self.existing="732"
+    def xml(self):
+        raw=super().xml()
+        if self.case=="released-wrong-dialog" and self.stage=="editor":
+            import xml.etree.ElementTree as ET
+            e=ET.fromstring(raw)
+            positive,=[n for n in e.iter("node") if n.get("resource-id")==APP+":id/positive"]
+            positive.set("text","OK")
+            return ET.tostring(e,encoding="unicode")
+        return raw
     def shell(self,*p,timeout,check=True):
+        if p[:2]==("am","instrument") and self.case.startswith("released-"):
+            good=super().shell(*p,timeout=timeout,check=check)
+            if self.case=="released-no-edit":
+                self.stage,self.focus,self.editing="settings","vod",False
+            elif self.case=="released-wrong-source":
+                self.editor=self.origin+V["B"]
+            elif self.case=="released-wrong-owner":
+                self.pid="997"
+            label="EDIT_POST_RELEASE_WINDOW_UNWITNESSED" if self.case=="released-ambiguous" else "EDIT_RELEASED_SAFE_UI_PENDING"
+            if self.case=="released-malformed":
+                return NS(stdout=good.stdout.replace("EDIT_AND_HELD_RELEASE",label),returncode=0)
+            return NS(stdout=f"INSTRUMENTATION_STATUS: probe={label}\nINSTRUMENTATION_STATUS_CODE: 1\n"
+                       "INSTRUMENTATION_RESULT: signal=NO_MATCH\nINSTRUMENTATION_CODE: 0\n",returncode=0)
         if self.editing and self.stage=="editor" and p==("input","dpad","keyevent","KEYCODE_DPAD_CENTER"):
             assert self.focus=="positive" and self.editor==self.origin+V["B"]
             self.edits+=1
@@ -70,6 +92,31 @@ class Tests(unittest.TestCase):
             with self.subTest(case=case):
                 device=self.trial(case,1,reason)
                 self.assertEqual(device.edits,0)
+    def test_safe_released_window_only_readback_can_prove_valid_edit(self):
+        device=self.trial("released-show-edit",2)
+        self.assertEqual((device.modal_calls,device.edits,device.cold_calls),(1,1,1))
+        for case,reason in (
+            ("released-no-edit","A05_EDIT_NEW_DIALOG_NOT_WITNESSED"),
+            ("released-wrong-dialog","A05_EDIT_NEW_DIALOG_NOT_WITNESSED"),
+            ("released-wrong-source","A05_EDIT_NEW_DIALOG_NOT_WITNESSED"),
+            ("released-wrong-owner","A05_EDIT_HELD_OWNER_CHANGED"),
+            ("released-ambiguous","A05_EDIT_HELD_EDIT_POST_RELEASE_WINDOW_UNWITNESSED"),
+            ("released-malformed","A05_EDIT_OWNED_HOLD_NOT_PROVEN"),
+        ):
+            with self.subTest(case=case):
+                g=self.trial(case,1,reason)
+                self.assertEqual((g.modal_calls,g.edits,g.cold_calls),(1,0,0))
+                self.assertEqual(g.http,[("A","CONFIG"),("A","SITE")])
+    def test_default_invalid_rollback_keeps_old_no_match_gate(self):
+        with J["fixture"]() as (origin,j):
+            device=Device(origin,"released-show-edit")
+            cut=time.monotonic()+685.
+            stock=BASE["Stock"](device.tv,origin,cut,lambda:True,True,j)
+            driver=I["A"]["StockDriver"](stock,BASE["N"],origin,view_tool=device.check_helper)
+            pid,_,_=driver.save_a(origin+V["A"])
+            with self.assertRaisesRegex(ValueError,"^A05_EDIT_HELD_EDIT_RELEASED_SAFE_UI_PENDING$"):
+                driver.enter_edit_owned(origin+V["A"],pid)
+            self.assertEqual((device.modal_calls,device.edits),(1,0))
     def test_warm_requires_new_settings_home_and_http(self):
         for case,reason in (
             ("warm-old-setting","A05_VALID_EDIT_SETTINGS_B_UNWITNESSED"),

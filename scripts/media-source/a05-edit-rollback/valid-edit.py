@@ -51,6 +51,9 @@ def flow(d,origin,j,mark,*,deadline,clock=time.monotonic):
     return new,TITLE,elapsed
 
 class Stock(D["StockDriver"]):
+    def enter_edit_owned(self,old,pid):
+        return super().enter_edit_owned(old,pid,observe_after_released=True)
+
     def type_valid(self,view,b):
         s=self.stock
         P(view==(self.edit_pid,self.editor) and s.get_pid()==view[0]

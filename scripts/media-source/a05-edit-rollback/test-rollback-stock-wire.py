@@ -21,4 +21,12 @@ class Test(unittest.TestCase):
   self.assertEqual("A05_EDIT_OWNED_HOLD_NOT_PROVEN",wire(refused.replace("CODE: 0","CODE: -1")))
   self.assertEqual("A05_EDIT_OWNED_HOLD_NOT_PROVEN",wire(refused.replace(fixed,"UNKNOWN_WINDOW")))
   self.assertFalse(P["held_ack"](N(returncode=0,stdout=refused)))
+ def test_safe_released_window_is_only_no_match(self):
+  wire=P["held_status"]
+  raw=("INSTRUMENTATION_STATUS: probe=EDIT_RELEASED_SAFE_UI_PENDING\nINSTRUMENTATION_STATUS_CODE: 1\n"
+       "INSTRUMENTATION_RESULT: signal=NO_MATCH\nINSTRUMENTATION_CODE: 0\n")
+  self.assertEqual("A05_EDIT_HELD_EDIT_RELEASED_SAFE_UI_PENDING",wire(N(returncode=0,stdout=raw)))
+  self.assertFalse(P["held_ack"](N(returncode=0,stdout=raw)))
+  forged=raw.replace("NO_MATCH","WITNESSED").replace("CODE: 0","CODE: -1")
+  self.assertEqual("A05_EDIT_OWNED_HOLD_NOT_PROVEN",wire(N(returncode=0,stdout=forged)))
 if __name__=="__main__":unittest.main(verbosity=2)
