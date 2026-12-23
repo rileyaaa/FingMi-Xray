@@ -966,6 +966,100 @@ def live_guide_view_owner(src):
             for (var call : calls) call.cancel();""")
 
 
+def private_playback_error_fields(src):
+    # For the TV build, a playback URL or exception message is not a public
+    # diagnostic identifier. Keep error codes, categories and numeric fields.
+    src = one(src, """        detail.addProperty("message", limited(message, MAX_TEXT_LENGTH));
+        detail.addProperty("messageTruncated", message != null && message.length() > MAX_TEXT_LENGTH);""",
+        """        detail.addProperty("message", message == null || message.isEmpty() ? "" : "[redacted]");
+        detail.addProperty("messageTruncated", false);""")
+    src = one(src, """        body.addProperty("url", limited(url, MAX_URL_LENGTH));
+        body.addProperty("urlTruncated", url != null && url.length() > MAX_URL_LENGTH);""",
+        """        body.addProperty("url", url == null || url.isEmpty() ? "" : "[redacted]");
+        body.addProperty("urlTruncated", false);""")
+    # Format.toLogString includes source-provided id, labels and custom data.
+    # TV error snapshots retain constrained technical fields, not free text.
+    src = one(src, """        String text = Format.toLogString(format);
+        body.addProperty("format", limited(text, MAX_TEXT_LENGTH));
+        body.addProperty("formatTruncated", text.length() > MAX_TEXT_LENGTH);
+        addText(body, "sampleMimeType", format.sampleMimeType);
+        addText(body, "codecs", format.codecs);
+        addText(body, "language", format.language);""",
+        """        body.addProperty("format", "[structured]");
+        body.addProperty("formatTruncated", false);
+        addText(body, "sampleMimeType", technicalMime(format.sampleMimeType));
+        addText(body, "codecs", technicalCodecs(format.codecs));
+        addText(body, "language", technicalLanguage(format.language));""")
+    return one(src, "    private static void addText(JsonObject body, String name, String value) {",
+        """    private static String technicalMime(String value) {
+        if (value == null) return null;
+        if (value.length() > 64) return "[redacted]";
+        String mime = value.toLowerCase(java.util.Locale.ROOT);
+        return switch (mime) {
+            case "audio/mp4a-latm", "audio/mpeg", "audio/ac3", "audio/eac3", "audio/eac3-joc",
+                 "audio/ac4", "audio/vnd.dts", "audio/vnd.dts.hd", "audio/true-hd", "audio/opus",
+                 "audio/vorbis", "audio/flac", "audio/raw", "audio/alac", "audio/iamf",
+                 "video/avc", "video/hevc", "video/av01", "video/x-vnd.on2.vp8",
+                 "video/x-vnd.on2.vp9", "video/dolby-vision", "video/mp4v-es", "video/mpeg2",
+                 "video/mpeg", "video/wvc1", "text/vtt", "application/x-subrip",
+                 "application/ttml+xml", "application/pgs", "text/x-ssa", "application/dvbsubs",
+                 "application/cea-608", "application/cea-708", "application/x-quicktime-tx3g" -> mime;
+            default -> "[redacted]";
+        };
+    }
+
+    private static String technicalCodecs(String value) {
+        if (value == null) return null;
+        if (value.length() > 96) return "[redacted]";
+        String[] entries = value.split(",", -1);
+        if (entries.length > 4) return "[redacted]";
+        for (int i = 0; i < entries.length; i++) {
+            String token = entries[i].trim().toLowerCase(java.util.Locale.ROOT);
+            if (!token.matches("[a-z0-9-]{2,12}([.][0-9a-z]{1,8}){0,8}")) return "[redacted]";
+            int dot = token.indexOf('.');
+            String family = dot < 0 ? token : token.substring(0, dot);
+            // Keep family only; never copy a provider's profile/level text.
+            entries[i] = switch (family) {
+                case "avc1", "avc3", "h264" -> "avc";
+                case "hev1", "hvc1", "hevc", "h265" -> "hevc";
+                case "dvh1", "dvhe" -> "dolby-vision";
+                case "av01", "av1" -> "av1";
+                case "vp08", "vp8" -> "vp8";
+                case "vp09", "vp9" -> "vp9";
+                case "mp4a" -> "mp4a";
+                case "ac-3", "ec-3", "ac-4", "dtsc", "dtsh", "dtsl", "dtsx",
+                     "opus", "vorbis", "mp3", "flac", "pcm", "alac" -> family;
+                default -> "";
+            };
+            if (entries[i].isEmpty()) return "[redacted]";
+        }
+        return String.join(",", entries);
+    }
+
+    private static String technicalLanguage(String value) {
+        if (value == null) return null;
+        if (value.length() > 24 || !value.matches("(?i)[a-z]{2,3}(-[a-z]{4})?(-[a-z]{2}|-[0-9]{3})?"))
+            return "[redacted]";
+        int subtag = value.indexOf('-');
+        String primary = (subtag < 0 ? value : value.substring(0, subtag)).toLowerCase(java.util.Locale.ROOT);
+        return switch (primary) {
+            case "zh", "zho", "chi" -> "zh";
+            case "en", "eng" -> "en";
+            case "ja", "jpn" -> "ja";
+            case "ko", "kor" -> "ko";
+            case "es", "spa" -> "es";
+            case "fr", "fra", "fre" -> "fr";
+            case "de", "deu", "ger" -> "de";
+            case "ru", "rus" -> "ru";
+            case "pt", "por" -> "pt";
+            case "und" -> "und";
+            default -> "[redacted]";
+        };
+    }
+
+    private static void addText(JsonObject body, String name, String value) {""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -981,6 +1075,7 @@ def stage(dest):
                app / "api/config/WallConfig.java": wall_config,
                app / "player/extractor/Strm.java": local_strm,
                app / "model/ModuleViewModel.java": module_health,
+               EXO.parent / "PlaybackLog.java": private_playback_error_fields,
                EXO.parent / "engine/PlayerEngineFactory.java": player_engine,
                EXO.parent / "media/MediaItemFactory.java": media_item,
                EXO / "ExoCommand.java": command,
