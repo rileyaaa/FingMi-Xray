@@ -195,4 +195,63 @@ class Cases(unittest.TestCase):
                 self.assertNotIn(b"http",receipt.read_bytes())
         print("V09_V108_STOCK_ONLY_HOSTED_9_OF_9; no playback score; bounded single receipt, no old proof or final before cleanup")
 
+    def test_new_metadata_only_scope_is_exclusive_and_closes_stock_package(self):
+        import subprocess,sys
+        check=subprocess.run([sys.executable,"-I","-B",str(D/"test-metadata-only-catalogue.py")],
+                             text=True,capture_output=True,timeout=35)
+        self.assertEqual(check.returncode,0,(check.stdout+check.stderr)[-1600:])
+        self.assertIn("V09_METADATA_ONLY_NORMAL_CATALOGUE 17/17",check.stdout)
+        print(check.stdout.strip())
+        stock=subprocess.run([sys.executable,"-I","-B",str(D/"test-metadata-stock.py")],
+                             text=True,capture_output=True,timeout=45)
+        self.assertEqual(stock.returncode,0,(stock.stdout+stock.stderr)[-1600:])
+        self.assertIn("V09_V112_STOCK_RUNTIME_EXACT_DISPATCH 6/6",stock.stdout)
+        print(stock.stdout.strip().splitlines()[-1])
+        new="V09_METADATA_ONLY_CATALOGUE"
+        parts=CI["V09_METADATA_ONLY_STEPS"][new]
+        for mode in ("success","wrong-old-fact","wrong-order","partial","cleanup",
+                     "budget","bad-hash","bad-network","preexisting"):
+            with self.subTest(mode=mode),TemporaryDirectory() as p:
+                root=Path(p);d=Device(mode);r=CI["Receipt"](root/"owned",WHO)
+                r.start(regression=True,v09_metadata_only=True)
+                for step in ("RUNNER_READY","AVD_READY","ANDROID_READY"):r.advance(step)
+                runner={"shell":d.shell,"adb":d.adb,"package_info":d.install,"Stop":Stop,"HOME":HOME}
+                def run_once(app,vod,emit,abi,pin,deadline):
+                    self.assertTrue(d.app)
+                    self.assertEqual((pin,abi),(PIN,ABI))
+                    d.run_calls.append("V112_STOCK_ONLY")
+                    emit(CI["V09_FINITE_DETAIL_STEPS"]["V09_FINITE_DETAIL_VIEW"][0] if mode=="wrong-old-fact"
+                         else parts[1] if mode=="wrong-order" else parts[0])
+                    return mode!="partial"
+                def action():
+                    return S["batch"](CI,runner,r,root/(ABI+".apk"),ABI,PIN,
+                        650. if mode=="budget" else 980.,clock=d.clock,sleep=lambda _:None,
+                        run=run_once,isolated=lambda:mode!="bad-network")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    if mode in ("bad-network","preexisting"):
+                        with self.assertRaises(ValueError):action()
+                    else:self.assertEqual(action(),[] if mode=="success" else [new])
+                r.finish()
+                m=r.export(root/"public","success" if mode=="success" else "failure")
+                self.assertEqual((m["v"],set(m["tests"])),(112,{ABI}))
+                row=m["tests"][ABI]
+                self.assertFalse(set(row["cases"])&{CASE,"V09_FIRST_WATCH","V09_FINITE_DETAIL_VIEW"})
+                self.assertEqual(tuple(row["proof"].get(new,())),parts if mode=="success" else
+                                 parts[:1] if mode in ("partial","cleanup") else ())
+                self.assertEqual(m["final"]=="VERIFIED_TV_ARM64_V09_METADATA_ONLY",mode=="success")
+                if mode in ("bad-network","budget","bad-hash","preexisting"):self.assertEqual(d.run_calls,[])
+                if mode=="success":
+                    self.assertEqual(d.events.count(("uninstall",PKG)),1)
+                    print("V09_FAKE_V112_ONE_RECEIPT_BYTES",(root/"public/receipt.json").stat().st_size)
+                leaves=list((root/"public").iterdir())
+                self.assertEqual([x.name for x in leaves],["receipt.json"])
+                self.assertLessEqual(leaves[0].stat().st_size,8192)
+                self.assertNotIn(b"http",leaves[0].read_bytes())
+        with TemporaryDirectory() as p:
+            for options in ({"v09_metadata_only":True},{"regression":True,"v09_metadata_only":True,"v09_finite_detail":True},
+                            {"regression":True,"v09_metadata_only":True,"v09_first_watch":True},
+                            {"regression":True,"v09_metadata_only":True,"a06_category_size":True}):
+                with self.assertRaises(ValueError):CI["Receipt"](Path(p)/"none",WHO).start(**options)
+        print("V09_V112_STOCK_ONLY_HOSTED_9_OF_9; 4 mixed or unscoped receipt negatives")
+
 if __name__=="__main__":unittest.main(verbosity=2)

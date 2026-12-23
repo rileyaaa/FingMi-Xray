@@ -22,16 +22,21 @@ def batch(ci,runner,report,apk,abi,pin,deadline,*,clock=time.monotonic,sleep=tim
     version=now["v"]
     autonomous_only=version==ci.get("V09_FIRST_WATCH_VERSION")
     finite_detail=version==ci.get("V09_FINITE_DETAIL_VERSION")
+    metadata_only=version==ci.get("V09_METADATA_ONLY_VERSION")
     case,facts,registry=("V09_FIRST_WATCH",J["M"]["PLAYBACK_ONLY"],"V09_FIRST_WATCH_STEPS") if autonomous_only else (
         CASE,STEPS,"V09_DETAIL_TAIL_STEPS")
     if finite_detail:
         case="V09_FINITE_DETAIL_VIEW"
         facts=("V09_OWNED_FIELDS_AFTER_FINITE_MEDIA_RESPONSE","V09_OWNED_SYNOPSIS_AND_RELEASE")
         registry="V09_FINITE_DETAIL_STEPS"
+    if metadata_only:
+        case="V09_METADATA_ONLY_CATALOGUE"
+        facts=("V09_METADATA_ONLY_OWNED_FIELDS","V09_METADATA_ONLY_SYNOPSIS_AND_RELEASE")
+        registry="V09_METADATA_ONLY_STEPS"
     proof=now.get("tests",{}).get(ABI,{})
     isolated=(lambda:{n for _,n in socket.if_nameindex()}=={"lo"}) if isolated is None else isolated
     need(now["identity"]==report.who and report.who["attempt"]=="1" and now["phase"]=="ANDROID_READY"
-         and (autonomous_only or finite_detail or version==ci["V09_DETAIL_TAIL_VERSION"]) and set(now["tests"])=={ABI}
+         and (autonomous_only or finite_detail or metadata_only or version==ci["V09_DETAIL_TAIL_VERSION"]) and set(now["tests"])=={ABI}
          and proof=={"install":"NOT_RUN","cases":{},"proof":{},"apk_sha256":None}
          and ci[registry]=={case:facts} and abi==ABI
          and isinstance(pin,str) and SHA.fullmatch(pin) and apk.name==ABI+".apk"
@@ -47,7 +52,7 @@ def batch(ci,runner,report,apk,abi,pin,deadline,*,clock=time.monotonic,sleep=tim
         profiles=runpy.run_path(str(BASE/"v06-profile/profile-journey.py"))
         def runtime(app,vod,mark,abi,pin,cut):
             return J["run"](app,vod,J["M"]["OLD"]["N"]["start_config"],mark,abi,pin,cut,
-                            same_install=S["same_install"],reverse=profiles["reverse"],playback_only=autonomous_only,finite_detail=finite_detail)
+                            same_install=S["same_install"],reverse=profiles["reverse"],playback_only=autonomous_only,finite_detail=finite_detail,metadata_only=metadata_only)
         run=runtime
     cut=deadline-APP_CLEAN
     adb=C["cap"](runner["adb"],cut,clock);sh=C["cap"](runner["shell"],cut,clock)

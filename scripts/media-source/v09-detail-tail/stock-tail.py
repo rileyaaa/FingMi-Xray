@@ -92,10 +92,10 @@ def checked_clip():
  need(hashlib.sha256(raw).hexdigest()==PIN and raw[4:8]==b"ftyp","V09_TAIL_CLIP_PIN")
  return raw
 
-def run(tv,vod,provision,report,abi,apk_hash,deadline,*,same_install,reverse,playback_only=False,finite_detail=False):
+def run(tv,vod,provision,report,abi,apk_hash,deadline,*,same_install,reverse,playback_only=False,finite_detail=False,metadata_only=False):
  # Caller must use installed same-job stock, isolated emulator and the owned
  # installation/cleanup executor. No extra APK, test rights or injected source state.
- need(type(playback_only) is bool and type(finite_detail) is bool and not (playback_only and finite_detail) and abi==ABI and type(apk_hash) is str and SHA.fullmatch(apk_hash) and type(deadline) is float
+ need(all(type(v) is bool for v in (playback_only,finite_detail,metadata_only)) and sum((playback_only,finite_detail,metadata_only))<=1 and abi==ABI and type(apk_hash) is str and SHA.fullmatch(apk_hash) and type(deadline) is float
       and 390<=deadline-time.monotonic()<=1120 and {n for _,n in socket.if_nameindex()}=={"lo"},
       "V09_TAIL_STOCK_SCOPE")
  sh=tv["shell"];adb=tv["adb"]
@@ -105,20 +105,22 @@ def run(tv,vod,provision,report,abi,apk_hash,deadline,*,same_install,reverse,pla
  pid=sh("pidof",PKG,timeout=3)
  need(type(pid) is str and re.fullmatch(r"[1-9][0-9]{0,7}",pid),"V09_TAIL_STOCK_PID")
  driver=UI["reader"](M["N"])(tv,vod,int(pid),deadline)
- raw=None if finite_detail else checked_clip()
- meta=runpy.run_path(str(D/"finite-metadata.py")) if finite_detail else None
+ raw=None if finite_detail or metadata_only else checked_clip()
+ meta=(runpy.run_path(str(D/("metadata-only-catalogue.py" if metadata_only else "finite-metadata.py")))
+       if finite_detail or metadata_only else None)
  def observed(value):print("V09_STAGE_OBSERVATION",value,flush=True)
  poster=vod["synthetic_poster"]()
- fixture=meta["fixture"](poster) if finite_detail else M["fixture"](poster,raw,hold_detail=not playback_only,observe=observed)
+ fixture=meta["fixture"](poster) if meta is not None else M["fixture"](poster,raw,hold_detail=not playback_only,observe=observed)
  with fixture as (origin,j):
   with reverse(tv,int(origin.rsplit(":",1)[1])):
    provision(tv,origin,j) # standard Settings UI synthetic config; existing start_config in v84
    verify=lambda w,t,e:witness(driver,w,t,e)
    stopped=lambda home:release(driver,home,j)
-   if finite_detail:
+   if meta is not None:
     home,terminal=meta["trial"](driver,j,stopped,report)
     need(driver.token()==("HomeActivity",home) and terminal==meta["STEPS"][-1] and not j.media,
-         "V09_FINITE_DETAIL_RETURN")
+         "V09_METADATA_ONLY_RETURN" if metadata_only else "V09_FINITE_DETAIL_RETURN")
+    if metadata_only:need(j.no_play(),"V09_METADATA_ONLY_REQUEST_AFTER_BACK")
    elif playback_only:
     M["playback_only"](driver,j,len(raw),verify,stopped,report)
    else:
