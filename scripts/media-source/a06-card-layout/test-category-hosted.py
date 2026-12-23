@@ -33,7 +33,7 @@ class Guest:
     def __init__(self,bad):
         self.bad=bad;self.scene="HomeActivity";self.focus="setting";self.name="FongMi-Xray"
         self.ed="";self.modal=False;self.pid=101001;self.restart=0;self.idx=2;self.visits=0
-        self.route=None;self.xml={};self.actions=[];self.route_calls=[];self.keys=[];self.foreign=False
+        self.route=None;self.xml={};self.actions=[];self.route_calls=[];self.keys=[];self.foreign=False;self.wms_reads=0
     def window(self):
         a={"HomeActivity":1,"SettingActivity":9 if self.modal else 4,
            "VodActivity":16+self.visits}[self.scene]
@@ -123,7 +123,14 @@ class Guest:
             t,p,c=self.window();return "mCurrentFocus=Window{%s u0 %s/%s}"%(t,p,c)
         if a==("sh","-c",M["G"]["COMMAND"]):
             assert self.scene=="VodActivity"
-            return M["packet"](focus=self.window() if self.bad!="route-screen" else ("ff31",PKG,".ui.activity.VodActivity"))
+            self.wms_reads+=1
+            pkt=M["packet"](focus=self.window() if self.bad!="route-screen" else ("ff31",PKG,".ui.activity.VodActivity"))
+            if self.bad in ("wait-kind","unadapted","late-render-transition") and self.visits==1 and self.wms_reads in (
+                    (2,) if self.bad=="late-render-transition" else (1,)):
+                return pkt.replace("mLayoutNeeded=false","mLayoutNeeded=true")
+            if self.bad=="invalid-layout" and self.visits==1:
+                return pkt.replace("mLayoutNeeded=false","mMissingFlag=false")
+            return pkt
         if a==("dumpsys","activity","activities"):return f"mResumedActivity: ActivityRecord{{f0aa u0 {PKG}/.ui.activity.HomeActivity}}"
         if a[:2]==("uiautomator","dump"):
             assert not self.xml and a[2].startswith(("/data/local/tmp/atlas593-v02-","/data/local/tmp/atlas593-a06-"))
@@ -174,6 +181,10 @@ for bad,n,tail in (
     ("duplicate",0,"A06_CATEGORY_SIZE_FRESH_EXACT_BODY"),("route-screen",0,"A06_LAYOUT_WMS_FOCUS_CHANGED"),
     ("wrong-focus",0,"A06_CATEGORY_SIZE_TAB_OR_CARD_UNWITNESSED"),("warm-size",1,"A06_CATEGORY_SIZE_POSTER_SIZE"),
     ("same-pid",2,"A06_NEW_PID_UNWITNESSED"),
+    ("unadapted",0,"A06_LAYOUT_WMS_LAYOUT_NOT_SETTLED"),
+    ("wait-kind",3,H["PHASES"][-1]),
+    ("late-render-transition",3,H["PHASES"][-1]),
+    ("invalid-layout",0,"A06_LAYOUT_WMS_LAYOUT_FIELDS_UNWITNESSED"),
 ):
     d=Guest(bad);facts=[]
     tv={"PKG":PKG,"shell":d.sh,"adb":d.adb,"wait":d.wait,"require":require,"Stop":ValueError}
@@ -181,14 +192,15 @@ for bad,n,tail in (
     try:
         ans=H["run"](D.parent,tv,app,pin=PIN,report=facts.append,
                      deadline=time.monotonic()+(899. if bad=="time" else 1000.),
-                     interfaces=lambda:((1,"lo"),(2,"eth0")) if bad=="transport" else ((1,"lo"),))
+                     interfaces=lambda:((1,"lo"),(2,"eth0")) if bad=="transport" else ((1,"lo"),),
+                     passive=bad in ("wait-kind","late-render-transition","invalid-layout"))
     except ValueError as e:ans=str(e)
     if bad=="same-pid":n=2
     assert ans==tail and facts==list(H["PHASES"][:n]),(bad,ans,facts,d.scene,d.focus)
     assert not d.route and not d.xml,(bad,d.route,d.xml)
     if bad in ("scope","transport","time","api","apk"):assert not d.keys and not d.route_calls
-    if bad=="ok":
+    if bad in ("ok","wait-kind","late-render-transition"):
         assert d.visits==4 and d.restart==2 and d.scene=="HomeActivity" and d.idx==2
         assert [(s,k) for s,f,k in d.keys if s=="VodActivity"]==[("VodActivity","BACK")]*4
         assert d.route_calls.count(("reverse","--no-rebind"))==d.route_calls.count(("reverse","--remove"))==1
-print("A06_CATEGORY_HOSTED_ADAPTER_REAL_LOOPBACK 13/13; exact two UI readers, WMS packet, stock config, fake Android")
+print("A06_CATEGORY_HOSTED_ADAPTER_REAL_LOOPBACK 17/17; exact two UI readers, WMS packet, stock config, fake Android")

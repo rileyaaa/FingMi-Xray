@@ -17,12 +17,12 @@ OUTER_ROUTE_RESERVE=36.
 def need(ok,reason):
     V["need"](ok,reason)
 
-def run(root,tv,approval,*,pin,report,deadline,interfaces=socket.if_nameindex):
+def run(root,tv,approval,*,pin,report,deadline,interfaces=socket.if_nameindex,passive=False):
     """Emit each scoped fact in order. Leave the final fact to the owning runner."""
     need(type(approval) is tuple and len(approval)==6 and
          approval[:4]==(CASE,ABI,30,"1") and type(approval[2]) is int and
          type(approval[4]) is str and B["AID"].fullmatch(approval[4]) and approval[5] is True and
-         type(pin) is str and B["PIN"].fullmatch(pin) and callable(report) and tv.get("PKG")==PKG and
+         type(passive) is bool and type(pin) is str and B["PIN"].fullmatch(pin) and callable(report) and tv.get("PKG")==PKG and
          type(deadline) is float and math.isfinite(deadline) and
          MIN_REMAINING<=deadline-time.monotonic()<=1120 and
          {name for _,name in interfaces()}=={"lo"},"HOSTED_SCOPE_NOT_RUN")
@@ -74,7 +74,7 @@ def run(root,tv,approval,*,pin,report,deadline,interfaces=socket.if_nameindex):
             def observe(pid,index,cut):
                 home=d.screen("HomeActivity")
                 x=category_driver(pid,cut,home)
-                pair=V["visit"](x,tv,ledger,identity,index,deadline=cut)
+                pair=V["visit"](x,tv,ledger,identity,index,deadline=cut,passive=passive)
                 need(d.pid==pid and d.owns(PKG,"HomeActivity")==home,"HOSTED_HOME_DRIVER_RETURN")
                 return pair
 

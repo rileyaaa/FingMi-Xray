@@ -32,7 +32,12 @@ class WindowMetrics:
 def need(ok,reason):
     if not ok:raise ValueError("A06_LAYOUT_WMS_"+reason)
 
-def decode(packet,focus):
+@dataclass(frozen=True)
+class DisplayState:
+    metrics:WindowMetrics
+    state:str
+
+def decode_state(packet,focus):
     need(type(packet) is str and 144<=len(packet)<=216000 and "\x00" not in packet and
          "\r" not in packet,"PACKET")
     parts=packet.split(DENSITY_MARK)
@@ -57,7 +62,7 @@ def decode(packet,focus):
     m=FIELDS.match(body)
     need(m is not None,"GEOMETRY_FORMAT")
     health=LIVE.findall(body)
-    need(health==[("false","false")],"LAYOUT_NOT_SETTLED")
+    need(len(health)==1,"LAYOUT_FIELDS_UNWITNESSED")
     need(FOCUS.findall(body)==[focus],"FOCUS_CHANGED")
     init_w,init_h,init_d,b_w,b_h,b_d,w,h,a_w,a_h,*_=m.groups()
     need((int(init_w),int(init_h))==physical and int(init_d)==first_density and
@@ -70,11 +75,28 @@ def decode(packet,focus):
     # current screen and the two complete non-focused images. A system
     # vertical decoration is not an app-width adjustment.
     need(a_w==w and 0<=h-a_h<=128,"INCOMPATIBLE_APP_VIEWPORT")
-    return WindowMetrics(physical,base,(w,h),(a_w,a_h),base_density,first_density)
+    deferred,pending=health[0]
+    phase="DEFERRED" if deferred=="true" else "LAYOUT_PENDING" if pending=="true" else "READY"
+    return DisplayState(WindowMetrics(physical,base,(w,h),(a_w,a_h),base_density,first_density),phase)
 
-def read(shell,focus,cut,*,clock=time.monotonic):
+def decode(packet,focus):
+    try:value=decode_state(packet,focus)
+    except ValueError as error:
+        if str(error)=="A06_LAYOUT_WMS_LAYOUT_FIELDS_UNWITNESSED":
+            raise ValueError("A06_LAYOUT_WMS_LAYOUT_NOT_SETTLED") from None
+        raise
+    need(value.state=="READY","LAYOUT_NOT_SETTLED")
+    return value.metrics
+
+def read_packet(shell,focus,cut,*,clock=time.monotonic,decode_packet=decode):
     before=clock()
     need(type(cut) is float and math.isfinite(cut) and cut-before>.12,"DEADLINE")
     packet=shell("sh","-c",COMMAND,timeout=min(4.,cut-before-.08))
     need(clock()<cut,"DEADLINE")
-    return decode(packet,focus)
+    return decode_packet(packet,focus)
+
+def read(shell,focus,cut,*,clock=time.monotonic):
+    return read_packet(shell,focus,cut,clock=clock)
+
+def read_state(shell,focus,cut,*,clock=time.monotonic):
+    return read_packet(shell,focus,cut,clock=clock,decode_packet=decode_state)

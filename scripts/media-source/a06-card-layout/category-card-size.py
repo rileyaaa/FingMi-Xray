@@ -134,7 +134,7 @@ def assert_sequence(epochs):
          all(n[0]-o[0]>=23 and n[1]-o[1]>=22 for n,o in zip(dims(b),dims(a))),"RESIZE_NOT_RETAINED")
     return True
 
-def visit(d,tv,ledger,identity,index,*,deadline,clock=time.monotonic,sleep=time.sleep,metrics=None):
+def visit(d,tv,ledger,identity,index,*,deadline,clock=time.monotonic,sleep=time.sleep,metrics=None,passive=False):
     """One ordinary category visit after a separately witnessed stock preference read."""
     M=run_path(str(D/"default-window-metrics.py"))
     metrics=M["read"] if metrics is None else metrics
@@ -182,7 +182,20 @@ def visit(d,tv,ledger,identity,index,*,deadline,clock=time.monotonic,sleep=time.
              "READBACK_ORIGIN")
         return frame(read.nodes,window=win[0],pid=clock_pid,screen=after.screen,dpi=after.density,
                      index=index,expected_request=chosen,t=end)
-    l=sample();sleep(.25);r=sample()
+    if passive:
+        need(type(passive) is bool,"PASSIVE_FLAG")
+        W=run_path(str(D/"category-passive-settle.py"))
+        def anchored():
+            return owns(win,"VodActivity") and ledger.one_completed(arm,clock())==chosen
+        def check(read,window_metrics,end):
+            need(read.owner==win and anchored() and identity() is True,"FRAME_SURFACE")
+            return frame(read.nodes,window=win[0],pid=clock_pid,screen=window_metrics.screen,
+                         dpi=window_metrics.density,index=index,expected_request=chosen,t=end)
+        l,r,waited=W["packet_pair"](d.sh,win,anchored,lambda:d.snapshot(PKG,"VodActivity"),
+                                   check,min(deadline,clock()+34.25),clock=clock,sleep=sleep)
+        if waited:print("A06_CATEGORY_WMS_PASSIVE_REOBSERVED",flush=True)
+    else:
+        l=sample();sleep(.25);r=sample()
     need(l.cards==r.cards and l.screen==r.screen and l.dpi==r.dpi and .18<=r.sampled-l.sampled<=13.,
          "STABLE_CATEGORY_GEOMETRY")
     need(owns(win,"VodActivity"),"LEAVE_CATEGORY_OWNER")

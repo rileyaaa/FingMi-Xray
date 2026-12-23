@@ -66,12 +66,13 @@ class CategoryDispatch(unittest.TestCase):
                 raise AssertionError(a)
             def install(abi,path,pin):
                 self.assertEqual((abi,path,pin,path.read_bytes()),(ABI,apk,PIN,PLAY));action.append("INSTALL")
-            def hosted(folder,tv,who,*,pin,report,deadline):
+            def hosted(folder,tv,who,*,pin,report,deadline,passive):
+                self.assertIs(passive,True)
                 self.assertEqual((folder,pin,who),(M,PIN,(CASE,ABI,30,"1",WHO["source"],True)))
                 self.assertGreaterEqual(deadline-fake_now,900.)
                 self.assertEqual(q.load()["tests"][ABI]["cases"],{CASE:"STARTED"});action.append("CATEGORY")
                 report(STEPS[0])
-                if style=="partial":raise ValueError("A06_CATEGORY_SIZE_POSTER_SIZE")
+                if style=="partial":raise ValueError("A06_LAYOUT_WMS_LAYOUT_FIELDS_UNWITNESSED")
                 for phase in STEPS[1:3]:report(phase)
                 return "unrecognized return" if style=="final" else STEPS[-1]
             def only(path):
@@ -106,7 +107,11 @@ class CategoryDispatch(unittest.TestCase):
     def test_real_loopback_at_normal_guest_and_settings_boundary(self):
         p=subprocess.run((sys.executable,"-I","-B",str(D/"test-category-hosted.py")),capture_output=True,text=True,timeout=32)
         self.assertEqual(p.returncode,0,(p.stdout+p.stderr)[-1400:])
-        self.assertIn("A06_CATEGORY_HOSTED_ADAPTER_REAL_LOOPBACK 13/13",p.stdout)
+        self.assertIn("A06_CATEGORY_HOSTED_ADAPTER_REAL_LOOPBACK 17/17",p.stdout)
         print(p.stdout.strip())
+        settle=subprocess.run((sys.executable,"-I","-B",str(D/"test-category-passive-settle.py")),capture_output=True,text=True,timeout=20)
+        self.assertEqual(settle.returncode,0,(settle.stdout+settle.stderr)[-1200:])
+        self.assertIn("A06_CATEGORY_API30_PASSIVE_LAYOUT_TRANSITION 14/14",settle.stdout)
+        print(settle.stdout.strip())
 
 if __name__=="__main__":unittest.main(verbosity=2)
