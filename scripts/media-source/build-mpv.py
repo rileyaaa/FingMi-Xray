@@ -29,6 +29,12 @@ FRIBIDI_CHECKOUT = (
     "https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz",
 )
 FRIBIDI_BYTES = 1_222_656
+UDFREAD_CHECKOUT = (
+    "bb477cbd4cfbfc7787d9d05b71ee5e70430f5cfebf1297497f7e83547958050f",
+    "libudfread-1.2.0.tar.xz",
+    "https://download.videolan.org/pub/videolan/libudfread/libudfread-1.2.0.tar.xz",
+)
+UDFREAD_BYTES = 28_732
 OWNER = "com/fingmi593/tv/"
 TEXT = "androidx/media3/common/text/"
 TEXT_TYPES = ("SubtitleOffsets", "SubtitleContent", "WebvttWriter")
@@ -143,29 +149,29 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def locked_checkout(pin, name, url):
-    # An optional exact upstream archive, only for this one checkout input.
-    # Unrelated sources and full offline input mode retain their old policy.
-    if (pin, name, url) != FRIBIDI_CHECKOUT:
+def locked_checkout(pin, name, url, *, spec=FRIBIDI_CHECKOUT, count=FRIBIDI_BYTES, label="FRIBIDI"):
+    # Only explicitly selected upstream bytes. No additional network locations
+    # or alternate archive types; full offline input mode retains priority.
+    if (pin, name, url) != spec:
         return None
     try:
         parent = os.open(HERE / "locked-upstream", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     except FileNotFoundError:
         return None
     except OSError:
-        raise ValueError("FRIBIDI_CHECKOUT_DIRECTORY") from None
+        raise ValueError(label + "_CHECKOUT_DIRECTORY") from None
     try:
         try:
             fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=parent)
         except FileNotFoundError:
             return None
         except OSError:
-            raise ValueError("FRIBIDI_CHECKOUT_FILE") from None
+            raise ValueError(label + "_CHECKOUT_FILE") from None
         with os.fdopen(fd, "rb") as file:
             info = os.fstat(file.fileno())
-            require(stat.S_ISREG(info.st_mode) and info.st_size == FRIBIDI_BYTES, "FRIBIDI_CHECKOUT_SIZE")
-            data = file.read(FRIBIDI_BYTES + 1)
-        require(len(data) == FRIBIDI_BYTES, "FRIBIDI_CHECKOUT_SIZE")
+            require(stat.S_ISREG(info.st_mode) and info.st_size == count, label + "_CHECKOUT_SIZE")
+            data = file.read(count + 1)
+        require(len(data) == count, label + "_CHECKOUT_SIZE")
         return checked(data, pin, name)
     finally:
         os.close(parent)
@@ -180,7 +186,12 @@ def inputs(root, source):
         if source:
             body = (source / name).read_bytes()
         else:
-            body = locked_checkout(pin, name, url)
+            if (pin, name, url) == FRIBIDI_CHECKOUT:
+                body = locked_checkout(pin, name, url)
+            elif (pin, name, url) == UDFREAD_CHECKOUT:
+                body = locked_checkout(pin, name, url, spec=UDFREAD_CHECKOUT, count=UDFREAD_BYTES, label="UDFREAD")
+            else:
+                body = None
             if body is None:
                 body = subprocess.check_output(["curl", "-q", "--proto", "=https", "--proto-redir", "=https",
                                                 "--fail", "--silent", "--show-error", "--location",
