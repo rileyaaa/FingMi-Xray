@@ -38,21 +38,71 @@ class Stock:
         self.site=found.site
         return found
     def card(self,label):
-        require(label==A["TITLE"] and self.site==A["V"],"CARD_SCOPE")
-        pid=self.check();owner=self.d.screen("HomeActivity")
-        def match():
-            su=self.d.snapshot(PKG,"HomeActivity")
-            if su is None:return None
-            require(su.owner==owner and self.check()==pid,"CARD_OWNER_CHANGED")
-            vod=self.m["vod"]
-            title=vod["resource"](su.nodes,"title");grid=vod["resource"](su.nodes,"recycler")
-            if title is None or grid is None or title.get("text")!=self.site:return None
-            q=vod["scoped_pick"](grid,"name",{label},(vod["bounds"](title),))
-            if q is None or q.owner.get("focusable")!="true":return None
-            return q.shape
-        found=self.d.wait(match,"DEPOT_TV_DEVICE_HOME_VOD_CARD",18.)
-        self.sleep(.25)
-        return found==match()
+        require(label==A["TITLE"] and self.site==A["V"] and self.l.current in (1,2),"CARD_SCOPE")
+        if self.clock()+130.<self.cut:
+            return self.owned_vod_card(label)
+        raise ValueError("DEPOT_TV_DEVICE_CARD_ADMISSION")
+    def owned_vod_card(self,label):
+        pid=self.check()
+        owner=self.d.screen("HomeActivity")
+        vod=self.m["vod"]
+        def verify_home():
+            require(self.d.owns(PKG,"HomeActivity")==owner and self.s.pid()==str(pid),"CARD_OWNER_CHANGED")
+        def sample():
+            verify_home()
+            ui=self.d.snapshot(PKG,"HomeActivity")
+            if ui is None:return None
+            require(ui.owner==owner,"CARD_OWNER_CHANGED")
+            verify_home()
+            title=vod["resource"](ui.nodes,"title");grid=vod["resource"](ui.nodes,"recycler")
+            if title is None or grid is None or title.get("text")!=self.site or title.get("enabled")!="true":
+                return None
+            pick=vod["scoped_pick"](grid,"name",{label},(vod["bounds"](title),))
+            shape=pick.shape if pick is not None and pick.owner.get("focusable")=="true" else None
+            count=sum(n.get("resource-id")==PKG+":id/name" and n.get("text")==label and
+                      vod["visible"](n) for n in ui.nodes)
+            require(count==(1 if shape is not None else 0),"HOME_CARD_AMBIGUOUS")
+            menu=vod["home_state"](ui.nodes,source=self.site)
+            return (shape,menu) if shape is not None or menu is not None else None
+        first=self.d.wait(sample,"DEPOT_TV_DEVICE_HOME_OR_MENU_UNWITNESSED",18.)
+        if first[0] is not None:
+            self.sleep(.25)
+            return first==sample() and self.check()==pid
+        self.l.category_key_fence() # never navigate if a pre-existing result could win
+        def browse_menu():
+            pair=sample()
+            return pair[1] if pair is not None and pair[0] is None else None
+        vod["acquire_home_vod"]({**self.d.tv,"wait":self.d.wait},browse_menu,verify_home,lambda _:None)
+        final=browse_menu()
+        require(final is not None and final.focus=="vod" and browse_menu()==final,"VOD_CARD_MENU_FOCUS")
+        require(self.clock()+32.<self.cut,"VOD_CARD_ACTION_DEADLINE")
+        verify_home()
+        marks=[]
+        def fence():
+            verify_home()
+            marks.append(self.l.category_key_fence())
+        require(self.d.next_action is None and not self.d.next_long,"VOD_CARD_KEY_BUSY")
+        self.d.next_action=fence
+        try:self.d.key(owner,"DPAD_CENTER")
+        finally:self.d.next_action=None
+        require(len(marks)==1,"VOD_CARD_NO_ACTION")
+        category=self.d.screen("VodActivity")
+        require(tag(category[0]) and category!=owner and self.s.pid()==str(pid),"VOD_CARD_WINDOW")
+        def inside():
+            require(self.d.owns(PKG,"VodActivity")==category and self.s.pid()==str(pid),"VOD_CARD_OWNER")
+            ui=self.d.snapshot(PKG,"VodActivity")
+            if ui is None:return None
+            require(ui.owner==category and self.d.owns(PKG,"VodActivity")==category and self.s.pid()==str(pid),
+                    "VOD_CARD_OWNER")
+            if self.l.full("category",self.l.current,marks[0],self.clock()) is None:return None
+            result,shape=vod["category_card"](ui.nodes,category=A["TYPE"],show=label)
+            return shape if result=="READY" else None
+        mounted=self.d.wait(inside,"DEPOT_TV_DEVICE_VOD_CARD_UNWITNESSED",18.)
+        require(inside()==mounted and self.check()==pid and self.clock()+9.<self.cut,"VOD_CARD_CHANGED")
+        self.d.back(category)
+        self.d.wait(lambda:self.d.owns(PKG,"HomeActivity")==owner and self.s.pid()==str(pid),
+                    "DEPOT_TV_DEVICE_VOD_CARD_RETURN",10.)
+        return self.check()==pid
     def open_live(self,arm):
         pid=self.check();outer=self.d.screen("HomeActivity")
         def read():

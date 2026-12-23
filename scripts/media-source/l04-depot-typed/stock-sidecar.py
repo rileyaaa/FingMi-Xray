@@ -9,6 +9,7 @@ F=run_path(str(P/"fixture.py"))
 G=run_path(str(P/"stock-journey.py"),init_globals={"DEPOT_TYPES":F})
 PKG="com.fongmi.android.tv"
 CASE="L04_DEPOT_TYPED_HISTORY"
+COLD_CASE="L04_DEPOT_COLD_OWNERSHIP"
 PINS={'tv-ci-local-sources.py': '5f9bb6618aa9a94084a3b9765cd073cd5c91bd93', 'tv-ci-source-storage.py': 'fcbdbf4e575af0855982fe841a5784f4425327c6', 'tv-ci-live-import.py': '121b610e4a35be588d940694c1d6350d1c0e3b0d', 'tv-ci-vod.py': 'b19c2649afbb11804241f8d5191d5e21d24626e8', 'tv-ci-media-proof.py': 'b1b2bf020bb91e8d5dbb211e8bd66b6d94eb42aa', 'v02-filter/v02-filter-guest.py': '0550a6745d094b36e2df026e2e55d3783d149a4f', 'v06-profile/session-release.py': 'a80be362c5a7d1dbcc74dd4f7367c38614170362', 'l06-guide-same-station/owned_release.py': '513c7a064e9d4531b3a6a5326341abaffee425c6', 'l06-guide-same-station/same_channel_proof.py': '0b93abb025d069d1366a7c54c78900d0fb221efe', 'a06-card-layout/catalogue.py': '9b6ed07a18af04ef1fb656d5fd933966e7c3670c'}
 KEYS=("stock","storage","import","vod","media","reverse","session","release","evidence","poster")
 def need(ok,why):
@@ -22,7 +23,7 @@ def read(root):
     return {k:run_path(str(root/n)) for k,n in zip(KEYS,PINS,strict=True)}
 def run(root,runner,admit,expected,emit,*,deadline,clock=time.monotonic,sleep=time.sleep,
         interfaces=socket.if_nameindex,read_modules=read,make_movie=F["movie"],serve=F["serve"],actor=G["Stock"]):
-    need(type(admit) is tuple and len(admit)==6 and admit[:4]==(CASE,"arm64-v8a",30,"1")
+    need(type(admit) is tuple and len(admit)==6 and admit[0] in (CASE,COLD_CASE) and admit[1:4]==("arm64-v8a",30,"1")
          and type(admit[2]) is int and type(admit[4]) is str and re.fullmatch(r"[0-9a-f]{40}",admit[4])
          and admit[5] is True and type(expected) is str and re.fullmatch(r"[0-9a-f]{64}",expected)
          and runner.get("PKG")==PKG and runner.get("HOME") in
@@ -30,6 +31,9 @@ def run(root,runner,admit,expected,emit,*,deadline,clock=time.monotonic,sleep=ti
          and {n for _,n in interfaces()}=={"lo"} and callable(emit)
          and type(deadline) is float and math.isfinite(deadline)
          and 860.<=deadline-clock()<=1120.,"ENTRY")
+    use_cold=admit[0]==COLD_CASE
+    facts=F["COLD_STEPS"] if use_cold else F["STEPS"]
+    journey=F["cold_journey"] if use_cold else F["journey"]
     m=read_modules(root)
     gui=m["import"]
     active_cut=deadline-85.
@@ -56,7 +60,7 @@ def run(root,runner,admit,expected,emit,*,deadline,clock=time.monotonic,sleep=ti
         active=gui["Bound"]({**runner,"start":launch},active_cut,clock,sleep)
         emitted=[]
         def record(value):
-            need(len(emitted)<len(F["STEPS"])-1 and value==F["STEPS"][len(emitted)] and clock()<active_cut,"FACT_ORDER")
+            need(len(emitted)<len(facts)-1 and value==facts[len(emitted)] and clock()<active_cut,"FACT_ORDER")
             emitted.append(value);emit(value)
         def identify():
             return m["stock"]["same_install"](active.sh,expected)
@@ -64,10 +68,10 @@ def run(root,runner,admit,expected,emit,*,deadline,clock=time.monotonic,sleep=ti
             def execute():
                 d=gui["driver"](m["storage"],m["media"],active,wait_for_clean,ledger.nonce)
                 d.pid=pid
-                return F["journey"](ledger,actor(d,m,ledger,identify,clock=clock,sleep=sleep,cut=active_cut),
+                return journey(ledger,actor(d,m,ledger,identify,clock=clock,sleep=sleep,cut=active_cut),
                                     record,cut=active_cut,clock=clock)
             end=m["reverse"]["use_reverse"](wait_for_clean.view(),int(ledger.origin.rsplit(":",1)[-1]),execute)
-        need(end==F["STEPS"][-1] and tuple(emitted)==F["STEPS"][:-1]
+        need(end==facts[-1] and tuple(emitted)==facts[:-1]
              and wait_for_clean.adb("reverse","--list",timeout=4)==""
              and m["stock"]["same_install"](wait_for_clean.sh,expected),"END_PROOF")
         return end # only outer package-finally cleanup may publish complete

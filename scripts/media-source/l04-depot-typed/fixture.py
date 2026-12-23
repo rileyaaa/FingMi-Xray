@@ -3,13 +3,17 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit,parse_qsl
 import json, math, re, secrets, subprocess, threading, time
 
 L="Atlas Direct Live Retained"
 V="Atlas Depot Child"
 TITLE="Atlas Depot Child Film"
+TYPE="Atlas Type"
 STEPS=("LIVE_PARENT_PLAYED_AND_RELEASED","VOD_CHILD_METADATA_AND_HOME",
        "BOTH_COLD_CONFIGURATIONS","COLD_LIVE_PLAYED_AND_RELEASED")
+
+COLD_STEPS=("DEPOT_CHILD_CARD_OWNED","COLD_BOTH_TYPED_SOURCES_READ","COLD_TYPED_LIVE_PLAYED_AND_RELEASED")
 
 def require(v,k):
     if not v:raise ValueError("DEPOT_TV_"+k)
@@ -42,11 +46,12 @@ class Ledger:
         u=lambda k:origin+self.paths[k]
         self.url=u("shared");self.clock=clock;self.lock=threading.Lock()
         self.current=-1;self.fence=None;self.inflight=set();self.rows=[];self.fault=False
+        self.first_by_kind={}
         self.live=("#EXTM3U\n#EXTINF:-1,"+L+"\n"+u("movie")+"\n").encode("ascii")
         self.depot=js({"urls":[{"name":V,"url":u("child")}]})
         self.child=js({"sites":[{"key":"atlas-child","name":V,"type":1,"api":u("catalogue"),"searchable":0,
                        "quickSearch":0}]})
-        self.catalogue=js({"class":[{"type_id":"a","type_name":"Atlas Type"}],"list":[{"vod_id":"a1",
+        self.catalogue=js({"class":[{"type_id":"a","type_name":TYPE}],"list":[{"vod_id":"a1",
                             "vod_name":TITLE,"vod_pic":u("poster"),"type_id":"a"}],"page":1,"pagecount":1,
                             "limit":1,"total":1})
         self.mp4,self.png=mp4,png
@@ -57,7 +62,26 @@ class Ledger:
             require(self.fence is None or self.fence<t,"STAGE_CLOCK")
             self.current,self.fence=i,t
             return t
+    def category_key_fence(self):
+        with self.lock:
+            require(self.current in (1,2) and not self.fault and
+                    (self.current,"category") not in self.first_by_kind,"CATEGORY_PREEXISTING")
+            return self.clock()
     def start(self,path):
+        if not isinstance(path,str) or len(path)>440 or not path.startswith("/") or path.startswith("//"):
+            return None
+        try:
+            uri=urlsplit(path)
+            query=parse_qsl(uri.query,strict_parsing=True,keep_blank_values=True,max_num_fields=3)
+        except ValueError:
+            return None
+        if uri.scheme or uri.netloc or uri.fragment:
+            return None
+        category=(uri.path==self.paths["catalogue"] and len(query)==3
+                  and dict(query)=={"ac":"detail","t":"a","pg":"1"})
+        if not category and uri.query:
+            return None
+        if category:path=uri.path
         with self.lock:
             i=self.current
             mapping={"shared":("depot",self.depot,"application/json") if i==1 else ("live",self.live,"audio/x-mpegurl")}
@@ -69,8 +93,14 @@ class Ledger:
             if len(names)!=1:return None
             if i<0 or names[0] not in mapping or len(self.inflight)>=6 or len(self.rows)>=48:
                 self.fault=True;return None
+            kind,body,mime=mapping[names[0]]
+            if category:
+                require(kind=="catalogue","CATEGORY_ROUTE")
+                kind="category"
+            now=self.clock()
+            self.first_by_kind.setdefault((i,kind),now)
             token=object();self.inflight.add(token)
-            return token,i,self.clock(),*mapping[names[0]]
+            return token,i,now,kind,body,mime
     def finish(self,token,row):
         with self.lock:
             require(token in self.inflight,"FOREIGN_REQUEST")
@@ -155,8 +185,10 @@ def journey(l,d,emit,*,cut,clock=time.monotonic):
     def wanted(k,i,start):return l.full(k,i,start,clock())
     def media(i,pid):
         t,p=d.live(L)
-        m=wanted("movie",i,t)
-        require(m is not None and progressed(p,pid,m[1],clock()),"OWNED_LIVE_MEDIA")
+        require(type(p) is tuple and len(p)==2 and all(type(x) is Play for x in p)
+                and t<=p[0].at<clock(),"OWNED_LIVE_MEDIA")
+        m=l.full("movie",i,t,p[0].at)
+        require(m is not None and progressed(p,pid,m[2],clock()),"OWNED_LIVE_MEDIA")
     initial=d.home();require(home(initial,"FongMi-Xray"),"INITIAL_HOME")
     l.arm(0);t=d.source("live",l.url)
     require(wanted("live",0,t) is not None,"LIVE_PARENT")
@@ -182,3 +214,37 @@ def journey(l,d,emit,*,cut,clock=time.monotonic):
     media(2,n.pid)
     require(d.release(n.pid) is True and d.home()==n and clock()<cut,"FINAL_RELEASE")
     return STEPS[-1]
+
+
+def cold_journey(l,d,emit,*,cut,clock=time.monotonic):
+    """Only new cold ownership evidence; seed both settings normally without replaying warm Live."""
+    require(type(cut) is float and math.isfinite(cut) and 570.<=cut-clock()<=1050.,"COLD_BATCH_BUDGET")
+    def wanted(k,i,start):return l.full(k,i,start,clock())
+    initial=d.home()
+    require(home(initial,"FongMi-Xray"),"COLD_SEED_HOME")
+    l.arm(0)
+    tv=d.source("live",l.url)
+    require(wanted("live",0,tv) is not None and wanted("movie",0,tv) is None and d.home()==initial,
+            "COLD_SEED_LIVE_SETTING")
+    require(clock()+395<cut,"COLD_SEED_VOD_CAP")
+    l.arm(1)
+    t=d.source("vod",l.url); a,b,c=(wanted(k,1,t) for k in ("depot","child","catalogue"))
+    h=d.home()
+    require(a and b and c and a[2]<=b[1]<c[1] and home(h,V) and h.pid==initial.pid and
+            d.card(TITLE) is True and d.home()==h,"COLD_SEED_VOD_CHILD")
+    emit(COLD_STEPS[0])
+    require(clock()+270<cut,"COLD_DEFAULT_CAP")
+    t=l.arm(2); boot,n=d.cold_home()
+    require(t<=boot<clock() and home(n,V) and n.pid!=initial.pid and n.window!=initial.window
+            and d.home()==n and d.card(TITLE) is True and d.home()==n,"COLD_TYPED_HOME")
+    require(all(wanted(k,2,boot) is not None for k in ("live","child","catalogue"))
+            and wanted("movie",2,boot) is None,"COLD_TYPED_DEFAULTS")
+    emit(COLD_STEPS[1])
+    require(clock()+90<cut,"COLD_TYPED_LIVE_CAP")
+    t,s=d.live(L)
+    require(type(s) is tuple and len(s)==2 and all(type(q) is Play for q in s)
+            and boot<=t<=s[0].at<clock(),"COLD_TYPED_MEDIA")
+    m=l.full("movie",2,t,s[0].at)
+    require(m is not None and progressed(s,n.pid,m[2],clock()),"COLD_TYPED_MEDIA")
+    require(d.release(n.pid) is True and d.home()==n and clock()<cut,"COLD_TYPED_RELEASE")
+    return COLD_STEPS[-1]

@@ -467,17 +467,27 @@ class Contract(unittest.TestCase):
         fn=fn.replace(old,'"hosted.py":{"batch":run_local}')
         fn=fn.replace('"ARM64 two L04 cases"','"typed Depot only"')
         env=dict(globals());exec(compile(fn,"<typed-depot-dispatch>","exec"),env)
-        run=env["isolate_trace"];v=C["LIVE_TYPED_DEPOT_VERSION"]
-        self.assertEqual(run(None,version=v),["private-probe","signed-staging","KVM gate","new private ADB",
-                       "emulator placeholder","ANDROID_READY","typed Depot only","isolated cleanup"])
-        self.assertEqual(run(None,"pair",version=v),["private-probe","signed-staging","APK_INPUT_REFUSED"])
-        self.assertEqual(run(None,"abi",version=v)[-3:],[(ABI,"UNADVERTISED"),"isolated cleanup","INCOMPLETE_BATCH"])
+        run=env["isolate_trace"]
+        for v in (C["LIVE_TYPED_DEPOT_VERSION"],C["LIVE_DEPOT_COLD_VERSION"]):
+            with self.subTest(version=v):
+                self.assertEqual(run(None,version=v),["private-probe","signed-staging","KVM gate","new private ADB",
+                               "emulator placeholder","ANDROID_READY","typed Depot only","isolated cleanup"])
+                self.assertEqual(run(None,"pair",version=v),["private-probe","signed-staging","APK_INPUT_REFUSED"])
+                self.assertEqual(run(None,"abi",version=v)[-3:],[(ABI,"UNADVERTISED"),"isolated cleanup","INCOMPLETE_BATCH"])
+
+    def test_marker_selects_cold_tail_without_new_scope(self):
+        r=runpy.run_path(str(HERE/"tv-emulator-test.py"))
+        mode=r["regression_version"]
+        with tempfile.TemporaryDirectory() as temp:
+            p=Path(temp);(p/".ac").mkdir();(p/".ac/fingmi593-tv-test").write_bytes(MARK)
+            with patch.dict(mode.__globals__,__file__=str(p/"scripts/media-source/tv-emulator-test.py")):
+                self.assertEqual(mode("full"),C["LIVE_DEPOT_COLD_VERSION"])
 
     def test_typed_depot_pinned_offline_inputs(self):
         import subprocess,sys
         for name,proof in (("test-stock-source.py","TV_DEPOT_NORMAL_SOURCE_ENTRY_HOST 8/8"),
-                           ("test-stock-sidecar.py","TV_DEPOT_STOCK_ONLY_SIDECAR_HOST 10/10"),
-                           ("test-hosted.py","TV_DEPOT_V104_SCOPE_RECEIPT_CLEANUP_HOST 9/9")):
+                           ("test-cold-card.py","L04_NORMAL_VOD_QUERY_SCOPE 4/4"),
+                           ("test-cold-only.py","L04_COLD_V105_RECEIPT_HOST 7/7")):
             with self.subTest(name=name):
                 out=subprocess.run((sys.executable,"-I","-B",str(HERE/"l04-depot-typed"/name)),
                     check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=70)
