@@ -132,6 +132,7 @@ class Acceptance(unittest.TestCase):
                         return True
                     bundle=(not enabled and names["REPORT"].load()["v"] in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"]))
                     assert (kw.get("bundled_off_return") is True)==bundle
+                    assert callable(kw.get("x14_gap_note"))==(not enabled and profile==CI["GUIDE_SWEEP_VERSION"])
                     return operation("X14_ON" if enabled else "X14_OFF")()
                 return {"run":bg}
             raise AssertionError(path.name)

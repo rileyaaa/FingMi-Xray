@@ -1569,7 +1569,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             item["run"](env,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
                                         assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON",
                                         **({"x14_note":note} if (return_witness or stock_remote) and label=="X14_OFF" else
-                                           {"bundled_off_return":True} if (post_sweep or source_return or convergence) and label=="X14_OFF" else {}))
+                                           {"bundled_off_return":True,**({"x14_gap_note":note} if convergence else {})} if (post_sweep or source_return or convergence) and label=="X14_OFF" else {}))
                     return True
                 names = (("P13","N01_HOME","N01_PLAYER","N01_EXTERNAL","X14_OFF","X14_ON") if acceptance else
                          ("N01_EXTERNAL","N01_PLAYER") if followup else ("X14_OFF",) if source_return else ("N01_PLAYER","X14_OFF") if post_sweep or return_witness
