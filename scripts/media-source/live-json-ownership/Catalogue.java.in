@@ -1,0 +1,330 @@
+import com.google.gson.*;
+import com.sun.net.httpserver.HttpServer;
+import okhttp3.*;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.time.Duration;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.*;
+import java.util.stream.Collectors;
+
+class HttpHeaders {static final String AUTHORIZATION="Authorization";}
+class OkHttp {static OkHttpClient value;static OkHttpClient client(){return value;}}
+class Auth {
+    static class Context {static final Context NONE=new Context();}
+    static Context capture(String a,Map<String,String>b,String c,String d){return Context.NONE;}
+}
+class Decoder {
+    static String verify(String u,String d)throws IOException{
+        if(d.isEmpty())throw new IOException("empty fixture");
+        if(!(Json.isObj(d)||d.startsWith("#EXTM3U")))throw new IOException("fixture is clear JSON or M3U only");
+        return d;
+    }
+    /*DECODER*/
+}
+class UrlUtil {static String convert(String s){return s;}}
+class UriUtil {static String getName(String s){return s.substring(s.lastIndexOf('/')+1);}}
+class Json {
+    static JsonElement parse(String s){return JsonParser.parseString(s);}
+    static boolean isObj(String s){return s.trim().startsWith("{");}
+    static String safeString(JsonObject o,String k){return o.has(k)?o.get(k).getAsString():"";}
+    static List<JsonElement> safeListElement(JsonObject o,String k){return o.has(k)?o.getAsJsonArray(k).asList():List.of();}
+    static List<String> safeListString(JsonObject o,String k){return safeListElement(o,k).stream().map(JsonElement::getAsString).toList();}
+}
+record Depot(String address){
+    static List<Depot> arrayFrom(String a){return Json.parse(a).getAsJsonArray().asList().stream().map(x->new Depot(x.getAsString())).toList();}
+}
+class Config {
+    final String url;
+    String home="",notice="";
+    boolean isEmpty(){return url.isEmpty();}
+    Config(String url){this.url=url;}
+    String getUrl(){return url;}
+    String getHome(){return home;}
+    String getNotice(){return notice;}
+    void setHome(String name){home=name;}
+    void save(){throw new AssertionError("not an explicit save fixture");}
+    static Config find(Depot d,int type){return new Config(d.address());}
+    static void delete(String url,int type){Catalogue.deleted.incrementAndGet();}
+}
+class Live {
+    String name="",text="",keep="";
+    boolean boot, selected;
+    final String url;
+    static volatile List<Live> saved=List.of();
+    Live(){url="";}
+    Live(String n,String u){name=n;url=u;}
+    String getName(){return name;}
+    boolean isBoot(){return boot;}
+    void setSelected(boolean flag){selected=flag;}
+    void setSelected(Live l){selected=l==this;}
+    Live sync(){return this;}
+    Live sync(Live prior){if(prior!=null) keep=prior.keep;return this;}
+    void setAuth(Auth.Context c){}
+    static List<Live> findAll(){return saved;}
+    static Live objectFrom(JsonElement e,String spider) {
+        if(!spider.isEmpty()) throw new AssertionError("no custom source code is loaded");
+        JsonObject j=e.getAsJsonObject();String title=j.get("name").getAsString();
+        Catalogue.block(title);
+        var object=new Live(title,"");
+        object.boot=j.has("boot")&&j.get("boot").getAsBoolean();
+        return object;
+    }
+    public boolean equals(Object other){return other instanceof Live l&&name.equals(l.name);}
+    public int hashCode(){return name.hashCode();}
+}
+class LiveParser {
+    static void text(Live l,String text){
+        if(!text.startsWith("#EXTM3U"))throw new AssertionError("expected standard M3U");
+        if(text.contains("Synthetic old text"))Catalogue.block("old-text");
+        l.text=text;
+    }
+}
+class LiveSetting {static boolean boot;static boolean isBoot(){return boot;}}
+class ConfigEvent {static AtomicInteger boots=new AtomicInteger();static void boot(){boots.incrementAndGet();LiveSetting.boot=false;}}
+class Notify {static void show(String s){}}
+class BaseLoader{
+    static BaseLoader get(){return new BaseLoader();}
+    void parseJar(String s,boolean p){if(!s.isEmpty()||p)throw new AssertionError("modules out of scope");}
+}
+class VodConfig {static String getUrl(){return "";}}
+class RuleConfig {
+    static final RuleConfig self=new RuleConfig();
+    static RuleConfig get(){return self;}
+    void invalidate(){}
+}
+class Header {static List<Header> arrayFrom(JsonArray p){return List.of();}}
+class Proxy {static List<Proxy> arrayFrom(JsonArray p){return List.of();}}
+class Rule {static List<Rule> arrayFrom(JsonArray p){return List.of();}}
+public class Catalogue {
+    static final String TAG="OrdinaryTV";
+    static final int LIVE=1;
+    static final AtomicInteger deleted=new AtomicInteger();
+    final Object loadLock=new Object();
+    final AtomicInteger taskId=new AtomicInteger();
+    final AtomicInteger listOptions=new AtomicInteger();
+    volatile Config config;
+    volatile Object loadSelection=new Object();
+    boolean sync;
+    Config getConfig(){return config;}
+    boolean isCanceled(Throwable e){return e instanceof CancellationException;}
+    interface NoticeLoad {Runnable load(Config c,BooleanSupplier owner)throws Throwable;}
+    JsonArray fetchArray(JsonObject o,String k){
+        listOptions.incrementAndGet();
+        return o.has(k)?o.getAsJsonArray(k):new JsonArray();
+    }
+    void setHosts(List<String> l){ok(l.isEmpty(),"no DNS route in fixture");}
+    void setHeaders(List<Header> l){ok(l.isEmpty(),"no headers in fixture");}
+    void setProxy(List<Proxy> l){ok(l.isEmpty(),"no proxy in fixture");}
+    /*LOCK*/
+    /*OWNER*/
+    /*PRODUCT*/
+    static final ExecutorService calls=Executors.newCachedThreadPool();
+    static final ExecutorService http=Executors.newFixedThreadPool(2);
+    static volatile Gate gate;
+    record Gate(String marker,CountDownLatch entered,CountDownLatch release){
+        Gate(String marker) {this(marker,new CountDownLatch(1),new CountDownLatch(1));}
+    }
+    static void block(String m){
+        Gate g=gate;
+        if(g==null||!g.marker().equals(m))return;
+        try {
+            g.entered().countDown();
+            if(!g.release().await(8,TimeUnit.SECONDS))throw new AssertionError("fixture latch expired");
+        }catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError(e);}
+    }
+    static Throwable load(Catalogue c,Config i,BooleanSupplier owner) {
+        try{c.loadSynchronously(i,owner);return null;}
+        catch(Throwable e){return e;}
+    }
+    static Throwable load(Catalogue c,Config i){return load(c,i,c.currentLoad(i));}
+    static Throwable requireReady(Catalogue c,Config i)throws Throwable {
+        Throwable a=load(c,i);
+        if(a!=null)throw a;
+        return a;
+    }
+    static void ok(boolean yes,String reason){if(!yes)throw new AssertionError(reason);}
+    static boolean is(Catalogue c,String n){return n.equals(c.getHome().getName());}
+    static String json(String a,String b,String ad,boolean boot){
+        String field=boot?",\"boot\":true":"";
+        return "{\"ads\":[\""+ad+"\"],\"lives\":[{\"name\":\""+a+"\""+field+"},{\"name\":\""+b+"\"}]}";
+    }
+    static final String OLD=json("Old Guide","Old Extra","old marker",true);
+    static final String NEW=json("New Guide","New Second","new marker",false);
+    static final String TEXT="#EXTM3U\n#EXTINF:-1,Synthetic new text\n/ordinary-fixture.ts\n";
+    static final String OLD_TEXT=TEXT.replace("new text","old text");
+    static final Set<String> PATHS=Set.of("/old","/new","/text","/empty","/unavailable","/msg",
+           "/same","/same-text","/redir","/legacy","/depot","/bad-depot","/child");
+    static final AtomicInteger same=new AtomicInteger(), sameText=new AtomicInteger(), hits=new AtomicInteger(), children=new AtomicInteger();
+    static <T>T withGate(String label,Callable<T> action)throws Exception{
+        Gate current=new Gate(label);gate=current;
+        try{return action.call();}
+        finally{current.release().countDown();gate=null;}
+    }
+    static Future<Throwable> later(Catalogue c,Config item,BooleanSupplier owner)throws Exception{
+        NoticeLoad attempt=c.noticeLoad();
+        Future<Throwable> f=calls.submit(()->{
+            try{Runnable after=attempt.load(item,owner);if(after!=null&&owner.getAsBoolean())after.run();return null;}
+            catch(Throwable e){return e;}
+        });
+        ok(gate.entered().await(4,TimeUnit.SECONDS),"exact post-body gate entered");
+        return f;
+    }
+    static Throwable finish(Future<Throwable> f)throws Exception {
+        gate.release().countDown();
+        return f.get(6,TimeUnit.SECONDS);
+    }
+    static void safeReady(Catalogue c,Config item){
+        Throwable e=load(c,item); if(e!=null)throw new AssertionError("normal selection should finish",e);
+    }
+    static int tests;
+    static void done(boolean yes,String label){ok(yes,label);tests++;}
+    public static void main(String[] args)throws Throwable {
+        boolean stock=args[0].equals("stock");
+        var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        server.setExecutor(http);
+        String host="http://127.0.0.1:"+server.getAddress().getPort();
+        Function<String,Config> path=s->new Config(host+s);
+        server.createContext("/",x->{
+          try{
+            String s=x.getRequestURI().toString();
+            if(!PATHS.contains(s)||!x.getRequestMethod().equals("GET")){x.sendResponseHeaders(400,-1);return;}
+            hits.incrementAndGet();
+            if(s.equals("/redir")){x.getResponseHeaders().set("Location","/new");x.sendResponseHeaders(302,-1);return;}
+            int status=switch(s){case "/unavailable","/msg","/bad-depot"->503;default->200;};
+            String body=switch(s){
+              case "/old" -> OLD;
+              case "/text" -> TEXT;
+              case "/same" -> same.incrementAndGet()==1?OLD:NEW;
+              case "/same-text" -> sameText.incrementAndGet()==1?OLD_TEXT:NEW;
+              case "/empty" -> "{\"lives\":[]}";
+              case "/msg" -> "{\"msg\":\"Synthetic provider offline\"}";
+              case "/legacy" -> NEW.replaceFirst("[{]","{\"rules\":[],");
+              case "/depot","/bad-depot" -> "{\"urls\":[\""+host+"/child\"]}";
+              case "/child" -> {children.incrementAndGet();yield NEW;}
+              default -> NEW;
+            };
+            byte[] payload=body.getBytes(StandardCharsets.UTF_8);
+            x.sendResponseHeaders(status,payload.length);
+            try(var stream=x.getResponseBody()){stream.write(payload);}
+          }finally{x.close();}
+        });
+        server.start();
+        OkHttp.value=new OkHttpClient.Builder().proxy(java.net.Proxy.NO_PROXY)
+            .callTimeout(Duration.ofSeconds(5)).addNetworkInterceptor(chain->{
+                var u=chain.request().url();ok(u.scheme().equals("http")&&u.host().equals("127.0.0.1")
+                    &&u.port()==server.getAddress().getPort()&&u.query()==null&&PATHS.contains(u.encodedPath()),
+                    "only exact loopback endpoints");
+                return chain.proceed(chain.request());
+            }).build();
+        try{
+            Catalogue c=new Catalogue();
+            Config newList=path.apply("/new");
+            newList.home="New Second";
+            var saved=new Live("New Second","");saved.keep="channel saved before request";
+            Live.saved=List.of(saved);
+            c.config(newList);
+            requireReady(c,newList);
+            done(is(c,"New Second")&&c.getHome().selected&&c.getHome().keep.equals(saved.keep)
+               &&c.getLives().size()==2&&!c.getLives().get(0).selected,"legitimate saved home and settings preserved");
+            Config empty=path.apply("/empty");
+            c.clear().config(empty);requireReady(c,empty);
+            done(c.getLives().isEmpty()&&c.getHome().getName().isEmpty(),"declared empty JSON catalogue remains valid");
+            Config redirected=path.apply("/redir");
+            requireReady(c.clear().config(redirected),redirected);
+            done(is(c,"New Guide"),"redirect final HTTP success works");
+
+            // A is paused after the owned body has already been received and parsed.
+            // Changing to B here bypassed the original read-before-parse checks.
+            withGate("Old Guide",()->{
+                Config first=path.apply("/old");Config next=path.apply("/new");
+                c.clear().config(first);
+                var pending=later(c,first,c.currentLoad(first));
+                c.clear().config(next);safeReady(c,next);
+                Throwable old=finish(pending);
+                done(stock?old==null&&is(c,"Old Guide")&&ConfigEvent.boots.get()==1:
+                           old instanceof CancellationException&&is(c,"New Guide")
+                               &&c.getAds().equals(List.of("new marker"))&&first.home.isEmpty()
+                               &&ConfigEvent.boots.get()==0,
+                    "retired inline JSON cannot overwrite a new ordinary JSON selection or post boot");
+                return null;
+            });
+            ConfigEvent.boots.set(0);
+            withGate("Old Guide",()->{
+                Config first=path.apply("/old"), text=path.apply("/text");
+                c.clear().config(first);
+                var pending=later(c,first,c.currentLoad(first));
+                c.clear().config(text);safeReady(c,text);
+                Throwable old=finish(pending);
+                done(stock?old==null&&is(c,"Old Guide"):
+                           old instanceof CancellationException&&is(c,"text")&&c.getHome().text.equals(TEXT)
+                               &&ConfigEvent.boots.get()==0,
+                    "retired inline JSON cannot replace a real M3U selection");
+                return null;
+            });
+            ConfigEvent.boots.set(0);
+            withGate("Old Guide",()->{
+                Config item=path.apply("/same");
+                c.clear().config(item);
+                var owner=c.currentLoad(item);
+                var pending=later(c,item,owner);
+                safeReady(c,item);
+                ok(finish(pending)==null,"same active selection returns quietly");
+                done(stock?is(c,"Old Guide")&&ConfigEvent.boots.get()==1:
+                           is(c,"New Guide")&&c.getAds().equals(List.of("new marker"))&&ConfigEvent.boots.get()==0,
+                    "late same-owner JSON read cannot replace newer result");
+                return null;
+            });
+            ConfigEvent.boots.set(0);
+            withGate("old-text",()->{
+                Config item=path.apply("/same-text");
+                c.clear().config(item);
+                var pending=later(c,item,c.currentLoad(item));
+                safeReady(c,item);
+                ok(finish(pending)==null,"same active selection returns quietly");
+                done(stock?is(c,"same-text")&&c.getHome().text.equals(OLD_TEXT):is(c,"New Guide"),
+                     "late same-owner M3U cannot replace newer inline JSON");
+                return null;
+            });
+            withGate("Old Guide",()->{
+                Config i=path.apply("/old");c.clear().config(i);
+                var f=later(c,i,c.currentLoad(i));
+                c.clear();
+                Throwable old=finish(f);
+                done(stock?old==null&&is(c,"Old Guide"):old instanceof CancellationException&&c.getLives().isEmpty(),
+                     "normal cancellation keeps catalogue cleared");
+                return null;
+            });
+            Config b=path.apply("/legacy");
+            c.clear().config(b); int options=c.listOptions.get();
+            requireReady(c,b);
+            done(c.listOptions.get()==options+3&&is(c,"New Guide"),
+                "ordinary configuration with linked-option shape remains on existing parser; no module loaded");
+            Config bad=path.apply("/unavailable");
+            Config msg=path.apply("/msg");
+            Config failedDepot=path.apply("/bad-depot");
+            c.config(bad);Throwable err=load(c,bad);
+            c.config(msg);Throwable provider=load(c,msg);
+            c.config(failedDepot);Throwable invalid=load(c,failedDepot);
+            done(err instanceof IOException&&is(c,"New Guide")
+                 &&provider!=null&&provider.getMessage().equals("Synthetic provider offline")
+                 &&invalid instanceof IOException&&children.get()==0&&deleted.get()==0,"normal HTTP/explicit error behaviour preserved");
+            Config depot=path.apply("/depot");
+            c.clear().config(depot);
+            // UI notice submission and synchronous ensureLoaded own the
+            // selection generation, not the parent's Config identity.
+            Runnable delivery=c.noticeLoad().load(depot,c.loadOwner());
+            if(delivery!=null) delivery.run();
+            done(is(c,"New Guide")&&c.getConfig().url.equals(host+"/child")&&children.get()==1&&deleted.get()==1,
+                "ordinary successful depot still publishes its actual child");
+            System.out.println("TV_LIVE_INLINE_CATALOGUE "+args[0]+" "+tests+"/11; real localhost "+hits.get()
+                +" responses; real Java scheduling; Android not run");
+        }finally{
+            server.stop(0);http.shutdownNow();calls.shutdownNow();
+            OkHttp.value.connectionPool().evictAll();OkHttp.value.dispatcher().executorService().shutdown();
+        }
+    }
+}

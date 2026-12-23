@@ -717,12 +717,69 @@ def live_config(src):
         if (!content.successful()) throw new IOException();
         return parseText(config, content, request);'''
     src = one(src, before, after)
+    # Prepare a built-in JSON catalogue without holding the selection lock.
+    # Legacy configurations with remote list options or a source module keep
+    # their existing load sequence; the normal inline list has neither.
+    src = one(src, "    private TextPublication textPublication;",
+              "    private TextPublication textPublication;\n    private long catalogOrder;")
+    src = one(src, "            textPublication = null;", "            textPublication = null;\n            catalogOrder = 0;")
+    src = one(src, "            textPublication = new TextPublication(request, live);",
+              "            textPublication = new TextPublication(request, live);\n            catalogOrder = request.order();")
+    if src.count("newerTextPublished(request)") != 6:
+        raise ValueError("Expected exactly six TV live catalogue ownership checks")
+    src = src.replace("newerTextPublished(request)", "newerCatalogPublished(request)")
+    src = one(src, """    private boolean newerTextPublished(Read request) {
+        return textPublication != null && textPublication.request().order() > request.order();
+    }""", """    private boolean newerCatalogPublished(Read request) {
+        return catalogOrder > request.order();
+    }""")
+    src = one(src, "return publishLoad(request.current(), () -> newerCatalogPublished(request)\n                && textPublication.request()",
+              "return publishLoad(request.current(), () -> newerCatalogPublished(request)\n                && textPublication != null && textPublication.request()")
+    src = one(src, """        parseConfig(config, object);
+        return null;
+    }
+
+    private Live parseDepot(""", """        if (isInlineCatalog(object)) {
+            Live live = publishInlineCatalog(config, object, request);
+            maybeBootText(live, request.current());
+        } else {
+            parseConfig(config, object);
+        }
+        return null;
+    }
+
+    private static boolean isInlineCatalog(JsonObject object) {
+        return Json.safeString(object, "spider").isEmpty() && !object.has("headers")
+                && !object.has("proxy") && !object.has("rules") && !object.has("hosts");
+    }
+
+    private Live publishInlineCatalog(Config config, JsonObject object, Read request) {
+        List<Live> prepared = Json.safeListElement(object, "lives").stream()
+                .map(e -> Live.objectFrom(e, "")).distinct().collect(Collectors.toCollection(ArrayList::new));
+        Map<String, Live> saved = Live.findAll().stream().collect(Collectors.toMap(Live::getName, Function.identity()));
+        prepared.forEach(item -> item.sync(saved.get(item.getName())));
+        List<String> nextAds = Json.safeListString(object, "ads");
+        return publishLoad(request.current(), () -> {
+            if (newerCatalogPublished(request)) return null;
+            setRules(new ArrayList<>());
+            setAds(nextAds);
+            setLives(prepared);
+            Live selected = prepared.isEmpty() ? new Live() : prepared.stream()
+                    .filter(item -> item.getName().equals(config.getHome())).findFirst().orElse(prepared.get(0));
+            applyHome(config, selected, false);
+            textPublication = null;
+            catalogOrder = request.order();
+            return selected;
+        });
+    }
+
+    private Live parseDepot(""")
     # A retired Live Depot cannot delete history after a newer selection.
     # On success, prune only the resolved Live parent, not a VOD or Wall
     # entry that happens to use the same address.
-    return one(src, "        if (publishLoad(request.current(), () -> !newerTextPublished(request))) Config.delete(config.getUrl());",
+    return one(src, "        if (publishLoad(request.current(), () -> !newerCatalogPublished(request))) Config.delete(config.getUrl());",
                """        publishLoad(request.current(), () -> {
-            if (!newerTextPublished(request)) Config.delete(config.getUrl(), LIVE);
+            if (!newerCatalogPublished(request)) Config.delete(config.getUrl(), LIVE);
             return null;
         });""")
 
