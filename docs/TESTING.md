@@ -1090,3 +1090,19 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - `P03_ENGINE`：EXO→MPV 同集保進度、正常暫停持位，再次成立。切回 EXO 的鍵已送達並獲接受，仍沒有完整返回視窗讀回（`ENGINE_RETURN_UNWITNESSED`）；新增唯讀觀測也未取得符合原集及擁有權的媒體樣本（`P03_RETURN_MEDIA_UNWITNESSED`）。沒有重送選擇或按續播，不推論 EXO 實際切換失敗或成功。
 - 試簽包已清。唯一 [552 B 合成 ZIP](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51362078650/artifacts/17678076277) SHA-256 `16419300a3270d2739c2c01ea6b8eaca154da771950e0002fa653786f1f8413b`；612 B v19 單一 JSON SHA-256 `599f8a084fd06cf6378afefa2f77051222588361705f7aa3015ea0493d39ab35` 已核同次、實裝及 `ANDROID_READY / INCOMPLETE / INCOMPLETE_BATCH`。只上傳收據；沒有 APK、影像或真實來源。
 - 保留此前同 APK 的 17／19 結果與正式 **32／6／31（69）**。本次同產品輸入但重新組包／試簽，APK 位元不同，不合算成同一產物全過；Android 9、海信和正式發版仍未執行。
+
+
+### Android 11 整合補驗：來源切換與關閉背景快返（2026-12-23 UTC）
+
+- [#51377496085](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51377496085)，`408db564`，一次性 ARM64 試簽且同 job 安裝比對 SHA-256 `0a729595e28915d4b5d01eb4d83d3d1aa06ce9face462925308157b8507a6928`；真 TV Java 編譯 741 個單元、0 診斷。Android 11 x86_64 模擬器執行 ARM64 轉譯，不是海信或實際 ARM SoC。
+- **已通過**：A02 安裝身分守門；X14 確認關閉背景、同集正在播放、離開後暫停持位、第一次返回原進度、第二次快速返回仍是原集原時間、正常 Back 回原片庫及 MediaSession／播放服務釋放，7/7。僅證直接合成點播，不稱代理資源或實機待機已驗。
+- **未達標**：點播來源交接只有 `A_REQUEST_PENDING`；合成等待窗到期前未完成 B 的接管及晚回覆後目錄證據，不能判 App 會或不會套用舊來源。本機來源發佈防護保留，不把本輪計為來源切換通過。
+- 16:31:00 UTC 收尾，試包清理已證。[唯一合成 ZIP](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51377496085/artifacts/17684391010) 682 B，所含單份 830 B JSON SHA-256 `f4814c75ddfe61e999810207f3432092ec82e6bd4815793d4e3243e0983c746f`。正式總表仍 **32 通過／6 未達標／31 待驗（69）**；不同試簽 APK 不合併成同一包全通過，Android 9、海信未執行。
+
+
+### Android 11 同包核心整合驗收（2026-12-23 UTC）
+
+- [#51399263348](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51399263348)／job `158814004410`／attempt 1，`75fb3f5d`。固定依賴及配對 AAR 前置、真 TV Java 全部 741 單元／0 診斷、雙 ABI 組裝與一次性試簽均成功；本輪同次 ARM64 stock APK（114,888,905 B）試簽與實裝 SHA-256 `bdb439b27d4c603afe7703dbb663b9f0647241eb6bb6ac8f67a90813e4e947d4` 一致。API 30 x86_64/KVM、ARM64 轉譯，18:10:44 UTC 開機至 18:30:10 UTC 收尾，並非真 ARM／海信。
+- **同一 APK 18／19 通過，1 未達標，0 崩潰／未跑**。通過：A02、A03-A07、V06_KEEP、N01_EXTERNAL、D07、D08、MEDIA_HLS、MEDIA_DASH、MKV_TRANSPORT、MKV_VISUAL、VOD_DETAIL、V06_HISTORY、P13、N01_HOME、N01_PLAYER、X14_ON、L06_GUIDE、P03_ENGINE（本批案例名稱，非正式 69 列全驗）。P03 實際同集雙向切換及時計、暫停持位、切回 EXO 仍暫停、另按續播及正常 Back 釋放 **11／11**；X14_ON **6／6**。唯一 X14_OFF 只有設定關閉、同集真播、到桌面暫停持位 **3／7**；返回後時計發布窗超出原門檻 `BG_OFF_RETURN_PUBLICATION_GAP`，未驗完整正常返回、快返或本案例普通退出，不將它當已證播放故障。測試包與試簽工作區已清，未以其他 APK 合算此前獨立 OFF 7／7。
+- 本提交集中修正 TV EPG 非成功 HTTP 回應不得寫入正／負快取，以及合法 VOD 集數更新時舊預載淘汰、已進入新集但回呼尚未提交時的交接。真 localhost 鎖定 Gson/OkHttp 的 EPG 9／9，真 Java 產品方法與合成 HTTP 的 VOD 15 組及原回歸、409 份正常 TV 來源生成對照，Mobile、依賴、試簽與流程不變；本輪全產品編譯及普通核心 Android 旅程已實測，但兩項特定的錯誤 HTTP／集數延遲競態仍屬本機證據，不冒稱機上重現。
+- [唯一合成 ZIP 工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51399263348/artifacts/17694211982) 635 B，SHA-256 `27cf86d326e2f86ff44d0eec6b9996d44b456ec3dda34eeb8d4d3e3f76f89f4d`；單一 911 B JSON SHA-256 `baf0aa843bd1eca066c4f152e7a89002b65faf3125f2e61509a68311ecc95d6a`。已核 run、attempt、job、提交、實裝、19 項順序與清理；Step19 未完整、Step23–24 成功。未上傳 APK、畫面、聲音或真來源。正式 **32／6／31（69）** 不變，P03 的出畫／實際音訊及 X14 代理資源未驗，Android 9 和海信尚未開始。
