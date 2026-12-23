@@ -92,10 +92,10 @@ def checked_clip():
  need(hashlib.sha256(raw).hexdigest()==PIN and raw[4:8]==b"ftyp","V09_TAIL_CLIP_PIN")
  return raw
 
-def run(tv,vod,provision,report,abi,apk_hash,deadline,*,same_install,reverse):
+def run(tv,vod,provision,report,abi,apk_hash,deadline,*,same_install,reverse,playback_only=False):
  # Caller must use installed same-job stock, isolated emulator and the owned
  # installation/cleanup executor. No extra APK, test rights or injected source state.
- need(abi==ABI and type(apk_hash) is str and SHA.fullmatch(apk_hash) and type(deadline) is float
+ need(type(playback_only) is bool and abi==ABI and type(apk_hash) is str and SHA.fullmatch(apk_hash) and type(deadline) is float
       and 390<=deadline-time.monotonic()<=1120 and {n for _,n in socket.if_nameindex()}=={"lo"},
       "V09_TAIL_STOCK_SCOPE")
  sh=tv["shell"];adb=tv["adb"]
@@ -107,12 +107,15 @@ def run(tv,vod,provision,report,abi,apk_hash,deadline,*,same_install,reverse):
  driver=UI["reader"](M["N"])(tv,vod,int(pid),deadline)
  raw=checked_clip()
  def observed(value):print("V09_STAGE_OBSERVATION",value,flush=True)
- with M["fixture"](vod["synthetic_poster"](),raw,hold_detail=True,observe=observed) as (origin,j):
+ with M["fixture"](vod["synthetic_poster"](),raw,hold_detail=not playback_only,observe=observed) as (origin,j):
   with reverse(tv,int(origin.rsplit(":",1)[1])):
    provision(tv,origin,j) # standard Settings UI synthetic config; existing start_config in v84
-   M["trial"](driver,j,len(raw),lambda w,t,e:witness(driver,w,t,e),
-      lambda home:release(driver,home,j),report,
-      observe=observed)
+   verify=lambda w,t,e:witness(driver,w,t,e)
+   stopped=lambda home:release(driver,home,j)
+   if playback_only:
+    M["playback_only"](driver,j,len(raw),verify,stopped,report)
+   else:
+    M["trial"](driver,j,len(raw),verify,stopped,report,observe=observed)
  need(adb("reverse","--list",timeout=4)=="" and same_install(sh,apk_hash),
       "V09_TAIL_STOCK_TRACE_CLEANUP")
  # Only an outer executor after verified own uninstall can issue final receipt fact.

@@ -11,6 +11,7 @@ N,F=OLD["N"],OLD["F"]
 TAG="V09_DETAIL_TAIL"
 WIRE=("north","south","detail")
 OUTPUT=("V09_TAIL_SOUTH_DETAIL_AND_SYNOPSIS","V09_TAIL_OWNED_AUTOPLAY","V09_TAIL_BACK_AND_RELEASE")
+PLAYBACK_ONLY=("V09_FIRST_CLIP_ADMITTED_AND_ADVANCED","V09_FIRST_CLIP_BACK_AND_RELEASE")
 CLIPS=("/v09-auto-1.mp4","/v09-auto-2.mp4","/v09-auto-3.mp4")
 Q={"wd":OLD["Q"],"quick":"false","extend":""}
 DETAIL={"ac":"detail","ids":F["SAME_ID"]}
@@ -204,8 +205,8 @@ def fixture(poster,mp4,*,hold_detail=False,observe=lambda message:None):
   try:yield "http://127.0.0.1:"+str(s.server_port),s.j
   finally:s.j.retire();s.shutdown();t.join(1);need(not t.is_alive(),"V09_TAIL_SERVER_CLEANUP")
 
-def trial(d,j,media_size,playback,stopped,emit,observe=lambda fact:None):
- """Adapter must independently pin installed package, clock publications and owned cleanup."""
+def select_owned_video(d,j):
+ """Prepare only the known same-name South card using the real search and remote path."""
  d.home_search(j)
  search=d.until(lambda:(x[1] if (x:=d.token()) and x[0]=="SearchActivity" else None),"V09_TAIL_EDITOR")
  collect=d.query("",OLD["Q"])
@@ -225,6 +226,20 @@ def trial(d,j,media_size,playback,stopped,emit,observe=lambda fact:None):
  finally:d.key=real
  need(video not in (search,collect) and j.selection is not None,"V09_TAIL_DETAIL_WINDOW")
  d.until(lambda:j.sent("detail"),"V09_TAIL_NO_FRESH_DETAIL",8)
+ return search,collect,video
+
+def finish_owned_video(d,j,search,collect,video,stopped):
+ need(OLD["unfocus"](d,"VideoActivity",video,"CollectActivity","V09_TAIL_VIDEO_BACK")==collect,
+      "V09_TAIL_COLLECT_WRONG_WINDOW")
+ need(OLD["unfocus"](d,"CollectActivity",collect,"SearchActivity","V09_TAIL_COLLECT_BACK")==search,
+      "V09_TAIL_EDITOR_WRONG_WINDOW")
+ home=OLD["unfocus"](d,"SearchActivity",search,"HomeActivity","V09_TAIL_SEARCH_BACK")
+ need(stopped(home) is True and j.fault is None,"V09_TAIL_EXIT_UNWITNESSED")
+ return home
+
+def trial(d,j,media_size,playback,stopped,emit,observe=lambda fact:None):
+ """Adapter must independently pin installed package, clock publications and owned cleanup."""
+ search,collect,video=select_owned_video(d,j)
  title,_,episodes=F["DETAILS"]["south"]
  a,b=d.pair(lambda:OLD["detail"](d),win=video,stage="DETAIL",
       data=(title,F["SITES"][1],OLD["ACTOR"],OLD["DIRECTOR"],episodes))
@@ -241,11 +256,20 @@ def trial(d,j,media_size,playback,stopped,emit,observe=lambda fact:None):
  d.until(lambda:j.fully_playable(media_size,time.monotonic()),"V09_TAIL_MEDIA_COVERAGE",15)
  need(playback(video,title,episodes[0]) is True,"V09_TAIL_NO_OWNED_FORWARDS_POSITION")
  emit(OUTPUT[1])
- need(OLD["unfocus"](d,"VideoActivity",video,"CollectActivity","V09_TAIL_VIDEO_BACK")==collect,
-      "V09_TAIL_COLLECT_WRONG_WINDOW")
- need(OLD["unfocus"](d,"CollectActivity",collect,"SearchActivity","V09_TAIL_COLLECT_BACK")==search,
-      "V09_TAIL_EDITOR_WRONG_WINDOW")
- home=OLD["unfocus"](d,"SearchActivity",search,"HomeActivity","V09_TAIL_SEARCH_BACK")
- need(stopped(home) is True and j.fault is None,"V09_TAIL_EXIT_UNWITNESSED")
  # Preserve final phase for caller until device package, reverse & server are also clean.
- return home
+ return finish_owned_video(d,j,search,collect,video,stopped)
+
+def playback_only(d,j,media_size,playback,stopped,emit,*,now=time.monotonic):
+ """Do not read VideoActivity's idle XML or claim its detail/synopsis in this journey."""
+ need(type(media_size) is int and 8<=media_size<=MAX_MEDIA and j.hold_detail is False
+      and callable(playback) and callable(stopped) and callable(emit),"V09_TAIL_ONLY_SCOPE")
+ search,collect,video=select_owned_video(d,j)
+ wanted=("VideoActivity",video)
+ title,_,episodes=F["DETAILS"]["south"]
+ def received():
+  need(d.token()==wanted,"V09_TAIL_ONLY_WINDOW_CHANGED")
+  return j.fully_playable(media_size,now())
+ d.until(received,"V09_TAIL_MEDIA_COVERAGE",15)
+ need(playback(video,title,episodes[0]) is True and received(),"V09_TAIL_NO_OWNED_FORWARDS_POSITION")
+ emit(PLAYBACK_ONLY[0])
+ return finish_owned_video(d,j,search,collect,video,stopped)

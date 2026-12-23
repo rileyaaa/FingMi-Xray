@@ -19,18 +19,22 @@ def need(ok,why):
 
 def batch(ci,runner,report,apk,abi,pin,deadline,*,clock=time.monotonic,sleep=time.sleep,run=None,isolated=None):
     now=report.load()
+    version=now["v"]
+    autonomous_only=version==ci.get("V09_FIRST_WATCH_VERSION")
+    case,facts,registry=("V09_FIRST_WATCH",J["M"]["PLAYBACK_ONLY"],"V09_FIRST_WATCH_STEPS") if autonomous_only else (
+        CASE,STEPS,"V09_DETAIL_TAIL_STEPS")
     proof=now.get("tests",{}).get(ABI,{})
     isolated=(lambda:{n for _,n in socket.if_nameindex()}=={"lo"}) if isolated is None else isolated
     need(now["identity"]==report.who and report.who["attempt"]=="1" and now["phase"]=="ANDROID_READY"
-         and now["v"]==ci["V09_DETAIL_TAIL_VERSION"] and set(now["tests"])=={ABI}
+         and (autonomous_only or version==ci["V09_DETAIL_TAIL_VERSION"]) and set(now["tests"])=={ABI}
          and proof=={"install":"NOT_RUN","cases":{},"proof":{},"apk_sha256":None}
-         and ci["V09_DETAIL_TAIL_STEPS"]=={CASE:STEPS} and abi==ABI
+         and ci[registry]=={case:facts} and abi==ABI
          and isinstance(pin,str) and SHA.fullmatch(pin) and apk.name==ABI+".apk"
          and type(deadline) is float and math.isfinite(deadline) and 0<deadline-clock()<=1120 and isolated(),
          "V09_TAIL_STAGING_PROOF_SCOPE")
     if deadline-clock()<MIN:
-        print(ABI,CASE,"NOT_RUN","V09_TAIL_BOOTSTRAP_BUDGET",flush=True)
-        return [CASE]
+        print(ABI,case,"NOT_RUN","V09_TAIL_BOOTSTRAP_BUDGET",flush=True)
+        return [case]
     S=runpy.run_path(str(BASE/"tv-ci-local-sources.py"))
     C=runpy.run_path(str(BASE/"p05-visual/hosted.py"))
     storage=runpy.run_path(str(BASE/"tv-ci-source-storage.py"))
@@ -38,7 +42,7 @@ def batch(ci,runner,report,apk,abi,pin,deadline,*,clock=time.monotonic,sleep=tim
         profiles=runpy.run_path(str(BASE/"v06-profile/profile-journey.py"))
         def runtime(app,vod,mark,abi,pin,cut):
             return J["run"](app,vod,J["M"]["OLD"]["N"]["start_config"],mark,abi,pin,cut,
-                            same_install=S["same_install"],reverse=profiles["reverse"])
+                            same_install=S["same_install"],reverse=profiles["reverse"],playback_only=autonomous_only)
         run=runtime
     cut=deadline-APP_CLEAN
     adb=C["cap"](runner["adb"],cut,clock);sh=C["cap"](runner["shell"],cut,clock)
@@ -50,26 +54,26 @@ def batch(ci,runner,report,apk,abi,pin,deadline,*,clock=time.monotonic,sleep=tim
     terminal,why="NOT_RUN","V09_TAIL_PRECONDITION"
     start_attempt=False
     def mark(name):
-        need(clock()<cut and len(staged)<len(STEPS) and name==STEPS[len(staged)],"V09_TAIL_PHASE_ORDER")
+        need(clock()<cut and len(staged)<len(facts) and name==facts[len(staged)],"V09_TAIL_PHASE_ORDER")
         staged.append(name)
-        if name!=STEPS[-1]:
-            report.local_phase(ABI,CASE,name)
-            print(ABI,CASE,name,"VERIFIED",flush=True)
+        if name!=facts[-1]:
+            report.local_phase(ABI,case,name)
+            print(ABI,case,name,"VERIFIED",flush=True)
     try:
         report.install(ABI,"STARTED")
         start_attempt=True
         app["package_info"](ABI,apk,pin,install_timeout=54)
         need(S["same_install"](sh,pin),"V09_TAIL_INSTALLED_HASH")
         report.install(ABI,"VERIFIED",apk_sha256=pin)
-        report.case(ABI,CASE,"STARTED")
+        report.case(ABI,case,"STARTED")
         began=True
         need(cut-clock()>=460.,"V09_TAIL_BEFORE_HOME_BUDGET")
         need(S["fresh"](app,pin,min(cut-390.,clock()+64.),storage,clock,sleep),"V09_TAIL_FRESH_HOME")
         terminal="ASSERTION_NOT_MET"
-        done=(run(app,home_run,mark,ABI,pin,cut) is True and tuple(staged)==STEPS[:-1])
+        done=(run(app,home_run,mark,ABI,pin,cut) is True and tuple(staged)==facts[:-1])
         if done:
             need(clock()<cut,"V09_TAIL_RETURN_CLOCK")
-            staged.append(STEPS[-1])
+            staged.append(facts[-1])
         why="V09_TAIL_FULL_PATH" if done else "V09_TAIL_INCOMPLETE_PATH"
     except (runner["Stop"],ValueError,OSError,SubprocessError) as exc:
         code=str(exc)
@@ -94,8 +98,8 @@ def batch(ci,runner,report,apk,abi,pin,deadline,*,clock=time.monotonic,sleep=tim
         if not clean:
             done=False;terminal="ASSERTION_NOT_MET" if began else "NOT_RUN";why="V09_TAIL_OWNED_CLEANUP_FAILED"
         if done:
-            report.local_phase(ABI,CASE,STEPS[-1]);terminal="VERIFIED"
-            print(ABI,CASE,STEPS[-1],"VERIFIED",flush=True)
-        if began:report.case(ABI,CASE,terminal)
-    print(ABI,CASE,terminal,why,flush=True)
-    return [] if done else [CASE]
+            report.local_phase(ABI,case,facts[-1]);terminal="VERIFIED"
+            print(ABI,case,facts[-1],"VERIFIED",flush=True)
+        if began:report.case(ABI,case,terminal)
+    print(ABI,case,terminal,why,flush=True)
+    return [] if done else [case]

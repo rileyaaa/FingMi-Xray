@@ -105,4 +105,40 @@ class Cases(unittest.TestCase):
                 n=perform(mode)
                 if mode=="success":print("V09_V85_STOCK_PACKAGING_FAKE_ANDROID",n)
 
+    def test_first_watch_uses_existing_pipeline_and_own_receipt(self):
+        import subprocess,sys
+        t=subprocess.run([sys.executable,"-I","-B",str(D/"test-playback-only.py")],
+                         text=True,capture_output=True,timeout=45)
+        self.assertEqual(t.returncode,0,(t.stdout+t.stderr)[-1800:])
+        self.assertIn("V09_OWNED_AUTOPLAY_HOST 12/12",t.stdout)
+        new_case="V09_FIRST_WATCH"
+        new_steps=CI["V09_FIRST_WATCH_STEPS"][new_case]
+        for mode in ("success","wrong-old-fact","partial","cleanup","bad-hash","bad-network","budget"):
+            with self.subTest(mode=mode),TemporaryDirectory() as d:
+                root=Path(d);dev=Device(mode);r=CI["Receipt"](root/"state",WHO)
+                r.start(regression=True,v09_first_watch=True)
+                for stage in ("RUNNER_READY","AVD_READY","ANDROID_READY"):r.advance(stage)
+                def run_once(app,vod,emit,abi,pin,deadline):
+                    dev.run_calls.append("PLAYBACK_ONLY")
+                    emit(STEPS[0] if mode=="wrong-old-fact" else new_steps[0])
+                    return mode!="partial"
+                run={"shell":dev.shell,"adb":dev.adb,"package_info":dev.install,"Stop":Stop,"HOME":HOME}
+                args=(CI,run,r,root/(ABI+".apk"),ABI,PIN,650. if mode=="budget" else 980.)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    if mode=="bad-network":
+                        with self.assertRaisesRegex(ValueError,"V09_TAIL_STAGING_PROOF_SCOPE"):
+                            S["batch"](*args,clock=dev.clock,sleep=lambda _:None,run=run_once,isolated=lambda:False)
+                    else:self.assertEqual(S["batch"](*args,clock=dev.clock,sleep=lambda _:None,run=run_once,
+                        isolated=lambda:True),[] if mode=="success" else [new_case])
+                r.finish();m=r.load();row=m["tests"][ABI]
+                self.assertEqual(m["v"],106)
+                self.assertNotIn(CASE,row["cases"])
+                self.assertEqual(m["final"]=="VERIFIED_TV_ARM64_V09_FIRST_WATCH",mode=="success")
+                facts=tuple(row["proof"].get(new_case,()))
+                self.assertEqual(facts,new_steps if mode=="success" else
+                    new_steps[:1] if mode in ("partial","cleanup") else ())
+                if mode in ("bad-network","budget","bad-hash"): self.assertEqual(dev.run_calls,[])
+                self.assertLessEqual(len(CI["encode"](m)),8192)
+        print("V09_V106_STOCK_ONLY_HOSTED_7_OF_7; approval, no old facts, release before final")
+
 if __name__=="__main__":unittest.main(verbosity=2)
