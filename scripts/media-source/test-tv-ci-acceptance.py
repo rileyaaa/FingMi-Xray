@@ -93,6 +93,24 @@ class Acceptance(unittest.TestCase):
             raise AssertionError(a)
         def chosen(path):
             path=Path(path)
+            if (path.parent.name,path.name)==("source-handoff","profile-batch.py"):
+                assert profile==CI["SOURCE_PROFILE_VERSION"]
+                def source(tv,abi,pin,folder,report,observe,*,deadline):
+                    assert (abi,pin)==("arm64-v8a",APK)
+                    assert 0<deadline-time.monotonic()<=430
+                    operation("VOD_SOURCE_SWITCH")()
+                    for fact in CI["SOURCE_PROFILE_STEPS"]["VOD_SOURCE_SWITCH"][:2]:report(fact)
+                    observe(CI["SOURCE_PROFILE_OUTCOMES"][2])
+                    report(CI["SOURCE_PROFILE_STEPS"]["VOD_SOURCE_SWITCH"][-1])
+                    return True
+                def backup(tv,root,apk,who,abi,stage,*,deadline):
+                    assert (apk.name,who,abi)==("arm64-v8a.apk",WHO,"arm64-v8a")
+                    if deadline-time.monotonic()<660:return False
+                    operation("A05_SOURCE_BACKUP")()
+                    for fact in CI["SOURCE_PROFILE_STEPS"]["A05_SOURCE_BACKUP"]:stage(fact)
+                    return True
+                m=runpy.run_path(str(path))
+                return dict(m,run_source=source,run_backup=backup)
             if (path.parent.name,path.name)==("source-handoff","hosted.py"):
                 def source(tv,abi,pin,folder,report,*,deadline):
                     assert profile==CI["SOURCE_RETURN_VERSION"] and (abi,pin)==("arm64-v8a",APK)

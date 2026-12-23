@@ -170,4 +170,5 @@ class PostSweep(unittest.TestCase):
 
 if __name__=="__main__":
     SourceReturn=runpy.run_path(str(HERE/"source-handoff/test-batch.py"))["SourceReturn"]
+    SourceProfile=runpy.run_path(str(HERE/"source-handoff/test-profile-batch.py"))["SourceProfile"]
     unittest.main(verbosity=2)

@@ -19,12 +19,17 @@ CASE='''class Harness {
                         OLD="http://127.0.0.1:8333/old-not-a-real-source";
     static class Config {
         static int persistentWrites, deletes;
-        String url;
+        String url, label="";
         final int kind;
         Config(String url,int k){this.url=url;this.kind=k;}
         static Config find(String url,int k){return new Config(url,k);}
         static Config find(String url,String n,int k){return new Config(url,k);}
         static void delete(String u,int k){deletes++;}
+        // The ordinary changed-URL TV commit enumerates detached selected
+        // rows before it submits a load, and never calls update prematurely.
+        static List<Config> getAll(int k){return List.of(new Config(OLD,k));}
+        static Config create(int k){return new Config("",k);}
+        Config name(String n){label=n;return this;}
         Config url(String u){url=u;return this;}
         void update(){persistentWrites++;}
         int getType(){return kind;}
@@ -103,8 +108,13 @@ CASE3='''    }
         check(Config.persistentWrites==0&&SettingFake.loads.isEmpty(),"new_editor_text_retires_older_permission_result");
         reset();
         dialog=new DialogFake();dialog.binding.text.value=HTTP;dialog.onPositive(new View());
-        check(Config.persistentWrites==1&&SettingFake.loads.size()==1&&PermissionUtil.requests.isEmpty(),
-                "ordinary_nonfile_edit_is_unchanged");
+        // Current changed-URL commit intentionally defers persistent update
+        // until the successful configuration loader. The legacy negative
+        // control still expects the old eager path here.
+        boolean legacy=Integer.parseInt(args[0])==4;
+        check(Config.persistentWrites==(legacy?1:0)&&SettingFake.loads.size()==1&&
+                HTTP.equals(SettingFake.loads.get(0).getUrl())&&PermissionUtil.requests.isEmpty(),
+                "ordinary_nonfile_edit_submits_once_without_premature_save");
         System.out.println("ACTUAL_TV_METHOD_PERMISSION_CHECKS "+ok+"/"+total+" ANDROID_NOT_RUN");
         if(total!=12||ok!=Integer.parseInt(args[0]))throw new AssertionError("unexpected exact result "+ok);
     }

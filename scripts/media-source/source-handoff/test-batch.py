@@ -70,7 +70,8 @@ class SourceReturn(unittest.TestCase):
             (p/"fingmi593-tv-test").write_bytes(b"mode=full\nscope=tv-followup\nrun=20261223t160001z-01\n")
             fn=A["RUNNER"]["regression_version"]
             with patch.dict(fn.__globals__,{"__file__":str(where/"scripts/media-source/tv-emulator-test.py")}):
-                self.assertEqual(fn("full"),self.version)
+                self.assertEqual(fn("full"),C["SOURCE_PROFILE_VERSION"])
+                self.assertEqual(C["case_order"](self.version),("A02","VOD_SOURCE_HANDOFF","X14_OFF"))
                 self.assertEqual(fn("synthetic-media"),None)
 
 if __name__=="__main__":unittest.main(verbosity=2)
