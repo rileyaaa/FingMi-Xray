@@ -105,6 +105,13 @@ class Verify(unittest.TestCase):
     def test_only_selected_case_and_scoped_cleanup(self):
         for which in ("pass","partial","bad_final","budget"):
             with self.subTest(which=which):self.batch(which)
+    def test_owned_pair_reread_retains_strict_numbers_and_budget(self):
+        import sys
+        result=subprocess.run((sys.executable,"-I","-B",str(D/"test-settled-pair.py")),
+            capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,0,(result.stdout+result.stderr)[-1800:])
+        self.assertIn("A06_EXACT_PAIR_CONTRAST 17/17",result.stdout)
+        print("A06_EXACT_PAIR_CONTRAST 17/17; host only",flush=True)
 if __name__=="__main__":
     AvdProfileTests=runpy.run_path(str(D/"test-avd-profile.py"))["ProfileTests"]
     unittest.main(verbosity=2)

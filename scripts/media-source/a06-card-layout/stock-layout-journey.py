@@ -58,6 +58,36 @@ def complete_geometry(epochs):
          "FINAL_REVEAL_SCALE")
     return True
 
+def settle_large_pair(facts,a,b,read,check,limit,*,clock=time.monotonic,sleep=time.sleep):
+    """Up to one passive, equally strict reread of recognized timing/scroll settling."""
+    if facts["stable"](a,b):
+        return a,b
+    Sample=facts["Sample"]
+    need(type(a) is Sample and type(b) is Sample,"PAIR_WITNESS_TYPE")
+    key=lambda f:(f.pid,f.window,f.screen,f.density,f.source,f.index)
+    need(key(a)==key(b) and a.index==2,"PAIR_OWNER_CHANGED")
+    gap=b.time-a.time
+    need(.18<=gap<=12.5,"PAIR_TIME_UNRELATED")
+    def one_shift(old,new):
+        if len(old)!=2 or len(new)!=2:return False
+        all_offsets=set()
+        for item_before,item_after in zip(old,new):
+            if len(item_before)!=2 or len(item_after)!=2:return False
+            for r,s in zip(item_before,item_after):
+                if len(r)!=4 or len(s)!=4:return False
+                dx,dy,dx2,dy2=(q-u for u,q in zip(r,s))
+                if dx!=0 or dx2!=0 or dy!=dy2 or not 0<abs(dy)<=32:return False
+                all_offsets.add(dy)
+        return len(all_offsets)==1
+    delay=a.proof==b.proof and gap>3.4
+    need(delay or one_shift(a.proof,b.proof),"PAIR_GEOMETRY_DIFFERENT")
+    need(clock()+3.65<limit and check() is True,"PAIR_RECHECK_NOT_ADMITTED")
+    sleep(.25)
+    c=read()
+    need(clock()<limit and check() is True and facts["stable"](b,c),"PAIR_RECHECK_UNWITNESSED")
+    print("A06_TWO_CARD_SETTLED_PAIR", "TIMING" if delay else "VERTICAL_SETTLING",flush=True)
+    return b,c
+
 def run(root,tv,origin,ledger,seed,identity,*,deadline,emit=lambda _:None,clock=time.monotonic,sleep=time.sleep):
     """Requires separately attested stock install, isolated reverse route and fresh data.
     seed is the normal D-pad new-source journey (already credential-free);
@@ -92,10 +122,15 @@ def run(root,tv,origin,ledger,seed,identity,*,deadline,emit=lambda _:None,clock=
             return ledger.read(d.pid,clock())
         current=d.wait(fetched,"A06_LAYOUT_FRESH_CATALOGUE",12)
         if extra_epoch is None:
-            a=sample(i,min(cut,clock()+17.));sleep(.25)
-            b=sample(i,min(cut,clock()+17.))
-            need(F["stable"](a,b),"OWNED_STABILITY")
-            return a,b
+            measure=min(cut,clock()+34.25)
+            def held():
+                return S["owner"](d)==ingress and clock()<measure and ledger.read(d.pid,clock())==current
+            def read_plain():
+                need(held(),"PAIR_OWNED_HOME_CHANGED")
+                return sample(i,min(measure,clock()+17.))
+            a=read_plain();sleep(.25)
+            b=read_plain()
+            return settle_large_pair(F,a,b,read_plain,held,measure,clock=clock,sleep=sleep)
         need(i==3 and extra_epoch in (1,2) and current[0]==extra_epoch,"EXTRA_CARD_EPOCH")
         measure=min(cut,clock()+34.25)
         def read(*,first=False):
