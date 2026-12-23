@@ -94,7 +94,7 @@ for result in ("VALID_BEFORE_BUILD","BAD_BYTES_NO_BUILD"):
             tool.parent.mkdir(parents=True)
             tool.touch()
         receipt=C["Receipt"](root/"tv-synth-receipt",WHO)
-        receipt.start(media=True)
+        receipt.start(media=True,adaptive_release=True)
         receipt.advance("RUNNER_READY")
         apt=Mock(side_effect=AssertionError("APT should be unreachable"))
         compile_=Mock(side_effect=ValueError("BEFORE_ANY_CHILD_STARTED"))
@@ -123,4 +123,4 @@ for v,phase,final in ((1,"RUNNER_READY","NOT_RUN"),(4,"RUNNER_READY","NOT_RUN"),
             shape["v"]=4
         shape.update(phase=phase,final=final,cause=EXPECTED)
         refused(lambda:C["check"](shape),"PINNED_MEDIA_CAUSE_SCOPE")
-print("PINNED_FIXTURE_FAILURE_CAUSE_ONLY_V6_RUNNER_READY_NOT_RUN")
+print("PINNED_FIXTURE_FAILURE_CAUSE_RUNNER_READY_NOT_RUN_COMPAT")

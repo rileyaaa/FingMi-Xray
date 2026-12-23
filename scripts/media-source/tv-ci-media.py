@@ -28,6 +28,15 @@ def mime(path):
 def scoped_handler(tv):
     # Reuse the existing loopback Range/HEAD/GET handler; specialize media MIME.
     class Scoped(tv["Clip"]):
+        def do_GET(self):
+            if self.path not in self.server.files:
+                return super().do_GET()
+            journal=self.server.media_delivery
+            journal.request_begin()
+            try:
+                return super().do_GET()
+            finally:
+                journal.request_end()
         def send_header(self,key,value):
             if key.lower()=="content-type" and self.path in self.server.files:
                 value=mime(self.path)
@@ -41,6 +50,17 @@ class MediaDelivery:
         self.sizes = {path: len(data) for path, data in files.items()}
         self.ranges = {}
         self.lock = threading.Lock()
+        self.starts = 0
+        self.ends = 0
+
+    def request_begin(self):
+        with self.lock:self.starts += 1
+
+    def request_end(self):
+        with self.lock:self.ends += 1
+
+    def traffic(self):
+        with self.lock:return self.starts, self.ends
 
     def record(self, path, start, end):
         if path not in self.sizes or not 0 <= start <= end < self.sizes[path]:
@@ -284,6 +304,11 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
     sh("am","force-stop",pkg)
     try:
         wait(wait_no_previous,"PREVIOUS_SESSION_STILL_PRESENT",8)
+        if "adaptive_seed" in tv:
+            seed=tv["adaptive_seed"]()
+            require(type(seed) is str and seed in tv["adaptive_codes"],"ADAPTIVE_SEED_WIRE_SCOPE")
+            report(family,"BACK_HOME_REASON",seed)
+            require(seed=="VERIFIED","ADAPTIVE_HOME_BEFORE_VIEW_NOT_WITNESSED")
         with open_server(tv,files) as (server,address):
             match=LOCAL.fullmatch(address)
             require(match and int(match[1])<=65535 and set(server.files)==set(files) and
@@ -388,6 +413,14 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
             require(proof=="POSITION_ADVANCED","EXACT_PLAY_ADVANCE_NOT_WITNESSED")
             report(family,"PLAYBACK","VERIFIED")
             if family!="MKV":
+                if "adaptive_release" in tv:
+                    code=tv["adaptive_release"](owned_snapshot,
+                        lambda:requested(family,server.media_delivery.eligible(family)),
+                        server.media_delivery.traffic, family=family, position_proved=True)
+                    require(type(code) is str and code in tv["adaptive_codes"],"ADAPTIVE_BACK_WIRE_SCOPE")
+                    report(family,"BACK_REASON",code)
+                    report(family,"BACK_RELEASE","VERIFIED" if code=="VERIFIED" else "ASSERTION_NOT_MET")
+                    require(code=="VERIFIED","ADAPTIVE_BACK_RELEASE_NOT_WITNESSED")
                 if family=="HLS" and "hls_picture" in tv:
                     decision=tv["hls_picture"](owned_snapshot,lambda:server.media_delivery.eligible("HLS"))
                     seen=decision=="HLS_PICTURE_TWO_PHASES_VERIFIED"

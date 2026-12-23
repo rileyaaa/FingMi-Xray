@@ -57,7 +57,7 @@ for case in ("READY", "LEGACY_RECEIPT", "NO_PREFLIGHT", "STALE_DIR", "WRONG_SOUR
             tool.parent.mkdir(parents=True)
             tool.touch()
         now = C["Receipt"](root / "tv-synth-receipt", WHO)
-        now.start(media=case != "LEGACY_RECEIPT")
+        now.start(media=case != "LEGACY_RECEIPT",adaptive_release=case != "LEGACY_RECEIPT")
         if case != "NO_PREFLIGHT":
             now.advance("RUNNER_READY")
         if case == "STALE_DIR":
@@ -337,6 +337,7 @@ print("BOTH_MEDIA_ATTEMPT_2_REFUSED_BEFORE_SDK_OR_SIGNING; CLEANUP_DOES_NOT_STAR
 # Leave their actual tempfile placements behind as a killed process would.
 AP = runpy.run_path(str(HERE / "tv-test-apk.py"))
 G = AP["assemble"].__globals__
+POLICY = runpy.run_path(str(HERE/"tv-ci-lane.py"))
 for media,hls,scratch in ((True,False,"tv-media-work"),(True,True,"tv-hls-work"),(False,False,None)):
     with tempfile.TemporaryDirectory() as td:
         tmp=Path(td).resolve()
@@ -345,6 +346,9 @@ for media,hls,scratch in ((True,False,"tv-media-work"),(True,True,"tv-hls-work")
         root=tmp/"test-inputs"
         root.mkdir(mode=0o700)
         (root/"attribution").write_text("OPEN_TV_UNSIGNED_INPUT_SHA256 "+"a"*64+"\n")
+        (tmp/".ac").mkdir()
+        line=("mode=synthetic-hls" if hls else "mode=synthetic-media") if media else "mode=full"
+        (tmp/".ac/fingmi593-tv-test").write_text(line+"\n")
         sdk=tmp/"sdk"
         gate=Mock()
         gate.tools=sdk/"build-tools/37.0.0"
@@ -359,8 +363,8 @@ for media,hls,scratch in ((True,False,"tv-media-work"),(True,True,"tv-hls-work")
             paths.append(cwd)
             raise ValueError("FIXTURE_INTERRUPTED_SIGNER")
         with patch.dict(G,TemporaryDirectory=leave_work,M={**G["M"],"toolchain":lambda *_:{"fixture":True}},
-                        O={**G["O"],"materialize":pause_assemble},A={**G["A"],"apks":lambda *_:{}},
-                        module=lambda _:{"build":lambda *_:None}), \
+                        O={**G["O"],"materialize":pause_assemble},A={**G["A"],"ROOT":tmp,"apks":lambda *_:{}},
+                        module=lambda name:POLICY if name=="ci-lane" else {"build":lambda *_:None}), \
                 patch.object(runpy,"run_path",return_value={"Sdk":lambda *_:gate}), \
                 patch.dict(os.environ,GITHUB_RUN_ATTEMPT="1"):
             refused(lambda:AP["assemble"](root,sdk,media=media,hls_only=hls),"FIXTURE_INTERRUPTED_ASSEMBLE")

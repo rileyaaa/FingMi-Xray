@@ -2378,20 +2378,23 @@ def observe_stock_hls_picture(env, reader, eligible, *, pin, deadline):
              exe=Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb",clock=time.monotonic,sleep=time.sleep)
 
 
-def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, visual=None, transport_only=False, record=True, cue_catalog=False, hls_picture=None):
+def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, visual=None, transport_only=False, record=True, cue_catalog=False, hls_picture=None, adaptive_exit=None):
     require(hls_picture is None or (record and family=="HLS" and REPORT.load()["v"]==CI["HLS_PICTURE_VERSION"]),
             "HLS_PICTURE_TEST_SCOPE")
+    require(adaptive_exit is None or (record and family in ("HLS","DASH")
+            and hls_picture is None and REPORT.load()["v"]==CI["ADAPTIVE_RELEASE_VERSION"]),
+            "ADAPTIVE_EXIT_SCOPE")
     env=dict(globals())
     prefix="MEDIA_"+family
     if visual is None:
         visual=tracks_only and REPORT.load()["v"]==CI["MKV_VISUAL_VERSION"]
-    if assets is None or deadline-time.monotonic()<(210 if family=="MKV" else 90):
+    if assets is None or deadline-time.monotonic()<(210 if family=="MKV" else 122 if adaptive_exit is not None else 90):
         skipped = "NOT_RUN_INPUTS" if assets is None else "NOT_RUN_TIME"
         if record:
             REPORT.observe(abi, prefix+"_SKIP", skipped)
         print(abi, prefix, skipped)
         return False
-    limit=min(deadline,time.monotonic()+(200 if family=="MKV" else 85))
+    limit=min(deadline,time.monotonic()+(200 if family=="MKV" else 112 if adaptive_exit is not None else 85))
     def remaining():
         budget=limit-time.monotonic()
         require(budget>=1,"MEDIA_TIME_WINDOW")
@@ -2409,17 +2412,24 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, vi
         if record and (field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"] or field in CI["MKV_TRANSPORT"]
                        or (tracks_only and field in CI["MKV_TRACK_STEPS"]) or
                        (visual and field in CI["MKV_CUE_STEPS"])
-               or (hls_picture is not None and field=="PICTURE_PAIR")):
+               or (hls_picture is not None and field=="PICTURE_PAIR")
+               or (adaptive_exit is not None and field=="BACK_RELEASE")):
             # Keep the broad-media receipt vocabulary. The precise finite
             # position reason is still printed; the HLS-only lane stores it.
             receipt_value = ("POSITION_NOT_CONFIRMED" if field == "POSITION"
-                             and REPORT.load()["v"] in (CI["MEDIA_VERSION"], CI["MKV_TRANSPORT_VERSION"], *CI["MKV_VERSIONS"])
+                             and REPORT.load()["v"] in (CI["MEDIA_VERSION"], *CI["MEDIA_TRANSPORT_VERSIONS"], *CI["MKV_VERSIONS"])
                              and value in CI["HLS_PUBLICATION_OUTCOMES"] else value)
             REPORT.observe(abi,prefix+"_"+field,receipt_value)
         print(abi,"MEDIA",kind,field,value)
     if hls_picture is not None:
         env["hls_picture"]=lambda reader,hit:observe_stock_hls_picture(
             env,reader,hit,pin=hls_picture,deadline=limit)
+    if adaptive_exit is not None:
+        tool=runpy.run_path(str(Path(__file__).resolve().parent/"adaptive-release/adaptive-release.py"))
+        release=tool["Probe"](env,limit,now=time.monotonic,nap=time.sleep)
+        env["adaptive_seed"]=lambda:release.normal_home(adaptive_exit)
+        env["adaptive_release"]=release.back
+        env["adaptive_codes"]=tool["RESULTS"]
     with contextlib.ExitStack() as stack:
         controls=None
         # The dual-ABI trial enters TV's normal fullscreen Center path;
@@ -2473,7 +2483,10 @@ def media_batch(abi, apk, pin, assets, deadline, *, mode="synthetic-media"):
             REPORT.case(abi, case, "STARTED")
             try:
                 ok = run_media_case(abi, apk.parent, assets, family, deadline, tracks_only=mode==LANES["MKV_MODE"],
-                                    hls_picture=pin if mode=="synthetic-hls" else None)
+                                    hls_picture=pin if mode=="synthetic-hls" else None,
+                                    adaptive_exit=pin if mode=="synthetic-media"
+                                        and REPORT.load()["v"]==CI["ADAPTIVE_RELEASE_VERSION"]
+                                        and family in ("HLS","DASH") else None)
                 result = "VERIFIED" if ok else "NOT_RUN"
             except (Stop, OSError, ValueError):
                 print(abi, case, "ASSERTION_NOT_MET")
@@ -2935,7 +2948,8 @@ def main():
         if opt.action == "preflight":
             profile=regression_version(opt.mode)
             require(profile is None or report.who["attempt"]=="1","TV_REGRESSION_FIRST_ATTEMPT")
-            report.start(media=media, hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"],
+            report.start(media=media, adaptive_release=opt.mode=="synthetic-media",
+                         hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"],
                          mkv_visual=opt.mode==LANES["MKV_MODE"], regression=profile is not None,
                          catalog=profile==CI["CATALOG_VERSION"], catalog_focus=profile==CI["CATALOG_FOCUS_VERSION"],
                          lifecycle=profile==CI["LIFECYCLE_VERSION"], recovery=profile==CI["RECOVERY_VERSION"],
