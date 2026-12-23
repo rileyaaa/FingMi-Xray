@@ -25,6 +25,13 @@ class Identity:
     playing_title:str
 
 @dataclass(frozen=True)
+class OwnedTree:
+    key:Identity
+    xml:str
+    before:float
+    after:float
+
+@dataclass(frozen=True)
 class State:
     key:Identity
     focus:str
@@ -115,8 +122,24 @@ def browse(io,key,opened,cut,*,clock,sleep,raster_check=valid_frame):
     need(display_shape(display),SHAPE)
     def read(deadline,which):
         need(clock()+.16<deadline,LIMIT)
-        k,xml=io.screen(deadline)
-        need(k==key and still(deadline)==key and io.geometry(deadline)==display,OWNER)
+        began=clock()
+        tree=io.screen(deadline)
+        # Stock Observer performs the exact seven-command check twice,
+        # before and after the actual UI dump/readback. A third identical
+        # shell call here only consumes the ordinary unextended hide clock.
+        # The exact adapter now carries those two timestamps with the tree.
+        if type(tree) is OwnedTree:
+            done=clock()
+            need(tree.key==key and type(tree.before) is type(tree.after) is float
+                 and began<=tree.before<tree.after<=done<deadline and done-tree.after<=.25,OWNER)
+            k,xml=tree.key,tree.xml
+        else:
+            # Standalone model keeps the former independent final read;
+            # never let an untyped or foreign witness take the fast path.
+            need(type(tree) is tuple and len(tree)==2,OWNER)
+            k,xml=tree
+            need(k==key and still(deadline)==key,OWNER)
+        need(io.geometry(deadline)==display,OWNER)
         a=inspect(k,xml,display)
         need(clock()<deadline and a.focus==LABELS[which],LIMIT)
         pass_observation=getattr(io,"read_focus",None)

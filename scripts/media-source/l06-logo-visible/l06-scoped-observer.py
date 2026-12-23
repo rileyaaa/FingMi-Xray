@@ -101,7 +101,8 @@ class Observer:
         need(T["known"](w),"L06_OBSERVER_SCREEN_OWNER")
         self.count+=1
         path="/data/local/tmp/atlas593-l06-"+self.folder+"-"+str(self.count)+".xml"
-        ack=False
+        before=self.clock()
+        attempted=False
         if self.bundled:
             # Exact same two presence checks as the scoped legacy reader,
             # combined in one ordinary read-only shell transport. symlinks
@@ -118,16 +119,26 @@ class Observer:
             # A late or unavailable snapshot is only a finite observation refusal.
             left=until-self.clock()
             need(left>.25,"L06_OBSERVER_DRAWER_BUDGET")
-            r=self.tv["shell"]("uiautomator","dump",path,timeout=min(3.2,left-.08),check=False)
+            attempted=True
+            try:
+                r=self.tv["shell"]("uiautomator","dump",path,timeout=min(3.2,left-.08),check=False)
+            except self.tv.get("Stop",OSError) as refused:
+                if str(refused)=="ADB_SHELL_TIMEOUT":
+                    raise ValueError("L06_OBSERVER_STOCK_TREE_TIMEOUT") from None
+                raise
             raw=getattr(r,"stdout","")
             ack=getattr(r,"returncode",None)==0 and raw.strip()=="UI hierchary dumped to: "+path
             need(ack and self.clock()<until,"L06_OBSERVER_TREE_UNWITNESSED")
             data=self.shell("cat",path,phase=until,check=False)
             need(data.returncode==0 and type(data.stdout) is str and 33<=len(data.stdout)<=160000
                  and self.quick(until)==w,"L06_OBSERVER_STOCK_SCOPE")
-            return w,data.stdout
+            after=self.clock()
+            need(before<after<until,"L06_OBSERVER_TREE_DEADLINE")
+            return T["OwnedTree"](w,data.stdout,before,after)
         finally:
-            if ack:
+            # Both absence checks ran for a new private name. A successful
+            # write can race a late/failed ACK; remove only this new leaf.
+            if attempted:
                 cleaned=self.shell("rm","-f",path,phase=self.cleanup,timeout=2,check=False)
                 need(cleaned.returncode==0 and cleaned.stdout.strip()=="","L06_OBSERVER_REMOVE_UNWITNESSED")
     def read_focus(self,state,until):

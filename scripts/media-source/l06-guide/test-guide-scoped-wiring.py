@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -260,6 +261,10 @@ class Wire(unittest.TestCase):
         wrong=lambda *_args,**_kw:win
         with self.assertRaisesRegex(ValueError,"L06_DISPLAY_TRANSPORT_FRAME"):
             ld["read"]({"shell":wrong},104.,clock=lambda:100.,bundled=True)
+
+    def test_bounded_owned_logo_uses_true_png_and_full_normal_focus(self):
+        subprocess.run([sys.executable, "-I", "-B", str(MS/"l06-logo-visible/test-owned-logo-window.py")],
+                       check=True, timeout=12)
 
     def test_real_media_parser_admits_only_l06_fixture0_with_full_owner(self):
         target=MS/"l06-logo-visible"
