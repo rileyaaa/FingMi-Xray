@@ -1442,7 +1442,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             candidate["run"](env,catalog,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
                                              assets["MKV"]["/tracks.mkv"],
                                              controls,lambda phase:print(abi,"P03_ENGINE",phase,"VERIFIED"),
-                                             note=lambda phase:print(abi,"P03_ENGINE","OBSERVATION",phase))
+                                             note=lambda phase:print(abi,"P03_ENGINE","OBSERVATION",phase),
+                                             **({"return_witness":True} if post_sweep else {}))
                     except ValueError as error:
                         finite={"VOD_MEDIA_ALREADY_REQUESTED","VOD_FIXTURE_SCOPE","VOD_FIXTURE_BYTES"}
                         raise Stop(str(error) if str(error) in finite else "TV_ENGINE_PROOF_NOT_MET") from None
@@ -1536,7 +1537,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             require(controls is not None,"LIFECYCLE_HELPER_NOT_STAGED")
                             item["run"](env,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
                                         assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON",
-                                        **({"x14_note":note} if (return_witness or stock_remote) and label=="X14_OFF" else {}))
+                                        **({"x14_note":note} if (return_witness or stock_remote) and label=="X14_OFF" else
+                                           {"bundled_off_return":True} if post_sweep and label=="X14_OFF" else {}))
                     return True
                 names = (("P13","N01_HOME","N01_PLAYER","N01_EXTERNAL","X14_OFF","X14_ON") if acceptance else
                          ("N01_EXTERNAL","N01_PLAYER") if followup else ("N01_PLAYER","X14_OFF") if post_sweep or return_witness

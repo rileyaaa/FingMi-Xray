@@ -115,7 +115,7 @@ class Refused:
     def __bool__(self):return False
 
 
-def rehearse(fault=""):
+def rehearse(fault="", *, return_witness=False):
     now=100.
     state="INTRO"
     engine="EXO"
@@ -211,7 +211,7 @@ def rehearse(fault=""):
              "prime_detail":lambda *_:None,"choose_dpad":lambda *_:None,"advance_episode":lambda w,x,y,z,gate:require(gate(),"fixture old body"),
              "dpad_key":tv_key,"observed_episode":episode_from}
     try:
-        e["run"](tv,catalog,proof,b"",b"",controls,events.append,note=notes.append)
+        e["run"](tv,catalog,proof,b"",b"",controls,events.append,note=notes.append,return_witness=return_witness)
         return "VERIFIED",calls,events,notes
     except Stop as error:
         return str(error),calls,events,notes

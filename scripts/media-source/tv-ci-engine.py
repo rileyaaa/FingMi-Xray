@@ -59,7 +59,22 @@ class Transition:
         return "VERIFIED" if after.position<=high else "PLAY_POSITION_JUMPED"
 
 
-def run(tv,vod,proof,mp4,mkv,controls,report,*,note=lambda _:None):
+def switch_return_readback(transition, sample, observed):
+    """Finite read-only diagnosis, never a switch, fullscreen or resume proof."""
+    if sample is None:
+        return "P03_RETURN_MEDIA_UNWITNESSED"
+    result=transition.classify(sample,observed)
+    return {
+        "SESSION_REPLACED":"P03_RETURN_MEDIA_OWNER_CHANGED",
+        "NO_FRESH_PUBLICATION":"P03_RETURN_MEDIA_NO_NEW_PUBLICATION",
+        "TIMING_UNPROVEN":"P03_RETURN_MEDIA_OUT_OF_BUDGET",
+        "PAUSE_LOST":"P03_RETURN_MEDIA_NOW_PLAYING",
+        "PAUSED_POSITION_MOVED":"P03_RETURN_MEDIA_PAUSED_POSITION_MOVED",
+        "VERIFIED":"P03_RETURN_MEDIA_PAUSED_AT_SAME_POSITION",
+    }.get(result,"P03_RETURN_MEDIA_UNWITNESSED")
+
+
+def run(tv,vod,proof,mp4,mkv,controls,report,*,note=lambda _:None,return_witness=False):
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
     pkg,label,path=vod["PKG"],vod["EPISODES"][1],vod["MEDIA"][1]
     clock=vod["time"].monotonic
@@ -75,7 +90,7 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,note=lambda _:None):
         vod["advance_episode"](tv,proof,label,owner,lambda:journal.follows(path,open_fence))
         report("EXACT_SECOND_EPISODE_INITIAL_PLAYING")
 
-        def fullscreen_command(mode,timeout):
+        def fullscreen_command(mode,timeout,*,paused_transition=None):
             owner.verify(tv,"TV_ENGINE_SCREEN_REPLACED")
             answer=controls(mode,timeout=timeout)
             owner.verify(tv,"TV_ENGINE_SCREEN_REPLACED")
@@ -93,6 +108,25 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,note=lambda _:None):
                     if retry_view:
                         note("EXO_RETURN_SAME_OWNER_REOBSERVED")
                         return retry_view
+                    if return_witness is True and paused_transition is not None:
+                        # A normal target D-pad key was accepted. The visual
+                        # proof still failed, so never send another key or infer
+                        # the active engine. At most one owned media read records
+                        # whether the old episode is still paused or has moved.
+                        left=paused_transition.when+SWITCH_SECONDS-clock()
+                        observation="P03_RETURN_MEDIA_OUT_OF_BUDGET"
+                        if left>1.0:
+                            try:
+                                owner.verify(tv,"TV_ENGINE_SCREEN_REPLACED")
+                                raw=sh("dumpsys","media_session",timeout=min(3.0,left-0.5))
+                                pi=vod["observed_episode"](raw,label,proof,paused=True)
+                                if pi is None:
+                                    pi=vod["observed_episode"](raw,label,proof,paused=False)
+                                owner.verify(tv,"TV_ENGINE_SCREEN_REPLACED")
+                                observation=switch_return_readback(paused_transition,pi,clock())
+                            except (tv["Stop"],OSError):
+                                observation="P03_RETURN_MEDIA_UNWITNESSED"
+                        note(observation)
                 raise tv["Stop"]("TV_ENGINE_REMOTE_"+mode+"_UNWITNESSED")
             return answer
 
@@ -223,7 +257,7 @@ def run(tv,vod,proof,mp4,mkv,controls,report,*,note=lambda _:None):
         report("MPV_PAUSED_OWNED_POSITION_HELD")
 
         trans=Transition(paused,clock(),pause=True)
-        fullscreen_command("ENGINE_SWITCH_EXO",13)
+        fullscreen_command("ENGINE_SWITCH_EXO",13,paused_transition=trans)
         report("EXO_SELECTION_KEY_DELIVERED_AND_FULLSCREEN_RETURNED")
         frozen,stamp=after_switch(trans,"EXO",paused=True)
         wait(lambda:held(frozen,stamp),"TV_ENGINE_EXO_PAUSE_HOLD_UNWITNESSED",3)

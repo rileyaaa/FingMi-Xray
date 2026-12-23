@@ -37,6 +37,38 @@ QUICK_MAX=3.5
 ON_RETURN_SECONDS=8.0
 ON_RETURN_READ_LIMIT=12
 
+# Read-only stationary shell transaction, on the same isolated API30 guest.
+# Preserve every original pre/post PID, ActivityRecord and Window sample;
+# reduce only the host-to-ADB dispatch latency between the same reads.
+OFF_RETURN_FRAMES = (
+    ("PID_BEFORE", "pidof com.fongmi.android.tv"),
+    ("ACTIVITY_BEFORE", "dumpsys activity activities"),
+    ("WINDOW_BEFORE", "dumpsys window"),
+    ("MEDIA", "dumpsys media_session"),
+    ("SERVICE", "dumpsys activity services com.fongmi.android.tv/.service.PlaybackService"),
+    ("PID_AFTER", "pidof com.fongmi.android.tv"),
+    ("ACTIVITY_AFTER", "dumpsys activity activities"),
+    ("WINDOW_AFTER", "dumpsys window"),
+)
+OFF_RETURN_PREFIX = "F593_BG_OFF_SAMPLE_"
+OFF_RETURN_END = OFF_RETURN_PREFIX + "END"
+OFF_RETURN_SCRIPT = "set -e\n" + "".join(
+    f"printf '\\n%s\\n' '{OFF_RETURN_PREFIX}{name}'\n{command}\n"
+    for name, command in OFF_RETURN_FRAMES
+) + f"printf '\\n%s\\n' '{OFF_RETURN_END}'"
+
+
+def split_off_return(raw):
+    if type(raw) is not str or not 0 < len(raw) <= 5 * MAX_DUMP or "\0" in raw:
+        return None
+    order = [OFF_RETURN_PREFIX + name for name, _ in OFF_RETURN_FRAMES] + [OFF_RETURN_END]
+    markers = [(i, line) for i, line in enumerate(raw.splitlines()) if line.startswith(OFF_RETURN_PREFIX)]
+    lines = raw.splitlines()
+    if [x[1] for x in markers] != order or any(lines[:markers[0][0]]) or markers[-1][0] != len(lines)-1:
+        return None
+    packets = tuple("\n".join(lines[a[0]+1:b[0]]).strip("\n") for a,b in zip(markers,markers[1:]))
+    return packets if all(bounded(packet) for packet in packets) else None
+
 
 def component(raw):
     if re.fullmatch(COMP,raw) is None:
@@ -300,8 +332,9 @@ class WarmPublications:
 
 class Lifecycle:
     """One ordinary playback owner. No force-stop, private probes or data reset."""
-    def __init__(self,tv,proof,owner,*,clock=time.monotonic):
+    def __init__(self,tv,proof,owner,*,clock=time.monotonic,bundled_off_return=False):
         self.tv,self.proof,self.owner,self.clock=tv,proof,owner,clock
+        self.bundled_off_return=bundled_off_return is True
         self.sh,self.req,self.wait=(tv[key] for key in ("shell","require","wait"))
         self.task,self.record,self.service=None,None,None
         self.launcher=None
@@ -320,7 +353,10 @@ class Lifecycle:
         if active is None:
             return None
         window=window_owner(self.sh("dumpsys","window",timeout=5))
-        if window is None or window[1]!=active.component:
+        return self.detect_captured(scene, active, hist, window)
+
+    def detect_captured(self,scene,active,hist,window):
+        if active is None or window is None or window[1]!=active.component:
             return None
         exact=[record for record in hist if record.component==component(VIDEO)]
         if scene=="stopped":
@@ -358,6 +394,29 @@ class Lifecycle:
         point=episode_read(self.proof,raw)
         held=service_state(self.sh("dumpsys","activity","services",SERVICE,timeout=5))
         self.req(self.detect(scene),"BG_SURFACE_CHANGED")
+        return self.session_captured(scene,point,held,enroll=enroll,wire=wire,clock_window=clock_window)
+
+    def read_off_return_bundle(self,cut):
+        # The wire carries only the regular shell replies already read by this
+        # fixture, never emitted to a log or passed to a player. No keys sent.
+        left=cut-self.clock()
+        self.req(left>0 and self.record is not None and self.task is not None
+                 and self.optical is None,"BG_OFF_BUNDLE_SCOPE")
+        packets=split_off_return(self.sh("sh","-c",OFF_RETURN_SCRIPT,timeout=min(5,left)))
+        self.req(self.clock()<cut,"BG_OFF_RETURN_BUDGET_EXPIRED")
+        self.req(packets is not None,"BG_OFF_BUNDLE_UNWITNESSED")
+        pre_pid,pre_tasks,pre_window,media,storage,post_pid,post_tasks,post_window=packets
+        self.req(pre_pid.strip()==self.owner.pid and post_pid.strip()==self.owner.pid,"BG_PID_REPLACED")
+        self.req(self.detect_captured("foreground",*activity_records(pre_tasks),window_owner(pre_window)),
+                 "BG_SURFACE_UNWITNESSED")
+        window=self.witness_window
+        point=episode_read(self.proof,media)
+        held=service_state(storage)
+        self.req(self.detect_captured("foreground",*activity_records(post_tasks),window_owner(post_window))
+                 and self.witness_window==window,"BG_SURFACE_CHANGED")
+        return self.session_captured("foreground",point,held)
+
+    def session_captured(self,scene,point,held,*,enroll=False,wire=None,clock_window=None):
         if scene=="stopped":
             return point is ABSENT and held is ABSENT
         if point is None:
@@ -383,7 +442,8 @@ class Lifecycle:
             nonlocal anchor,last,coalesced
             if off_limit is not None:
                 self.req(self.clock()<off_limit,"BG_OFF_RETURN_BUDGET_EXPIRED")
-            point=self.read(scene,enroll=self.record is None)
+            use_bundle=(off_limit is not None and self.bundled_off_return and scene=="foreground" and self.optical is None)
+            point=(self.read_off_return_bundle(off_limit) if use_bundle else self.read(scene,enroll=self.record is None))
             if off_limit is not None:
                 self.req(self.clock()<off_limit,"BG_OFF_RETURN_BUDGET_EXPIRED")
             if point is None:
@@ -571,7 +631,7 @@ class Lifecycle:
         report("NORMAL_BACK_SESSION_SERVICE_RELEASED")
 
 
-def run(tv,proof,mp4,mkv,report,*,controls,enabled,x14_note=None):
+def run(tv,proof,mp4,mkv,report,*,controls,enabled,x14_note=None,bundled_off_return=False):
     """A single independently prepared case. Caller supplies fresh data before entry.
 
     A direct synthetic route establishes visible lifecycle only. It does not
@@ -579,6 +639,9 @@ def run(tv,proof,mp4,mkv,report,*,controls,enabled,x14_note=None):
     """
     req=tv["require"]
     req(type(enabled) is bool and callable(controls),"BG_CASE_SCOPE")
+    if bundled_off_return:
+        req(bundled_off_return is True and not enabled and x14_note is None and
+            {name for _,name in socket.if_nameindex()}=={"lo"},"BG_OFF_BUNDLE_SCOPE")
     pid=tv["shell"]("pidof",PKG,timeout=5)
     req(re.fullmatch(r"[1-9][0-9]{0,9}",pid),"BG_PID_UNWITNESSED")
     capture=None
@@ -607,7 +670,7 @@ def run(tv,proof,mp4,mkv,report,*,controls,enabled,x14_note=None):
             raise tv["Stop"]("BG_MEDIA_PRELOADED") from None
         key("DPAD_CENTER")
         tv["wait"](lambda:journal.follows(path,gate),"BG_FRESH_MEDIA_NOT_DELIVERED",18)
-        trial=Lifecycle(tv,proof,owner)
+        trial=Lifecycle(tv,proof,owner,**({"bundled_off_return":True} if bundled_off_return else {}))
         baseline=trial.enroll()
         report("OWNED_SECOND_EPISODE_PLAYING")
         if enabled:
