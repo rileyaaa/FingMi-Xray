@@ -45,31 +45,44 @@ def inst(sh):
     return ret in (f"instrumentation:{HELPER}/.WholeProof (target={HELPER})",
                    f"instrumentation:{HELPER}/{HELPER}.WholeProof (target={HELPER})")
 
-def runtime(tv,reverse,st,owns_helper,mark,deadline):
+def runtime(tv,reverse,st,owns_helper,mark,deadline,*,valid=False):
     spec=runpy.run_path(str(ROOT/"a05-selective-history/stock.py"))
     app_owner=lambda:SOURCE["same_install"](tv["shell"],st.apk_pin)
-    with R["J"]["fixture"](spec["J"]) as (origin,ledger):
+    detail=runpy.run_path(str(D/"valid-edit.py")) if valid else None
+    ctx=spec["J"]["fixture"]() if valid else R["J"]["fixture"](spec["J"])
+    with ctx as (origin,ledger):
         port=origin.rsplit(":",1)[1];endpoint="tcp:"+port
         reverse("reverse","--no-rebind",endpoint,endpoint,timeout=7)
         stock=spec["Stock"](tv,origin,deadline,app_owner,True,ledger)
+        if valid:
+            driver=detail["Stock"](stock,spec["N"],origin,view_tool=owns_helper)
+            ret=detail["flow"](driver,origin,ledger,mark,deadline=deadline)
+            return type(ret) is tuple and len(ret)==3 and ret[1]==detail["TITLE"]
         driver=R["StockDriver"](stock,spec["N"],origin,view_tool=owns_helper)
         ret=R["J"]["flow"](driver,origin,ledger,mark,deadline=deadline)
         return type(ret) is tuple and len(ret)==3 and ret[1]==R["SOURCE"]
 
-def batch(ci,runner,report,apk,abi,pin,data,deadline,*,clock=time.monotonic,sleep=time.sleep,run=runtime,
+def batch(ci,runner,report,apk,abi,pin,data,deadline,*,clock=time.monotonic,sleep=time.sleep,run=None,
           isolated=lambda:{n for _,n in socket.if_nameindex()}=={"lo"}):
     record=report.load()
+    valid=record["v"]==ci.get("A05_VALID_EDIT_VERSION")
+    case,steps,registry=("A05_VALID_EDIT_DEFAULT",
+        ("A05_VALID_EDIT_A_SEEDED","A05_VALID_EDIT_B_WARM","A05_VALID_EDIT_B_COLD"),
+        "A05_VALID_EDIT_STEPS") if valid else (CASE,STEPS,"A05_EDIT_RETURN_STEPS")
+    if run is None:
+        def run(tv,reverse,st,owns_helper,mark,deadline):
+            return runtime(tv,reverse,st,owns_helper,mark,deadline,valid=valid)
     need(record["identity"]==report.who and report.who["attempt"]=="1" and record["phase"]=="ANDROID_READY"
-         and record["v"]==ci["A05_EDIT_RETURN_VERSION"] and set(record["tests"])=={ABI}
+         and (valid or record["v"]==ci["A05_EDIT_RETURN_VERSION"]) and set(record["tests"])=={ABI}
          and record["tests"][ABI]=={"install":"NOT_RUN","cases":{},"proof":{},"apk_sha256":None}
-         and ci["A05_EDIT_RETURN_STEPS"]=={CASE:STEPS} and abi==ABI
+         and ci[registry]=={case:steps} and abi==ABI
          and type(data) is Staged and data.apk==apk and apk.name==ABI+".apk" and data.apk_pin==pin
          and data.helper==apk.parent/"media-helper.apk" and SHA.fullmatch(pin) and SHA.fullmatch(data.helper_pin)
          and type(deadline) is float and math.isfinite(deadline) and 0<deadline-clock()<=1120 and isolated(),
          "A05_EDIT_HOSTED_SCOPE")
     if deadline-clock()<MIN:
-        print(ABI,CASE,"NOT_RUN","A05_EDIT_BOOTSTRAP_BUDGET",flush=True)
-        return [CASE]
+        print(ABI,case,"NOT_RUN","A05_EDIT_BOOTSTRAP_BUDGET",flush=True)
+        return [case]
     cut=min(deadline-REVERSE_CLEAN-PACKAGE_CLEAN,clock()+ACTIVE+SETUP)
     cleanup=min(deadline,cut+REVERSE_CLEAN+PACKAGE_CLEAN)
     sh=C["cap"](runner["shell"],cut,clock)
@@ -86,10 +99,10 @@ def batch(ci,runner,report,apk,abi,pin,data,deadline,*,clock=time.monotonic,slee
     facts=[]; status="NOT_RUN"; code="A05_EDIT_NOT_ENTERED"
     handled=(runner["Stop"],ValueError,OSError,subprocess.SubprocessError)
     def mark(name):
-        need(clock()<cut and len(facts)<2 and name==STEPS[len(facts)],"A05_EDIT_STAGE_ORDER")
-        report.local_phase(ABI,CASE,name)
+        need(clock()<cut and len(facts)<2 and name==steps[len(facts)],"A05_EDIT_STAGE_ORDER")
+        report.local_phase(ABI,case,name)
         facts.append(name)
-        print(ABI,CASE,name,"VERIFIED",flush=True)
+        print(ABI,case,name,"VERIFIED",flush=True)
     def bound_helper():
         return uid(sh,APP)==owner and uid(sh,HELPER)==helper_uid and present(sh,HELPER)==data.helper_pin and inst(sh)
     try:
@@ -98,7 +111,7 @@ def batch(ci,runner,report,apk,abi,pin,data,deadline,*,clock=time.monotonic,slee
         owner=uid(sh,APP)
         need(owner is not None and SOURCE["same_install"](sh,pin),"A05_EDIT_STOCK_INSTALLED_PIN")
         report.install(ABI,"VERIFIED",apk_sha256=pin)
-        report.case(ABI,CASE,"STARTED");started=True;status="ASSERTION_NOT_MET"
+        report.case(ABI,case,"STARTED");started=True;status="ASSERTION_NOT_MET"
         helper_attempted=True
         ans=adb("install","-t","--streaming","--no-incremental",str(data.helper),timeout=24,check=False)
         need(INSTALL["status"](ans)==INSTALL["READY"],"A05_EDIT_HELPER_INSTALL_UNWITNESSED")
@@ -108,7 +121,7 @@ def batch(ci,runner,report,apk,abi,pin,data,deadline,*,clock=time.monotonic,slee
         need(SOURCE["fresh"](tv,pin,min(cut-650.,clock()+44.),storage,clock,sleep),
              "A05_EDIT_STOCK_COLD_HOME")
         need(cut-clock()>=650.,"A05_EDIT_ENTRY_BUDGET")
-        success=(run(tv,loop,data,bound_helper,mark,cut) is True and tuple(facts)==STEPS[:2] and clock()<cut and
+        success=(run(tv,loop,data,bound_helper,mark,cut) is True and tuple(facts)==steps[:2] and clock()<cut and
                  SOURCE["same_install"](sh,pin))
         code="A05_EDIT_COLD_RETURN" if success else "A05_EDIT_COLD_PATH_UNWITNESSED"
     except handled as exc:
@@ -129,9 +142,9 @@ def batch(ci,runner,report,apk,abi,pin,data,deadline,*,clock=time.monotonic,slee
                 try:C["retire"](sh2,a2,pkg,digest)
                 except handled:clean=False
         if success and clean:
-            report.local_phase(ABI,CASE,STEPS[-1]);status="VERIFIED"
-            print(ABI,CASE,STEPS[-1],"VERIFIED",flush=True)
+            report.local_phase(ABI,case,steps[-1]);status="VERIFIED"
+            print(ABI,case,steps[-1],"VERIFIED",flush=True)
         elif not clean:code="A05_EDIT_OWNED_CLEANUP_UNWITNESSED"
-        if started:report.case(ABI,CASE,status)
-    print(ABI,CASE,status,code,flush=True)
-    return [] if status=="VERIFIED" else [CASE]
+        if started:report.case(ABI,case,status)
+    print(ABI,case,status,code,flush=True)
+    return [] if status=="VERIFIED" else [case]

@@ -158,4 +158,57 @@ class Tests(unittest.TestCase):
                 size=play(Path(t),mode)
                 if mode=="normal":print("A05_V87_OWNED_PAIR_FAKE_ANDROID 3/3, bytes",size)
 
+    def test_valid_edit_actual_adapter_on_host_and_own_cleanup_receipt(self):
+        import subprocess,sys
+        cmd=[sys.executable,"-I","-B",str(D/"test-valid-edit.py")]
+        test=subprocess.run(cmd,capture_output=True,text=True,timeout=45)
+        self.assertEqual(test.returncode,0,(test.stdout+test.stderr)[-1800:])
+        self.assertIn("Ran 4 tests",test.stderr)
+        case="A05_VALID_EDIT_DEFAULT"
+        steps=CI["A05_VALID_EDIT_STEPS"][case]
+        for mode in ("normal","partial","wrong-order","old-proof","no-cold","past-cut","reverse-fail",
+                     "guest-clean-fail","preexisting","external-net","low-budget","wrong-api","helper-mismatch",
+                     "foreign-instrument"):
+            with self.subTest(mode=mode),tempfile.TemporaryDirectory() as tmp:
+                root=Path(tmp);data=build(root);r=CI["Receipt"](root/"private",WHO)
+                r.start(regression=True,a05_valid_edit=True)
+                for stage in ("RUNNER_READY","AVD_READY","ANDROID_READY"):r.advance(stage)
+                f=Fake(mode,data,r)
+                def run(tv,reverse,data,owns,mark,deadline):
+                    self.assertTrue(owns())
+                    f.run_count+=1
+                    reverse("reverse","--no-rebind",EP,EP,timeout=7)
+                    mark(STEPS[0] if mode=="old-proof" else steps[1] if mode=="wrong-order" else steps[0])
+                    if mode=="partial":return False
+                    mark(steps[1])
+                    if mode=="past-cut":f.now=deadline+.3
+                    return mode!="no-cold"
+                def go():
+                    return H["batch"](CI,f.makecli(),r,data.apk,ABI,data.apk_pin,data,
+                         900. if mode=="low-budget" else 1100.,clock=f.clock,sleep=lambda _:None,run=run,
+                         isolated=lambda:mode!="external-net")
+                with redirect_stdout(io.StringIO()):
+                    if mode in {"wrong-api","preexisting","external-net"}:
+                        with self.assertRaisesRegex(ValueError,"^A05_EDIT_(DEVICE_ISOLATION|HOSTED_SCOPE)$"):go()
+                    else:self.assertEqual(go(),[] if mode=="normal" else [case])
+                r.finish()
+                row=r.export(root/"out","success" if mode=="normal" else "failure")
+                self.assertEqual(row["v"],109)
+                self.assertEqual(row["final"]=="VERIFIED_TV_ARM64_A05_VALID_EDIT",mode=="normal")
+                proof=row["tests"][ABI]["proof"]
+                self.assertNotIn(CASE,proof)
+                expect=steps if mode=="normal" else steps[:1] if mode=="partial" else steps[:2] if mode in (
+                    "no-cold","past-cut","reverse-fail","guest-clean-fail") else ()
+                self.assertEqual(tuple(proof.get(case,())),expect)
+                self.assertEqual(f.run_count,int(mode in {"normal","partial","wrong-order","old-proof","no-cold",
+                    "past-cut","reverse-fail","guest-clean-fail"}))
+                if mode=="normal":
+                    self.assertEqual(f.events,["stock","helper","reverse","remove",HELPER,APP])
+                    self.assertFalse(f.have);self.assertFalse(f.mapping)
+                output=root/"out"/"receipt.json"
+                self.assertEqual(list(output.parent.iterdir()),[output])
+                self.assertLessEqual(output.stat().st_size,8192)
+                self.assertNotIn(b"http",output.read_bytes())
+        print("A05_V109_OWNED_PAIR_FAKE_ANDROID_14_OF_14; unchanged signed-input holder, no final proof before cleanup")
+
 if __name__=="__main__":unittest.main(verbosity=2)
