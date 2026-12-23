@@ -1942,7 +1942,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         return False
                     try:
                         return targets["run"](dict(globals()),REPORT,lambda tag:stage(targets["CASE"],tag),
-                                              sha=expected,version=profile,deadline=cut)
+                                              sha=expected,version=profile,deadline=cut,
+                                              memory_observation=targets["show_memory_observation"])
                     except (OSError,ValueError,sp.SubprocessError) as cause:
                         why=str(cause)
                         if isinstance(cause,ValueError) and re.fullmatch(r"N04_SUSTAINED_[A-Z_]{3,46}",why):

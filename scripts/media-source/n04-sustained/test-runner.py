@@ -89,6 +89,15 @@ class Guest:
             if self.fault=="CHANGED_WINDOW" and self.epoch is not None and self.now>self.epoch+45 and self.page=="VIDEO":w="ab25"
             return result(f"  mCurrentFocus=Window{{{w} u0 {package}}}")
         if a==("cat","/proc/uptime"):return result(f"{self.now:.2f} 199.01")
+        if a==("dumpsys","meminfo","-s","--local",self.pid):
+            assert not check and timeout<=1.5
+            if self.fault=="MEMINFO_TIMEOUT":raise ValueError("N04_FAKE_MEMINFO_TIMEOUT")
+            tick=int(round(self.now*100))*10
+            pid="999" if self.fault=="MEMINFO_WRONG_PID" else self.pid
+            return result("Applications Memory Usage (in Kilobytes):\n"+f"Uptime: {tick-4} Realtime: {tick}\n\n"
+                          +f"** MEMINFO in pid {pid} [{PKG}] **\n"
+                          +" \n App Summary\n          Pss(KB)          Rss(KB)\n"
+                          +"         TOTAL PSS: 217000    TOTAL RSS: 281000    TOTAL SWAP PSS: 0\n")
         if a==("dumpsys","activity","services",P["SERVICE"]):
             self.reads+=1
             # Use the exact stock service grammar, not a Boolean stub.

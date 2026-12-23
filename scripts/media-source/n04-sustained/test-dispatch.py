@@ -79,6 +79,22 @@ class ActualBoundary(unittest.TestCase):
         self.assertEqual((f.cold,f.opens,f.backs,f.removed,f.bound,f.installed,f.hash_hits),(1,1,1,1,False,False,2))
         self.assertEqual(f.commands[-1],("uninstall",PKG))
         self.assertNotIn("N04_PLAYBACK_CHURN",trace)
+        self.assertEqual([c for c in f.commands if c[:2]==("dumpsys","meminfo")],
+                         [("dumpsys","meminfo","-s","--local",f.pid)]*4)
+        self.assertIn("N04_OWNED_MEMORY_KB play_30:217000/281000 play_120:217000/281000 play_210:217000/281000 home_release:217000/281000",trace)
+        self.assertNotIn(b"owned_memory",raw.lower())
+
+    def test_optional_memory_failure_does_not_reduce_playback_or_retry(self):
+        for mode in ("MEMINFO_TIMEOUT","MEMINFO_WRONG_PID"):
+            with self.subTest(mode=mode):
+                f=Emulator(mode)
+                fail,body,_,trace=f.batch()
+                self.assertEqual((fail,body["final"]),([],"VERIFIED_TV_ARM64_SUSTAINED_PLAYBACK"))
+                self.assertEqual(body["tests"][ABI]["proof"],{CASE:list(PHASES)})
+                self.assertEqual([c for c in f.commands if c[:2]==("dumpsys","meminfo")],
+                                 [("dumpsys","meminfo","-s","--local",f.pid)])
+                self.assertEqual(trace.count("N04_OWNED_MEMORY_NOT_WITNESSED"),1)
+                self.assertEqual((f.opens,f.backs,f.removed,f.installed),(1,1,1,False))
         print("N04_REAL_BATCH_FAKE_ANDROID_TRUE_HTTP",len(raw),"B receipt, one normal launch/back")
     def test_too_short_after_boot_is_not_run_and_does_not_reset_play_or_claim_port(self):
         f=Emulator()

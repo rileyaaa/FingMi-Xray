@@ -93,7 +93,7 @@ def prepared(tv,report,sha,version,deadline,clock):
     v=sh("sha256sum",leaf[1],timeout=4)
     need(type(v) is str and v.split()==[sha,leaf[1]],"N04_SUSTAINED_CURRENT_APK_HASH")
 
-def journey(io,lib,report):
+def journey(io,lib,report,memory=None):
     proof,codec=lib["proof"],lib["codec"]
     home=io.home()
     need(home is not None and io.home()==home and io.stopped(),"N04_SUSTAINED_HOME_OWNER")
@@ -115,6 +115,7 @@ def journey(io,lib,report):
     corroborated=S["Continuous"](proof,codec,home.pid,home.home_window,first.window)
     need(corroborated.arm(first,attested_body_guest_tick=body),"N04_SUSTAINED_INITIAL_CLOCK")
     report(PHASES[0])
+    measure=memory(io,first,home) if memory is not None else None
     good=False
     finish_by=min(io.deadline-22,io.now()+290)
     while io.now()<finish_by:
@@ -127,6 +128,7 @@ def journey(io,lib,report):
         if what=="N04_SUSTAINED_SAME_TITLE_POSITION_ADVANCED":
             good=True
             break
+        if measure is not None:measure.observe(current)
     need(good and io.now()<finish_by,"N04_SUSTAINED_FOUR_MINUTES_NOT_WITNESSED")
     report(PHASES[1])
     at=io.guest_clock()
@@ -148,15 +150,21 @@ def journey(io,lib,report):
     second_out=io.wait(released,5)
     need(second_out is not None and corroborated.returned(second_out)=="N04_SUSTAINED_SAME_HOME_AND_NO_SERVICE",
          "N04_SUSTAINED_SECOND_RELEASE")
+    if measure is not None:measure.after_evidence(second_out,released)
     return True
 
-def run(tv,receipt,emit,*,sha,version,deadline,clock=time.monotonic,sleep=time.sleep,libs=None):
+def run(tv,receipt,emit,*,sha,version,deadline,clock=time.monotonic,sleep=time.sleep,libs=None,memory_observation=None):
     prepared(tv,receipt,sha,version,deadline,clock)
     lib=refs() if libs is None else libs
     clip=make_clip(lib,sealed())
     active=min(deadline-CLEAN,clock()+OBSERVE)
     need(active-clock()>=335,"N04_SUSTAINED_PLAY_BUDGET")
-    phases=[]
+    phases=[]; measurements=[]
+    memory=None
+    if memory_observation is not None:
+        need(callable(memory_observation) and libs is None,"N04_MEMORY_SCOPE")
+        observer=runpy.run_path(str(HERE/"memory-sampler.py"))["Adapter"]
+        memory=lambda adapter,sample,home:observer(adapter,sample,home,measurements.append,tv.get("Stop"))
     def report(code):
         need(clock()<deadline-CLEAN and len(phases)<len(PHASES) and PHASES[len(phases)]==code,
              "N04_SUSTAINED_STAGE_ORDER")
@@ -164,9 +172,17 @@ def run(tv,receipt,emit,*,sha,version,deadline,clock=time.monotonic,sleep=time.s
     with serve(lib,tv,clip) as origin:
         io=lib["runtime"]["Adapter"](tv,clip,lib["resource"],None,lib["proof"],
                  lib["bg"]["window_owner"],origin,active,now=clock,sleep=sleep)
-        valid=journey(io,lib,report)
+        valid=journey(io,lib,report,memory=memory)
     # Last phase includes the scoped reverse confirmation. Outer job still
     # owns removal of this trial APK and the existing AVD child.
     need(valid is True and clip.quiet() and clock()<deadline-CLEAN,"N04_SUSTAINED_CLEAN_RELEASE")
     report(PHASES[2])
+    if memory_observation is not None:
+        memory_observation(measurements[0] if len(measurements)==1 else None)
     return tuple(phases)==PHASES
+
+def show_memory_observation(value):
+    # Sighted only by the one registered N04 stock journey. No raw dumps,
+    # owner values or additional receipt artifact ever leave the run.
+    log=runpy.run_path(str(HERE/"owned-meminfo.py"))["bounded_log"]
+    print(log(value),flush=True)
