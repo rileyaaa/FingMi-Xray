@@ -31,18 +31,39 @@ public class FuncPresenter extends Presenter {
     public void onBindViewHolder(@NonNull Presenter.ViewHolder viewHolder, Object object) {
         Func item = (Func) object;
         ViewHolder holder = (ViewHolder) viewHolder;
+        Object owner = holder.bind(item);
         holder.binding.text.setText(item.getText());
         holder.binding.icon.setImageResource(item.getDrawable());
-        setOnClickListener(holder, view -> listener.onItemClick(item));
+        setOnClickListener(holder, view -> {
+            if (holder.owner == owner && holder.item == item && view == holder.view
+                    && view.isAttachedToWindow() && view.isShown()) listener.onItemClick(item);
+        });
     }
 
     @Override
     public void onUnbindViewHolder(@NonNull Presenter.ViewHolder viewHolder) {
+        ((ViewHolder) viewHolder).retire();
+        setOnClickListener(viewHolder, null);
     }
 
     public static class ViewHolder extends Presenter.ViewHolder {
 
         private final AdapterFuncBinding binding;
+        private Func item;
+        private Object owner;
+
+        private Object bind(Func current) {
+            retire();
+            item = current;
+            return owner = new Object();
+        }
+
+        private void retire() {
+            owner = null;
+            item = null;
+            view.cancelPendingInputEvents();
+            view.setPressed(false);
+        }
 
         public ViewHolder(@NonNull AdapterFuncBinding binding) {
             super(binding.getRoot());

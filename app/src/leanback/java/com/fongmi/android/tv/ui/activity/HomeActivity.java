@@ -526,12 +526,23 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         };
     }
 
+    private boolean isCurrentFunction(Func item) {
+        if (item == null || isFinishing() || isDestroyed() || mFuncAdapter == null) return false;
+        // DiffUtil can retain an unchanged function card when setFunc builds
+        // fresh objects. The resource is its sole action identity.
+        for (int i = 0; i < mFuncAdapter.size(); i++)
+            if (mFuncAdapter.get(i) instanceof Func current && current.getResId() == item.getResId()) return true;
+        return false;
+    }
+
     @Override
     public void onItemClick(Func item) {
+        if (!isCurrentFunction(item)) return;
         if (item.getResId() == R.string.home_vod) {
             if (mViewModel.hasCurrentHomeResult()) VodActivity.start(this, mResult);
-        } else if (item.getResId() == R.string.home_live) LiveActivity.start(this);
-        else if (item.getResId() == R.string.home_keep) KeepActivity.start(this);
+        } else if (item.getResId() == R.string.home_live) {
+            if (LiveConfig.hasUrl()) LiveActivity.start(this);
+        } else if (item.getResId() == R.string.home_keep) KeepActivity.start(this);
         else if (item.getResId() == R.string.home_push) LocalConnectDialog.show(this, "push");
         else if (item.getResId() == R.string.home_search) SearchActivity.start(this);
         else if (item.getResId() == R.string.home_setting) SettingActivity.start(this);

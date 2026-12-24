@@ -1,0 +1,70 @@
+import java.util.*;
+import java.util.function.*;
+public class HomeFunctionCheck {
+    @interface NonNull {}
+    static class R {static class string {static final int home_vod=1,home_live=2,home_search=3,home_keep=4,home_push=5,home_setting=6;}}
+    static class Func {
+        final int id;Func(int id){this.id=id;}int getResId(){return id;}String getText(){return "entry-"+id;}int getDrawable(){return id;}
+    }
+    static class View {
+        boolean attached=true,shown=true,pressed;int cancels;Consumer<View> click;
+        boolean isAttachedToWindow(){return attached;}boolean isShown(){return shown;}
+        void cancelPendingInputEvents(){cancels++;}void setPressed(boolean value){pressed=value;}
+        void setOnClickListener(Consumer<View> cb){click=cb;}
+    }
+    static class ViewGroup {Object getContext(){return this;}}
+    static class LayoutInflater{static LayoutInflater from(Object ctx){return new LayoutInflater();}}
+    static class Text {void setText(String s){}}
+    static class Icon {void setImageResource(int id){}}
+    static class AdapterFuncBinding {
+        final View root=new View();final Text text=new Text();final Icon icon=new Icon();
+        View getRoot(){return root;}static AdapterFuncBinding inflate(LayoutInflater inflater,ViewGroup parent,boolean attach){return new AdapterFuncBinding();}
+    }
+    static abstract class Presenter {
+        static class ViewHolder {public final View view;ViewHolder(View v){view=v;}}
+        public abstract ViewHolder onCreateViewHolder(ViewGroup parent);
+        public abstract void onBindViewHolder(ViewHolder holder,Object object);
+        public abstract void onUnbindViewHolder(ViewHolder holder);
+        public void setOnClickListener(ViewHolder holder,Consumer<View> callback){holder.view.setOnClickListener(callback);}
+    }
+    static class Model {boolean current=true;boolean hasCurrentHomeResult(){return current;}}
+    static class LiveConfig {static boolean available=true;static boolean hasUrl(){return available;}}
+    static class VodActivity {static void start(Home h,Object r){h.launched.add(R.string.home_vod);}}
+    static class LiveActivity {static void start(Home h){h.launched.add(R.string.home_live);}}
+    static class SearchActivity {static void start(Home h){h.launched.add(R.string.home_search);}}
+    static class KeepActivity {static void start(Home h){h.launched.add(R.string.home_keep);}}
+    static class SettingActivity {static void start(Home h){h.launched.add(R.string.home_setting);}}
+    static class LocalConnectDialog {static void show(Home h,String purpose){if(!purpose.equals("push"))throw new AssertionError();h.launched.add(R.string.home_push);}}
+    @@PRESENTER@@
+    static class Home implements FuncPresenter.OnClickListener {
+        final Model mViewModel=new Model();final Object mResult=new Object();List<Object> mFuncAdapter=new ArrayList<>();
+        boolean finishing,destroyed;final List<Integer> launched=new ArrayList<>();
+        boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+        @@HOME@@
+    }
+    static class Journey {
+        final Home home=new Home();final FuncPresenter presenter=new FuncPresenter(home);
+        final Presenter.ViewHolder holder=presenter.onCreateViewHolder(new ViewGroup());final Func live=new Func(R.string.home_live),search=new Func(R.string.home_search);
+        Journey(){LiveConfig.available=true;for(int id=1;id<=6;id++)home.mFuncAdapter.add(new Func(id));home.mFuncAdapter.set(1,live);home.mFuncAdapter.set(2,search);presenter.onBindViewHolder(holder,live);}
+        View view(){return holder.view;}void bind(Func f){presenter.onBindViewHolder(holder,f);}
+        void click(){view().click.accept(view());}
+    }
+    interface Check {boolean run();}
+    static int total,passed;static List<String> failures=new ArrayList<>();
+    static void verify(String name,Check c){total++;if(c.run())passed++;else failures.add(name);}
+    public static void main(String[] args){
+        verify("all_current_functions",()->{Journey j=new Journey();for(Object item:j.home.mFuncAdapter){j.bind((Func)item);j.click();}return j.home.launched.equals(List.of(1,2,3,4,5,6));});
+        verify("same_semantic_diffutil_card",()->{Journey j=new Journey();j.home.mFuncAdapter.set(1,new Func(R.string.home_live));j.click();return j.home.launched.equals(List.of(2));});
+        verify("removed_live_card",()->{Journey j=new Journey();j.home.mFuncAdapter.remove(j.live);j.click();return j.home.launched.isEmpty();});
+        verify("source_removed_before_row_refresh",()->{Journey j=new Journey();LiveConfig.available=false;j.click();return j.home.launched.isEmpty();});
+        verify("finishing_home",()->{Journey j=new Journey();j.home.finishing=true;j.click();return j.home.launched.isEmpty();});
+        verify("retired_presenter",()->{Journey j=new Journey();Consumer<View> old=j.view().click;j.presenter.onUnbindViewHolder(j.holder);old.accept(j.view());return j.home.launched.isEmpty()&&j.view().click==null;});
+        verify("old_rebound_presenter",()->{Journey j=new Journey();Consumer<View> old=j.view().click;j.bind(j.search);old.accept(j.view());if(!j.home.launched.isEmpty())return false;j.click();return j.home.launched.equals(List.of(3));});
+        verify("old_same_item_rebound",()->{Journey j=new Journey();Consumer<View> old=j.view().click;int before=j.view().cancels;j.bind(j.live);old.accept(j.view());if(!j.home.launched.isEmpty()||j.view().cancels<=before)return false;j.click();return j.home.launched.equals(List.of(2));});
+        verify("hidden_or_detached_presenter",()->{Journey j=new Journey();j.view().shown=false;j.click();j.view().shown=true;j.view().attached=false;j.click();return j.home.launched.isEmpty();});
+        verify("wrong_view_callback",()->{Journey j=new Journey();j.view().click.accept(new View());return j.home.launched.isEmpty();});
+        verify("no_current_adapter",()->{Journey j=new Journey();j.home.mFuncAdapter=null;j.click();return j.home.launched.isEmpty();});
+        verify("vod_current_result_gate_preserved",()->{Journey j=new Journey();j.bind(new Func(R.string.home_vod));j.home.mViewModel.current=false;j.click();return j.home.launched.isEmpty();});
+        System.out.println("HOME_FUNCTION_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));if(total!=passed)System.exit(2);
+    }
+}

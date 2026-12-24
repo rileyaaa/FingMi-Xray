@@ -310,6 +310,11 @@ class NormalDelivery(unittest.TestCase):
                         str(SCRIPTS / "test-tv-l06-overlap.py")],
                        check=True, timeout=60)
 
+    def test_ordinary_home_function_dispatch_owner(self):
+        subprocess.run([sys.executable, "-I", "-B",
+                        str(SCRIPTS / "test-tv-home-function-owner.py")],
+                       check=True, timeout=45)
+
     def test_ordinary_leanback_guide_layout_and_row_owner(self):
         # Normal product regression; not an Android UI observer or another
         # acceptance protocol. The existing L06 and X14 device cases retain
