@@ -32,7 +32,22 @@ public class DohAdapter extends RecyclerView.Adapter<DohAdapter.ViewHolder> {
     }
 
     public void setSelect(Doh selected) {
-        select = mItems.indexOf(selected);
+        select = findEffectiveSelection(mItems, selected);
+    }
+
+    // The stored resolver's effective configuration includes bootstrap IPs;
+    // a catalog label may change with the language without changing that configuration.
+    public static int findEffectiveSelection(List<Doh> choices, Doh selected) {
+        if (selected == null) return -1;
+        int equivalent = -1;
+        for (int i = 0; i < choices.size(); i++) {
+            Doh choice = choices.get(i);
+            if (choice == null || !selected.getUrl().equals(choice.getUrl())
+                    || !selected.getIps().equals(choice.getIps())) continue;
+            if (selected.getName().equals(choice.getName())) return i;
+            if (equivalent < 0) equivalent = i;
+        }
+        return equivalent;
     }
 
     public int getSelect() {

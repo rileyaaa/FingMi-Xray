@@ -27,6 +27,7 @@ import com.fongmi.android.tv.impl.LiveListener;
 import com.fongmi.android.tv.impl.SiteListener;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
+import com.fongmi.android.tv.ui.adapter.DohAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.dialog.ConfigDialog;
 import com.fongmi.android.tv.ui.dialog.DohDialog;
@@ -71,7 +72,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     private String getDohName() {
         Doh saved = Doh.objectFrom(Setting.getDoh());
         List<Doh> choices = VodConfig.get().getDoh();
-        int index = choices.indexOf(saved);
+        int index = DohAdapter.findEffectiveSelection(choices, saved);
         if (index >= 0) return choices.get(index).getName();
         // An old catalog's resolver can still be saved even though it is no longer offered.
         if (!saved.getName().isEmpty()) return saved.getName();

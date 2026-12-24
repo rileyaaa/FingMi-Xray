@@ -1387,3 +1387,12 @@ TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為
 - 原六檔（3產品、3 QA）+311/-15，patch `e7a7b733f6bf464e7c9e511d3e92f8eb89662091638f55b0ac04e326e1cb0961`，clean apply/reverse/逐檔回讀。與前批普通遙控 ownership 的本機證據合併保留，尚未 Android 安裝/選擇驗證，不冒充 A06/D07 或 69 正式通過。
 
 最後實際整版仍為 [#51675594764](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51675594764) 的 19/21，X14 OFF／L06 未達的原門檻未改。正式 32/69；TV-only，未改 Mobile、依賴、簽章、觸發或發布。
+
+
+### 2026-12-24 23:34 UTC：TV 已儲存 DNS 選項的實際顯示（本機）
+
+同一普通選擇功能塊的尾段：現行 TV SettingActivity.getDohName 與 DohAdapter.setSelect 原使用 bean 的 URL-only equals。相同 URL 的 catalog bootstrap 已變更時，舊畫面可將新項標為目前已套用，即使所存設定沒有變動；多個等效項目亦可標到不同名稱。TV 界面改按 URL＋有序 bootstrap 清單找實際等價設定，優先已儲存的相同名稱；等價的合法改名／語系更換、無 DNS 與空選項仍按原語意。無相符的舊儲存值保留原安全 fallback 與名稱，不改任何實際 DNS 設定、通訊或憑證。
+
+- Java17 真當前顯示方法、真 Doh bean getters/equals、synthetic catalog/Setting API：原 7/10 → **10/10**，舊／新 stdout SHA-256 `f069ea6f4ebb82afea9ee73b3a81bafd6452db3ad5c7277f407b09b5e590ab47` / `42a6673563601dea09aecc55c3ca9bd2b8f5c6e668f6b2d69643a366d5735c54`。完整普通 TV host **26/26**，`38e47052436cafcf4957f2b17be8ad7d68bf0a7a4af790de124fc29795d82ac6`。五檔 reversible patch `40797991c4c6810382c82b4a2de8f15e3d5f93238d7c9d89f6f84ab2452cc2c6`（2產品＋3 QA、+120/-2）。只驗顯示契約，不充真 DNS/Android 流程。
+
+這一完整產品維護塊累積普通遙控當前視窗、選擇列/對話框以及有效 resolver 顯示共 7 個 Leanback 檔（不重複計兩次變更的 DohAdapter），合計新真 Java 路徑 72/72，完整普通 host 26/26。下一次只按原明確批准的 stock TV 整合 scope 做本版的一次完整 Android11 驗收；P03 普通 MENU、D07 直播、VOD、來源還原及 MKV 等正常入口合批，不增加幀擷取或診斷，不單獨重跑 X14／L06，也不因當前本機證據更改其原判據。正式69仍32通過／6未達／31待驗。

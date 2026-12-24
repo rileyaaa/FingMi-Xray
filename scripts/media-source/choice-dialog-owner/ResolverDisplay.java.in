@@ -1,0 +1,46 @@
+import java.util.*;
+public class ResolverDisplay {
+    @interface Nullable {}
+    static class TextUtils {static boolean isEmpty(String s){return s==null||s.isEmpty();}}
+    static class Doh {
+        String name,url;List<String> ips;
+        Doh(String name,String url,String... ips){this.name=name;this.url=url;this.ips=List.of(ips);}
+        static Doh objectFrom(String ignored){return stored;}
+        @@BEAN@@
+    }
+    static Doh stored;static List<Doh> options;static int settingWrites;
+    static class Setting {static String getDoh(){return "synthetic";}}
+    static class VodConfig {static VodConfig get(){return new VodConfig();}List<Doh> getDoh(){return options;}}
+    static class R {static class string {static final int none=1,yes=2;}}
+    static class DohAdapter {
+        List<Doh> mItems;int select;
+        DohAdapter(List<Doh> items){mItems=items;}
+        @@ADAPTER@@
+    }
+    String getString(int id){return id==R.string.none?"None":"Yes";}
+    @@SETTING@@
+    static int passed,total;static List<String> failures=new ArrayList<>();
+    static Doh d(String label,String url,String... ips){return new Doh(label,url,ips);}
+    static final String A="https://resolver.invalid/dns-query", B="https://other.invalid/dns-query";
+    static void test(String label,Doh saved,List<Doh> available,int expectedIndex,String expectedLabel){
+        total++;stored=saved;options=available;
+        DohAdapter adapter=new DohAdapter(available);
+        adapter.setSelect(saved);
+        if(adapter.getSelect()==expectedIndex&&new ResolverDisplay().getDohName().equals(expectedLabel)&&stored==saved&&settingWrites==0)passed++;
+        else failures.add(label);
+    }
+    public static void main(String[] args){
+        test("default",d("",""),List.of(d("None",""),d("Cloud",A)),0,"None");
+        test("fresh_exact",d("Saved",A,"192.0.2.1"),List.of(d("Other",B),d("Saved",A,"192.0.2.1")),1,"Saved");
+        test("locale_rename_equivalent",d("Saved",A,"192.0.2.1"),List.of(d("Localized",A,"192.0.2.1")),0,"Localized");
+        test("changed_bootstrap",d("Saved",A,"192.0.2.1"),List.of(d("Saved",A,"192.0.2.2")),-1,"Saved");
+        test("changed_label_and_bootstrap",d("Saved",A,"192.0.2.1"),List.of(d("Updated",A,"192.0.2.2")),-1,"Saved");
+        test("removed_choice",d("Saved",A,"192.0.2.1"),List.of(d("Other",B)),-1,"Saved");
+        test("duplicate_same_effective_saved_label",d("Saved",A,"192.0.2.1"),List.of(d("Translated",A,"192.0.2.1"),d("Saved",A,"192.0.2.1")),1,"Saved");
+        test("old_config_no_label",d("",A,"192.0.2.1"),List.of(d("Other",B)),-1,"Yes");
+        test("stored_no_bootstrap",d("Saved",A),List.of(d("Same name",A)),0,"Same name");
+        test("empty_catalog_default",d("",""),List.of(),-1,"None");
+        System.out.println("TV_RESOLVER_DISPLAY "+passed+"/"+total+" FAILURES "+String.join(",",failures));
+        if(passed!=total)System.exit(2);
+    }
+}
