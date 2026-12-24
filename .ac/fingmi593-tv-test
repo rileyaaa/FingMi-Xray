@@ -1,3 +1,2 @@
-mode=full
-scope=tv-acceptance
-run=20261224t125253z-01
+mode=android9-environment
+run=20261224t141854z-01

@@ -660,6 +660,13 @@ def xray_probe(folder):
 
 def select_mode(folder, *, record=False):
     raw=marker_bytes(folder)
+    # Exact environment-only lane, intentionally not an APK/regression mode.
+    env_match=re.fullmatch(rb"mode=android9-environment\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n",raw)
+    if env_match:
+        try:datetime.strptime(env_match[1].decode("ascii"),"%Y%m%dt%H%M%Sz")
+        except ValueError:raise ValueError("TV_TEST_MODE_REQUIRED") from None
+        if record:print("TV_ANDROID9_ENVIRONMENT_ONLY",file=sys.stderr)
+        return "android9-environment"
     if tv_regression_marker(raw):
         if record:
             if raw.startswith(b"mode=full\nscope=tv-home-apps-reentry\n"):

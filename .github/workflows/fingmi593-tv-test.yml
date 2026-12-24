@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           mode=$(python3 -I -B -u scripts/media-source/tv-ci-lane.py .)
-          case "$mode" in full|synthetic-media|synthetic-hls|synthetic-mkv|dependency-only) ;; *) exit 2 ;; esac
+          case "$mode" in full|synthetic-media|synthetic-hls|synthetic-mkv|dependency-only|android9-environment) ;; *) exit 2 ;; esac
           if [ "$mode" = synthetic-hls ] || [ "$mode" = synthetic-media ] || [ "$mode" = synthetic-mkv ] ||
              grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
@@ -42,7 +42,45 @@ jobs:
           if [ "$mode" = full ] && grep -Eqx 'scope=tv-(vod-line-(fallback|tail)|comment-management|module-readback|sustained-playback|n02-tls-rejection|settings-cache|local-file-picker|local-file-recovery|home-(task-recreate|apps-reentry)|v09-search-retry|v09-detail-tail|a05-hist-remove|a05-edit-rollback|p04-plain-rtmp)' .ac/fingmi593-tv-test; then
             printf 'v04_prepare_first=true\n' >> "$GITHUB_OUTPUT"
           fi
+          if [ "$mode" = android9-environment ]; then
+            test "$GITHUB_RUN_ATTEMPT" = 1
+          fi
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
+      - name: Verify Android 9 x86 ARMv7 translation environment only (no APK)
+        if: ${{ steps.lane.outputs.mode == 'android9-environment' }}
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = Linux
+          test "$GITHUB_JOB" = android-test
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(uname -m)" = x86_64
+          test "$(git rev-parse --verify HEAD)" = "$GITHUB_SHA"
+          test -d /run/systemd/system
+          test -c /dev/kvm
+          test ! -L "$RUNNER_TEMP"
+          root="$(mktemp -d "$RUNNER_TEMP/atlas-api28-env.XXXXXXXX")"
+          trap 'rm -rf -- "$root"' EXIT
+          script="$(realpath scripts/media-source/android9-env/a9_environment.py)"
+          sdk="$(realpath "$ANDROID_HOME")"
+          /usr/bin/python3 -I -B -u scripts/media-source/android9-env/test_a9_environment.py
+          extra=()
+          if [ "$(stat -c %G /dev/kvm)" = kvm ]; then
+            extra+=(-p SupplementaryGroups=kvm)
+          fi
+          isolated=(sudo -n /usr/bin/systemd-run --quiet --wait --pipe --collect --service-type=exec
+                    "--uid=$(id -u)" "--gid=$(id -g)" "--working-directory=$root"
+                    -p PrivateNetwork=yes -p NoNewPrivileges=yes -p PrivateTmp=yes
+                    -p RuntimeMaxSec=370 -p TimeoutStopSec=15 "${extra[@]}"
+                    -- /usr/bin/python3 -I -B -u "$script")
+          "${isolated[@]}" preflight "$root" "$sdk"
+          /usr/bin/python3 -I -B -u "$script" prepare "$root" "$sdk"
+          "${isolated[@]}" probe "$root" "$sdk"
+          rm -rf -- "$root"
+          test ! -e "$root"
+          trap - EXIT
+          echo TV_ANDROID9_ENV_ONLY_DONE_NO_PRODUCT_APK
       - name: Verify only publisher-locked dependencies, no Android or build
         if: ${{ steps.lane.outputs.mode == 'dependency-only' }}
         timeout-minutes: 42
