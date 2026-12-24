@@ -1,0 +1,85 @@
+import java.util.*;
+public class OrdinaryGuideLayout {
+    static class ViewGroup {static class LayoutParams{int width;}}
+    static class View {
+        static final int VISIBLE=0,GONE=8;
+        int visibility=VISIBLE;final ViewGroup.LayoutParams params=new ViewGroup.LayoutParams();
+        ArrayDeque<Runnable> tasks=new ArrayDeque<>();ViewGroup.LayoutParams getLayoutParams(){return params;}
+        void setLayoutParams(ViewGroup.LayoutParams p){params.width=p.width;}void post(Runnable r){tasks.add(r);}
+        int getVisibility(){return visibility;}void flush(){while(!tasks.isEmpty())tasks.remove().run();}
+    }
+    static class Grid extends View {
+        int selected=-1,changes;int getSelectedPosition(){return selected;}
+        void setSelectedPosition(int position){selected=position;changes++;}
+    }
+    static class Binding {final View recycler=new View();final Grid epgData=new Grid();}
+    static class EpgData {
+        final String title,time,airing;boolean selected;
+        EpgData(String title,String time,String airing,boolean selected){this.title=title;this.time=time;this.airing=airing;this.selected=selected;}
+        String getTitle(){return title;}String getTime(){return time;}
+        boolean sameAiring(EpgData other){return airing.equals(other.airing);}
+        boolean isSelected(){return selected;}void setSelected(boolean b){selected=b;}
+    }
+    static EpgData row(String name,String key,boolean selected){return new EpgData(name,"09:00",key,selected);}
+    static class Epg {
+        final String key;final List<EpgData> rows;int width;
+        Epg(String key,EpgData...rows){this.key=key;this.rows=List.of(rows);}
+        List<EpgData> getList(){return rows;}String getKey(){return key;}Epg selected(){return this;}
+        int getWidth(){return width;}void setWidth(int w){width=w;}
+        int getSelected(){for(int i=0;i<rows.size();i++)if(rows.get(i).selected)return i;return -1;}
+        EpgData getEpgData(){int n=getSelected();return n<0?row("","none",false):rows.get(n);}
+    }
+    static class Channel {
+        final String tvg="local";Epg guide;Channel(Epg guide){this.guide=guide;}
+        String getTvgId(){return tvg;}Epg getData(Object zone){return guide;}
+    }
+    static class Model {Object getZoneId(){return new Object();}}
+    static class Adapter {
+        final List<EpgData> items=new ArrayList<>();int replaced;
+        void addAll(List<EpgData> rows){items.clear();items.addAll(rows);replaced++;}
+        int getItemCount(){return items.size();}EpgData get(int i){return items.get(i);}
+    }
+    static class Controller {
+        String replay;int restores,metadata;EpgData last;
+        void restoreCatchupSelection(Channel c){restores++;if(replay!=null)for(var item:c.guide.rows)item.selected=item.airing.equals(replay);}
+        void onEpgChanged(EpgData data){metadata++;last=data;}
+    }
+    static class ResUtil {
+        static int dp2px(int dp){return dp;}
+        static int getTextWidth(String value,int sp){return value.length()*sp;}
+        static int getScreenWidth(){return 600;}
+    }
+    static class Activity {
+        final Binding mBinding=new Binding();final Model mViewModel=new Model();final Adapter mEpgDataAdapter=new Adapter();
+        final Controller mLive=new Controller();Channel mChannel;
+        boolean owns=true,window=true,finishing=false,destroyed=false;int hides,focusRequests;
+        Activity(Epg previous){mChannel=new Channel(previous);mEpgDataAdapter.addAll(previous.rows);}
+        void next(Epg current){mChannel.guide=current;onEpgLoaded(current);mBinding.epgData.flush();}
+        void hideEpg(boolean focus){hides++;if(focus)focusRequests++;mBinding.epgData.visibility=View.GONE;}
+        boolean ownsGuide(){return owns;}boolean hasWindowFocus(){return window;}boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+        boolean isVisible(View view){return view.getVisibility()==View.VISIBLE;}
+        @@METHODS@@
+    }
+    interface Check{boolean run();}
+    static int total,passed;static List<String> failures=new ArrayList<>();
+    static void verify(String name,Check c){total++;if(c.run())passed++;else failures.add(name);}
+    static Epg guide(EpgData...rows){return new Epg("local",rows);}
+    public static void main(String[] args){
+        verify("visible_no_position_recovers_live",()->{Activity a=new Activity(guide(row("old","A",true)));a.next(guide(row("first","B",false),row("now","C",true)));return a.mBinding.epgData.selected==1&&a.mBinding.epgData.changes==1;});
+        verify("visible_removed_position_recovers_live",()->{Activity a=new Activity(guide(row("old","A",true)));a.mBinding.epgData.selected=7;a.next(guide(row("first","B",false),row("now","C",true)));return a.mBinding.epgData.selected==1&&a.mBinding.epgData.changes==1;});
+        verify("visible_no_current_recovers_first",()->{Activity a=new Activity(guide(row("old","A",true)));a.next(guide(row("future","B",false)));return a.mBinding.epgData.selected==0;});
+        verify("hidden_parent_never_repositions_child",()->{Activity a=new Activity(guide(row("old","A",true),row("other","B",false)));a.mBinding.epgData.selected=0;a.mBinding.recycler.visibility=View.GONE;a.next(guide(row("other","B",true),row("old","A",false)));return a.mBinding.epgData.changes==0&&a.mLive.metadata==1;});
+        verify("airing_reorder_preserves_browse",()->{Activity a=new Activity(guide(row("earlier","A",false),row("live","B",true)));a.mBinding.epgData.selected=0;a.next(guide(row("live","B",true),row("earlier","A",false)));return a.mBinding.epgData.selected==1&&a.mLive.last.airing.equals("B");});
+        verify("airing_disappears_uses_current",()->{Activity a=new Activity(guide(row("old","A",true)));a.mBinding.epgData.selected=0;a.next(guide(row("later","C",false),row("now","B",true)));return a.mBinding.epgData.selected==1;});
+        verify("no_position_restores_active_replay",()->{Activity a=new Activity(guide(row("old","A",true)));a.mLive.replay="C";a.next(guide(row("now","B",true),row("replay","C",false)));return a.mBinding.epgData.selected==1&&a.mLive.last.airing.equals("C");});
+        verify("empty_with_other_window_does_not_grab_focus",()->{Activity a=new Activity(guide(row("old","A",true)));a.window=false;a.next(guide());return a.hides==1&&a.focusRequests==0;});
+        verify("empty_owned_window_back_to_channel",()->{Activity a=new Activity(guide(row("old","A",true)));a.next(guide());return a.hides==1&&a.focusRequests==1;});
+        verify("retired_guide_ignores_update",()->{Activity a=new Activity(guide(row("old","A",true)));a.owns=false;a.next(guide(row("new","B",true)));return a.mEpgDataAdapter.replaced==1&&a.mLive.metadata==0;});
+        verify("other_station_callback_ignored",()->{Activity a=new Activity(guide(row("old","A",true)));a.onEpgLoaded(new Epg("retired",row("bad","B",true)));return a.mEpgDataAdapter.replaced==1&&a.mLive.metadata==0;});
+        verify("blank_titles_preserve_time_width",()->{Activity a=new Activity(guide(row("","A",true)));a.setWidth(a.mChannel.guide);a.mBinding.epgData.flush();return a.mBinding.epgData.params.width>=122;});
+        verify("short_titles_time_minimum",()->{Activity a=new Activity(guide(row("x","A",true)));a.setWidth(a.mChannel.guide);a.mBinding.epgData.flush();return a.mBinding.epgData.params.width==122;});
+        verify("long_title_half_screen_maximum",()->{Activity a=new Activity(guide(row("x".repeat(80),"A",true)));a.setWidth(a.mChannel.guide);a.mBinding.epgData.flush();return a.mBinding.epgData.params.width==300;});
+        System.out.println("ORDINARY_GUIDE_LAYOUT "+passed+"/"+total+" FAILURES "+String.join(",",failures));
+        if(passed!=total)System.exit(2);
+    }
+}

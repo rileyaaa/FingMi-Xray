@@ -1,0 +1,75 @@
+import java.util.*;
+import java.util.function.*;
+public class OrdinaryGuideRow {
+    @interface NonNull {}
+    @interface Nullable {}
+    static class View {
+        boolean attached=true,shown=true,selected,pressed;
+        int cancels;Consumer<View> click;Runnable left;
+        boolean isAttachedToWindow(){return attached;}boolean isShown(){return shown;}
+        void setSelected(boolean value){selected=value;}
+        void setPressed(boolean value){pressed=value;}
+        void cancelPendingInputEvents(){cancels++;}
+        void setLeftListener(Runnable callback){left=callback;}
+        void setOnClickListener(Consumer<View> callback){click=callback;}
+    }
+    static class TextView {String text;void setText(String s){text=s;}}
+    static class ViewGroup {Object getContext(){return this;}}
+    static class LayoutInflater {static LayoutInflater from(Object ctx){return new LayoutInflater();}}
+    static class AdapterEpgDataBinding {
+        final View root=new View();final TextView time=new TextView(),title=new TextView();
+        View getRoot(){return root;}
+        static AdapterEpgDataBinding inflate(LayoutInflater inflater,ViewGroup parent,boolean attach){return new AdapterEpgDataBinding();}
+    }
+    static class RecyclerView {
+        static class ViewHolder {final View itemView;int position;ViewHolder(View v){itemView=v;}int getBindingAdapterPosition(){return position;}}
+        static abstract class Adapter<H extends ViewHolder> {
+            int fullUpdates,selectionUpdates;
+            void notifyDataSetChanged(){fullUpdates++;}
+            void notifyItemChanged(int position,Object payload){selectionUpdates++;}
+            public abstract int getItemCount();
+            public abstract H onCreateViewHolder(ViewGroup p,int kind);
+            public abstract void onBindViewHolder(H h,int i);
+            public void onBindViewHolder(H h,int i,List<Object> payloads){onBindViewHolder(h,i);}
+            public void onViewRecycled(H h){}
+        }
+    }
+    static class EpgData {
+        final String id;boolean selected,future;
+        EpgData(String id){this.id=id;}
+        String getTitle(){return id;}String getTime(){return "09:00";}
+        boolean isSelected(){return selected;}void setSelected(boolean s){selected=s;}
+        boolean sameAiring(EpgData row){return id.equals(row.id);}boolean isFuture(){return future;}
+    }
+    @@ADAPTER@@
+    static class Journey implements EpgDataAdapter.OnClickListener {
+        final EpgData a=new EpgData("A"),b=new EpgData("B");
+        final EpgDataAdapter adapter=new EpgDataAdapter(this);final EpgDataAdapter.ViewHolder holder;
+        int clicked,hidden;EpgData latest;
+        Journey(){adapter.addAll(List.of(a,b));holder=adapter.onCreateViewHolder(new ViewGroup(),0);holder.position=0;adapter.onBindViewHolder(holder,0);}
+        public void hideEpg(){hidden++;}
+        public void onItemClick(EpgData item){clicked++;latest=item;}
+        void refresh(){adapter.addAll(List.of(a,b));}
+        void bind(){adapter.onBindViewHolder(holder,0);}
+        View view(){return holder.itemView;}
+    }
+    interface Check{boolean run();}
+    static int total,passed;static List<String> failures=new ArrayList<>();
+    static void check(String name,Check c){total++;if(c.run())passed++;else failures.add(name);}
+    public static void main(String[] args){
+        check("active_ok_and_left",()->{Journey j=new Journey();j.view().click.accept(j.view());j.view().left.run();return j.clicked==1&&j.latest==j.a&&j.hidden==1;});
+        check("future_ok_rejected_left_allowed",()->{Journey j=new Journey();j.a.future=true;j.view().click.accept(j.view());j.view().left.run();return j.clicked==0&&j.hidden==1;});
+        check("same_identity_old_generation_ok_refused",()->{Journey j=new Journey();var old=j.view().click;j.refresh();old.accept(j.view());return j.clicked==0;});
+        check("same_identity_old_generation_left_refused",()->{Journey j=new Journey();var old=j.view().left;j.refresh();old.run();return j.hidden==0;});
+        check("same_identity_after_rebind_old_ok_refused",()->{Journey j=new Journey();var old=j.view().click;j.refresh();j.bind();old.accept(j.view());if(j.clicked!=0)return false;j.view().click.accept(j.view());return j.clicked==1;});
+        check("same_identity_after_rebind_old_left_refused",()->{Journey j=new Journey();var old=j.view().left;j.refresh();j.bind();old.run();if(j.hidden!=0)return false;j.view().left.run();return j.hidden==1;});
+        check("clear_reopen_same_cached_row_rejects_old",()->{Journey j=new Journey();var old=j.view().click;j.adapter.clear();j.refresh();old.accept(j.view());return j.clicked==0;});
+        check("payload_after_refresh_rebinds_and_cancels_held_key",()->{Journey j=new Journey();int before=j.view().cancels;var old=j.view().click;j.refresh();j.adapter.onBindViewHolder(j.holder,0,List.of(Boolean.TRUE));old.accept(j.view());return j.view().cancels>before&&j.clicked==0;});
+        check("same_generation_selection_payload_preserves_input",()->{Journey j=new Journey();int before=j.view().cancels;var current=j.view().click;j.adapter.setSelected(j.a);j.adapter.onBindViewHolder(j.holder,0,List.of(Boolean.TRUE));current.accept(j.view());return j.view().selected&&j.view().cancels==before&&j.clicked==1&&j.adapter.selectionUpdates==1;});
+        check("recycled_left_no_hidden_new_window",()->{Journey j=new Journey();var old=j.view().left;j.adapter.onViewRecycled(j.holder);old.run();return j.hidden==0;});
+        check("different_real_row_identity_rejected",()->{Journey j=new Journey();var old=j.view().click;j.adapter.addAll(List.of(j.b,j.a));j.bind();old.accept(j.view());return j.clicked==0;});
+        check("hidden_or_detached_rows_cannot_close_guide",()->{Journey j=new Journey();j.view().shown=false;j.view().left.run();j.view().shown=true;j.view().attached=false;j.view().left.run();return j.hidden==0;});
+        check("alien_view_from_old_callback_does_not_activate",()->{Journey j=new Journey();j.view().click.accept(new View());return j.clicked==0;});
+        System.out.println("ORDINARY_GUIDE_ROW_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));if(passed!=total)System.exit(2);
+    }
+}

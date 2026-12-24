@@ -310,6 +310,15 @@ class NormalDelivery(unittest.TestCase):
                         str(SCRIPTS / "test-tv-l06-overlap.py")],
                        check=True, timeout=60)
 
+    def test_ordinary_leanback_guide_layout_and_row_owner(self):
+        # Normal product regression; not an Android UI observer or another
+        # acceptance protocol. The existing L06 and X14 device cases retain
+        # their original evidence requirements.
+        for name in ("test-tv-guide-layout-owner.py", "test-tv-guide-row-owner.py"):
+            with self.subTest(name=name):
+                subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / name)],
+                               check=True, timeout=45)
+
     def test_normal_user_foreground_recovery_and_new_guide_readback(self):
         for name in ("test-tv-ci-manual-return-recovery.py",
                      "test-tv-ci-guide-overlap-device.py",

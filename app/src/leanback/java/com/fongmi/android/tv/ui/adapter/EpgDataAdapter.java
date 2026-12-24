@@ -17,6 +17,7 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
 
     private final OnClickListener mListener;
     private final List<EpgData> mItems;
+    private long generation;
 
     public EpgDataAdapter(OnClickListener listener) {
         mListener = listener;
@@ -24,12 +25,14 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
     }
 
     public void addAll(List<EpgData> items) {
+        generation++;
         mItems.clear();
         mItems.addAll(items);
         notifyDataSetChanged();
     }
 
     public void clear() {
+        generation++;
         mItems.clear();
         notifyDataSetChanged();
     }
@@ -64,25 +67,33 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         EpgData item = mItems.get(position);
-        holder.bind(item);
+        long owner = generation;
+        holder.bind(item, owner);
         holder.binding.time.setText(item.getTime());
         holder.binding.title.setText(item.getTitle());
         holder.binding.getRoot().setSelected(item.isSelected());
         holder.binding.getRoot().setLeftListener(() -> {
+            if (!isCurrent(holder, item, owner)) return;
             holder.cancelRowInput();
             mListener.hideEpg();
         });
         holder.binding.getRoot().setOnClickListener(v -> {
-            int row = holder.getBindingAdapterPosition();
-            if (v.isShown() && holder.item == item && row >= 0 && row < mItems.size()
-                    && mItems.get(row) == item && !item.isFuture()) mListener.onItemClick(item);
+            if (v == holder.itemView && isCurrent(holder, item, owner) && !item.isFuture()) mListener.onItemClick(item);
         });
+    }
+
+    private boolean isCurrent(ViewHolder holder, EpgData item, long owner) {
+        int row = holder.getBindingAdapterPosition();
+        return generation == owner && holder.generation == owner && holder.item == item
+                && holder.itemView.isAttachedToWindow() && holder.itemView.isShown()
+                && row >= 0 && row < mItems.size() && mItems.get(row) == item;
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position, @NonNull List<Object> payloads) {
         EpgData item = mItems.get(position);
-        if (holder.item == item && !payloads.isEmpty() && payloads.stream().allMatch(Boolean.TRUE::equals)) {
+        if (holder.item == item && holder.generation == generation && !payloads.isEmpty()
+                && payloads.stream().allMatch(Boolean.TRUE::equals)) {
             holder.binding.getRoot().setSelected(item.isSelected());
         } else {
             onBindViewHolder(holder, position);
@@ -91,7 +102,7 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
 
     @Override
     public void onViewRecycled(@NonNull ViewHolder holder) {
-        holder.bind(null);
+        holder.bind(null, generation);
         super.onViewRecycled(holder);
     }
 
@@ -106,16 +117,18 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
 
         private final AdapterEpgDataBinding binding;
         @Nullable private EpgData item;
+        private long generation;
 
         ViewHolder(@NonNull AdapterEpgDataBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
         }
 
-        private void bind(@Nullable EpgData next) {
-            if (item == next) return;
+        private void bind(@Nullable EpgData next, long owner) {
+            if (item == next && generation == owner) return;
             cancelRowInput();
             item = next;
+            generation = owner;
         }
 
         private void cancelRowInput() {

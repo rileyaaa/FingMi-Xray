@@ -436,7 +436,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         if (epg.getWidth() == 0) for (EpgData item : epg.getList()) epg.setWidth(Math.max(epg.getWidth(), ResUtil.getTextWidth(item.getTitle(), 16)));
         int maxWidth = ResUtil.getScreenWidth() / 2;
         int minContentWidth = Math.min(minWidth + padding, maxWidth);
-        int width = epg.getWidth() == 0 ? 0 : Math.clamp(epg.getWidth() + padding, minContentWidth, maxWidth);
+        // The time label still needs space when a provider leaves all titles blank.
+        int width = Math.clamp(epg.getWidth() + padding, minContentWidth, maxWidth);
         setWidth(mBinding.epgData, width);
     }
 
@@ -1016,20 +1017,21 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         synchronized (mChannel) {
             active = mChannel.getData(mViewModel.getZoneId()).selected();
         }
+        boolean guideVisible = isVisible(mBinding.recycler) && isVisible(mBinding.epgData);
         int position = mBinding.epgData.getSelectedPosition();
-        EpgData focused = mBinding.epgData.getVisibility() == View.VISIBLE
-                && position >= 0 && position < mEpgDataAdapter.getItemCount() ? mEpgDataAdapter.get(position) : null;
+        EpgData focused = guideVisible && position >= 0 && position < mEpgDataAdapter.getItemCount()
+                ? mEpgDataAdapter.get(position) : null;
         mEpgDataAdapter.addAll(active.getList());
         mLive.restoreCatchupSelection(mChannel);
-        if (active.getList().isEmpty() && isVisible(mBinding.recycler) && isVisible(mBinding.epgData)) {
+        if (guideVisible && active.getList().isEmpty()) {
             // Restore the channel picker without requesting focus under another window.
             hideEpg(hasWindowFocus() && !isFinishing() && !isDestroyed());
-        } else if (focused != null && !active.getList().isEmpty()) {
-            // The focused airing can move after a refresh, or disappear
-            // entirely. Keep the exact airing when present; otherwise
-            // follow the active replay/live highlight, like opening the guide.
+        } else if (guideVisible) {
+            // The prior selection can be NO_POSITION during a grid refresh,
+            // or its airing may have moved or disappeared. Follow the live
+            // or replay highlight unless the exact prior airing is still shown.
             int selected = Math.max(0, active.getSelected());
-            for (int i = 0; i < active.getList().size(); i++) {
+            if (focused != null) for (int i = 0; i < active.getList().size(); i++) {
                 if (!focused.sameAiring(active.getList().get(i))) continue;
                 selected = i;
                 break;
