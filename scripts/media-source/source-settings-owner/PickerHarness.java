@@ -22,7 +22,7 @@ class PickerHarness {
  static void worker(){if(FileChooser.pending!=null)FileChooser.pending.run();}
  static void choose(ConfigDialog d){ui(d).choose.performClick();}
  static void noCommit(SettingActivity s){check(s.selected.isEmpty()&&Config.calls.isEmpty()&&FileChooser.published==0,"stale file published or committed");}
- static void selected(SettingActivity s,int id){check(s.selected.size()==1&&FILE.equals(s.selected.getFirst().value)&&s.selected.getFirst().id==id,"expected exact detached row selection");}
+ static void selected(SettingActivity s,int id){check(s.selected.size()==1&&FILE.equals(s.selected.get(0).value)&&s.selected.get(0).id==id,"expected exact detached row selection");}
  static int row(int t,String u){return Config.rows.get(new Config.Key(t,u));}
  static void test(String name,Runnable body){
   total++;Config.init();VodConfig.selected="synthetic:original-0";LiveConfig.selected="synthetic:original-1";WallConfig.selected="synthetic:original-2";

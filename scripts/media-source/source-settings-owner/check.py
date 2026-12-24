@@ -1,6 +1,6 @@
 """TV ordinary source selection and wallpaper regressions.
 Run: python3 -I -B scripts/media-source/source-settings-owner/check.py
-Requires JDK21+ and Python 3.10+, no Android SDK, credentials or network.
+Requires JDK17+ and Python 3.10+, no Android SDK, credentials or network.
 It is a JVM/source/file-state contract; not an Android rendering or permission receipt.
 """
 from pathlib import Path
@@ -25,7 +25,7 @@ def write_tree(folder, files):
 def run(out, sources, harness):
     classes=out/"classes"; classes.mkdir()
     sources=[str(p) for p in sources]+[str(HERE/(harness+".java"))]
-    subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-encoding","UTF-8","-d",str(classes),*sources],check=True,cwd=out)
+    subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-Xlint:-options","-encoding","UTF-8","-d",str(classes),*sources],check=True,cwd=out)
     subprocess.run(["java","-cp",str(classes),harness],check=True,cwd=out)
 
 def project_settings(source, view):
