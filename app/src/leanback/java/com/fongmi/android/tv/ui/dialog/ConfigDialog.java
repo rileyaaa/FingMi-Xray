@@ -3,7 +3,6 @@ package com.fongmi.android.tv.ui.dialog;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
@@ -54,6 +53,8 @@ public class ConfigDialog extends BaseAlertDialog {
     private String url;
     private int type = NO_TYPE;
     private long fileChoiceVersion;
+    private byte[] pendingFileChoice;
+    private static final String STATE_FILE_CHOICE = "config_file_choice";
 
     public static ConfigDialog create() {
         ConfigDialog dialog = new ConfigDialog();
@@ -94,6 +95,7 @@ public class ConfigDialog extends BaseAlertDialog {
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         restored = savedInstanceState != null;
         editSource = restored ? savedInstanceState.getByteArray(STATE_EDIT_SOURCE) : null;
+        pendingFileChoice = restored ? savedInstanceState.getByteArray(STATE_FILE_CHOICE) : null;
         return super.onCreateDialog(savedInstanceState);
     }
 
@@ -101,6 +103,7 @@ public class ConfigDialog extends BaseAlertDialog {
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         if (editSource != null) outState.putByteArray(STATE_EDIT_SOURCE, editSource);
+        if (pendingFileChoice != null) outState.putByteArray(STATE_FILE_CHOICE, pendingFileChoice);
     }
 
     @Override
@@ -196,8 +199,39 @@ public class ConfigDialog extends BaseAlertDialog {
 
     private void onChoose(View view) {
         if (!canApply(getUrl(), true)) return;
+        if (pendingFileChoice != null) return;
+        pendingFileChoice = choiceFingerprint();
+        if (pendingFileChoice == null) return;
         fileChoiceVersion++;
-        FileChooser.from(launcher).show();
+        try {
+            FileChooser.from(launcher).show();
+        } catch (android.content.ActivityNotFoundException | IllegalStateException e) {
+            pendingFileChoice = null;
+            Notify.show(R.string.error_file_open);
+        }
+    }
+
+    private byte[] choiceFingerprint() {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update((byte) type);
+            digest.update((byte) (edit ? 1 : 0));
+            for (String value : new String[]{getUrl(), binding.name.getText().toString().trim(),
+                    binding.text.getText().toString().trim()}) {
+                byte[] data = (value == null ? "" : value).getBytes(StandardCharsets.UTF_8);
+                digest.update(java.nio.ByteBuffer.allocate(4).putInt(data.length).array());
+                digest.update(data);
+            }
+            return digest.digest();
+        } catch (NoSuchAlgorithmException ignored) {
+            return null;
+        }
+    }
+
+    private boolean ownsChoice(byte[] expected) {
+        if (expected == null || !canApply()) return false;
+        byte[] actual = choiceFingerprint();
+        return actual != null && MessageDigest.isEqual(expected, actual);
     }
 
     private void detect(String s) {
@@ -295,17 +329,26 @@ public class ConfigDialog extends BaseAlertDialog {
     }
 
     private final ActivityResultLauncher<Intent> launcher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+        byte[] choice = pendingFileChoice;
+        pendingFileChoice = null;
         Intent data = result.getData();
-        if (result.getResultCode() != Activity.RESULT_OK || data == null || !canApply()) return;
-        long version = fileChoiceVersion;
+        if (result.getResultCode() != Activity.RESULT_OK || data == null || !ownsChoice(choice)) return;
+        long version = ++fileChoiceVersion;
         DialogConfigBinding owner = binding;
-        FileChooser.getFileUri(data.getData(), () -> fileChoiceVersion == version && binding == owner && canApply(),
-                this::setConfig, () -> {});
+        java.util.function.BooleanSupplier current = () -> fileChoiceVersion == version
+                && binding == owner && ownsChoice(choice);
+        FileChooser.getFileUri(data.getData(), current, uri -> {
+            if (!current.getAsBoolean()) return;
+            fileChoiceVersion++;
+            String selected = UrlUtil.toLocalUrl(uri);
+            String currentUrl = getUrl();
+            if (edit && (type == 0 || type == 1) && !selected.isEmpty() && !TextUtils.equals(currentUrl, selected)) {
+                // The ordinary edit path keeps a previous source row detached until load succeeds.
+                commit(currentUrl, owner.name.getText().toString().trim(), selected);
+            } else {
+                ((ConfigListener) requireActivity()).setConfig(Config.find(selected, type));
+                dismiss();
+            }
+        }, () -> {});
     });
-
-    private void setConfig(Uri uri) {
-        if (!canApply()) return;
-        ((ConfigListener) requireActivity()).setConfig(Config.find(UrlUtil.toLocalUrl(uri), type));
-        dismiss();
-    }
 }

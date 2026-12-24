@@ -170,8 +170,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
                 LiveConfig.load(config, getCallback());
                 break;
             case 2:
-                Setting.putWall(0);
-                WallConfig.load(config, getCallback());
+                WallConfig.selectCustom(config, getCallback());
                 break;
         }
     }
@@ -255,14 +254,13 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     }
 
     private void setWallDefault(View view) {
-        Setting.putWall(Setting.getWall() == 4 ? 1 : Setting.getWall() + 1);
-        Setting.putWallType(0);
-        ConfigEvent.wall();
+        fileConfigOwner[2] = null;
+        WallConfig.get().selectBuiltIn();
     }
 
     private void setWallRefresh(View view) {
-        Setting.putWall(0);
-        WallConfig.get().load(getCallback());
+        fileConfigOwner[2] = null;
+        WallConfig.selectCustom(WallConfig.get().getConfig(), getCallback());
     }
 
     private boolean onWallHistory(View view) {

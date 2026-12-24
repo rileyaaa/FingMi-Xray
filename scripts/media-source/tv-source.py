@@ -1100,7 +1100,35 @@ def wall_config(src):
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.function.BooleanSupplier;""")
+    src = one(src, "    public static WallConfig get() {", """    private boolean manualSelection;
+
+    public static WallConfig get() {""")
     src = one(src, 'get().config(config).load(callback);', 'get().config(config).loadOwned(config, callback);')
+    src = one(src, "    public WallConfig init() {", """    /** A user-selected custom wallpaper becomes visible only after its file is accepted. */
+    public static void selectCustom(Config selected, Callback callback) {
+        WallConfig wall = get();
+        wall.changeLoadSelection(() -> {
+            wall.config(selected);
+            wall.manualSelection = true;
+            try {
+                wall.loadOwned(selected, callback);
+            } finally {
+                wall.manualSelection = false;
+            }
+        });
+    }
+
+    /** The normal built-in selection wins over a pending custom import. */
+    public void selectBuiltIn() {
+        changeLoadSelection(() -> {
+            cancel();
+            Setting.putWall(Setting.getWall() == 4 ? 1 : Setting.getWall() + 1);
+            Setting.putWallType(0);
+        });
+        ConfigEvent.wall();
+    }
+
+    public WallConfig init() {""")
     src = one(src, """        this.config = config;
         if (config.isEmpty()) return this;
         this.sync = config.getUrl().equals(VodConfig.get().getWall());
@@ -1117,23 +1145,24 @@ import java.util.function.BooleanSupplier;""")
         setSnapshot(file);
     }""", """    @Override
     protected void load(Config config) throws Throwable {
-        prepareWallpaper(config, loadOwner());
+        prepareWallpaper(config, loadOwner(), false);
     }
 
     @Override
     protected void loadSynchronously(Config config, BooleanSupplier current) throws Throwable {
-        prepareWallpaper(config, current);
+        prepareWallpaper(config, current, false);
     }
 
     @Override
     protected NoticeLoad noticeLoad() {
+        boolean activateCustom = manualSelection;
         return (config, current) -> {
-            prepareWallpaper(config, current);
+            prepareWallpaper(config, current, activateCustom);
             return null;
         };
     }
 
-    private void prepareWallpaper(Config config, BooleanSupplier current) throws Throwable {
+    private void prepareWallpaper(Config config, BooleanSupplier current, boolean activateCustom) throws Throwable {
         File parent = Path.wall(0).getAbsoluteFile().getParentFile();
         if (parent == null || !parent.equals(Path.wallCache().getAbsoluteFile().getParentFile()))
             throw new IOException("Invalid wallpaper destination");
@@ -1148,7 +1177,7 @@ import java.util.function.BooleanSupplier;""")
             File acceptedPreview = preview;
             publishLoad(current, () -> {
                 try {
-                    replaceWallpaper(acceptedSource, acceptedPreview, type);
+                    replaceWallpaper(acceptedSource, acceptedPreview, type, activateCustom);
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }
@@ -1160,7 +1189,7 @@ import java.util.function.BooleanSupplier;""")
         }
     }
 
-    private void replaceWallpaper(File source, File preview, int type) throws IOException {
+    private void replaceWallpaper(File source, File preview, int type, boolean activateCustom) throws IOException {
         File image = Path.wallCache();
         File backup = null;
         boolean retainBackup = false;
@@ -1184,7 +1213,10 @@ import java.util.function.BooleanSupplier;""")
                 }
                 throw failed;
             }
-            Setting.putWallType(type);
+            // Automatic source refresh may prepare a custom wallpaper cache,
+            // but must never override the explicitly selected built-in image.
+            if (activateCustom || Setting.getWall() == 0) Setting.putWallType(type);
+            if (activateCustom) Setting.putWall(0);
         } finally {
             if (backup != null && !retainBackup) backup.delete();
         }
@@ -1204,6 +1236,65 @@ import java.util.function.BooleanSupplier;""")
                 throw new IOException("Unable to prepare wallpaper preview");
             fos.getFD().sync();
         } finally {""")
+    return src
+
+
+def tv_wallpaper_view(src):
+    # The TV background view must not leave buffered or paused wallpaper
+    # media alive behind another activity or a built-in wallpaper selection.
+    src = one(src, '    private ExoPlayer player;', """    private ExoPlayer player;
+    private boolean resumed;""")
+    src = one(src, """        if (player != null && player.isPlaying()) {
+            player.stop();
+            player.clearMediaItems();
+        }""", """        if (player != null && player.getMediaItemCount() > 0) {
+            // A buffered or paused wallpaper still owns a media item and can resume later.
+            player.stop();
+            player.clearMediaItems();
+        }""")
+    src = one(src, '        if (isBuiltIn(wall, type)) loadRes(WALL_PAPERS[wall]);', '        if (isBuiltIn(wall)) loadRes(WALL_PAPERS[wall]);')
+    src = one(src, """        video.setPlayer(player);
+        video.setVisibility(VISIBLE);
+        binding.image.setImageDrawable(cache());
+        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)));
+        player.prepare();""", """        video.setPlayer(resumed ? player : null);
+        video.setVisibility(VISIBLE);
+        binding.image.setImageDrawable(cache());
+        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)));
+        player.setPlayWhenReady(resumed);
+        player.prepare();""")
+    src = one(src, """        if (drawable != null) binding.image.setImageDrawable(drawable);
+        else loadImage();""", """        if (drawable != null) {
+            binding.image.setImageDrawable(drawable);
+            if (!resumed) drawable.pause();
+        } else loadImage();""")
+    src = one(src, '        player.setPlayWhenReady(true);', '        player.setPlayWhenReady(false);')
+    src = one(src, """    private int getWallColor() {
+        int wall = Setting.getWall();
+        int type = Setting.getWallType();
+        if (isBuiltIn(wall, type)) return WALL_COLORS[wall];""", """    private int getWallColor() {
+        int wall = Setting.getWall();
+        if (isBuiltIn(wall)) return WALL_COLORS[wall];""")
+    src = one(src, """    private boolean isBuiltIn(int wall, int type) {
+        return type == TYPE_RES && wall > 0 && wall < WALL_PAPERS.length;
+    }""", """    private boolean isBuiltIn(int wall) {
+        // Non-zero selections are built-in resources; the custom file lives at index zero.
+        return wall > 0 && wall < WALL_PAPERS.length;
+    }""")
+    src = one(src, """    private static final int TYPE_RES = 0;
+""", '')
+    src = one(src, """    public void onResume(@NonNull LifecycleOwner owner) {
+        if (drawable != null) drawable.start();""", """    public void onResume(@NonNull LifecycleOwner owner) {
+        resumed = true;
+        if (drawable != null) drawable.start();""")
+    src = one(src, """    public void onPause(@NonNull LifecycleOwner owner) {
+        if (drawable != null) drawable.pause();""", """    public void onPause(@NonNull LifecycleOwner owner) {
+        resumed = false;
+        if (drawable != null) drawable.pause();""")
+    src = one(src, """    public void onDestroy(@NonNull LifecycleOwner owner) {
+        EventBus.getDefault().unregister(this);""", """    public void onDestroy(@NonNull LifecycleOwner owner) {
+        resumed = false;
+        EventBus.getDefault().unregister(this);""")
     return src
 
 
@@ -2415,6 +2506,7 @@ def stage(dest):
                app / "bean/Epg.java": lambda s: live_empty_guide_retry_data(live_guide_gap_times(s)),
                app / "model/LiveViewModel.java": live_guide_view_owner,
                app / "api/config/WallConfig.java": wall_config,
+               app / "ui/custom/CustomWallView.java": tv_wallpaper_view,
                app / "player/extractor/Strm.java": local_strm,
                app / "model/ModuleViewModel.java": module_health,
                EXO.parent / "PlaybackLog.java": private_playback_error_fields,
