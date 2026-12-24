@@ -1195,3 +1195,9 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - 彈幕時間偏移屬當前內容，而一般外觀、密度等偏好全域：真 `PlayerManager` 新內容重設偏移的 getter/setter 方法與舊 `DanmakuSettingPanel` 投影，普通密度更改會覆寫新集已重設的偏移，舊滑桿同樣可帶進舊集值。TV 生成層新守門只讓明確時間控制寫入當前項，舊滑桿讀回新值，其他偏好取當前播放器偏移；釋放後不回寫。真 Java 舊 6／10→新 10／10。以上四組 **43／43 本機**，從 `test-tv-ci-acceptance.py` 正常 checkout 測試入口接入真來源檔案、精確方法與 generator pin；其餘 67 個生成函數逐字相同，只有四個額外 TV 生成類別，Mobile 原樣。機上的外部服務、跨集設定互動及真實字幕／彈幕畫面驗收未執行，不加正式分。
 - 待驗 X14：前輪發布逾時原因仍未證。既有批准的無原圖傳輸 optical helper 保留同一窗口、同一播放與獨立影格時鐘；新測具只在原 `BG_OFF_RETURN_PUBLICATION_GAP` 已失敗時，選擇畫面取證窗口內的同窗早期 coalesced 證據供原觀察器分類；不改 6000ms 門檻、不補 PASS、不改產品的播放恢復邏輯。真主機背景套件 10／10、optical 合成 8／8（未重取大素材），包括持續影格與舊發布、無早期配對、凍結、錯窗和正常成功負對照。
 - 正式 69 項仍 **32 通過／6 未達標／31 待驗**，不得把 v125 子案替代其他未驗能力。Android 9／海信／原生 Xray／真來源及真影音輸出仍待驗。
+
+### 2026-12-24：v20 前置測具修正（非 Android 結果）
+
+[#51585535767](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51585535767)（`17e6c4d2`，job `159437866525`、attempt 1，12:33:05 UTC 結案）：Step 8／9 的鎖定依賴與正常本機封裝前置已過，Step 11 的既有 return suite 七項通過、一項舊工作流程字面斷言失敗。現行已批准 YAML 的正常 return/remote/navigation 分支同時含 coverage/paging；原測具將較舊 OR-list 的字串逐字比對，合法分支因此被拒。此輪未到 Step 14／15／18／19，沒有產品編譯結果、試簽、安裝、X14 或任何 Android 執行證據。唯一 [467 B 合成回執](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51585535767/artifacts/17768072536) ZIP SHA-256 `ec7f5f4d964a41dc62315d34c2d8c22763d0c0b967f972913cbc8e984dc62ffc`，436 B v20 JSON SHA-256 `65d9a2af33141b02158ba0047fddc72de27c1dcc7ef41731c4d98396300ea8f3`，`RUNNER_READY / NOT_RUN / PRIOR_STEP_FAILED`，同次身份及 null APK 雜湊均已核對。
+
+只修 `test-tv-ci-return.py` 的該一方法：真當前 YAML 前後對照，使用真 grep 驗三條原本批准的 scope 並檢原 `--stage-package`、attempt1 守門及固定 OR-list 語法，移除 return、改走 runner、移掉 attempt 限制、混用 && 四種負例都拒；其餘九個方法 AST 逐字不變，未改工作流程、產品／Mobile、測試簽章、可見性、資料或驗收門檻。其餘七項在同次 Hosted 已通過；本機只重跑實際變動方法的真 YAML，沒有宣稱整套本機成功。另用本機既存的精確完整 PlayerManager 原件（`c065730c39f697fc361bcc96d8919ae82594ad94`）重跑上一功能塊新增的兩個正常 checkout unittest 入口，字幕及彈幕 43／43 及新生成器 pin 真通過。正式 69 項仍 32／6／31。

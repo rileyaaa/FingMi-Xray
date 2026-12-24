@@ -2,7 +2,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+import re
 import runpy
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -120,14 +122,62 @@ class Return(unittest.TestCase):
                         L["select_mode"](checkout)
 
     def test_workflow_retains_old_package_only_branch_both_checks(self):
+        # Match the actual guard semantics, not one obsolete spelling of an
+        # otherwise legitimate OR-list. Never execute a workflow or its build.
         file=(HERE.parents[1]/".github/workflows/fingmi593-tv-test.yml").read_text()
-        step=file.split("Type-check all TV App sources",1)[1].split("Assemble both TV test ABIs",1)[0]
-        self.assertIn("grep -Eqx 'scope=tv-(return|remote|navigation)' .ac/fingmi593-tv-test; then",step.split("else")[0])
-        self.assertIn("check-tv.sh --stage-package",step.split("else")[0])
-        self.assertNotIn("--runner",step.split("else")[0])
-        select=file.split("Select exactly one lane",1)[1].split("Verify only publisher-locked dependencies",1)[0]
-        self.assertIn("grep -Eqx 'scope=tv-(return|remote|navigation)' .ac/fingmi593-tv-test; then",select)
-        self.assertIn('test "$GITHUB_RUN_ATTEMPT" = 1',select)
+
+        def gate(section, first, body):
+            start=section.index(first)
+            condition, tail=section[start:].split("; then\n",1)
+            lines=condition.removeprefix("if ").splitlines()
+            conditions=[]
+            for i,line in enumerate(lines):
+                part=line.strip()
+                if i<len(lines)-1:
+                    self.assertTrue(part.endswith(" ||"))
+                    part=part[:-3]
+                if i==0 and part.startswith('[ "$mode"'):
+                    self.assertEqual(part,
+                        '[ "$mode" = synthetic-hls ] || [ "$mode" = synthetic-media ] || [ "$mode" = synthetic-mkv ]')
+                    continue
+                match=re.fullmatch(r"grep -(Eqx|Fxq) '(scope=[a-z0-9()|?_-]+)' \.ac/fingmi593-tv-test",part)
+                self.assertIsNotNone(match,"Unsupported command or guard structure")
+                conditions.append(match.groups())
+            # A real grep matches three exact ordinary return/remote/navigation
+            # markers. It receives only fixed synthetic lines, never commands.
+            for scope in ("return","remote","navigation"):
+                matched=[]
+                for opt,expr in conditions:
+                    result=subprocess.run(["grep","-"+opt,expr],input=f"scope=tv-{scope}\n",text=True,
+                                          capture_output=True,timeout=2)
+                    self.assertIn(result.returncode,(0,1))
+                    matched.append(result.returncode==0)
+                self.assertTrue(any(matched),scope)
+            actual=[]
+            for line in tail.splitlines():
+                part=line.strip()
+                if part in ("else","fi"):break
+                if part:actual.append(part)
+            self.assertEqual(actual,[body])
+
+        def check(workflow):
+            step=workflow.split("Type-check all TV App sources",1)[1].split("Assemble both TV test ABIs",1)[0]
+            gate(step,"if grep -Eqx 'scope=tv-(acceptance|followup)'",
+                 "bash scripts/xray-android-repro/check-tv.sh --stage-package")
+            select=workflow.split("Select exactly one lane",1)[1].split("Verify only publisher-locked dependencies",1)[0]
+            gate(select,'if [ "$mode" = synthetic-hls ]','test "$GITHUB_RUN_ATTEMPT" = 1')
+        check(file)
+        # Preserve fail-closed behavior. No change to the workflow itself.
+        for bad in (file.replace("scope=tv-(return|remote|navigation|coverage|paging)",
+                                 "scope=tv-(remote|navigation|coverage|paging)"),
+                    file.replace("bash scripts/xray-android-repro/check-tv.sh --stage-package",
+                                 "bash scripts/xray-android-repro/check-tv.sh --runner"),
+                    file.replace('test "$GITHUB_RUN_ATTEMPT" = 1','true'),
+                    file.replace("scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||",
+                                 "scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test &&")):
+            self.assertNotEqual(bad,file)
+            with self.assertRaises((AssertionError,ValueError)):
+                check(bad)
 
     def invoke(self, *, enabled=True, readbacks=None, windows=None, stop_after=False):
         owner=SimpleNamespace(kind="VideoActivity",pid=88,token="abc")
