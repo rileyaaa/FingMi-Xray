@@ -1,6 +1,6 @@
 """One end-to-end TV guide case, scoped to the disposable isolated synthetic runner."""
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import re
 import socket
 import time
@@ -22,9 +22,12 @@ class Assets:
     bodies: dict
     current: tuple
     next: tuple
+    overlap_intervals: tuple = ()
 
 
-def fixture(origin, now, clips, logos, *, zone_offset_minutes=0):
+def fixture(origin, now, clips, logos, *, zone_offset_minutes=0, overlap=False):
+    if type(overlap) is not bool:
+        raise ValueError("GUIDE_OVERLAP_SCOPE")
     port=LOOPBACK.fullmatch(origin)
     if port is None or int(port[1])>65535:
         raise ValueError("GUIDE_LOOPBACK_REQUIRED")
@@ -57,16 +60,18 @@ def fixture(origin, now, clips, logos, *, zone_offset_minutes=0):
         raise ValueError("GUIDE_PROVIDER_DAY_TRANSITION_NOT_RUN")
     fence=now//60*60
     upcoming=min(fence+5400,tomorrow-600)
-    times=(fence-5400,upcoming,min(upcoming+5400,tomorrow-60))
+    intervals=((fence-5400,upcoming),(fence-2700 if overlap else upcoming,min(upcoming+5400,tomorrow-60)))
     stamp=lambda seconds:datetime.fromtimestamp(seconds,timezone.utc).strftime("%Y%m%d%H%M%S +0000")
     for i,_ in enumerate(STATIONS):
         for j, title in enumerate(PROGRAMS[i]):
-            p=ET.SubElement(xml,"programme",channel=IDS[i],start=stamp(times[j]),stop=stamp(times[j+1]))
+            p=ET.SubElement(xml,"programme",channel=IDS[i],start=stamp(intervals[j][0]),stop=stamp(intervals[j][1]))
             ET.SubElement(p,"title").text=title
+    local=lambda seconds:(datetime.fromtimestamp(seconds,timezone.utc)+timedelta(seconds=delta)).strftime("%H:%M")
+    readback=tuple(local(a)+" ~ "+local(b) for a,b in intervals) if overlap else ()
     return Assets({"/live.m3u":("\n".join(lines)+"\n").encode(),
                    GUIDE:ET.tostring(xml,encoding="utf-8",xml_declaration=True),
                    **dict(zip(CLIPS,clips)),**dict(zip(LOGOS,logos))},
-                  tuple(i[0] for i in PROGRAMS),tuple(i[1] for i in PROGRAMS))
+                  tuple(i[0] for i in PROGRAMS),tuple(i[1] for i in PROGRAMS),readback)
 
 
 def live_owner(tv):
@@ -91,7 +96,7 @@ def synthetic_logo(number):
         chunk(b"IDAT",zlib.compress((b"\0"+bytes(color)*16)*12)) + chunk(b"IEND",b"")
 
 
-def loopback_guide(tv, *, epoch, offset_minutes, sample):
+def loopback_guide(tv, *, epoch, offset_minutes, sample, overlap=False):
     from contextlib import contextmanager
     import http.server
     import threading
@@ -108,8 +113,9 @@ def loopback_guide(tv, *, epoch, offset_minutes, sample):
         with http.server.ThreadingHTTPServer(("127.0.0.1",0),Clip) as server:
             origin="http://127.0.0.1:"+str(server.server_port)
             files=fixture(origin,epoch,(sample,sample),tuple(synthetic_logo(i) for i in range(2)),
-                          zone_offset_minutes=offset_minutes)
+                          zone_offset_minutes=offset_minutes,overlap=overlap)
             server.files=files.bodies
+            server.guide_overlap_intervals=files.overlap_intervals
             server.hits=set()
             server.d07_requests=tv["D07Requests"]()
             full={}
@@ -136,12 +142,79 @@ def loopback_guide(tv, *, epoch, offset_minutes, sample):
     return serve()
 
 
+def _bounds(node):
+    hit=re.fullmatch(r"\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]",node.get("bounds",""))
+    if hit is None:return None
+    a,b,c,d=map(int,hit.groups())
+    return (a,b,c,d) if a<c and b<d else None
+
+
+def _contains(parent,child):
+    return parent is not None and child is not None and parent[0]<=child[0]<child[2]<=parent[2] and parent[1]<=child[1]<child[3]<=parent[3]
+
+
+def overlap_snapshot(raw,expected):
+    """Exact visible programme parents, including their actual selected state."""
+    if (type(raw) is not str or not 0<len(raw)<=1024*1024 or not isinstance(expected,tuple)
+            or len(expected)!=2 or any(type(x) is not str or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9] ~ (?:[01][0-9]|2[0-3]):[0-5][0-9]",x) for x in expected)):
+        return None
+    try:
+        tree=ET.fromstring(raw)
+    except ET.ParseError:
+        return None
+    if tree.tag!="hierarchy":return None
+    owned=lambda n:n.get("package")==PKG
+    rid=lambda n:n.get("resource-id","")
+    nodes=list(tree.iter("node"))
+    panes=[n for n in nodes if owned(n) and rid(n)==PKG+":id/epgData"]
+    if len(panes)!=1:return None
+    pane=panes[0];box=_bounds(pane)
+    titles=[n for n in pane.iter("node") if owned(n) and rid(n)==PKG+":id/title"]
+    times=[n for n in pane.iter("node") if owned(n) and rid(n)==PKG+":id/time"]
+    if len(titles)!=2 or len(times)!=2 or box is None:return None
+    rows=[]
+    for n in pane.iter("node"):
+        if n is pane or not owned(n):continue
+        tt=[t for t in n.iter("node") if t in titles]
+        tm=[t for t in n.iter("node") if t in times]
+        if len(tt)!=1 or len(tm)!=1:continue
+        # The exact selectable row, not a text leaf, list container or a
+        # selected parent from a previous guide. Child order is not assumed.
+        if n.get("focusable")!="true" or n.get("clickable")!="true" or n.get("enabled")!="true":continue
+        b=_bounds(n);selected=n.get("selected")
+        if selected not in ("true","false") or not _contains(box,b) or not _contains(b,_bounds(tt[0])) or not _contains(b,_bounds(tm[0])):return None
+        rows.append((tt[0].get("text"),tm[0].get("text"),selected,b))
+    rows.sort(key=lambda r:r[3][1])
+    if len(rows)!=2 or rows[0][3][3]>rows[1][3][1]:return None
+    if [r[:3] for r in rows]!=[(PROGRAMS[0][0],expected[0],"true"),(PROGRAMS[0][1],expected[1],"false")]:return None
+    return tuple(rows)
+
+
+def read_overlap_ui(tv,cut):
+    # The existing normal UIAutomator path, one owned disposable XML per read;
+    # XML content remains process-private and is never logged or uploaded.
+    sh,req=tv["shell"],tv["require"]
+    left=cut-time.monotonic()
+    req(left>=14,"GUIDE_OVERLAP_READ_BUDGET")
+    path="/data/local/tmp/fm593-guide-overlap-"+str(time.monotonic_ns())+".xml"
+    try:
+        result=sh("uiautomator","dump",path,timeout=min(12,left-2),check=False)
+        req(result.returncode==0 and cut-time.monotonic()>=2,"GUIDE_OVERLAP_DUMP_UNWITNESSED")
+        out=sh("cat",path,timeout=min(5,cut-time.monotonic()),check=False)
+        req(out.returncode==0 and type(out.stdout) is str and time.monotonic()<cut,"GUIDE_OVERLAP_READ_UNWITNESSED")
+        return out.stdout
+    finally:
+        # Only our round-owned name, with independent bounded removal.
+        removed=sh("rm","-f",path,timeout=3,check=False)
+        req(removed.returncode==0,"GUIDE_OVERLAP_XML_CLEANUP_UNWITNESSED")
+
+
 KNOWN=("LG_PLAYER","LG_LIST","LG_ROWS")
 LIST_REFUSALS=frozenset(("DRAWER_ABSENT","SHAPE_UNAVAILABLE","STATION_UNWITNESSED","FOCUS_UNWITNESSED"))
 
-def run_test(tv,vod,guide,sample,controls,report,*,abi,deadline):
+def run_test(tv,vod,guide,sample,controls,report,*,abi,deadline,overlap=False):
     req,wait,sh=tv["require"],tv["wait"],tv["shell"]
-    req(abi=="arm64-v8a" and controls is not None,"GUIDE_WRONG_JOB_SCOPE")
+    req(abi=="arm64-v8a" and controls is not None and type(overlap) is bool,"GUIDE_WRONG_JOB_SCOPE")
     req({name for _,name in socket.if_nameindex()}=={"lo"},"GUIDE_LOOPBACK_NAMESPACE_REQUIRED")
     if deadline-time.monotonic()<110:
         return False
@@ -150,7 +223,7 @@ def run_test(tv,vod,guide,sample,controls,report,*,abi,deadline):
         re.fullmatch(r"[+-](?:0[0-9]|1[0-4])[0-5][0-9]",zone) is not None,
         "GUIDE_ANDROID_CLOCK_NOT_WITNESSED")
     offset=(int(zone[1:3])*60+int(zone[3:]))*(-1 if zone.startswith("-") else 1)
-    with guide["loopback_guide"](tv,epoch=int(epoch),offset_minutes=offset,sample=sample) as (origin,server,completed):
+    with guide["loopback_guide"](tv,epoch=int(epoch),offset_minutes=offset,sample=sample,**({"overlap":True} if overlap else {})) as (origin,server,completed):
         tv["select_playlist"](origin,server)
         tv["d07_initial"](abi,server)
         owner=guide["live_owner"](tv)
@@ -194,7 +267,21 @@ def run_test(tv,vod,guide,sample,controls,report,*,abi,deadline):
         # No default-channel activation or fallback click is sent.
         key("DPAD_RIGHT")
         gate("LG_ROWS")
-        report("COMPLETE_XML_AND_EXACT_CURRENT_PLUS_NEXT_ROWS")
+        if overlap:
+            expected=server.guide_overlap_intervals
+            req(deadline-time.monotonic()>=75,"GUIDE_OVERLAP_READ_BUDGET")
+            cut=min(deadline-20,time.monotonic()+55)
+            def selected():
+                req(media_owned(),"GUIDE_OVERLAP_OWNER_CHANGED")
+                result=guide["overlap_snapshot"](guide["read_overlap_ui"](tv,cut),expected)
+                req(media_owned(),"GUIDE_OVERLAP_OWNER_CHANGED")
+                return result
+            first=selected()
+            req(first is not None,"GUIDE_OVERLAP_SELECTION_UNWITNESSED")
+            req(selected()==first,"GUIDE_OVERLAP_SELECTION_CHANGED")
+            report("COMPLETE_XML_AND_EXACT_OVERLAPPING_ROWS_ONE_SELECTED")
+        else:
+            report("COMPLETE_XML_AND_EXACT_CURRENT_PLUS_NEXT_ROWS")
         wait(lambda:completed(guide["LOGOS"][0]),"GUIDE_LOGO_BODY_NOT_WITNESSED",8)
         report("MATCHING_LOGO_BODY_NOT_PIXEL_PROOF")
         key("BACK")
@@ -211,3 +298,7 @@ def run_test(tv,vod,guide,sample,controls,report,*,abi,deadline):
 
 def run(tv,vod,sample,controls,report,*,abi,deadline):
     return run_test(tv,vod,globals(),sample,controls,report,abi=abi,deadline=deadline)
+
+
+def run_overlap(tv,vod,sample,controls,report,*,abi,deadline):
+    return run_test(tv,vod,globals(),sample,controls,report,abi=abi,deadline=deadline,overlap=True)

@@ -283,6 +283,14 @@ class NormalDelivery(unittest.TestCase):
                         str(SCRIPTS / "test-tv-l06-overlap.py")],
                        check=True, timeout=60)
 
+    def test_normal_user_foreground_recovery_and_new_guide_readback(self):
+        for name in ("test-tv-ci-manual-return-recovery.py",
+                     "test-tv-ci-guide-overlap-device.py",
+                     "test-tv-ci-ordinary-return-and-guide.py"):
+            with self.subTest(name=name):
+                subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / name)],
+                               check=True, timeout=40)
+
     def test_existing_19_core_then_two_approved_source_cases_same_install(self):
         failed,body,trace=self.run_cohort(budget=2500)
         self.assertEqual(failed,[])

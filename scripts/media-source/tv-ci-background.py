@@ -634,7 +634,7 @@ class Lifecycle:
         return (0.2<=elapsed<=18 and now.updated>prior.updated and
                 0<=now.position-prior.position<=limit)
 
-    def disabled(self,baseline,report,*,optical=None):
+    def disabled(self,baseline,report,*,optical=None,manual_followup=None):
         self.away()
         def paused():
             p=self.read("launcher")
@@ -656,8 +656,20 @@ class Lifecycle:
             if optical is not None:
                 optical.start()
             self.back()
-            restored=self.advance("foreground",after=held,accept=lambda p:self.follows(held,p,5200),
-                                  off_return_note=report)
+            try:
+                restored=self.advance("foreground",after=held,accept=lambda p:self.follows(held,p,5200),
+                                      off_return_note=report)
+            except self.tv["Stop"] as failed:
+                # A user's subsequent manual foreground PAUSE/PLAY is a
+                # distinct journey. Never let it replace the original failure
+                # or emit successful automatic-return phases.
+                if (manual_followup is not None and optical is None
+                        and str(failed)=="BG_OFF_RETURN_PUBLICATION_GAP"):
+                    try:
+                        manual_followup(self)
+                    except Exception:
+                        pass  # Optional new behavior cannot change the original failure.
+                raise
         finally:
             self.optical=None
             if optical is not None:
@@ -728,7 +740,8 @@ class Lifecycle:
         report("NORMAL_BACK_SESSION_SERVICE_RELEASED")
 
 
-def run(tv,proof,mp4,mkv,report,*,controls,enabled,x14_note=None,bundled_off_return=False,x14_gap_note=None):
+def run(tv,proof,mp4,mkv,report,*,controls,enabled,x14_note=None,bundled_off_return=False,x14_gap_note=None,
+        manual_recovery_note=None,manual_recovery_deadline=None):
     """A single independently prepared case. Caller supplies fresh data before entry.
 
     A direct synthetic route establishes visible lifecycle only. It does not
@@ -741,6 +754,11 @@ def run(tv,proof,mp4,mkv,report,*,controls,enabled,x14_note=None,bundled_off_ret
             {name for _,name in socket.if_nameindex()}=={"lo"},"BG_OFF_BUNDLE_SCOPE")
     if x14_gap_note is not None:
         req(callable(x14_gap_note) and bundled_off_return is True and not enabled and x14_note is None,"BG_OFF_GAP_SCOPE")
+    if manual_recovery_note is not None or manual_recovery_deadline is not None:
+        req(callable(manual_recovery_note) and type(manual_recovery_deadline) is float
+            and math.isfinite(manual_recovery_deadline) and not enabled
+            and bundled_off_return is True and x14_gap_note is not None and x14_note is None,
+            "BG_MANUAL_FOREGROUND_SCOPE")
     pid=tv["shell"]("pidof",PKG,timeout=5)
     req(re.fullmatch(r"[1-9][0-9]{0,9}",pid),"BG_PID_UNWITNESSED")
     capture=None
@@ -775,7 +793,19 @@ def run(tv,proof,mp4,mkv,report,*,controls,enabled,x14_note=None,bundled_off_ret
         if enabled:
             trial.enabled(baseline,report)
         elif capture is None:
-            trial.disabled(baseline,report)
+            if manual_recovery_note is None:
+                trial.disabled(baseline,report)
+            else:
+                companion=runpy.run_path(str(Path(__file__).with_name("tv-ci-manual-return-recovery.py")))
+                def ordinary_followup(owner):
+                    try:
+                        outcome=companion["attempt"](owner,controls,manual_recovery_deadline)
+                        if outcome not in companion["CODES"]:
+                            outcome="MANUAL_RETURN_UNAVAILABLE"
+                    except Exception:
+                        outcome="MANUAL_RETURN_UNAVAILABLE"
+                    manual_recovery_note(outcome)
+                trial.disabled(baseline,report,manual_followup=ordinary_followup)
         else:
             trial.disabled(baseline,report,optical=capture(trial.sh,trial.optical_owner,x14_note,lead=trial.optical_launch_pid))
         trial.stop(controls,report)

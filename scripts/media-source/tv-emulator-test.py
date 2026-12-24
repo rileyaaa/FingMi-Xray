@@ -1574,10 +1574,15 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                         item=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-background.py")))
                         with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
                             require(controls is not None,"LIFECYCLE_HELPER_NOT_STAGED")
+                            foreground_recovery=(
+                                {"manual_recovery_note":lambda outcome:print(abi,label,"OBSERVATION",outcome),
+                                 "manual_recovery_deadline":deadline-1200.0}
+                                if normal_delivery and label=="X14_OFF" else {})
                             item["run"](env,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
                                         assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON",
                                         **({"x14_note":note} if (return_witness or stock_remote) and label=="X14_OFF" else
-                                           {"bundled_off_return":True,**({"x14_gap_note":note} if convergence else {})} if (post_sweep or source_return or convergence) and label=="X14_OFF" else {}))
+                                           {"bundled_off_return":True,**({"x14_gap_note":note} if convergence else {})} if (post_sweep or source_return or convergence) and label=="X14_OFF" else {}),
+                                        **foreground_recovery)
                     return True
                 names = (("P13","N01_HOME","N01_PLAYER","N01_EXTERNAL","X14_OFF","X14_ON") if acceptance else
                          ("N01_EXTERNAL","N01_PLAYER") if followup else ("X14_OFF",) if source_return else ("N01_PLAYER","X14_OFF") if post_sweep or return_witness
@@ -1842,8 +1847,20 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     env=dict(globals())
                     try:
                         with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
-                            return candidate["run"](env,catalog,(root/"sample.mp4").read_bytes(),controls,
+                            sample=(root/"sample.mp4").read_bytes()
+                            original=candidate["run"](env,catalog,sample,controls,
                                     lambda phase:print(abi,"L06_GUIDE",phase,"VERIFIED"),abi=abi,deadline=deadline)
+                            if not original or not normal_delivery:return original
+                            # The normal current/next, logo and exit proof stays
+                            # intact. The new product behavior gets a different
+                            # synthetic guide, without a new signed helper.
+                            overlap_cut=min(deadline-990.0,time.monotonic()+225.0)
+                            if overlap_cut-time.monotonic()<195:
+                                print(abi,"L06_GUIDE_OVERLAP","NOT_RUN_TIME")
+                                return False
+                            return candidate["run_overlap"](env,catalog,sample,controls,
+                                    lambda phase:print(abi,"L06_GUIDE_OVERLAP",phase,"VERIFIED"),
+                                    abi=abi,deadline=overlap_cut)
                     except ValueError as failure:
                         if str(failure)=="GUIDE_PROVIDER_DAY_TRANSITION_NOT_RUN":
                             print(abi,"L06_GUIDE","NOT_RUN_PROVIDER_TIME")
