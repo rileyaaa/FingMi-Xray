@@ -151,6 +151,7 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     @Override
     public void onItemDelete(Keep item) {
+        if (item == null || isFinishing() || isDestroyed() || mAdapter == null || !mAdapter.isDelete()) return;
         if (sPendingFavorite != null && item.equals(sPendingFavorite.item)) discardFavoriteIntent();
         mAdapter.remove(item.delete(), () -> {
             if (mAdapter.getItemCount() == 0) mAdapter.setDelete(false);
@@ -159,6 +160,7 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     @Override
     public boolean onLongClick() {
+        if (isFinishing() || isDestroyed() || mAdapter == null) return true;
         discardFavoriteIntent();
         mAdapter.setDelete(true);
         return true;

@@ -1320,3 +1320,23 @@ TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為
 - 新普通直連產品根因：MediaItem 的歷史 key/URI 可以在兩集相同，而真正邏輯集切換會更新 playbackId。背景返回必須仍是原 playbackId；舊版普通本機11/12→候選12/12，保留同一集 metadata／重試、explicit Pause 及原 owner。只強化普通直連，未改受保護路徑、原6秒時間判據或工件協議。不宣稱此為上次 X14 發布間隔失證的原因或已 Android 通過。
 
 正式仍為32/69（46.4%）；最新已執行的普通21旅程仍是前輪19/21。這輪 Android 21個項目全未執行，不重算、不新增通過。
+
+
+### 2026-12-24 21:50 UTC：普通 TV 完整編譯及 Android11 ARM64 同輪驗收（18/21）
+
+[Actions #51666798652](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51666798652)，commit `46076dbbccc5280554016809bb404af48ec23532`、唯一 job `159709132494`、attempt 1。先前 JDK 測具相容失敗已真正解除：Step13 主機全部成功（普通 direct resume 12/12、首頁功能卡 12/12、EPG 布局14/14／選列13/13、彈幕 panel16/16）；Step15 固定 open-media AAR、Step16 TV Javac 743 units、0 diagnostics、report SHA-256 `401e25d5cb29769d66ae278c839bb43f4c5448277411115dc8204418de0125b6`。同次一次性簽測 ARM64 114,921,673 B `7af9eecca9c6ce4f31589683f160beadc6ddb3235b18333636a06b212c7cb311`、ARMv7 109,129,959 B `9c39ec76d5e52c8479548e44a0576e1b1a3736528fe9d208c9793bed6ef33a11`（未安裝v7）。21:20:38 真 Android11 API30 x86_64 KVM／ARM64 轉譯核裝同次 stock ARM64。
+
+- **18／21 VERIFIED，3 ASSERTION_NOT_MET，0 NOT_RUN，0 APP_CRASH_OR_ANR**。通過 A02、A03–A07、V06_KEEP、N01_EXTERNAL、D07、D08、MEDIA_HLS、MEDIA_DASH、MKV_TRANSPORT、MKV_VISUAL、VOD_DETAIL、V06_HISTORY、P13、N01_HOME、N01_PLAYER、X14_ON、P03_ENGINE、VOD_SOURCE_SWITCH。P03 真雙向切換同集位點／暫停／恢復／釋放 11/11；X14_ON 6/6。源切換3/3，實際 settlement 為 `A_TRANSPORT_CLOSED_BEFORE_B_ACCEPTED`，不是完整晚回覆。
+- X14_OFF 正常讀回 OFF、同集起播、背景位置保持3/7；21:34:13 `OFF_GAP_INTERMEDIATE_PUBLICATION_OBSERVED`、21:34:14 `MANUAL_RETURN_NOT_RUN_OWNER`、21:34:15 `BG_OFF_RETURN_PUBLICATION_GAP`。不降低原6秒時間判據，不改通過碼；曾取得7/7的另一輪和本輪未達同時如實保留。此輪無法判定實際畫面是否停住／跳動，正常手動路徑未證 owner、未發鍵。
+- L06_GUIDE 基本 current/next、XML／logo body、Back 留台、正常 stop **4/4**；21:37:53 重疊時段額外選取 `GUIDE_OVERLAP_SELECTION_CHANGED`。與上一輪未能觀察 readback 不同，仍無完整正式選取證據；不能從名稱單獨判定原因或問題已修。原新增 ordinary guide 產品維護已真編譯，核心延遲／轉台／重疊高亮判據不變。
+- A05_SOURCE_BACKUP 五個實際 proof 全獲得：21:45:01／21:45:48 兩站重開冷讀、21:46:31 真好備份、21:49:03 好備份還原冷讀、21:50:18 壞備份後原已還原資料保持。21:50:29 普通系統撤權 UI 未確認 `STORAGE_CLEANUP_REVOCATION_UNWITNESSED`，故整列仍不過；21:50:30 `TV_TEST_PAIR_REMOVED`。此輪未證 normal UI 撤權，不把 App 最終卸載本身代替撤權。
+- [唯一 834 B ZIP 工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51666798652/artifacts/17804310230)，實取官方 ZIP SHA-256 `7935c6a09d1a2d3d8b235057d602839d137fbb3f575ad22c25b07281051347b1`，單個 1391 B v126 JSON SHA-256 `dac48d922ae0cdc7313880ec56a621d86eb18860627d68f936f8e6db41890e3b`；canonical checkpoint digest `31cac28f2166e6d9cd6db326cb4a49679d0ea78385c2e75c988fd333a42cd0f2`。逐位核對 ZIP、單檔、schema、run/attempt/job/head/ABI/同 APK、18通過／3未達、兩個 proof chain、`ANDROID_READY / INCOMPLETE / INCOMPLETE_BATCH`。Step25/26 正常匯出且只上傳此合成 receipt，未上傳 APK／圖片／聲音／私人資料。
+
+### 2026-12-24：TV 普通卡片操作擁有權產品維護（本機，非 Android）
+
+本次 Android 運行期間以目前版本完整合併一塊獨立的正常 UI 行為：收藏／觀看歷史、搜尋詞、檔案選取。Android 11 的普通 View 操作中，排隊的 PerformClick 會透過當下 listener 派送；若舊瀏覽鍵尚在佇列或 held OK 尚未釋放，rebind／切換刪除模式可能錯選或錯刪下一筆。只對 Leanback 的 KeepAdapter、HistoryPresenter、HomeActivity、KeepActivity、WordAdapter、SearchActivity、FileAdapter 變更 ordinary input ownership：重綁／回收取消 pending input 與 pressed 狀態，核實現有 owner／row／mode／活動存活。保留合法的顯式刪除、原收藏 cid／歷史 key／文字相等判斷、檔案 readability／type／目錄防護。不改媒體引擎、核心、試簽准入、正常測試條件、Mobile。
+
+- 真產品類別及局部實際方法的 Java synthetic View queue 控制（不是真 Android）：`LIBRARY_CARD_INPUT_OWNER` 舊10/30→新30/30；stdout SHA-256 舊 `f3e04edf9bb8180ba277c9649b0d55aba5ff030e4b69d81bb234d0ba849126f6`、新 `c7aded98de446ae2e7b4879cd90c97ed101f00d5ace3deebe6bd1bba3c82a143`。
+- 真臨時合成檔案／目錄＋原 FileAdapter／FileActivity 場景方法：`FILE_CARD_OWNER` 舊5/10→新10/10；舊 stdout `854c76ab39dca34d0ae2e55ace7e46d9a0ae3939e2d18510af5b37337f118e4f`、新 `54e57fc06a0a72829aa242e6fabb8852dfc5203969182af7ff20c2828cd24fe8`。Java17 classfile、合併完整本機 host **22/22**，stdout SHA-256 `aecac6331565e25314bfb9d42db7fd3d561b0b9942204711c2a36439ab341fd2`。7個 TV 產品檔、5個QA檔合計 patch SHA-256 `3d9ff03b434f31b5a551a21b272b5ad2499f753fe0366dc4b756c69a805f3404`。此獨立產品塊尚未納入上述 Android APK，其結果不增 Android 驗收分。
+
+正式69項仍為 **32通過／6未達／31待驗（46.4%）**，不混算21項整合。保持對 X14_OFF/L06的未達證據及 A05 的未證撤權，未重觸相同失敗、未擴試簽准入、未進受拒診斷。A9、Freestyle、實際保護/真人來源及海信實機尚未完成。本次沒有正式簽章或發布。

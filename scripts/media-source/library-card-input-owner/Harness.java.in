@@ -1,0 +1,172 @@
+import java.util.*;
+import java.util.function.*;
+public class LibraryCardInput {
+    @interface NonNull {}
+    // API30 View.java: PerformClick calls performClick(), which reads the
+    // listener currently installed. onCancelPendingInputEvents removes
+    // queued PerformClick and pending long-press callbacks. Test that
+    // publicly documented behavior, not a fake detached Android run.
+    static class View {
+        static final int VISIBLE=0,GONE=8;
+        static class Params {int width,height;}
+        final Params params=new Params();int visibility=VISIBLE,cancelled;
+        boolean attached=true,shown=true,enabled=true,pressed,selected;
+        Consumer<View> click;Function<View,Boolean> longClick;ArrayDeque<Runnable> queue=new ArrayDeque<>();
+        boolean isAttachedToWindow(){return attached;}boolean isShown(){return shown&&visibility==VISIBLE;}boolean isEnabled(){return enabled;}
+        void setPressed(boolean value){pressed=value;}void setSelected(boolean value){selected=value;}
+        void cancelPendingInputEvents(){queue.clear();cancelled++;}
+        void setOnClickListener(Consumer<View> cb){click=cb;}void setOnLongClickListener(Function<View,Boolean> cb){longClick=cb;}
+        void setVisibility(int v){visibility=v;}Params getLayoutParams(){return params;}
+        void performClick(){if(click!=null)click.accept(this);}
+        void performLongClick(){if(longClick!=null)longClick.apply(this);}
+        void postClick(){queue.add(this::performClick);}
+        void postLong(){pressed=true;queue.add(()->{if(pressed)performLongClick();});}
+        void keyDown(){pressed=true;}
+        void keyUp(){if(pressed){pressed=false;performClick();}}
+        void flush(){while(!queue.isEmpty())queue.remove().run();}
+        void setOnFocusChangeListener(BiConsumer<View,Boolean> cb){}void setTranslationZ(float z){}
+        View animate(){return this;}View scaleX(float v){return this;}View scaleY(float v){return this;}View setDuration(long ms){return this;}void start(){}
+    }
+    static class TextView extends View {
+        String text="";int selection;
+        void setText(String s){text=s;}String getText(){return text;}
+        void setSelection(int i){selection=i;}
+    }
+    static class ViewGroup extends View {Object getContext(){return this;}}
+    static class LayoutInflater {static LayoutInflater from(Object obj){return new LayoutInflater();}}
+    static class AdapterVodBinding {
+        final View root=new View(),image=new View(),delete=new View();final TextView name=new TextView(),site=new TextView(),remark=new TextView();
+        View getRoot(){return root;}static AdapterVodBinding inflate(LayoutInflater inflater,ViewGroup group,boolean attach){return new AdapterVodBinding();}
+    }
+    static class ImgUtil {static void load(String name,String pic,View view){}}
+    static class Glide {static Glide with(View view){return new Glide();}void clear(View view){}}
+    static class ResUtil {static int dp2px(int dp){return dp;}static int getScreenWidth(){return 600;}}
+    static class Product {static int getColumn(){return 5;}}
+    static abstract class Presenter {
+        static class ViewHolder {final View view;ViewHolder(View view){this.view=view;}}
+        abstract ViewHolder onCreateViewHolder(ViewGroup group);
+        abstract void onBindViewHolder(ViewHolder holder,Object object);
+        abstract void onUnbindViewHolder(ViewHolder holder);
+    }
+    static class RecyclerView {
+        static class ViewHolder {final View itemView;int position;ViewHolder(View v){itemView=v;}int getBindingAdapterPosition(){return position;}}
+    }
+    static abstract class BaseDiffAdapter<T,H extends RecyclerView.ViewHolder> {
+        final List<T> items=new ArrayList<>();
+        void notifyItemRangeChanged(int start,int n){}
+        T getItem(int i){return items.get(i);}int getItemCount(){return items.size();}
+        void remove(T item,Runnable callback){items.remove(item);callback.run();}
+        abstract H onCreateViewHolder(ViewGroup p,int kind);abstract void onBindViewHolder(H h,int i);
+        void onViewRecycled(H holder){}
+    }
+    static class History {
+        final String key;final int cid;final long timestamp;boolean owned=true;
+        History(String k,int c,long t){key=k;cid=c;timestamp=t;}
+        int getCid(){return cid;}long getCreateTime(){return timestamp;}boolean ownsHistoryStore(){return owned;}
+        String getVodName(){return key;}String getVodRemarks(){return key;}String getVodPic(){return "";}String getSiteName(){return "synthetic";}int getSiteVisible(){return View.VISIBLE;}
+        public boolean equals(Object o){return o instanceof History h&&key.equals(h.key);}public int hashCode(){return key.hashCode();}
+    }
+    static class Keep {
+        final String key;final int cid;final long timestamp;int deletes;
+        Keep(String k,int c,long t){key=k;cid=c;timestamp=t;}
+        String getKey(){return key;}int getCid(){return cid;}long getCreateTime(){return timestamp;}
+        Keep delete(){deletes++;return this;}String getVodName(){return key;}String getVodPic(){return "";}String getSiteName(){return "synthetic";}
+    }
+    static class VodConfig {static int getCid(){return 1;}}
+    @@KEEP@@
+    @@HISTORY@@
+    static class KeepScreen implements KeepAdapter.OnClickListener {
+        final KeepAdapter mAdapter=new KeepAdapter(this);
+        boolean finishing,destroyed;int opened,discarded;
+        static class PendingFavorite {Keep item;}
+        PendingFavorite sPendingFavorite;
+        void discardFavoriteIntent(){discarded++;sPendingFavorite=null;}
+        boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+        public void onItemClick(Keep item){if(!finishing&&!destroyed)opened++;}
+        @@KEEP_ACTIONS@@
+    }
+    static class Home implements HistoryPresenter.OnClickListener {
+        final HistoryPresenter mPresenter=new HistoryPresenter(this);final List<History> mHistoryAdapter=new ArrayList<>();
+        int opened,deleted,cleared;boolean finishing,destroyed;
+        boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+        void setHistoryDelete(boolean value){mPresenter.setDelete(value);}
+        void clearHistory(History item){cleared++;mHistoryAdapter.clear();}
+        public void onItemClick(History item){opened++;}
+        public void onItemDelete(History item){deleted++;}
+        @@HISTORY_ACTIONS@@
+    }
+    static class H {
+        final Home screen=new Home();final History a=new History("A",1,2);
+        final Presenter.ViewHolder h=screen.mPresenter.onCreateViewHolder(new ViewGroup());
+        H(){screen.mHistoryAdapter.add(a);bind();}
+        View v(){return h.view;}void bind(){screen.mPresenter.onBindViewHolder(h,a);}
+        void mode(){screen.mPresenter.setDelete(true);bind();}
+    }
+    static class K {
+        final KeepScreen screen=new KeepScreen();final Keep a=new Keep("A",1,2),b=new Keep("B",1,3);
+        final KeepAdapter.ViewHolder holder;
+        K(){screen.mAdapter.items.add(a);screen.mAdapter.items.add(b);holder=screen.mAdapter.onCreateViewHolder(new ViewGroup(),0);holder.position=0;bind();}
+        View v(){return holder.itemView;}void bind(){screen.mAdapter.onBindViewHolder(holder,0);}
+        void mode(){screen.mAdapter.setDelete(true);bind();}
+    }
+    static class Word {
+        record Data(String title){String getTitle(){return title;}}
+    }
+    static class AdapterSearchWordBinding {
+        final View root=new View();final TextView text=new TextView();
+        View getRoot(){return root;}static AdapterSearchWordBinding inflate(LayoutInflater inflater,ViewGroup group,boolean attach){return new AdapterSearchWordBinding();}
+    }
+    static class SearchBinding {final TextView keyword=new TextView();}
+    static class Util {static void hideKeyboard(TextView v){}}
+    static class CollectActivity {static void start(SearchScreen s,String text){s.queries.add(text);}}
+    @@WORD@@
+    static class SearchScreen implements WordAdapter.OnClickListener {
+        final WordAdapter adapter=new WordAdapter(this);final SearchBinding mBinding=new SearchBinding();
+        boolean finishing,destroyed;final List<String> queries=new ArrayList<>();
+        boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+        @@SEARCH@@
+    }
+    static class W {
+        final SearchScreen screen=new SearchScreen();final Word.Data a=new Word.Data("first"),b=new Word.Data("second");
+        final WordAdapter.ViewHolder h;
+        W(){screen.adapter.items.add(a);h=screen.adapter.onCreateViewHolder(new ViewGroup(),0);h.position=0;bind();}
+        View v(){return h.binding.text;}void bind(){screen.adapter.onBindViewHolder(h,0);}
+        void next(Word.Data item){screen.adapter.items.set(0,item);bind();}
+    }
+    interface Case {boolean test();}
+    static int total,ok;static List<String> failures=new ArrayList<>();
+    static void test(String name,Case c){total++;if(c.test())ok++;else failures.add(name);}
+    public static void main(String[] args){
+        test("history_normal_browse",()->{H h=new H();h.v().performClick();return h.screen.opened==1&&h.screen.deleted==0;});
+        test("keep_normal_browse",()->{K k=new K();k.v().performClick();return k.screen.opened==1&&k.a.deletes==0;});
+        test("history_queued_browse_to_delete",()->{H h=new H();h.v().postClick();h.mode();h.v().flush();return h.screen.deleted==0&&h.screen.opened==0;});
+        test("keep_queued_browse_to_delete",()->{K k=new K();k.v().postClick();k.mode();k.v().flush();return k.a.deletes==0&&k.screen.opened==0;});
+        test("history_held_ok_mode_switch",()->{H h=new H();h.v().keyDown();h.mode();h.v().keyUp();return h.screen.deleted==0;});
+        test("keep_held_ok_mode_switch",()->{K k=new K();k.v().keyDown();k.mode();k.v().keyUp();return k.a.deletes==0;});
+        test("history_queued_long_mode_switch",()->{H h=new H();h.v().postLong();h.mode();h.v().flush();return h.screen.cleared==0;});
+        test("new_explicit_delete_both",()->{H h=new H();K k=new K();h.mode();k.mode();h.v().performClick();k.v().performClick();return h.screen.deleted==1&&k.a.deletes==1;});
+        test("history_captured_old_mode_rejected",()->{H h=new H();Consumer<View> old=h.v().click;h.mode();old.accept(h.v());return h.screen.deleted==0&&h.screen.opened==0;});
+        test("keep_captured_old_mode_rejected",()->{K k=new K();Consumer<View> old=k.v().click;k.mode();old.accept(k.v());return k.a.deletes==0&&k.screen.opened==0;});
+        test("history_unbind_reuse_old_press",()->{H h=new H();h.v().postClick();h.screen.mPresenter.onUnbindViewHolder(h.h);h.mode();h.v().flush();return h.screen.deleted==0;});
+        test("keep_recycle_reuse_old_press",()->{K k=new K();k.v().postClick();k.screen.mAdapter.onViewRecycled(k.holder);k.mode();k.v().flush();return k.a.deletes==0;});
+        test("history_finishing_home",()->{H h=new H();h.mode();h.screen.finishing=true;h.v().performClick();return h.screen.deleted==0;});
+        test("keep_finishing_activity",()->{K k=new K();k.mode();k.screen.finishing=true;k.v().performClick();return k.a.deletes==0;});
+        test("history_hidden_row",()->{H h=new H();h.mode();h.v().shown=false;h.v().performClick();return h.screen.deleted==0;});
+        test("keep_hidden_row",()->{K k=new K();k.mode();k.v().shown=false;k.v().performClick();return k.a.deletes==0;});
+        test("explicit_long_history_clear",()->{H h=new H();h.v().performLongClick();h.bind();h.v().performLongClick();return h.screen.cleared==1;});
+        test("explicit_keep_long_enters_mode",()->{K k=new K();k.v().performLongClick();return k.screen.mAdapter.isDelete()&&k.a.deletes==0;});
+        test("keep_delete_without_mode",()->{K k=new K();k.screen.onItemDelete(k.a);return k.a.deletes==0;});
+        test("history_wrong_store_still_rejected",()->{H h=new H();h.mode();h.a.owned=false;h.v().performClick();return h.screen.deleted==0;});
+        test("current_word_and_record_search",()->{W w=new W();w.v().performClick();w.screen.onItemClick(" record ");return w.screen.queries.equals(List.of("first","record"));});
+        test("unchanged_semantic_word_remains_valid",()->{W w=new W();w.screen.adapter.items.set(0,new Word.Data("first"));w.v().performClick();return w.screen.queries.equals(List.of("first"));});
+        test("queued_word_before_rebind_not_retargeted",()->{W w=new W();w.v().postClick();w.next(w.b);w.v().flush();if(!w.screen.queries.isEmpty())return false;w.v().performClick();return w.screen.queries.equals(List.of("second"));});
+        test("held_word_before_rebind_not_retargeted",()->{W w=new W();w.v().keyDown();w.next(w.b);w.v().keyUp();return w.screen.queries.isEmpty();});
+        test("recycled_word_queued_click_not_retargeted",()->{W w=new W();w.v().postClick();w.screen.adapter.onViewRecycled(w.h);w.next(w.b);w.v().flush();return w.screen.queries.isEmpty();});
+        test("same_title_rebind_old_callback_rejected",()->{W w=new W();Consumer<View> old=w.v().click;w.next(new Word.Data("first"));old.accept(w.v());if(!w.screen.queries.isEmpty())return false;w.v().performClick();return w.screen.queries.equals(List.of("first"));});
+        test("hidden_word_does_not_search",()->{W w=new W();w.v().shown=false;w.v().performClick();return w.screen.queries.isEmpty();});
+        test("closed_record_does_not_replace_keyword",()->{W w=new W();w.screen.mBinding.keyword.setText("existing");w.screen.finishing=true;w.screen.onItemClick("retired");return w.screen.queries.isEmpty()&&w.screen.mBinding.keyword.getText().equals("existing");});
+        test("closed_submit_not_restarted",()->{W w=new W();w.screen.mBinding.keyword.setText("typed");w.screen.destroyed=true;w.screen.onSearch();return w.screen.queries.isEmpty();});
+        test("null_record_does_not_crash",()->{W w=new W();try{w.screen.onItemClick(null);}catch(NullPointerException e){return false;}return w.screen.queries.isEmpty();});
+        System.out.println("LIBRARY_CARD_INPUT_OWNER "+ok+"/"+total+" FAILURES "+String.join(",",failures));if(ok!=total)System.exit(2);
+    }
+}

@@ -56,6 +56,10 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
     private void setClickListener(ViewHolder holder, Keep item, boolean displayedDelete) {
         // A mode change posts a rebind; an already visible card must not take on
         // a different (potentially destructive) action in the meantime.
+        // A posted View.performClick uses the listener installed when it runs.
+        // Retire that queued press before rendering a different action mode.
+        holder.itemView.cancelPendingInputEvents();
+        holder.itemView.setPressed(false);
         long revision = modeRevision;
         Object owner = new Object();
         holder.bindingOwner = owner;
@@ -71,7 +75,8 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
 
     private boolean ownsAction(ViewHolder holder, Keep item, Object owner, long revision) {
         int row = holder.getBindingAdapterPosition();
-        if (holder.bindingOwner != owner || revision != modeRevision || row < 0 || row >= getItemCount()) return false;
+        if (holder.bindingOwner != owner || revision != modeRevision || !holder.itemView.isAttachedToWindow()
+                || !holder.itemView.isShown() || !holder.itemView.isEnabled() || row < 0 || row >= getItemCount()) return false;
         Keep current = getItem(row);
         return current.getCid() == item.getCid() && current.getCreateTime() == item.getCreateTime()
                 && Objects.equals(current.getKey(), item.getKey());
@@ -102,6 +107,10 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
     @Override
     public void onViewRecycled(@NonNull ViewHolder holder) {
         holder.bindingOwner = null;
+        holder.itemView.cancelPendingInputEvents();
+        holder.itemView.setPressed(false);
+        holder.itemView.setOnClickListener(null);
+        holder.itemView.setOnLongClickListener(null);
         super.onViewRecycled(holder);
     }
 

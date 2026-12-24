@@ -310,6 +310,12 @@ class NormalDelivery(unittest.TestCase):
                         str(SCRIPTS / "test-tv-l06-overlap.py")],
                        check=True, timeout=60)
 
+    def test_ordinary_library_card_input_owner(self):
+        for name in ("test-tv-library-card-input-owner.py", "test-tv-file-card-owner.py"):
+            with self.subTest(name=name):
+                subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / name)],
+                               check=True, timeout=45)
+
     def test_ordinary_direct_resume_content_owner(self):
         subprocess.run([sys.executable, "-I", "-B",
                         str(SCRIPTS / "test-tv-direct-resume-content-owner.py")],

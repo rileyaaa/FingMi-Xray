@@ -54,6 +54,10 @@ public class HistoryPresenter extends Presenter {
     }
 
     private void setClickListener(ViewHolder holder, History item, boolean displayedDelete) {
+        // Do not turn a queued browse press into an action on a newly bound
+        // delete row. Android invokes the current click listener when dispatched.
+        holder.view.cancelPendingInputEvents();
+        holder.view.setPressed(false);
         long revision = modeRevision;
         Object owner = new Object();
         holder.bindingOwner = owner;
@@ -74,7 +78,8 @@ public class HistoryPresenter extends Presenter {
     }
 
     private boolean ownsAction(ViewHolder holder, History item, Object owner, long revision) {
-        return holder.bindingOwner == owner && revision == modeRevision && listener.isCurrentHistory(this, item);
+        return holder.bindingOwner == owner && revision == modeRevision && holder.view.isAttachedToWindow()
+                && holder.view.isShown() && holder.view.isEnabled() && listener.isCurrentHistory(this, item);
     }
 
     @NonNull
@@ -106,6 +111,10 @@ public class HistoryPresenter extends Presenter {
     public void onUnbindViewHolder(@NonNull Presenter.ViewHolder viewHolder) {
         ViewHolder holder = (ViewHolder) viewHolder;
         holder.bindingOwner = null;
+        holder.view.cancelPendingInputEvents();
+        holder.view.setPressed(false);
+        holder.view.setOnClickListener(null);
+        holder.view.setOnLongClickListener(null);
         Glide.with(holder.binding.image).clear(holder.binding.image);
     }
 

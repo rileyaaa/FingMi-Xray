@@ -31,18 +31,40 @@ public class WordAdapter extends BaseDiffAdapter<Word.Data, WordAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Word.Data item = getItem(position);
+        Object owner = holder.bind();
         holder.binding.text.setText(item.getTitle());
         holder.binding.text.setOnClickListener(v -> {
             int row = holder.getBindingAdapterPosition();
-            if (row >= 0 && row < getItemCount() && item.getTitle().equals(getItem(row).getTitle())) {
-                listener.onItemClick(item.getTitle());
-            }
+            // A retained unchanged title still has the same search action,
+            // but a queued click cannot belong to a newly rebound suggestion.
+            if (holder.bindingOwner == owner && v == holder.binding.text && v.isAttachedToWindow()
+                    && v.isShown() && v.isEnabled() && row >= 0 && row < getItemCount()
+                    && item.getTitle().equals(getItem(row).getTitle())) listener.onItemClick(item.getTitle());
         });
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.retire();
+        holder.binding.text.setOnClickListener(null);
+        super.onViewRecycled(holder);
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterSearchWordBinding binding;
+        private Object bindingOwner;
+
+        private Object bind() {
+            retire();
+            return bindingOwner = new Object();
+        }
+
+        private void retire() {
+            bindingOwner = null;
+            binding.text.cancelPendingInputEvents();
+            binding.text.setPressed(false);
+        }
 
         public ViewHolder(@NonNull AdapterSearchWordBinding binding) {
             super(binding.getRoot());

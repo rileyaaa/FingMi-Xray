@@ -1,0 +1,32 @@
+"""Normal TV file picker row ownership; real Leanback adapter/selection, only temporary synthetic files."""
+import hashlib,runpy,subprocess,sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+HERE=Path(__file__).resolve().parent
+ROOT=HERE.parents[1]/"app/src/leanback/java/com/fongmi/android/tv/ui"
+extract=runpy.run_path(str(HERE/"subtitle-search-owner/check.py"))["extract"]
+def oid(p):
+    b=p.read_bytes();return hashlib.sha1(f"blob {len(b)}\0".encode()+b,usedforsecurity=False).hexdigest()
+def run(mode,base=None):
+    ap=ROOT/"adapter/FileAdapter.java" if base is None else base/"FileAdapter.java"
+    fp=ROOT/"activity/FileActivity.java" if base is None else base/"FileActivity.java"
+    if mode=="baseline":
+        assert oid(ap)=="b14eecf87668a3f43ab13a8d7209ca3ea6ccd660"
+    assert oid(fp)=="b5eba22c0a49622b23e50bc5843521564bee5a1a"
+    adapter=ap.read_text();adapter=adapter[adapter.index("public class FileAdapter"):].replace("public class FileAdapter","static class FileAdapter",1)
+    activity=extract(fp.read_text(),"public void onItemClick(File file, boolean directory) {")
+    code=(HERE/"library-card-input-owner/FilePicker.java.in").read_text().replace("@@ADAPTER@@",adapter).replace("@@ACTIVITY@@",activity)
+    with TemporaryDirectory(prefix="tv593-stock-file-input-") as td:
+        p=Path(td)/"FilePicker.java";p.write_text(code)
+        subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-Xlint:-options","-d",td,str(p)],check=True,timeout=30)
+        for cls in Path(td).glob("*.class"):assert int.from_bytes(cls.read_bytes()[6:8],"big")==61
+        r=subprocess.run(["java","-cp",td,"FilePicker",td],capture_output=True,text=True,timeout=10)
+        print(r.stdout,end="")
+        if r.stderr:print(r.stderr);return 5
+        if mode=="baseline":
+            return 0 if r.returncode==2 and "FILE_CARD_OWNER 5/10 FAILURES queued_click_rebind_never_selects_new_file,held_ok_rebind_never_selects_new_file,same_cached_row_old_listener_rejected,recycled_old_queue_refused,hidden_or_detached_refused" in r.stdout else 3
+        return 0 if r.returncode==0 and "FILE_CARD_OWNER 10/10 FAILURES " in r.stdout else 4
+if __name__=="__main__":
+    if len(sys.argv)==1:raise SystemExit(run("candidate"))
+    assert len(sys.argv)==3 and sys.argv[1]=="baseline"
+    raise SystemExit(run("baseline",Path(sys.argv[2])))

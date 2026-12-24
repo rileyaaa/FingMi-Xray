@@ -1,0 +1,75 @@
+import java.util.*;
+import java.util.function.*;
+import java.io.File;
+import java.nio.file.*;
+public class FilePicker {
+    @interface NonNull {}
+    static class R {static class drawable {static int ic_folder=1,ic_file=2;}}
+    static class View {
+        boolean attached=true,shown=true,enabled=true,pressed;Consumer<View> click;ArrayDeque<Runnable> queue=new ArrayDeque<>();
+        boolean isAttachedToWindow(){return attached;}boolean isShown(){return shown;}boolean isEnabled(){return enabled;}
+        void setPressed(boolean b){pressed=b;}void cancelPendingInputEvents(){queue.clear();}
+        void setOnClickListener(Consumer<View> cb){click=cb;}
+        void performClick(){if(click!=null)click.accept(this);}
+        void postClick(){queue.add(this::performClick);}void flush(){while(!queue.isEmpty())queue.remove().run();}
+        void keyDown(){pressed=true;}void keyUp(){if(pressed){pressed=false;performClick();}}
+    }
+    static class ViewGroup {Object getContext(){return this;}}
+    static class LayoutInflater {static LayoutInflater from(Object o){return new LayoutInflater();}}
+    static class Text {void setText(String s){}}
+    static class Image {void setImageResource(int id){}}
+    static class AdapterFileBinding {
+        final View root=new View();final Text name=new Text();final Image image=new Image();
+        View getRoot(){return root;}static AdapterFileBinding inflate(LayoutInflater l,ViewGroup p,boolean a){return new AdapterFileBinding();}
+    }
+    static class RecyclerView {
+        static class ViewHolder {final View itemView;int pos;ViewHolder(View v){itemView=v;}int getBindingAdapterPosition(){return pos;}}
+        static abstract class Adapter<H extends ViewHolder>{
+            public abstract int getItemCount();public abstract H onCreateViewHolder(ViewGroup p,int kind);
+            public abstract void onBindViewHolder(H h,int position);public void onViewRecycled(H h){}
+            void notifyDataSetChanged(){}
+        }
+    }
+    static final int RESULT_OK=1;
+    static class Uri {static File fromFile(File f){return f;}}
+    static class Intent {File selected;Intent setData(File f){selected=f;return this;}}
+    @@ADAPTER@@
+    static class Picker implements FileAdapter.OnClickListener {
+        final FileAdapter adapter=new FileAdapter(this);File dir,selected;int updates;boolean finishing,destroyed;
+        Picker(File folder){dir=folder;}
+        boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+        void update(File folder,String selectedName){dir=folder;updates++;}
+        String selectedName(){return "";}void finish(){finishing=true;}
+        void setResult(int code,Intent intent){if(code!=RESULT_OK)throw new AssertionError();selected=intent.selected;}
+        @@ACTIVITY@@
+    }
+    static class Case {
+        final File parent,a,b,folder;final Picker picker;final FileAdapter.ViewHolder h;
+        Case(Path root,int i)throws Exception{
+            Path dir=Files.createDirectory(root.resolve("case-"+i));parent=dir.toFile();
+            a=Files.writeString(dir.resolve("a.txt"),"synthetic-A").toFile();
+            b=Files.writeString(dir.resolve("b.txt"),"synthetic-B").toFile();
+            folder=Files.createDirectory(dir.resolve("sub")).toFile();
+            picker=new Picker(parent);picker.adapter.addAll(List.of(a,b,folder));h=picker.adapter.onCreateViewHolder(new ViewGroup(),0);h.pos=0;bind();
+        }
+        View v(){return h.itemView;}void bind(){picker.adapter.onBindViewHolder(h,0);}
+        void next(File item){picker.adapter.addAll(List.of(item));bind();}
+    }
+    interface Check{boolean run(Case c)throws Exception;}
+    static int total,ok;static List<String> failures=new ArrayList<>();static Path root;
+    static void test(String name,Check c)throws Exception{total++;if(c.run(new Case(root,total)))ok++;else failures.add(name);}
+    public static void main(String[] args)throws Exception{
+        root=Path.of(args[0]);
+        test("normal_file_pick",c->{c.v().performClick();return c.a.equals(c.picker.selected)&&c.picker.finishing;});
+        test("normal_directory_navigation",c->{c.next(c.folder);c.v().performClick();return c.picker.selected==null&&c.picker.dir.equals(c.folder)&&c.picker.updates==1;});
+        test("queued_click_rebind_never_selects_new_file",c->{c.v().postClick();c.next(c.b);c.v().flush();if(c.picker.selected!=null)return false;c.v().performClick();return c.b.equals(c.picker.selected);});
+        test("held_ok_rebind_never_selects_new_file",c->{c.v().keyDown();c.next(c.b);c.v().keyUp();return c.picker.selected==null;});
+        test("same_cached_row_old_listener_rejected",c->{Consumer<View> old=c.v().click;c.next(c.a);old.accept(c.v());return c.picker.selected==null;});
+        test("recycled_old_queue_refused",c->{c.v().postClick();c.picker.adapter.onViewRecycled(c.h);c.next(c.b);c.v().flush();return c.picker.selected==null;});
+        test("hidden_or_detached_refused",c->{c.v().shown=false;c.v().performClick();c.v().shown=true;c.v().attached=false;c.v().performClick();return c.picker.selected==null;});
+        test("other_directory_existing_guard",c->{c.picker.update(c.folder,null);c.picker.onItemClick(c.a,false);return c.picker.selected==null;});
+        test("missing_file_refresh_guard",c->{Files.delete(c.a.toPath());c.v().performClick();return c.picker.selected==null&&c.picker.updates==1;});
+        test("type_changed_existing_guard",c->{Files.delete(c.a.toPath());Files.createDirectory(c.a.toPath());c.v().performClick();return c.picker.selected==null&&c.picker.updates==1;});
+        System.out.println("FILE_CARD_OWNER "+ok+"/"+total+" FAILURES "+String.join(",",failures));if(ok!=total)System.exit(2);
+    }
+}

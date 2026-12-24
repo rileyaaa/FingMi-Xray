@@ -226,6 +226,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
 
     @Override
     public void onItemClick(String text) {
+        if (text == null || isFinishing() || isDestroyed()) return;
         setKeyword(text);
         onSearch();
     }
@@ -238,7 +239,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
 
     @Override
     public void onSearch() {
-        if (empty()) return;
+        if (isFinishing() || isDestroyed() || empty()) return;
         String keyword = mBinding.keyword.getText().toString().trim();
         Util.hideKeyboard(mBinding.keyword);
         CollectActivity.start(this, keyword);
