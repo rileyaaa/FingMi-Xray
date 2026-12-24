@@ -2583,6 +2583,67 @@ def tv_danmaku_offset_owner(src):
     }""")
 
 
+def tv_danmaku_setting_control_owner(src):
+    # The dialog releases its panel even while its real controls remain bound
+    # (for example when the previous playback owner disappears). Never let
+    # these callbacks persist preferences from an obsolete panel or binding.
+    src = one(src, "    private boolean released;",
+              '''    private boolean released;
+    private final java.util.IdentityHashMap<View, Object> controlOwners = new java.util.IdentityHashMap<>();''')
+    src = one(src, "    void bind() {\n", "    void bind() {\n        if (!activePanel()) return;\n")
+    src = one(src, "        released = true;\n        pendingTimeOffsetMs = null;",
+              "        released = true;\n        controlOwners.clear();\n        pendingTimeOffsetMs = null;")
+    src = one(src, "    void onFontSelected(@Nullable ExternalFont.Item font) {\n",
+              "    void onFontSelected(@Nullable ExternalFont.Item font) {\n        if (!activePanel()) return;\n")
+    src = one(src, '''    private void bindReset() {
+        binding.reset.setOnClickListener(this::onReset);
+        binding.reset.setOnLongClickListener(this::onResetLong);
+    }''', '''    private boolean activePanel() {
+        return !released && !player.isReleased();
+    }
+
+    private Object bindControl(View control) {
+        Object owner = new Object();
+        controlOwners.put(control, owner);
+        return owner;
+    }
+
+    private boolean acceptsControl(View control, View source, Object owner) {
+        return activePanel() && source == control && controlOwners.get(control) == owner;
+    }
+
+    private void bindReset() {
+        Object owner = bindControl(binding.reset);
+        binding.reset.setOnClickListener(view -> {
+            if (acceptsControl(binding.reset, view, owner)) onReset(view);
+        });
+        binding.reset.setOnLongClickListener(view -> acceptsControl(binding.reset, view, owner) && onResetLong(view));
+    }''')
+    src = one(src, "    private void showTab(int index) {\n",
+              "    private void showTab(int index) {\n        if (!activePanel()) return;\n")
+    src = one(src, "        float clamped = SliderUtil.snap(slider, initial);",
+              "        Object owner = bindControl(slider);\n        float clamped = SliderUtil.snap(slider, initial);")
+    src = one(src, "            if (!fromUser) return;",
+              "            if (!fromUser || !acceptsControl(slider, source, owner)) return;")
+    src = one(src, "            setter.accept(snapped);\n            label.setText",
+              "            setter.accept(snapped);\n            if (!acceptsControl(slider, source, owner)) return;\n            label.setText")
+    src = one(src, "        button.setOnCheckedChangeListener(null);",
+              "        Object owner = bindControl(button);\n        button.setOnCheckedChangeListener(null);")
+    src = one(src, "        button.setOnCheckedChangeListener((source, checked) -> {\n            setter.accept(checked);\n            if (after != null) after.run();\n            applyConfig();",
+              '''        button.setOnCheckedChangeListener((source, checked) -> {
+            if (!acceptsControl(button, source, owner)) return;
+            setter.accept(checked);
+            if (!acceptsControl(button, source, owner)) return;
+            if (after != null) after.run();
+            if (acceptsControl(button, source, owner)) applyConfig();''')
+    src = one(src, "        group.setOnCheckedStateChangeListener(null);",
+              "        Object owner = bindControl(group);\n        group.setOnCheckedStateChangeListener(null);")
+    return one(src, "            if (checkedIds.isEmpty()) return;\n            onChange.accept(modeForChip.applyAsInt(checkedIds.get(0)));\n            applyConfig();",
+               '''            if (checkedIds.isEmpty() || !acceptsControl(group, source, owner)) return;
+            onChange.accept(modeForChip.applyAsInt(checkedIds.get(0)));
+            if (acceptsControl(group, source, owner)) applyConfig();''')
+
+
 def tv_danmaku_search_owner(src):
     # Explicit empty search retires an old search and selectable rows, not the
     # already playing danmaku. Keep the existing player and endpoint guards.
@@ -2674,7 +2735,7 @@ def stage(dest):
                app / "ui/dialog/SubtitleOffsetPanel.java": subtitle_offset_panel,
                app / "ui/dialog/SubtitleSearchDialog.java": tv_subtitle_search_owner,
                app / "ui/dialog/DanmakuSearchDialog.java": tv_danmaku_search_owner,
-               app / "ui/dialog/DanmakuSettingPanel.java": tv_danmaku_offset_owner,
+               app / "ui/dialog/DanmakuSettingPanel.java": lambda s: tv_danmaku_setting_control_owner(tv_danmaku_offset_owner(s)),
                app / "ui/dialog/ExternalFontSelector.java": tv_external_font_picker_owner,
                app / "setting/SubtitleServiceSetting.java": tv_subtitle_service_owner,
                EXO.parent / "mpv/MpvScripts.java": local_scripts,

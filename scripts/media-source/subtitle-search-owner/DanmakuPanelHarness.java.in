@@ -1,0 +1,116 @@
+import java.util.*;
+import java.util.function.*;
+public class DanmakuPanelCase {
+    @interface Nullable {}
+    static class View {
+        static final int VISIBLE=0,GONE=8;
+        Consumer<View> click; Function<View,Boolean> longClick; int next, visibility;
+        void setOnClickListener(Consumer<View> e){click=e;}
+        void setOnLongClickListener(Function<View,Boolean> e){longClick=e;}
+        void setNextFocusDownId(int id){next=id;}
+        void setVisibility(int v){visibility=v;}
+    }
+    static class TextView extends View {String value="";void setText(String s){value=s;}}
+    static class MaterialButton extends View {int id;MaterialButton(int id){this.id=id;}int getId(){return id;}}
+    interface SlideEvent {void change(Slider source,float value,boolean user);}
+    static class Slider extends View {
+        SlideEvent listener; float val; ArrayDeque<Runnable> posts=new ArrayDeque<>();
+        void clearOnChangeListeners(){listener=null;} void setLabelFormatter(Function<Float,String> f){}
+        void addOnChangeListener(SlideEvent event){listener=event;}
+        boolean post(Runnable r){posts.add(r);return true;}
+        void flush(){while(!posts.isEmpty())posts.remove().run();}
+        void move(float value,boolean user){val=value;if(listener!=null)listener.change(this,value,user);}
+    }
+    static class SliderUtil {static float snap(Slider s,float v){return v;}static void setValue(Slider s,float v){s.move(v,false);}}
+    interface SwitchEvent{void change(CompoundButton source, boolean checked);}
+    static class CompoundButton extends View {
+        SwitchEvent listener; boolean checked;
+        void setOnCheckedChangeListener(SwitchEvent event){listener=event;}
+        void setChecked(boolean value){checked=value;if(listener!=null)listener.change(this,value);}
+    }
+    interface ChipEvent{void change(ChipGroup source,List<Integer> ids);}
+    static class ChipGroup extends View {
+        ChipEvent listener; int checked;
+        void setOnCheckedStateChangeListener(ChipEvent event){listener=event;}
+        void check(int value){checked=value;if(listener!=null)listener.change(this,List.of(value));}
+    }
+    static class TabGroup {IntConsumer listener;void clearOnButtonCheckedListeners(){listener=null;}}
+    static class Controls {
+        final View root=new View(); View getRoot(){return root;}
+        final Slider slider=new Slider(); final TextView label=new TextView();
+        final CompoundButton toggle=new CompoundButton(); final ChipGroup chips=new ChipGroup();
+        final Slider timeOffsetSlider=new Slider(),durationSlider=new Slider(),fixedDurationSlider=new Slider();
+        final TextView timeOffsetValue=new TextView(),durationValue=new TextView(),fixedDurationValue=new TextView();
+    }
+    static class DialogDanmakuSettingBinding {
+        final Controls appearance=new Controls(),timing=new Controls(),density=new Controls(),display=new Controls();
+        final View root=new View(),reset=new View(); final TabGroup tabGroup=new TabGroup();
+        final MaterialButton tabAppearance=new MaterialButton(0),tabTiming=new MaterialButton(1),tabDensity=new MaterialButton(2),tabDisplay=new MaterialButton(3);
+        View getRoot(){return root;}
+    }
+    static class SettingPanelViews {static void bindTabs(TabGroup g,MaterialButton[] tabs,IntConsumer f){g.listener=f;}}
+    static class PlaybackDialogFocus {static void selectFirstTab(View root,TabGroup group,MaterialButton tab){}}
+    static class ExternalFont {record Item(String name){}}
+    static class ExternalFontSelector {void release(){}}
+    static class DanmakuConfig {
+        final long timeOffsetMs; DanmakuConfig(long t){timeOffsetMs=t;}
+        DanmakuConfig buildUpon(){return this;} DanmakuConfig setTimeOffsetMs(long t){return new DanmakuConfig(t);} DanmakuConfig build(){return this;}
+    }
+    static class DanmakuSetting {
+        static float scale;static boolean bold;static int style, resets;static ExternalFont.Item font;
+        static void fresh(){scale=1;bold=false;style=0;resets=0;font=null;}
+        static void putFont(ExternalFont.Item x){font=x;}
+        static void resetAppearance(){scale=1;bold=false;style=0;resets++;}
+        static long getDurationMs(){return 7000;}static long getFixedDurationMs(){return 3000;}
+        static void putDurationMs(long x){}static void putFixedDurationMs(long x){}
+        static void resetTiming(){resets++;} static void resetDensity(){resets++;} static void resetDisplay(){resets++;}
+        static DanmakuConfig getConfig(){return new DanmakuConfig(0);}
+    }
+    static class PlayerManager {
+        DanmakuConfig config=new DanmakuConfig(3000); int applied; boolean released; String playbackId="a";
+        DanmakuConfig getDanmakuConfig(){return config;} void setDanmakuConfig(DanmakuConfig c){config=c;applied++;}
+        boolean isReleased(){return released;} String getPlaybackId(){return playbackId;}
+    }
+    static class Panel {
+        @@FIELDS@@
+        @@CONSTRUCTOR@@
+        @@PANEL@@
+        int followups;
+        void bindAppearance(){
+            var a=binding.appearance;
+            setupFloat(a.slider,a.label,DanmakuSetting.scale,"%.1f",v->DanmakuSetting.scale=v);
+            setupSwitch(a.toggle,DanmakuSetting.bold,v->DanmakuSetting.bold=v,()->followups++);
+            setupChip(a.chips,DanmakuSetting.style,v->v,v->v,v->DanmakuSetting.style=v);
+        }
+        void bindDensity(){}void bindDisplay(){}void updateDependentControls(){}
+    }
+    static class Dialog {
+        final DialogDanmakuSettingBinding binding=new DialogDanmakuSettingBinding();
+        final ExternalFontSelector fontSelector=new ExternalFontSelector();
+        Panel panel;
+        @@LIFECYCLE@@
+    }
+    static Dialog fresh(){DanmakuSetting.fresh();Dialog d=new Dialog();d.bindPlayer(new PlayerManager());return d;}
+    interface Check{boolean test();}
+    static int passed,total;static final List<String> failures=new ArrayList<>();
+    static void test(String name,Check c){total++;try{if(c.test())passed++;else failures.add(name);}catch(RuntimeException e){failures.add(name);}}
+    public static void main(String[] args){
+        test("active_slider",()->{Dialog d=fresh();d.binding.appearance.slider.move(1.5f,true);return DanmakuSetting.scale==1.5f&&d.panel.player.applied==1;});
+        test("programmatic_slider",()->{Dialog d=fresh();d.binding.appearance.slider.move(2,false);return DanmakuSetting.scale==1&&d.panel.player.applied==0;});
+        test("active_switch_chip",()->{Dialog d=fresh();d.binding.appearance.toggle.setChecked(true);d.binding.appearance.chips.check(2);return DanmakuSetting.bold&&DanmakuSetting.style==2&&d.panel.followups==1&&d.panel.player.applied==2;});
+        test("active_reset_and_font",()->{Dialog d=fresh();d.panel.onFontSelected(new ExternalFont.Item("test"));d.binding.appearance.slider.move(1.5f,true);d.binding.reset.click.accept(d.binding.reset);return DanmakuSetting.scale==1&&DanmakuSetting.resets==1&&DanmakuSetting.font!=null;});
+        test("retired_panel_queued_slider_inert",()->{Dialog d=fresh();Panel p=d.panel;String label=d.binding.appearance.label.value;Slider slider=d.binding.appearance.slider;SlideEvent event=slider.listener;d.bindPlayer(null);event.change(slider,3,true);return DanmakuSetting.scale==1&&p.player.applied==0&&d.binding.appearance.label.value.equals(label);});
+        test("retired_panel_queued_switch_inert",()->{Dialog d=fresh();Panel p=d.panel;CompoundButton button=d.binding.appearance.toggle;SwitchEvent event=button.listener;d.bindPlayer(null);event.change(button,true);return !DanmakuSetting.bold&&p.followups==0&&p.player.applied==0;});
+        test("retired_panel_queued_chip_inert",()->{Dialog d=fresh();ChipGroup group=d.binding.appearance.chips;ChipEvent event=group.listener;d.bindPlayer(null);event.change(group,List.of(3));return DanmakuSetting.style==0;});
+        test("retired_panel_queued_reset_inert",()->{Dialog d=fresh();d.binding.appearance.slider.move(1.5f,true);Consumer<View> click=d.binding.reset.click;Function<View,Boolean> hold=d.binding.reset.longClick;d.bindPlayer(null);click.accept(d.binding.reset);boolean held=hold.apply(d.binding.reset);return !held&&DanmakuSetting.resets==0&&DanmakuSetting.scale==1.5f;});
+        test("released_manager_without_view_rebind",()->{Dialog d=fresh();d.panel.player.released=true;d.binding.appearance.slider.move(4,true);d.binding.appearance.toggle.setChecked(true);return DanmakuSetting.scale==1&&!DanmakuSetting.bold&&d.panel.player.applied==0;});
+        test("old_slider_after_rebind",()->{Dialog d=fresh();Slider s=d.binding.appearance.slider;SlideEvent old=s.listener;d.panel.bindAppearance();old.change(s,6,true);if(DanmakuSetting.scale!=1)return false;s.move(2,true);return DanmakuSetting.scale==2;});
+        test("old_switch_after_rebind",()->{Dialog d=fresh();CompoundButton s=d.binding.appearance.toggle;SwitchEvent old=s.listener;d.panel.bindAppearance();old.change(s,true);if(DanmakuSetting.bold)return false;s.setChecked(true);return DanmakuSetting.bold;});
+        test("old_chip_after_rebind",()->{Dialog d=fresh();ChipGroup s=d.binding.appearance.chips;ChipEvent old=s.listener;d.panel.bindAppearance();old.change(s,List.of(4));if(DanmakuSetting.style!=0)return false;s.check(1);return DanmakuSetting.style==1;});
+        test("previous_panel_callback_after_new_player",()->{Dialog d=fresh();Panel p=d.panel;SlideEvent old=d.binding.appearance.slider.listener;d.bindPlayer(new PlayerManager());old.change(d.binding.appearance.slider,7,true);return DanmakuSetting.scale==1&&p.player.applied==0&&d.panel.player.applied==0;});
+        test("old_font_after_release",()->{Dialog d=fresh();Panel p=d.panel;d.bindPlayer(null);p.onFontSelected(new ExternalFont.Item("late"));return DanmakuSetting.font==null;});
+        test("global_change_after_content_transition",()->{Dialog d=fresh();d.panel.player.playbackId="b";d.panel.player.config=new DanmakuConfig(0);d.binding.appearance.slider.move(2,true);return DanmakuSetting.scale==2&&d.panel.player.config.timeOffsetMs==0;});
+        test("binding_event_source_identity",()->{Dialog d=fresh();d.binding.appearance.slider.listener.change(new Slider(),9,true);return DanmakuSetting.scale==1;});
+        System.out.println("DANMAKU_PANEL_CONTROL_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));if(total!=passed)System.exit(2);
+    }
+}

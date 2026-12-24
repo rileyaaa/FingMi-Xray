@@ -284,7 +284,7 @@ class NormalDelivery(unittest.TestCase):
         self.assertEqual(pin, actual, "TV_ORDINARY_SOURCE_PROFILE_GENERATOR")
 
     def test_ordinary_tv_playback_search_request_and_service_owner(self):
-        for test in ("check.py", "danmaku.py", "danmaku-offset.py"):
+        for test in ("check.py", "danmaku.py", "danmaku-offset.py", "danmaku-panel.py"):
             subprocess.run([sys.executable, "-I", "-B",
                             str(SCRIPTS / "subtitle-search-owner" / test)],
                            check=True, timeout=45)
