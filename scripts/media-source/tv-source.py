@@ -2227,6 +2227,105 @@ def tv_source_cache_ownership(src):
                     Path.size(Path.cache()) - Path.size(FileChooser.getCacheDir())));""")
 
 
+
+
+def tv_danmaku_offset_owner(src):
+    # A retained settings panel may outlive the current episode on the same
+    # PlayerManager. General preferences must use its live per-content offset,
+    # not restore the previous episode's value. Only explicit timing controls
+    # can supply a new offset, and a stale slider reloads instead.
+    src = one(src, "    private long timeOffsetMs;",
+              """    private Long pendingTimeOffsetMs;
+    private String timeOffsetOwner;
+    private boolean released;""")
+    src = one(src, "        this.timeOffsetMs = player.getDanmakuConfig().timeOffsetMs;\n", "")
+    src = one(src, """    void release() {
+        binding.tabGroup.clearOnButtonCheckedListeners();""",
+              """    void release() {
+        released = true;
+        pendingTimeOffsetMs = null;
+        binding.tabGroup.clearOnButtonCheckedListeners();""")
+    src = one(src, "        setupMs(timing.timeOffsetSlider, timing.timeOffsetValue, timeOffsetMs, value -> timeOffsetMs = value);",
+              """        timeOffsetOwner = player.getPlaybackId();
+        long offset = pendingTimeOffsetMs == null ? player.getDanmakuConfig().timeOffsetMs : pendingTimeOffsetMs;
+        setupMs(timing.timeOffsetSlider, timing.timeOffsetValue, offset, this::selectTimeOffset);""")
+    if src.count("        timeOffsetMs = 0;") != 2:
+        raise ValueError("Review TV danmaku reset sites")
+    src = src.replace("        timeOffsetMs = 0;", "        pendingTimeOffsetMs = 0L;")
+    return one(src, """    private void applyConfig() {
+        if (!player.isReleased()) player.setDanmakuConfig(DanmakuSetting.getConfig().buildUpon().setTimeOffsetMs(timeOffsetMs).build());
+    }""", """    private void selectTimeOffset(long value) {
+        if (released || player.isReleased()) return;
+        if (!java.util.Objects.equals(timeOffsetOwner, player.getPlaybackId())) {
+            pendingTimeOffsetMs = null;
+            // Wait until the normal Slider listener has returned before rebinding.
+            binding.timing.timeOffsetSlider.post(() -> {
+                if (!released && !player.isReleased()) bindTiming();
+            });
+            return;
+        }
+        pendingTimeOffsetMs = value;
+    }
+
+    private void applyConfig() {
+        Long requested = pendingTimeOffsetMs;
+        pendingTimeOffsetMs = null;
+        if (released || player.isReleased()) return;
+        long offset = requested != null && java.util.Objects.equals(timeOffsetOwner, player.getPlaybackId())
+                ? requested : player.getDanmakuConfig().timeOffsetMs;
+        player.setDanmakuConfig(DanmakuSetting.getConfig().buildUpon().setTimeOffsetMs(offset).build());
+    }""")
+
+
+def tv_danmaku_search_owner(src):
+    # Explicit empty search retires an old search and selectable rows, not the
+    # already playing danmaku. Keep the existing player and endpoint guards.
+    src = one(src, """        if (keyword.isEmpty()) return;""",
+              """        if (keyword.isEmpty()) {
+            clearResults();
+            return;
+        }""")
+    return one(src, "Notify.show(TextUtils.isEmpty(e.getMessage()) ? ResUtil.getString(R.string.error_empty) : e.getMessage());",
+        "Notify.show(e instanceof java.net.SocketTimeoutException ? R.string.error_play_timeout : R.string.error_play_url);")
+
+
+def tv_subtitle_service_owner(src):
+    # A source's JSON map may explicitly contain null or a blank optional
+    # token. Never crash normal TV subtitle settings or enable an empty key.
+    # Preserve a real locally entered or configured token byte-for-byte.
+    return one(src, """        return token.isEmpty() ? configuredToken : token;""",
+               """        if (!token.isEmpty()) return token;
+        return configuredToken == null || configuredToken.trim().isEmpty() ? "" : configuredToken;""")
+
+
+def tv_subtitle_search_owner(src):
+    # An explicit replacement search retires pending detail/download work,
+    # even when the replacement has an empty keyword or no available service.
+    # Only the TV projection changes; the existing API generation and route
+    # guards still own all asynchronous completion.
+    src = one(src, """    private void search() {
+        List<Option> ready = resolveSearchSources();
+        if (!checkSearchPlayback() || getKeyword().isEmpty()) return;
+        if (ready.isEmpty()) openServices();
+        else search(ready);
+    }""", """    private void search() {
+        List<Option> ready = resolveSearchSources();
+        if (!checkSearchPlayback()) return;
+        if (getKeyword().isEmpty()) {
+            clearSearch();
+            return;
+        }
+        if (ready.isEmpty()) {
+            clearSearch();
+            openServices();
+        } else search(ready);
+    }""")
+    # A provider or failed download may include its complete URL or request
+    # data in an exception. Keep the TV message localized, never provider text.
+    return one(src, "Notify.show(TextUtils.isEmpty(e.getMessage()) ? ResUtil.getString(R.string.error_empty) : e.getMessage());",
+        "Notify.show(e instanceof java.net.SocketTimeoutException ? R.string.error_play_timeout : R.string.error_subtitle_add);")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -2265,6 +2364,10 @@ def stage(dest):
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
                app / "ui/dialog/AudioSettingPanel.java": panel,
                app / "ui/dialog/SubtitleOffsetPanel.java": subtitle_offset_panel,
+               app / "ui/dialog/SubtitleSearchDialog.java": tv_subtitle_search_owner,
+               app / "ui/dialog/DanmakuSearchDialog.java": tv_danmaku_search_owner,
+               app / "ui/dialog/DanmakuSettingPanel.java": tv_danmaku_offset_owner,
+               app / "setting/SubtitleServiceSetting.java": tv_subtitle_service_owner,
                EXO.parent / "mpv/MpvScripts.java": local_scripts,
                EXO.parent / "mpv/MpvScriptSession.java": script_session,
                EXO.parent / "mpv/MpvUtil.java": mpv_util,

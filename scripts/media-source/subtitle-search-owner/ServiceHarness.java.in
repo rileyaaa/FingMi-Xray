@@ -1,0 +1,79 @@
+import java.util.*;
+public final class ServiceCase {
+    static class ConfigBean {
+        Map<String,String> subtitleTokens;
+@@GETTER@@
+    }
+    static class VodConfig {
+        static final VodConfig one=new VodConfig();
+        ConfigBean bean;
+        static VodConfig get(){return one;}
+        ConfigBean getService(){return bean;}
+    }
+    static class SharedPreferences {
+        static class Editor {
+            Editor putBoolean(String key,boolean value){Prefers.bools.put(key,value);return this;}
+            Editor putString(String key,String value){Prefers.strs.put(key,value);return this;}
+            void apply(){}
+        }
+        Editor edit(){return new Editor();}
+    }
+    static class Prefers {
+        static Map<String,String> strs=new HashMap<>(); static Map<String,Boolean> bools=new HashMap<>();
+        static String getString(String key){return strs.getOrDefault(key,"");}
+        static boolean getBoolean(String key,boolean fallback){return bools.getOrDefault(key,fallback);}
+        static SharedPreferences getPrefers(){return new SharedPreferences();}
+    }
+    static class R { static class string {
+        static final int subtitle_service_xunlei=1,subtitle_service_shooter=2,subtitle_service_assrt=3,
+            subtitle_service_subtitledb=4,subtitle_service_gestdown=5,subtitle_service_subtis=6,
+            subtitle_service_subdl=7,subtitle_service_opensubtitles=8,subtitle_service_subsource=9;
+    }}
+@@SETTING@@
+    static void reset(){VodConfig.one.bean=new ConfigBean();VodConfig.one.bean.subtitleTokens=new HashMap<>();Prefers.strs.clear();Prefers.bools.clear();}
+    static void set(String service,String token){VodConfig.one.bean.subtitleTokens.put(service,token);}
+    static void require(boolean ok){if(!ok)throw new AssertionError();}
+    static void check(String label,Runnable f,List<String> failed){
+        reset();
+        try{f.run();System.out.println("PASS "+label);}
+        catch(AssertionError|NullPointerException e){failed.add(label);System.out.println("FAIL "+label);}
+    }
+    public static void main(String[] args){
+        List<String> fails=new ArrayList<>();
+        check("null_config_map_entry_not_ready",()->{
+            set("ASSRT",null);
+            require(Setting.getOptions().stream().anyMatch(x->x.service()==Setting.Service.ASSRT&&!x.isReady()));
+        },fails);
+        check("blank_config_map_entry_not_ready",()->{
+            set("ASSRT","  ");
+            require(!Setting.getOption(Setting.Service.ASSRT).isReady());
+        },fails);
+        check("null_optional_key_cannot_enable",()->{
+            set("ASSRT",null);require(!Setting.canEnable(Setting.Service.ASSRT,""));
+        },fails);
+        check("local_override_preserved",()->{
+            set("ASSRT",null);Setting.put(Setting.Service.ASSRT,true,"local-synthetic");
+            require(Setting.getOption(Setting.Service.ASSRT).isReady()&&Setting.getOption(Setting.Service.ASSRT).token().equals("local-synthetic"));
+        },fails);
+        check("configured_nonblank_literal_preserved",()->{
+            set("ASSRT","configured-synthetic ");var option=Setting.getOption(Setting.Service.ASSRT);
+            require(option.isReady()&&option.token().equals("configured-synthetic "));
+        },fails);
+        check("tokenless_provider_ignores_optional_value",()->{
+            set("XUNLEI",null);require(Setting.getOption(Setting.Service.XUNLEI).isReady());
+        },fails);
+        check("explicit_disabled_pref_preserved",()->{
+            set("ASSRT","synthetic");Setting.put(Setting.Service.ASSRT,false,"");
+            require(!Setting.getOption(Setting.Service.ASSRT).isReady());
+        },fails);
+        check("invalid_control_character_still_refused",()->{
+            set("OPENSUBTITLES","synthetic\nvalue");
+            require(!Setting.getOption(Setting.Service.OPENSUBTITLES).isReady());
+        },fails);
+        check("valid_local_enable_trimmed",()->{
+            require(Setting.canEnable(Setting.Service.ASSRT," synthetic "));
+        },fails);
+        System.out.println("SUBTITLE_SERVICE_CONFIG "+(9-fails.size())+"/9 FAILURES "+String.join(",",fails));
+        if(!fails.isEmpty())System.exit(2);
+    }
+}

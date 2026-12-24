@@ -72,6 +72,58 @@ class Tests(unittest.TestCase):
             if optical is not None:
                 self.assertEqual(optical.events,["start","diagnostic","finish"])
 
+    def test_publication_gap_preserves_failure_and_early_private_evidence(self):
+        # A delayed final publication lies outside the fixed approved helper
+        # capture. An independently read coalesced *early* pair may still
+        # distinguish actual moving frames from stale publisher position.
+        # Never report this as the completed OFF return.
+        def sample(t,pos,updated):
+            media=N(title="TITLE_MATCH",status="PLAYING",position=pos,updated=updated,speed=1)
+            return BG["Point"](media,t/1000,(t-10,t+10),"same-window")
+        a=sample(1100,10250,12000)
+        middle=sample(2250,10250,12150)
+        gap=sample(7750,11000,18300)
+        frames=((1020,1080,10250),(2210,2270,11250),(2710,2770,11750))
+        class Spy:
+            def __init__(self):self.pairs=[]
+            def observe_failure(self,a,b):self.pairs.append((a,b))
+        class Life:
+            def __init__(self,points):
+                self.points=iter(points);self.now=0
+                self.optical=Spy();self.gap_note=None;self.bundled_off_return=False
+                self.record=object();self.proof=BASE["PROOF"]
+            def clock(self):return self.now
+            def req(self,condition,label):
+                if not condition:raise BASE["Stop"](label)
+            def read(self,*a,**k):
+                point=next(self.points);self.now=point.at;return point
+            def wait(self,fn,label,seconds):
+                for _ in range(12):
+                    value=fn()
+                    if value is not None:return value
+                raise BASE["Stop"](label)
+        def advance(life):
+            return BG["Lifecycle"].advance(life,"foreground",off_return_note=lambda _:None)
+        life=Life([a,middle,gap])
+        with self.assertRaisesRegex(BASE["Stop"],"^BG_OFF_RETURN_PUBLICATION_GAP$"):
+            advance(life)
+        self.assertEqual(life.optical.pairs,[(a,middle)])
+        self.assertEqual(S["classify"](a,middle,frames),S["CONTINUOUS"])
+        self.assertEqual(S["classify"](a,middle,frames[:1]+((2210,2270,10250),)+frames[2:]),S["UNWITNESSED"])
+        no_early=Life([a,gap])
+        with self.assertRaisesRegex(BASE["Stop"],"^BG_OFF_RETURN_PUBLICATION_GAP$"):
+            advance(no_early)
+        self.assertEqual(no_early.optical.pairs,[(a,gap)])
+        self.assertEqual(S["classify"](a,gap,frames),S["UNWITNESSED"])
+        foreign=BG["Point"](middle.media,middle.at,middle.wire,"other-window")
+        wrong=Life([a,foreign,gap])
+        with self.assertRaisesRegex(BASE["Stop"],"^BG_OFF_RETURN_PUBLICATION_GAP$"):
+            advance(wrong)
+        self.assertEqual(wrong.optical.pairs,[(a,gap)])
+        good=Life([a,sample(2250,11250,13000)])
+        self.assertEqual(advance(good).media.position,11250)
+        self.assertEqual(good.optical.pairs,[])
+
     def test_wire_never_leaves_observer_or_accepts_replaced_owner(self):
         raw=S["PREFIX"]+"1010,1050,12/1300,1340,13/1600,1630,14\n"+"\n".join(S["FINISH"])+"\n"
         origin="owned"

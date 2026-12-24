@@ -1,0 +1,68 @@
+import java.util.*;
+import java.util.function.LongConsumer;
+public class DanmakuOffsetCase {
+    static class DanmakuConfig {
+        final long timeOffsetMs;
+        DanmakuConfig(long value){timeOffsetMs=value;}
+        DanmakuConfig buildUpon(){return this;}
+        DanmakuConfig setTimeOffsetMs(long value){return new DanmakuConfig(value);}
+        DanmakuConfig build(){return this;}
+    }
+    static class DanmakuSetting {
+        static DanmakuConfig getConfig(){return new DanmakuConfig(0);}
+        static void resetTiming(){} static void resetAppearance(){} static void resetDensity(){} static void resetDisplay(){}
+        static long getDurationMs(){return 7000;}static long getFixedDurationMs(){return 3000;}
+        static void putDurationMs(long x){}static void putFixedDurationMs(long x){}
+    }
+    static class Callback {long last;int changes;void onDanmakuConfigChanged(DanmakuConfig config){last=config.timeOffsetMs;changes++;}}
+    static class PlayerManager {
+        long danmakuTimeOffsetMs;String playbackId="one";boolean released;
+        final Callback callback=new Callback();
+        String getPlaybackId(){return playbackId;}
+        boolean isReleased(){return released;}
+        @@MANAGER@@
+        void transition(String id,boolean newContent){@@RESET@@ playbackId=id;}
+    }
+    static class Slider {
+        LongConsumer change;long shown;
+        final ArrayDeque<Runnable> posted=new ArrayDeque<>();
+        boolean post(Runnable r){posted.add(r);return true;}
+        void move(long value){shown=value;change.accept(value);}
+        void flush(){while(!posted.isEmpty())posted.remove().run();}
+    }
+    static class TabGroup {void clearOnButtonCheckedListeners(){}}
+    static class Timing {
+        final Slider timeOffsetSlider=new Slider(),durationSlider=new Slider(),fixedDurationSlider=new Slider();
+        final Object timeOffsetValue=new Object(),durationValue=new Object(),fixedDurationValue=new Object();
+    }
+    static class DialogDanmakuSettingBinding {final Timing timing=new Timing();final TabGroup tabGroup=new TabGroup();}
+    static class ExternalFontSelector {}
+    static class Panel {
+        @@FIELDS@@
+        @@CONSTRUCTOR@@
+        @@PANEL@@
+        void bindAppearance(){}void bindDensity(){}void bindDisplay(){}void updateDependentControls(){}
+        void setupMs(Slider slider,Object label,long initial,LongConsumer setter){
+            slider.shown=initial;slider.change=value->{setter.accept(value);applyConfig();};
+        }
+    }
+    static Panel fresh(){PlayerManager p=new PlayerManager();p.setDanmakuConfig(new DanmakuConfig(3000));Panel panel=new Panel(new DialogDanmakuSettingBinding(),p,new ExternalFontSelector());panel.bindTiming();return panel;}
+    static long value(Panel p){return p.player.getDanmakuConfig().timeOffsetMs;}
+    interface Check {boolean run();}
+    static int passed,total;static List<String> failures=new ArrayList<>();
+    static void test(String name,Check c){total++;try{if(c.run())passed++;else failures.add(name);}catch(RuntimeException e){failures.add(name);}}
+    public static void main(String[] args){
+        test("global_change_after_new_episode_preserves_reset",()->{Panel p=fresh();p.player.transition("two",true);p.applyConfig();return value(p)==0;});
+        test("global_change_preserves_current_external_offset",()->{Panel p=fresh();p.player.setDanmakuConfig(new DanmakuConfig(4700));p.applyConfig();return value(p)==4700;});
+        test("stale_timing_slider_after_auto_next_reloads",()->{Panel p=fresh();p.player.transition("two",true);p.binding.timing.timeOffsetSlider.move(3100);p.binding.timing.timeOffsetSlider.flush();return value(p)==0&&p.binding.timing.timeOffsetSlider.shown==0;});
+        test("same_episode_explicit_timing_move",()->{Panel p=fresh();p.binding.timing.timeOffsetSlider.move(3100);return value(p)==3100;});
+        test("same_episode_later_global_change",()->{Panel p=fresh();p.binding.timing.timeOffsetSlider.move(3100);p.applyConfig();return value(p)==3100;});
+        test("existing_reset_timing",()->{Panel p=fresh();p.resetTiming();return value(p)==0&&p.binding.timing.timeOffsetSlider.shown==0;});
+        test("global_reset_current_new_episode",()->{Panel p=fresh();p.player.transition("two",true);p.resetAll();return value(p)==0;});
+        test("different_media_same_content_preserves_manager",()->{Panel p=fresh();p.player.transition("line-two",false);p.applyConfig();return value(p)==3000;});
+        test("released_manager_not_applied",()->{Panel p=fresh();p.player.released=true;int count=p.player.callback.changes;p.applyConfig();return p.player.callback.changes==count;});
+        test("stale_callback_after_panel_release",()->{Panel p=fresh();int count=p.player.callback.changes;p.release();p.applyConfig();return p.player.callback.changes==count;});
+        System.out.println("DANMAKU_OFFSET_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));
+        if(total!=passed)System.exit(2);
+    }
+}

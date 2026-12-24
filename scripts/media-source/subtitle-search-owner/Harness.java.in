@@ -1,0 +1,192 @@
+import java.io.File;
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+
+public final class Case {
+    static class App {
+        static ArrayDeque<Runnable> pending = new ArrayDeque<>();
+        static void post(Runnable r) { pending.add(r); }
+        static void drain() { while (!pending.isEmpty()) pending.removeFirst().run(); }
+    }
+    static class ApiCallback {
+@@POST@@
+    }
+    static class OkHttpClient {}
+    static class OkHttp {
+        static int cancelled;
+        static void cancel(String tag) { cancelled++; }
+        static void cancel(OkHttpClient owner,String tag) { cancelled++; }
+    }
+    static class Download {
+        boolean cancelled;
+        void cancel() { cancelled = true; }
+        interface Callback { void error(String message); void success(File file); }
+    }
+    static class Task { static void execute(Runnable r) { r.run(); } }
+    static class SubtitleSearchItem {
+        final int id; final String name; final String path;
+        SubtitleSearchItem(int id,String name,String path){this.id=id;this.name=name;this.path=path;}
+        static SubtitleSearchItem from(int id,String name,String path,String lang) { return new SubtitleSearchItem(id,name,path); }
+        boolean isZip() { return false; }
+        int getId(){return id;}
+        String getName(){return name;}
+        String getLang(){return "zh";}
+        Sub toSub(){return new Sub(id);}
+    }
+    record Sub(int id) {}
+    enum Service { ONE; boolean supportsEpisodes(){return true;} }
+    record Option(Service service) {}
+    record SearchResult(List<SubtitleSearchItem> items,Map<Service,Integer> offsets,List<Service> failedSources) {}
+    record SubtitleQuery(String title,String episode) {
+        static SubtitleQuery from(String title,String episode) {
+            if (episode.equals("invalid")) throw new IllegalArgumentException("bad synthetic episode");
+            return new SubtitleQuery(title,episode);
+        }
+    }
+    static class SubtitleApi {
+        final AtomicInteger requestId=new AtomicInteger();
+        final OkHttpClient playback=null; final String tag="local-fixture";
+        Download download;
+        int starts; Consumer<SearchResult> result;
+@@API@@
+        void search(List<Option> options,SubtitleQuery query,Map<Service,Integer> offsets,Consumer<SearchResult> result) {
+            begin();starts++;this.result=result;
+        }
+        void unzip(int id, SubtitleSearchItem item, File file, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
+            throw new AssertionError("zip not in this ordinary file case");
+        }
+        void queueFile(Dialog dialog,int id) {
+            int request=begin(); Download task=new Download();download=task;
+            new SubtitleDownloadCallback(this,task,request,new SubtitleSearchItem(id,"synthetic subtitle","file"),dialog::showDownloaded,dialog::onError)
+                    .success(new File("synthetic-only-subtitle.srt"));
+        }
+        void queueSearch(Dialog dialog,int id) {
+            int request=begin();
+            ApiCallback.post(request,requestId,()->dialog.onSearch(new SearchResult(List.of(new SubtitleSearchItem(id,"synthetic","file")),Map.of(),List.of())));
+        }
+    }
+    static class TextUtils { static boolean isEmpty(CharSequence value){return value==null||value.length()==0;} }
+    static class ResUtil { static String getString(int id){return "localized:"+id;} }
+    static class R { static class string {static final int error_empty=1, error_play_timeout=2, error_subtitle_add=3, subtitle_search_episode_invalid=4;} }
+    static class Notify {
+        static List<Integer> resource=new ArrayList<>();static List<String> raw=new ArrayList<>();
+        static void show(int value){resource.add(value);}
+        static void show(String value){raw.add(value);}
+        static void reset(){resource.clear();raw.clear();}
+    }
+    static class Util { static void hideKeyboard(Field f) {} }
+    static class Field {
+        String text=""; String error; boolean focused;
+        CharSequence getText(){return text;}
+        void setError(String e){error=e;}
+        void requestFocus(){focused=true;}
+    }
+    static class Bar {Field keyword=new Field(),episode=new Field();}
+    static class Binding { Bar searchBar=new Bar(); }
+    static class Adapter {
+        List<SubtitleSearchItem> items=new ArrayList<>();
+        void clear(){items.clear();}
+        int getItemCount(){return items.size();}
+    }
+    static class Scroller {
+        boolean more;
+        void reset(){more=false;}
+        void endLoading(boolean v){more=v;}
+    }
+    static class Player {
+        Sub selected=new Sub(777);
+        void setSub(Sub sub){selected=sub;}
+    }
+    static class Dialog {
+        final SubtitleApi api=new SubtitleApi();
+        final Player player=new Player();
+        final Binding binding=new Binding(); final Adapter adapter=new Adapter(); final Scroller scroller=new Scroller();
+        final ArrayDeque<Object> states=new ArrayDeque<>(); final Set<Service> failedSources=EnumSet.noneOf(Service.class);
+        List<Option> sources=List.of(new Option(Service.ONE)); List<Option> ready=sources;
+        Map<Service,Integer> offsets=Map.of();
+        String keyword,episode; SubtitleQuery query;
+        boolean hasOwner=true,samePlayback=true,dismissed,progress,empty; int opens,checks;
+        String getKeyword(){return binding.searchBar.keyword.text.trim();}
+        List<Option> resolveSearchSources(){return ready;}
+        void openServices(){opens++;}
+        boolean hasSearchPlayback(){return hasOwner;}
+        boolean isCurrentPlayback(){return samePlayback;}
+        void bindSearchInputs(){samePlayback=true;}
+        void bindSearchSource(){}
+        void showResults(boolean empty){progress=false;this.empty=empty;}
+        void showProgress(){progress=true;}
+        void bindSearchStatus(){}
+        void updateBackCallback(){}
+        void showSearchResults(){progress=false;}
+        void appendSearchPage(List<SubtitleSearchItem> values){adapter.items.addAll(values);}
+        void replaceItems(List<SubtitleSearchItem> items){adapter.items=new ArrayList<>(items);}
+        String getString(int id){return "localized:"+id;}
+        void dismiss(){dismissed=true;}
+@@DIALOG@@
+    }
+    static Dialog fresh(){App.pending.clear();Notify.reset();return new Dialog();}
+    static void require(boolean ok){if(!ok)throw new AssertionError();}
+    static void check(String name,Runnable action,List<String> fail){
+        try{action.run();System.out.println("PASS "+name);}
+        catch(AssertionError e){fail.add(name);System.out.println("FAIL "+name);}
+    }
+    public static void main(String[] args){
+        List<String> fail=new ArrayList<>();
+        check("explicit_empty_cancels_queued_file",()->{
+            Dialog d=fresh();d.binding.searchBar.keyword.text="Atlas A";d.api.queueFile(d,1);
+            Download task=d.api.download;d.binding.searchBar.keyword.text=" ";d.search();App.drain();
+            require(task.cancelled && d.player.selected.id()==777 && !d.dismissed && d.empty);
+        },fail);
+        check("explicit_empty_cancels_queued_search",()->{
+            Dialog d=fresh();d.api.queueSearch(d,9);d.binding.searchBar.keyword.text="";d.search();App.drain();
+            require(d.adapter.items.isEmpty() && d.empty);
+        },fail);
+        check("no_ready_service_cancels_old_download",()->{
+            Dialog d=fresh();d.binding.searchBar.keyword.text="Atlas B";d.api.queueFile(d,2); Download task=d.api.download;
+            d.ready=List.of();d.search();App.drain();
+            require(task.cancelled && d.opens==1 && d.player.selected.id()==777 && !d.dismissed && d.empty);
+        },fail);
+        check("ordinary_new_search_retains_generation_gate",()->{
+            Dialog d=fresh();d.api.queueFile(d,2);d.binding.searchBar.keyword.text="Atlas new";d.search();App.drain();
+            require(d.api.starts==1 && d.player.selected.id()==777 && d.query.title().equals("Atlas new"));
+        },fail);
+        check("ordinary_single_download_applies",()->{
+            Dialog d=fresh();d.api.queueFile(d,3);App.drain();
+            require(d.dismissed && d.player.selected.id()==3);
+        },fail);
+        check("ordinary_search_result_display",()->{
+            Dialog d=fresh();d.api.queueSearch(d,4);App.drain();
+            require(d.adapter.items.size()==1 && d.adapter.items.get(0).id==4);
+        },fail);
+        check("replacement_playback_rejects_file",()->{
+            Dialog d=fresh();d.api.queueFile(d,5);d.samePlayback=false;App.drain();
+            require(!d.dismissed && d.player.selected.id()==777);
+        },fail);
+        check("lost_playback_owner_rejects_file",()->{
+            Dialog d=fresh();d.api.queueFile(d,6);d.hasOwner=false;App.drain();
+            require(!d.dismissed && d.player.selected.id()==777);
+        },fail);
+        check("existing_invalid_episode_cancels_file",()->{
+            Dialog d=fresh();d.api.queueFile(d,7);d.binding.searchBar.keyword.text="Atlas";d.binding.searchBar.episode.text="invalid";
+            d.search();App.drain();
+            require(d.binding.searchBar.episode.focused && d.binding.searchBar.episode.error!=null && d.player.selected.id()==777);
+        },fail);
+        check("detail_download_error_localized_not_raw",()->{
+            Dialog d=fresh();d.onError(new IOException("synthetic private source URL and token"));
+            require(Notify.raw.isEmpty() && Notify.resource.equals(List.of(R.string.error_subtitle_add)));
+        },fail);
+        check("timeout_error_localized",()->{
+            Dialog d=fresh();d.onError(new SocketTimeoutException("synthetic source"));
+            require(Notify.raw.isEmpty() && Notify.resource.equals(List.of(R.string.error_play_timeout)));
+        },fail);
+        check("foreign_playback_error_not_displayed",()->{
+            Dialog d=fresh();d.hasOwner=false;d.onError(new IOException("synthetic source"));
+            require(Notify.raw.isEmpty() && Notify.resource.isEmpty());
+        },fail);
+        System.out.println("SUBTITLE_OWNER "+(12-fail.size())+"/12 FAILURES "+String.join(",",fail));
+        if(!fail.isEmpty())System.exit(2);
+    }
+}

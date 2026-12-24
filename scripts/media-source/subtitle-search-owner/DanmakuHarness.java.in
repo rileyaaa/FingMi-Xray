@@ -1,0 +1,113 @@
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.util.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.Consumer;
+
+public class DanmakuCase {
+    static final class R { static final class string {
+        static final int error_empty=7, error_play_url=8, error_play_timeout=9;
+    }}
+    static final class ResUtil { static String getString(int id){return "localized-"+id;} }
+    static final class Notify {
+        static Object last;
+        static void show(int id){last=id;}
+        static void show(String raw){last=raw;}
+    }
+    static final class TextUtils {static boolean isEmpty(CharSequence s){return s==null||s.length()==0;}}
+    static final class App {
+        static final ArrayDeque<Runnable> messages=new ArrayDeque<>();
+        static void post(Runnable task){messages.add(task);}
+        static void flush(){while(!messages.isEmpty())messages.remove().run();}
+    }
+    interface NonNull {}
+    static class Response implements AutoCloseable {
+        final String text; Response(String text){this.text=text;}
+        Response body(){return this;} String string(){return text;}
+        boolean isSuccessful(){return true;} int code(){return 200;} String message(){return "";}
+        public void close(){}
+    }
+    static class Call {
+        interface Factory {}
+        boolean cancelled; ApiCallback<List<Danmaku>> listener;
+        void cancel(){cancelled=true;}
+        void enqueue(ApiCallback<List<Danmaku>> cb){listener=cb;}
+        void reply(String value){listener.onResponse(this,new Response(value));}
+        void error(IOException failure){listener.onFailure(this,failure);}
+    }
+    record ApiCallback<T>(int requestId,AtomicInteger currentId,Parser<T> parser,Consumer<T> success,Consumer<Exception> error) {
+        interface Parser<T>{T parse(Response value)throws Exception;}
+        @@CALLBACK@@
+    }
+    record Danmaku(String text) {
+        static List<Danmaku> arrayFrom(String text){return List.of(new Danmaku(text));}
+    }
+    static class DanmakuApi {
+        final AtomicInteger requestId=new AtomicInteger();
+        final AtomicReference<Call> pending=new AtomicReference<>();
+        Call last; int starts;
+        static int automaticCancelled;
+        static void cancelAutomaticSearch(){automaticCancelled++;}
+        Call newCall(String endpoint,String name,String episode,Call.Factory scope){starts++;return last=new Call();}
+        @@API@@
+    }
+    static class DanmakuSetting {
+        static String endpoint="http://localhost.invalid/fixture";
+        static String getEffectiveApiUrl(){return endpoint;}
+        static void putApiUrl(String url){endpoint=url;}
+    }
+    static class Player {
+        String id="one"; final Call.Factory scope=new Call.Factory(){};
+        Danmaku selected;
+        String getPlaybackId(){return id;} Call.Factory getScopedPlaybackCalls(){return scope;}
+        void setDanmaku(Danmaku item){selected=item;}
+    }
+    static class PlaybackDialog {
+        static boolean ownsSearchPlayback(Dialog d,Player p){return d.owns&&p!=null&&d.binding!=null;}
+    }
+    static class Edit {
+        String text="Atlas"; CharSequence getText(){return text;}
+    }
+    static class Util {static void hideKeyboard(Edit view){}}
+    static class Bar { final Edit keyword=new Edit(), episode=new Edit(); }
+    static class Binding { final Bar searchBar=new Bar(); }
+    static class Adapter {
+        List<Danmaku> items=new ArrayList<>();
+        void clear(){items.clear();} void addAll(List<Danmaku> fresh){items.addAll(fresh);}
+    }
+    static class Dialog {
+        final DanmakuApi api=new DanmakuApi(); final Adapter adapter=new Adapter();
+        Binding binding=new Binding(); Player player=new Player(); boolean owns=true;
+        String playbackId=player.id, searchEndpoint;
+        Call.Factory playbackCalls=player.scope; boolean progress, visible, dismissed;
+        int settings, rebound;
+        String getKeyword(){return binding.searchBar.keyword.getText().toString().trim();}
+        void onSetting(){settings++;}
+        void showProgress(){progress=true;visible=false;}
+        void showResults(boolean empty){progress=false;visible=!empty;}
+        void bindSearchInputs(){playbackId=player.id;playbackCalls=player.scope;rebound++;}
+        void dismiss(){dismissed=true;}
+        @@DIALOG@@
+    }
+    interface Check {boolean run();}
+    static int passed,total; static final List<String> failures=new ArrayList<>();
+    static Dialog fresh(){App.messages.clear();Notify.last=null;DanmakuApi.automaticCancelled=0;DanmakuSetting.endpoint="http://localhost.invalid/fixture";return new Dialog();}
+    static void run(String name,Check check){total++;try{if(check.run())passed++;else failures.add(name);}catch(RuntimeException e){failures.add(name);}}
+    static boolean empty(Dialog d){return d.adapter.items.isEmpty()&&!d.visible&&!d.progress;}
+    public static void main(String[] args) {
+        run("explicit_blank_retires_queued_reply",()->{Dialog d=fresh();d.search();Call old=d.api.last;old.reply("old");d.binding.searchBar.keyword.text="  ";d.search();App.flush();return old.cancelled&&d.api.starts==1&&empty(d);});
+        run("explicit_blank_retires_selectable_rows",()->{Dialog d=fresh();d.search();d.api.last.reply("old");App.flush();Danmaku old=d.adapter.items.get(0);d.binding.searchBar.keyword.text="";d.search();d.onItemClick(old);return empty(d)&&d.player.selected==null&&!d.dismissed&&DanmakuApi.automaticCancelled==0;});
+        run("valid_replacement_retires_prior_reply",()->{Dialog d=fresh();d.search();Call old=d.api.last;old.reply("old");d.binding.searchBar.keyword.text="Next";d.search();d.api.last.reply("new");App.flush();return old.cancelled&&d.adapter.items.equals(List.of(new Danmaku("new")));});
+        run("missing_endpoint_opens_settings_and_retires_reply",()->{Dialog d=fresh();d.search();Call old=d.api.last;old.reply("old");DanmakuSetting.endpoint="";d.search();App.flush();return d.settings==1&&old.cancelled&&empty(d);});
+        run("normal_click_applies_and_dismisses",()->{Dialog d=fresh();d.search();d.api.last.reply("ok");App.flush();Danmaku row=d.adapter.items.get(0);d.onItemClick(row);return d.player.selected.equals(row)&&d.dismissed&&DanmakuApi.automaticCancelled==1;});
+        run("old_provider_reply_retired",()->{Dialog d=fresh();d.search();d.api.last.reply("old");DanmakuSetting.endpoint="http://localhost.invalid/new";App.flush();return empty(d)&&d.player.selected==null;});
+        run("old_episode_reply_retired",()->{Dialog d=fresh();d.search();d.api.last.reply("old");d.player.id="two";App.flush();return empty(d)&&d.rebound==1&&d.player.selected==null;});
+        run("old_owner_reply_no_action",()->{Dialog d=fresh();d.search();d.api.last.reply("old");d.owns=false;App.flush();return d.adapter.items.isEmpty()&&d.player.selected==null;});
+        run("failure_localized_not_provider_text",()->{Dialog d=fresh();d.search();d.api.last.error(new IOException("synthetic provider detail"));App.flush();return Objects.equals(Notify.last,R.string.error_play_url)&&empty(d);});
+        run("timeout_localized",()->{Dialog d=fresh();d.search();d.api.last.error(new SocketTimeoutException("synthetic timeout"));App.flush();return Objects.equals(Notify.last,R.string.error_play_timeout)&&empty(d);});
+        run("clear_leaves_already_selected_rendering",()->{Dialog d=fresh();d.player.selected=new Danmaku("already-selected");d.search();d.binding.searchBar.keyword.text="";d.search();return d.player.selected.equals(new Danmaku("already-selected"));});
+        run("stale_error_no_notification",()->{Dialog d=fresh();d.search();d.api.last.error(new IOException("old"));d.search();App.flush();return Notify.last==null&&d.progress;});
+        System.out.println("DANMAKU_SEARCH_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));
+        if(passed!=total)System.exit(2);
+    }
+}

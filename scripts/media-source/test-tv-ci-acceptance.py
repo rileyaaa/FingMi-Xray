@@ -4,6 +4,8 @@ import contextlib
 import hashlib
 from pathlib import Path
 import runpy
+import subprocess
+import sys
 import tempfile
 import time
 from types import SimpleNamespace
@@ -256,6 +258,12 @@ class NormalDelivery(unittest.TestCase):
         actual = hashlib.sha1(f"blob {len(source)}\0".encode() + source,
                               usedforsecurity=False).hexdigest()
         self.assertEqual(pin, actual, "TV_ORDINARY_SOURCE_PROFILE_GENERATOR")
+
+    def test_ordinary_tv_playback_search_request_and_service_owner(self):
+        for test in ("check.py", "danmaku.py", "danmaku-offset.py"):
+            subprocess.run([sys.executable, "-I", "-B",
+                            str(SCRIPTS / "subtitle-search-owner" / test)],
+                           check=True, timeout=45)
 
     def test_existing_19_core_then_two_approved_source_cases_same_install(self):
         failed,body,trace=self.run_cohort(budget=2500)

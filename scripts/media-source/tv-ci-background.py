@@ -507,6 +507,20 @@ class Lifecycle:
         anchor=last=None
         coalesced=False
         intermediate=[]
+        optical_gap_pair=None
+        # A publication gap can be longer than the existing approved private
+        # optical sampling window. Retain a *coalesced* early pair only for
+        # later diagnosis; it must never satisfy the functional time gate.
+        def remember_optical_gap(point):
+            nonlocal optical_gap_pair
+            if self.optical is None or anchor.wire is None or point.wire is None:
+                return
+            low=point.wire[0]-anchor.wire[1]
+            high=point.wire[1]-anchor.wire[0]
+            if (200<=low<=high<=1800 and 0<=point.media.position-anchor.media.position<250
+                    and anchor.witness_window==point.witness_window):
+                optical_gap_pair=(anchor,point)
+
         # The rapid OFF return is another normal HOME → Launcher cycle. Observe
         # it through the same bounded transaction without reporting first-return
         # phases twice. None of these reads can repeat or issue a key.
@@ -546,10 +560,14 @@ class Lifecycle:
                 if publisher_delta==0:
                     self.req(current.position==previous.position,"BG_OFF_RETURN_PUBLICATION_CONTRADICTORY")
                     if self.gap_note is not None: intermediate.append(point)
+                    remember_optical_gap(point)
                     return None
                 elapsed=current.updated-anchor.media.updated
-                if elapsed>6000 and self.gap_note is not None:
-                    self.gap_note(off_gap_fact(anchor,intermediate,point))
+                if elapsed>6000:
+                    if self.gap_note is not None:
+                        self.gap_note(off_gap_fact(anchor,intermediate,point))
+                    if self.optical is not None:
+                        self.optical.observe_failure(*(optical_gap_pair or (anchor,point)))
                 self.req(elapsed<=6000,"BG_OFF_RETURN_PUBLICATION_GAP")
                 if self.gap_note is not None: intermediate.append(point)
                 margin=self.proof["PROGRESS_JITTER_MS"]
@@ -563,6 +581,7 @@ class Lifecycle:
                     # Keep the first same-position PLAYING edge. A rapid update
                     # may not be a timed pair; never allow a rewind to catch up.
                     coalesced=True
+                    remember_optical_gap(point)
                     return None
             proof=self.proof["publication_pair"](anchor.media,point.media,point.at-anchor.at)
             if proof=="POSITION_PUBLICATION_STALE":
