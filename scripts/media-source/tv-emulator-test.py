@@ -261,9 +261,12 @@ def hosted_limits(action, mode, profile):
     # skipped P03 because the 180 s reservation did not fit. ARM64 P03
     # separately took <116 s including installation; keep the cleanup reserve.
     if action=="isolated" and mode=="full" and profile==CI["NORMAL_DELIVERY_VERSION"]:
-        # One private build/installation, the original 1380s core segment
-        # and the original 1120s source segment; no extension within either.
-        return 2740,2500
+        # One private installation. Normal delivery now includes the two
+        # independently required ordinary EPG and manual-return journeys.
+        # Add 360 s to the existing 1380 s core segment (225 + 90 + 45
+        # for normal setup/cleanup); retain all 1120 s of source/backup and
+        # the existing 240 s outer shutdown margin. No lane or gate change.
+        return 3100,2860
     if action=="isolated" and mode=="full" and (profile in CI["FULL_ARM64_TV_VERSIONS"] or profile in (CI["V10_PLAYBACK_TAIL_VERSION"],CI["V10_OWNED_CONTROLS_VERSION"])):
         return 1620,1380  # 240 s strict outer reserve for the existing cleanup
     return ((1230 if action=="isolated" else 90) if mode in MEDIA_MODES else 1500),1120
@@ -1576,7 +1579,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             require(controls is not None,"LIFECYCLE_HELPER_NOT_STAGED")
                             foreground_recovery=(
                                 {"manual_recovery_note":lambda outcome:print(abi,label,"OBSERVATION",outcome),
-                                 "manual_recovery_deadline":deadline-1200.0}
+                                 "manual_recovery_deadline":deadline-680.0}
                                 if normal_delivery and label=="X14_OFF" else {})
                             item["run"](env,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
                                         assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON",
@@ -1854,7 +1857,12 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                             # The normal current/next, logo and exit proof stays
                             # intact. The new product behavior gets a different
                             # synthetic guide, without a new signed helper.
-                            overlap_cut=min(deadline-990.0,time.monotonic()+225.0)
+                            # deadline is already the core cutoff for normal
+                            # delivery; the separate 1120 s is not in it.
+                            # Leave the original 180 s P03 admission plus
+                            # normal reset/helper removal, not a second source
+                            # reservation which made overlap unreachable.
+                            overlap_cut=min(deadline-200.0,time.monotonic()+225.0)
                             if overlap_cut-time.monotonic()<195:
                                 print(abi,"L06_GUIDE_OVERLAP","NOT_RUN_TIME")
                                 return False
@@ -2366,6 +2374,19 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                                     "STORAGE_PERMISSION_SWITCH_NOT_RUN","STORAGE_A05_START_BUDGET_NOT_RUN"} and not REPORT.load()["tests"][abi]["proof"].get("A05_SOURCE_BACKUP"):
                             print(abi,"A05_SOURCE_BACKUP",code)
                             return False
+                        # Map only this runner's fixed ordinary transport or
+                        # launch labels. Never emit an unexpected exception.
+                        ordinary_failure={"ADB_SHELL_TIMEOUT":"STORAGE_A05_ADB_SHELL_TIMEOUT",
+                                          "ADB_SHELL_EXEC":"STORAGE_A05_ADB_SHELL_EXEC",
+                                          "HOME_START":"STORAGE_A05_HOME_START_REFUSED",
+                                          "HOME_FOCUS":"STORAGE_A05_HOME_FOCUS_REFUSED",
+                                          "HOME_RESUME":"STORAGE_A05_HOME_RESUME_REFUSED",
+                                          "APP_PROCESS":"STORAGE_A05_HOME_PID_REFUSED"}
+                        if isinstance(problem,Stop):
+                            if re.fullmatch(r"ADB_SHELL_RC-?[0-9]{1,3}",code):
+                                raise Stop("STORAGE_A05_ADB_SHELL_EXIT_REFUSED") from None
+                            if code in ordinary_failure:
+                                raise Stop(ordinary_failure[code]) from None
                         raise Stop(code if re.fullmatch(r"(?:STORAGE|TV_ORDINARY_SOURCE)_[A-Z0-9_]{3,56}",code)
                                    else "SOURCE_PROFILE_BACKUP_EVIDENCE_REFUSED") from None
                 plan=(*(plan if normal_delivery else base[:1]),("VOD_SOURCE_SWITCH",source_switch),("A05_SOURCE_BACKUP",source_backup))

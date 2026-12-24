@@ -348,6 +348,46 @@ class Tests(TestCase):
                     raw(node(enabled="false"))):
             self.assertFalse(S["clean_nodes"](bad,PKG))
 
+    def test_A05_documented_android_idle_read_scope_and_strict_active_cut(self):
+        owner=("aa",PKG,".ui.activity.SettingActivity")
+        xml="<hierarchy>"+ET.tostring(node(text="Known"),encoding="unicode")+"</hierarchy>"
+        def sample(scoped,*,remaining=35,late=False,foreign=False,cleanup=True):
+            tick=[1000.0];calls=[];seen=[0]
+            def shell(*args,**kw):
+                calls.append((args[0],kw["timeout"]))
+                if args[0]=="uiautomator":
+                    if kw["timeout"]<5.2:
+                        tick[0]+=kw["timeout"];raise ValueError("ADB_SHELL_TIMEOUT")
+                    tick[0]+=remaining+1.0 if late else 5.2
+                    return N(returncode=0,stdout="")
+                if args[0]=="cat":
+                    tick[0]+=0.2
+                    return N(returncode=0,stdout=xml)
+                if args[0]=="rm":return N(returncode=0 if cleanup else 1,stdout="")
+                raise AssertionError(args)
+            d=S["Driver"]({"shell":shell,"require":req,"wait":wait},tick[0]+remaining)
+            d.a05_read=scoped
+            def owns(*_):
+                seen[0]+=1
+                return None if foreign and seen[0]>1 else owner
+            d.owns=owns
+            with patch.dict(G,time=N(monotonic=lambda:tick[0])):
+                try:
+                    result=d.snapshot(PKG,"SettingActivity")
+                    result="OWNED" if result is not None and result.owner==owner else None
+                except ValueError as e:result=str(e)
+            return result,calls
+        old,argv=sample(False)
+        self.assertEqual((old,argv),("ADB_SHELL_TIMEOUT",[("uiautomator",4),("rm",3)]))
+        new,argv=sample(True)
+        self.assertEqual((new,argv),("OWNED",[("uiautomator",12),("cat",3),("rm",3)]))
+        self.assertEqual(sample(True,remaining=6),("STORAGE_A05_UI_READ_BUDGET_UNWITNESSED",[]))
+        late,argv=sample(True,late=True)
+        self.assertEqual(late,"STORAGE_TIME_EXPIRED")
+        self.assertEqual([x[0] for x in argv],["uiautomator","rm"])
+        self.assertIsNone(sample(True,foreign=True)[0])
+        self.assertEqual(sample(True,cleanup=False)[0],"STORAGE_A05_UI_FILE_CLEANUP_UNWITNESSED")
+
     def use(self, anomaly=None, *, only_a05=False, seconds=None, headroom=800):
         ops=[]; emitted=[]; scene=["HomeActivity"]; state=[""]; active=[-1]; attempts=[]
         date="2026-12-18"; now=[1000.]
@@ -467,7 +507,8 @@ class Tests(TestCase):
         with patch.dict(G,Driver=Fake,serve=serve,files=files,time=N(monotonic=lambda:now[0])), \
                 patch.object(G["socket"],"if_nameindex",return_value=[(1,"lo")]):
             try:
-                result=S["run_a05" if only_a05 else "run"]({"shell":shell,"require":req},real,emitted.append,**opts)
+                result=S["run_a05" if only_a05 else "run"]({"shell":shell,"require":req,
+                    "storage_progress_note":lambda code:ops.append(("progress",code))},real,emitted.append,**opts)
             except ValueError as error:result=str(error)
         self.assertEqual(tuple(real.iterdir()),())
         return result,emitted,ops,attempts
@@ -485,6 +526,11 @@ class Tests(TestCase):
         ok,stages,ops,attempts=self.use(only_a05=True)
         self.assertIs(ok,True)
         self.assertEqual(stages,list(STAGES[3:]))
+        self.assertEqual([op[1] for op in ops if op[0]=="progress"],
+                         ["STORAGE_A05_RETURN_SITE_STARTED","STORAGE_A05_RETURN_SITE_SELECTED",
+                          "STORAGE_A05_RETURN_SITE_COLD_READBACK","STORAGE_A05_GOOD_RESTORE_STARTED",
+                          "STORAGE_A05_GOOD_RESTORE_CALLBACK","STORAGE_A05_BAD_RESTORE_STARTED",
+                          "STORAGE_A05_BAD_RESTORE_CALLBACK"])
         self.assertEqual([op for op in ops if op[:1] in (("grant",),("deny",),("cancel",))],[("grant",)])
         self.assertEqual(attempts,["2026-12-18.tv",S["BAD"]])
         self.assertEqual(ops[-1],("visible-revoke",))

@@ -31,7 +31,7 @@
 | X11 | ⬜ | 直播、點播及回看的手動切換；清單強制代理 | 驗每次播放的實際路徑，換來源、改線、退回、切換播放核心後不得沿用不相干設定。 |
 | X12 | ⬜ | 指定區網頻道、清單內相同台名與原始分組 | 實播確認區網直連，切回一般頻道後重新判斷；主機曾誤擋，修正見 H03。 |
 | X13 | ❌ | RTSP／RTSPT 在指定代理模式的舊版對等性 | `43b49e4` 功能比對仍有不支援路徑；拒絕不支援的請求不算代理播放成功，非實機播放結論。 |
-| X14 | ⬜ | 關閉背景播放後釋放，返回只恢復原項目 | 直接點播關閉背景的停位、同集同時間、快速返回及正常 Back 釋放在 `#50172858927` 兩 ABI 通過；開啟背景的桌面續播、回原進度及正常退出在 `#50178674442` 兩 ABI 通過。`#50228380794` 最新 ARM64 廣測 ON 再通過；OFF 實際停位成功，回原頁後未證位置前進。`#50234817076` 仍驗到 OFF 暫停持位；返回後時間戳記與位置出現不相稱的更新（`BG_OFF_RETURN_POSITION_JUMPED`），不能算續播穩定。`#50245689577` 無 App 診斷投影的正常測試包再驗直接 OFF 7/7：同集同位置返回、快速返回、正常離開及釋放；未改產品，之前不穩定仍保留。代理工作執行緒、監聽器釋放仍未驗，不以直接播放替代。 |
+| X14 | ⬜ | 關閉背景播放後釋放，返回只恢復原項目 | 直接點播關閉背景的停位、同集同時間、快速返回及正常 Back 釋放在 `#50172858927` 兩 ABI 通過；開啟背景的桌面續播、回原進度及正常退出在 `#50178674442` 兩 ABI 通過。`#50228380794` 最新 ARM64 廣測 ON 再通過；OFF 實際停位成功，回原頁後未證位置前進。`#50234817076` 仍驗到 OFF 暫停持位；返回後時間戳記與位置出現不相稱的更新（`BG_OFF_RETURN_POSITION_JUMPED`），不能算續播穩定。`#50245689577` 無 App 診斷投影的正常測試包再驗直接 OFF 7/7：同集同位置返回、快速返回、正常離開及釋放；未改產品，之前不穩定仍保留。代理工作執行緒、監聽器釋放仍未驗，不以直接播放替代。 [#51643254254](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51643254254)（2026-12-24 19:11 UTC、`3bee6974`、同次 stock ARM64 Android11）原自動 OFF 七階段完整通過：正常背景停位、6秒原時間前進配對、快速返回同集、普通 Back 和服務釋放；ON六階段也過。不是手動補位或診斷替代。但前輪 OFF 未達仍保留、保護路徑與實體海信未驗，不將整列升成通過。 |
 | X15 | ⬜ | 連續切台、切換服務與退出 | 候選整合驗證：可重用時不重啟，來源改變時淘汰舊請求；退出後無殘留及晚到重啟。獨立測試見 I03–I05。 |
 | X16 | ⬜ | 原生 ARM 與真實播放 | ARM64、ARMv7 各重測 X02／X03，再核對直連與指定代理的真實直播、點播、切台與停止。不得以轉譯結果代替。 |
 | X17 | ⬜ | 海信電視待機後網路晚到 | 實體遙控喚醒、同一 Wi-Fi 重連、網路延遲恢復；首頁、節目表、直播及點播不強退即恢復。 |
@@ -1275,3 +1275,25 @@ TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為
 - [#51641464181](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51641464181)（`d2e470a1`／job `159624933204`，attempt 1）。Step13 已驗真 EPG Java/Gson 舊12/18→新18/18；字幕、彈幕、字型與新普通前置相應測件通過，但整合 acceptance 舊 mock 只有 `run`、沒有新 `run_overlap`，使五個完整批次正反對照在 Python `KeyError` 退出。全 TV App 編譯、試簽、Android／安裝／正常播放均未執行，不判為 App L06 或 X14 故障。
 - 唯一 [468 B 合成工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51641464181/artifacts/17790608824)：ZIP SHA-256 `310f524e7cee19f30502d7b2a33714adaf371229b92713b9d13c52f74126ff7a`；453 B v126 JSON SHA-256 `d8eaa41a7f2137d150de7b88fd1453aad7c80f48e72bb9cbc8cb8819989d35cc`；canonical checkpoint `5428d020fc8dbcfec69804cbfc5381d7d0ce79bfaf295503e56e2e0b1efc82ed`。精確同次身份；`RUNNER_READY / NOT_RUN / PRIOR_STEP_FAILED`，沒有安裝雜湊、個案或產品試包。
 - 以現行精確 runner、receipt、generator、source-handoff 模組及真 Java 產品測件在隔離本機完整重現同一份 acceptance 腳本16項中5錯（stdout SHA `c1ba6dc44fb87382cd7006374a05b6373c88eb8e28111e80ff73425cdb2076cd`）。只補合成 mock 的實際交接、重疊段一次順序／正常版本限定、原 guide 未驗/新 overlap 失敗都不計分且保留後段、手動 recovery 僅既定 OFF scope 帶參數；重新執行**整份**，16/16（包含全部原 Java／SQLite及新增三個合成子試件），stdout SHA `972d1420bf8cff9c60ac4afe444f62f50f332bff6d42342f4f4cd9dfddafcd8d`。同一工作流之 acceptance 後方原樣 keep 12/12、recovery 41 個合成守門、background 10/10 均實際重跑。沒有改產品、原 Android判據、原scope、簽章或 workflow。原20/21與正式32/69不變；待唯一新提交取得新 Android證據。
+
+
+### 2026-12-24 19:11 UTC：同一正常 Android11 stock ARM64 整合的新產品結果（X14 原自動證據）
+
+[`3bee6974`／#51643254254](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51643254254)，job `159630881221`、attempt 1，產品與 `cbd24658`（EPG 重疊單列）相同。Step13 全前置經修正後實際成功，18:39:48 真 App Javac 743 units／0 diagnostics（報告 SHA-256 `3bd2c962fb327dc93f8f6377143af8d5901ece34d7d7fcf86f9d0b930755be70`）；一次性雙ABI測試簽名成功：ARM64 114,921,673 B、SHA-256 `6a4d1ced00c335932b2867a81a49ea1d67365eaa9e59f73cbb1f63e1362dad0d`，ARMv7 109,129,959 B、`37c4959d5239c00f730fc6f714c01de621cbb85ce112e10f3bd86c1c8c8f821c`（未裝 v7）。Android11 API30／x86_64 KVM ARM64 轉譯，18:44:34 已逐位元核裝同輪 ARM64。
+
+- **19／21 VERIFIED、1 ASSERTION_NOT_MET、1 NOT_RUN、0 crash/ANR**。通過 A02、A03–A07、V06_KEEP、N01_EXTERNAL、D07、D08、HLS、DASH、MKV transport/visual、VOD_DETAIL、V06_HISTORY、P13、N01_HOME、N01_PLAYER、X14_OFF、X14_ON、P03_ENGINE、VOD_SOURCE_SWITCH。
+- **X14_OFF 真正原自動七階段首次在本輪完整過**：18:57:22 OFF 讀回；18:58:30 同集合成第二集；18:58:32 背景停位，18:58:36 原6秒內同集原位置前進，18:58:40 快速再次返回，18:58:42 普通 Back 返回片庫，18:58:43 同工作階段與播放服務釋放。未發動新增手動恢復、未執行受拒診斷、原門檻未放寬。X14_ON 6/6 亦過；前一輪自動未達、真實片源和海信未驗仍保留，不意味無任何間歇問題。
+- P03原11/11：同集實際 EXO→MPV 與原位、MPV暫停持位、MPV→EXO保暫停、真新發布前進及正常釋放。來源切換3/3，且仍為 `A_TRANSPORT_CLOSED_BEFORE_B_ACCEPTED`，不宣稱完整晚 A body。
+- L06 原四階段（完整新 XML 與 exact current/next、相符 logo HTTP body、正常返回保留台、正常離開停播）均成功；19:01:36 新 overlap 判 `NOT_RUN_TIME`，故整 L06 本輪 NOT_RUN。審查實際測具發現 `normal_delivery` 已預留1120s 給來源/備份、額外 overlap 再錯扣990s，造成重複時間預留，不是產品 EPG 重疊故障。新增重疊真 Android 仍未驗。
+- A05 真到兩站冷啟／完整新首頁及新建好備份（三個階段），19:10:21 `A05_GOOD_BACKUP_CREATED`，之後19:11:41 `SOURCE_PROFILE_BACKUP_EVIDENCE_REFUSED`。正常還原冷讀與損毀還原未證；19:11:40 正常撤權 `STORAGE_PERMISSION_UI_OFF`，不判用戶實際資料損壞或新舊產品備份故障。19:11:43 同輪試包清除 `TV_TEST_PAIR_REMOVED`。
+- 唯一 [814 B 合成工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51643254254/artifacts/17793572846)：ZIP SHA-256 `a6735fbbf183540391eed243ab1e06bba2950cb89283889a4b6f4fccb65b81ef`，1304 B v126 JSON `cf2bb7cffc12c47f8ac4769d74c3f9130d899d623cd2aed8833ff0a101903c36`，canonical checkpoint `775bb1ec1fcb9a14ee3a7f8376bb3bd1dacfb67ccb90784023b5c494911ad474`；已核同 run／attempt／job／commit／實裝 SHA 及每案與 source/backup proof，`ANDROID_READY / INCOMPLETE / INCOMPLETE_BATCH`。未上傳 APK、畫面、聲音或真來源。
+
+### 2026-12-24：下一批正常 EPG 播期交界產品維護與完整可用整合前置
+
+獨立於上一輪 Android 運行，新重現真普通 TV 使用情境：節目表打開后跨過上一節目的實際結束時間但還沒刷新，舊 UI `selected` flag 仍指早期播期。真 Leanback `LiveActivity.onItemClick`→`LivePlaybackController.selectGuideItem` 的舊邏輯在無回看能力台可請求過期已選節目、對新當前節目拒絕，或把原23秒進度錯套另一段播期。TV 生成層只在普通 guide click 核當前日快取的同一列與非未來、真活動 replay 或當前第一節目，依當前資料決定同段位置／新段位置；既有明按另一回看、有效 active/pending 回看、無同台/舊列/異 owner 拒絕等維持，不更改核心、來源路由與權限。真現行 Channel/Epg/EpgData/Leanback/controller/adapter 等7個 raw Git blob、原雙鎖 Gson，完整對照保留前18項（原 overlap12/18），現行 Epg選取基底23/31→ TV候選31/31：8個舊錯直接重現；機上自然跨播期點擊仍待驗，不把重疊單一高亮當作自然跨播期已過。
+
+原正常 delivery core 截止已排除1120s來源/備份段，針對新 overlap/manual 修除重複扣除：正常整批新增360s core 工作額度（225s重疊、90s僅原自動失敗時允許的獨立普通手動恢復、45s正常setup/cleanup），work 2500→2860、外層2740→3100；原1120s來源/備份與240s外層清理原樣，留P03原180s入場加20s reset/清理，原95分鐘工作流 job 硬上限、其他所有 scope 完全不改。真前輪21案進場時序取上整秒並用同 runner/receipt 假裝置重播：舊額度仍缺 overlap、新額度能完成所有原要求；若額外90s手動只在 X14自動失敗後發生，整批仍 INCOMPLETE 而非補分，後面 L06/P03/A05 可繼續。這是時間規劃驗證，不是本輪 Android 結果。
+
+另在普通 A05 原 Driver 找到具體可復現 host 治具缺口：API30 UIAutomator DumpCommand 本身可等10s idle，舊 host 4s 可殺正常完成的5.2s讀取。僅 A05 狹窄scope准一次有界≤12s讀取、活動截止/清理截止、同窗同 PID、源檔真備份digest與正常/損毀回復都不放寬。真 Driver 假 Android A/B：舊4s TIMEOUT／新5.2s讀到合法結構、過活動時限不接收、錯窗拒、清理失敗拒、短時限不讀不刪；有限普通操作階段與精確 ADB/重新開啟錯誤分類不輸出原文。不能認定上一輪 A05 的籠統拒因就是這個。舊 23 項＋新測件 **24/24**（stdout SHA `e79c50040baf1458b5493d08a4814e69f6865ccd5d2f40a6a138319e10fd6316`）、正常隔離1/1、完整現行 acceptance **18/18**（stdout SHA `e166c0f6739bc5fd54ad4a2c80e3a3046acab0692df63bf95e02398ea7a9848a`），11檔 patch 雙向驗證 `20b3464d5f746a76c5e42ee98e8fdafe4fb84d9bb5756d938d46563f0963d02a`。只有TV generator實質產品改動，其他均既有普通QA/真合成前置與generator pin，Mobile/原核心依賴、workflow、現有試簽准入／無 APK 產物上傳邊界不變。
+
+**正式69仍32通過、6未達、31待驗（46.4%）**，普通21不是完整全表，不把真實片源／保護路徑、實體音畫/USB/海信、原生ARM或之前拒絕的診斷計入。Android9繼續暫停至Android11可交付整合收斂。沒有正式發布。

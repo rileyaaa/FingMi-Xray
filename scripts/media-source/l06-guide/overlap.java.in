@@ -5,6 +5,7 @@ import java.time.*;
 import java.util.*;
 
 public final class SyntheticOverlapChecks {
+    private static ZoneId testZone;
     private static final class C { static final long TIME_UNSET = Long.MIN_VALUE + 1; }
 
     // Channel's data and ordinary guide journey methods are projected verbatim.
@@ -21,6 +22,7 @@ public final class SyntheticOverlapChecks {
     private static final class GuideHost {
         final List<EpgData> mItems;
         GuideHost(List<EpgData> rows) { mItems = rows; }
+        ZoneId getZoneId() { return testZone; }
         void notifyItemChanged(int index, Object payload) {}
         void renderEpgSelection(EpgData row) { setSelected(row); }
         // ADAPTER_METHODS
@@ -66,6 +68,107 @@ public final class SyntheticOverlapChecks {
         // CONTROLLER_METHODS
     }
 
+    // Exact normal stock Leanback entry, excluding Android Window/View boundary.
+    private static final class LiveClick {
+        final Channel mChannel;
+        final RouteProjection mLive;
+        final GuideHost mViewModel;
+        long position;
+        boolean finishing, foreign;
+        LiveClick(Channel channel,Epg guide,long position) {
+            mChannel=channel; mLive=new RouteProjection(channel,guide); mViewModel=mLive.host; this.position=position;
+        }
+        boolean isFinishing() { return finishing; }
+        boolean isDestroyed() { return false; }
+        boolean isWebPlaybackActive() { return false; }
+        boolean isBindingOwner() { return !foreign; }
+        boolean isPlaybackCurrent() { return !foreign; }
+        long getPlayerPosition() { return position; }
+        // ACTIVITY_METHODS
+    }
+
+    private static Epg withDay(Channel channel, LocalDate today, EpgData... rows) {
+        Epg guide=Epg.create("atlas-overlap",today.format(Formatters.DATE));
+        guide.setList(new ArrayList<>(List.of(rows)));
+        channel.setData(guide);
+        return guide;
+    }
+
+    private static void boundary(LocalDate today) {
+        // Simulate exactly the state after the visible guide was left open
+        // through the ordinary end of the previous programme. No clock mocking,
+        // asynchronous follow-up, network or native playback is involved.
+        long t=System.currentTimeMillis();
+        EpgData past=timed("Earlier",t-60000,t-10000);
+        EpgData current=timed("Now",t-10000,t+60000);
+        EpgData future=timed("Next",t+60000,t+120000);
+        Channel live=new Channel();
+        Epg guide=withDay(live,today,past,current,future);
+        past.setSelected(true);
+        LiveClick click=new LiveClick(live,guide,23000);
+        click.onItemClick(past);
+        check("EXPIRED_SELECTED_ON_LIVE_ONLY_DOES_NOT_REQUEST",click.mLive.requests==0);
+        check("EXPIRED_VISIBLE_HIGHLIGHT_CORRECTED",current.isSelected() && !past.isSelected());
+        // The initial stale visual state may independently precede a click on the new airing.
+        past.setSelected(true); current.setSelected(false);
+        LiveClick newlyCurrent=new LiveClick(live,guide,23000);
+        newlyCurrent.onItemClick(current);
+        check("NEW_CURRENT_LIVE_ONLY_REUSES_CURRENT_POSITION",
+                newlyCurrent.mLive.requests==1 && newlyCurrent.mLive.last==current && newlyCurrent.mLive.offset==23000 && current.isSelected());
+        live.catchup=true;
+        past.setSelected(true);current.setSelected(false);
+        LiveClick replayOther=new LiveClick(live,guide,23000);
+        replayOther.onItemClick(past);
+        check("EXPIRED_OTHER_REPLAY_STARTS_NEW_POSITION",
+                replayOther.mLive.requests==1 && replayOther.mLive.last==past && replayOther.mLive.offset==C.TIME_UNSET && past.isSelected());
+        past.setSelected(true);current.setSelected(false);
+        LiveClick currentReplay=new LiveClick(live,guide,23000);
+        currentReplay.onItemClick(current);
+        check("NEW_CURRENT_WITH_REPLAY_CAPABILITY_REUSES_POSITION",
+                currentReplay.mLive.requests==1 && currentReplay.mLive.last==current && currentReplay.mLive.offset==23000 && current.isSelected());
+
+        // An explicitly playing old airing remains the user's active replay:
+        // wall clock alone must not turn it into a different or unsupported route.
+        past.setSelected(false);current.setSelected(true);
+        LiveClick continuing=new LiveClick(live,guide,31000);
+        continuing.mLive.state.active=new LivePlayRequest(live,past,5000);
+        continuing.onItemClick(past);
+        check("ACTIVE_REPLAY_UNCHANGED",continuing.mLive.requests==1 && continuing.mLive.offset==31000 && past.isSelected());
+        continuing.onItemClick(current);
+        check("ACTIVE_REPLAY_OTHER_AIRING_NOT_OLD_POSITION",
+                continuing.mLive.requests==2 && continuing.mLive.offset==C.TIME_UNSET && current.isSelected());
+        continuing.mLive.state.awaiting=true;
+        continuing.onItemClick(past);
+        check("PENDING_ACTIVE_REPLAY_OWN_SAVED_POSITION",continuing.mLive.requests==3 && continuing.mLive.offset==5000);
+        // Already-existing activity boundary still rejects the old row and foreign owner.
+        EpgData replacement=timed("Now",current.getStartTime(),current.getEndTime());
+        Epg refreshed=withDay(live,today,past,replacement,future);
+        continuing.onItemClick(current);
+        check("REPLACED_ROW_FROM_OLD_ACTIVITY_CALLBACK_REFUSED",continuing.mLive.requests==3);
+        LiveClick wrongOwner=new LiveClick(live,refreshed,1000); wrongOwner.foreign=true;
+        wrongOwner.onItemClick(replacement);
+        check("FOREIGN_OWNER_REFUSED",wrongOwner.mLive.requests==0);
+        // Controller defensively refuses a row retired between the Activity's
+        // cache check and its synchronous dispatch (same provider, new row).
+        current.setSelected(true);
+        RouteProjection retired=new RouteProjection(live,refreshed);
+        retired.selectGuideItem(live,current,17000);
+        check("RETIRED_ROW_BETWEEN_ENTRY_AND_DISPATCH_REFUSED",retired.requests==0);
+        // The stock adapter rejects future items. The controller must not
+        // admit an already stale input callback after time/guide changed.
+        RouteProjection futureGuard=new RouteProjection(live,refreshed);
+        futureGuard.selectGuideItem(live,future,17000);
+        check("FUTURE_ROW_CONTROLLER_REFUSED",futureGuard.requests==0);
+        live.catchup=false;
+        EpgData gapPast=timed("Before gap",t-120000,t-30000);
+        EpgData gapNext=timed("After gap",t+30000,t+90000);
+        Epg gap=withDay(live,today,gapPast,gapNext);
+        gapPast.setSelected(true);
+        LiveClick noCurrent=new LiveClick(live,gap,12000);
+        noCurrent.onItemClick(gapPast);
+        check("NO_CURRENT_DOES_NOT_REUSE_EXPIRED_AIRING",noCurrent.mLive.requests==0 && !gapPast.isSelected() && !gapNext.isSelected());
+    }
+
     private static int total, passed;
     private static void check(String name, boolean ok) {
         total++;
@@ -96,6 +199,7 @@ public final class SyntheticOverlapChecks {
         int minute = utc.getHour()*60 + utc.getMinute();
         var zone = ZoneOffset.ofTotalSeconds((Math.floorMod(30-minute+720,1440)-720)*60);
         LocalDate today = LocalDate.now(zone);
+        testZone=zone;
         Channel channel = new Channel();
         String night = row("Atlas Overnight", "23:30", "01:30");
         channel.setData(source(today.minusDays(1), zone, night + "," + night));
@@ -169,7 +273,12 @@ public final class SyntheticOverlapChecks {
         gap.selected();
         check("NO_CURRENT_CLEARS_OLD_HIGHLIGHTS",gap.getSelected()==-1 && highlights(gap)==0 &&
                 gap.getInRange()==-1 && !expired.isSelected() && !future.isSelected());
-        System.out.println("TV_GUIDE_OVERLAP_REAL_GSON_JVM "+passed+"/"+total);
+        if (args.length == 1 && args[0].equals("boundary")) {
+            boundary(today);
+            System.out.println("TV_GUIDE_CLICK_BOUNDARY_REAL_JVM "+passed+"/"+total);
+        } else {
+            System.out.println("TV_GUIDE_OVERLAP_REAL_GSON_JVM "+passed+"/"+total);
+        }
         if (passed!=total) System.exit(2);
     }
 }

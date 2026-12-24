@@ -72,7 +72,7 @@ class Tests(unittest.TestCase):
         self.assertTrue(kw["bundled_off_return"])
         self.assertTrue(callable(kw["x14_gap_note"]))
         self.assertTrue(callable(kw["manual_recovery_note"]))
-        self.assertEqual(kw["manual_recovery_deadline"],f.deadline-1200)
+        self.assertEqual(kw["manual_recovery_deadline"],f.deadline-680)
         self.assertNotIn("x14_note",kw)
         g=Fixture();self.assertTrue(project("lifecycle_case",g.world())("X14_ON"))
         self.assertTrue(g.events("background")[0]["enabled"])
@@ -82,14 +82,14 @@ class Tests(unittest.TestCase):
     def test_keep_original_guide_and_add_overlap_only_same_normal_scope(self):
         f=Fixture();self.assertTrue(project("live_guide",f.world())())
         self.assertEqual([p[0] for p in f.calls],["helper","guide","overlap"])
-        self.assertEqual(f.events("overlap")[0]["deadline"],min(f.deadline-990,f.clock+225))
+        self.assertEqual(f.events("overlap")[0]["deadline"],min(f.deadline-200,f.clock+225))
         g=Fixture(normal=False);self.assertTrue(project("live_guide",g.world())())
         self.assertEqual([p[0] for p in g.calls],["helper","guide"])
     def test_false_original_extra_or_missing_budget_never_becomes_complete(self):
-        for f in (Fixture(original=False),Fixture(overlap=False),Fixture(remaining=1100)):
+        for f in (Fixture(original=False),Fixture(overlap=False),Fixture(remaining=394)):
             with self.subTest(original=f.original,overlap=f.overlap,remaining=f.remaining):
                 self.assertFalse(project("live_guide",f.world())())
-                if not f.original or f.remaining==1100:self.assertEqual(f.events("overlap"),[])
+                if not f.original or f.remaining==394:self.assertEqual(f.events("overlap"),[])
     def test_low_budget_no_preparing_or_control(self):
         for name,args in (("live_guide",()),("lifecycle_case",("X14_OFF",))):
             f=Fixture(remaining=100)

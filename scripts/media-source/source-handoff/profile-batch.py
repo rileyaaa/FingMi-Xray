@@ -77,6 +77,7 @@ def run_backup(tv,root,apk,who,abi,stage,*,deadline):
     need(tv["adb"]("reverse","--list",timeout=4)=="","PROFILE_REVERSE_NOT_CLEAN")
     env=dict(tv)
     env["storage_cleanup_note"]=lambda code:print(abi,"A05_SOURCE_BACKUP","OBSERVATION",code)
+    env["storage_progress_note"]=lambda code:print(abi,"A05_SOURCE_BACKUP","OBSERVATION",code)
     storage=runpy.run_path(str(HOME.parent/"tv-ci-source-storage.py"))
     with tv["MEDIA"]["helper"](env,apk.parent,who) as controls:
         need(controls is not None,"PROFILE_STANDARD_HELPER_NOT_STAGED")

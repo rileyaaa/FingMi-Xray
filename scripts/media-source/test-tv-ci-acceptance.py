@@ -2,6 +2,7 @@
 import ast
 import contextlib
 import hashlib
+import io
 from pathlib import Path
 import runpy
 import subprocess
@@ -70,13 +71,19 @@ class Acceptance(unittest.TestCase):
             failed=r.export(root/"failed-export","failure")
             self.assertEqual(failed["final"],"INCOMPLETE")
 
-    def rehearse(self, *, fails="", budget=900, profile=V, guide_skips=False, number_skips=False):
+    def rehearse(self, *, fails="", budget=900, profile=V, guide_skips=False, number_skips=False, elapsed=None, backup_error=None, capture=None):
+        # Keep real run logic; substitute only the monotonic clock and
+        # external synthetic operation durations when rehearsing elapsed time.
+        tick=[1000.0]
+        def now():return tick[0] if elapsed is not None else time.monotonic()
+        start_time=now()
         g=RUNNER["batch"].__globals__
         calls=[]
         names={}
         def operation(label):
             def run(*a,**k):
                 calls.append(label)
+                if elapsed is not None:tick[0]+=elapsed.get(label,0)
                 if fails==label:raise g["Stop"]("TV_ENGINE_PLAY_POSITION_REWOUND")
                 return not (label=="L06_GUIDE" and guide_skips)
             return run
@@ -101,7 +108,7 @@ class Acceptance(unittest.TestCase):
                 assert profile in (CI["SOURCE_PROFILE_VERSION"],CI["NORMAL_DELIVERY_VERSION"])
                 def source(tv,abi,pin,folder,report,observe,*,deadline):
                     assert (abi,pin)==("arm64-v8a",APK)
-                    assert 0<deadline-time.monotonic()<=430
+                    assert 0<deadline-now()<=430
                     operation("VOD_SOURCE_SWITCH")()
                     for fact in CI["SOURCE_PROFILE_STEPS"]["VOD_SOURCE_SWITCH"][:2]:report(fact)
                     observe(CI["SOURCE_PROFILE_OUTCOMES"][2])
@@ -109,16 +116,18 @@ class Acceptance(unittest.TestCase):
                     return True
                 def backup(tv,root,apk,who,abi,stage,*,deadline):
                     assert (apk.name,who,abi)==("arm64-v8a.apk",WHO,"arm64-v8a")
-                    if deadline-time.monotonic()<660:return False
+                    if deadline-now()<660:return False
                     operation("A05_SOURCE_BACKUP")()
-                    for fact in CI["SOURCE_PROFILE_STEPS"]["A05_SOURCE_BACKUP"]:stage(fact)
+                    facts=CI["SOURCE_PROFILE_STEPS"]["A05_SOURCE_BACKUP"]
+                    for fact in (facts if backup_error is None else facts[:3]):stage(fact)
+                    if backup_error is not None:raise g["Stop"](backup_error)
                     return True
                 m=runpy.run_path(str(path))
                 return dict(m,run_source=source,run_backup=backup)
             if (path.parent.name,path.name)==("source-handoff","hosted.py"):
                 def source(tv,abi,pin,folder,report,*,deadline):
                     assert profile==CI["SOURCE_RETURN_VERSION"] and (abi,pin)==("arm64-v8a",APK)
-                    assert 480<=deadline-time.monotonic()<=630
+                    assert 480<=deadline-now()<=630
                     operation("VOD_SOURCE_HANDOFF")()
                     for fact in CI["SOURCE_RETURN_STEPS"]["VOD_SOURCE_HANDOFF"]:report(fact)
                     return True
@@ -137,7 +146,7 @@ class Acceptance(unittest.TestCase):
                 def overlap(*a,**kw):
                     assert profile==CI["NORMAL_DELIVERY_VERSION"]
                     assert kw.get("abi")=="arm64-v8a"
-                    assert 0<kw["deadline"]-time.monotonic()<=225
+                    assert 0<kw["deadline"]-now()<=225
                     return operation("L06_GUIDE_OVERLAP")()
                 return {"run":operation("L06_GUIDE"),"run_overlap":overlap}
             if path.name=="tv-ci-history.py":return {"run":operation("V06_HISTORY")}
@@ -166,7 +175,7 @@ class Acceptance(unittest.TestCase):
                     assert ("manual_recovery_deadline" in kw)==manual
                     if manual:
                         assert not kw.get("x14_note")
-                        assert 0<kw["manual_recovery_deadline"]-time.monotonic()<=budget
+                        assert abs(kw["manual_recovery_deadline"]-(start_time+budget-1120-680))<0.05
                     return operation("X14_ON" if enabled else "X14_OFF")()
                 return {"run":bg}
             raise AssertionError(path.name)
@@ -188,9 +197,12 @@ class Acceptance(unittest.TestCase):
             names["REPORT"]=r
             (root/"sample.mp4").write_bytes(b"fixture sample (not real media)")
             assets={"MKV":{"/tracks.mkv":b"fixture tracks"},"HLS":{}}
-            with patch.dict(g,names),contextlib.redirect_stdout(None):
+            if elapsed is not None:names["time"]=SimpleNamespace(monotonic=now)
+            output=io.StringIO() if capture is not None else None
+            with patch.dict(g,names),contextlib.redirect_stdout(output):
                 returned=g["batch"]("arm64-v8a",root/"arm64-v8a.apk",root,APK,
-                                    regression=(assets,time.monotonic()+budget))
+                                    regression=(assets,start_time+budget))
+            if capture is not None:capture.append(output.getvalue())
             r.finish()
             return returned,r.load(),calls
 
@@ -284,6 +296,9 @@ class NormalDelivery(unittest.TestCase):
         subprocess.run([sys.executable, "-I", "-B",
                         str(SCRIPTS / "source-settings-owner/check.py")],
                        check=True, timeout=45)
+        subprocess.run([sys.executable, "-I", "-B",
+                        str(SCRIPTS / "test-tv-ci-source-storage.py")],
+                       check=True, timeout=45)
 
     def test_ordinary_tv_config_history_row_and_store_owner(self):
         subprocess.run([sys.executable, "-I", "-B",
@@ -343,8 +358,51 @@ class NormalDelivery(unittest.TestCase):
         self.assertEqual(body["tests"]["arm64-v8a"]["cases"]["A05_SOURCE_BACKUP"],"VERIFIED")
         self.assertEqual(trace[-1],"UNINSTALL")
 
+    def test_backup_partial_retains_only_evidence_and_fixed_safe_reason(self):
+        for cause,finite in (("ADB_SHELL_TIMEOUT","STORAGE_A05_ADB_SHELL_TIMEOUT"),
+                             ("ADB_SHELL_RC1","STORAGE_A05_ADB_SHELL_EXIT_REFUSED"),
+                             ("HOME_FOCUS","STORAGE_A05_HOME_FOCUS_REFUSED"),
+                             ("opaque unexpected fixture string","SOURCE_PROFILE_BACKUP_EVIDENCE_REFUSED")):
+            with self.subTest(finite=finite):
+                observed=[]
+                failed,body,trace=self.run_cohort(budget=2860,backup_error=cause,capture=observed)
+                self.assertEqual(failed,["A05_SOURCE_BACKUP"])
+                row=body["tests"]["arm64-v8a"]
+                self.assertEqual(row["cases"]["A05_SOURCE_BACKUP"],"ASSERTION_NOT_MET")
+                self.assertEqual(row["proof"]["A05_SOURCE_BACKUP"],list(CI["SOURCE_PROFILE_STEPS"]["A05_SOURCE_BACKUP"][:3]))
+                self.assertEqual(trace[-1],"UNINSTALL")
+                self.assertIn("A05_SOURCE_BACKUP INCOMPLETE "+finite,observed[0])
+                if finite=="SOURCE_PROFILE_BACKUP_EVIDENCE_REFUSED":self.assertNotIn(cause,observed[0])
+
+    def test_measured_full_core_allocates_overlap_once_without_stealing_source_time(self):
+        # Rounded-up elapsed intervals observed in run #51643254254 from
+        # case start to next start. The new ordinary overlap is budgeted
+        # near its maximum (220 s), backup at 520 s, not the failed 280 s.
+        elapsed=dict(zip(self.order,(1,78,80,26,46,27,13,12,22,72,94,110,12,62,82,129,128,47,114,212,520)))
+        elapsed["L06_GUIDE_OVERLAP"]=220
+        old,partial,trace=self.run_cohort(budget=2500,elapsed=elapsed)
+        self.assertEqual(old,["L06_GUIDE"])
+        self.assertNotIn("L06_GUIDE_OVERLAP",trace)
+        self.assertEqual(partial["tests"]["arm64-v8a"]["cases"]["P03_ENGINE"],"VERIFIED")
+        self.assertEqual(partial["tests"]["arm64-v8a"]["cases"]["A05_SOURCE_BACKUP"],"VERIFIED")
+        good,body,trace=self.run_cohort(budget=2860,elapsed=elapsed)
+        self.assertEqual(good,[])
+        self.assertEqual(trace.count("L06_GUIDE_OVERLAP"),1)
+        self.assertEqual(body["final"],"VERIFIED_TV_ARM64_NORMAL_DELIVERY")
+        # A full 90 s manual recovery is optional evidence only when the
+        # original automatic return fails. Budget it without upgrading OFF.
+        more=dict(elapsed,X14_OFF=219)
+        failed,body,trace=self.run_cohort(budget=2860,elapsed=more,fails="X14_OFF")
+        self.assertEqual(failed,["X14_OFF"])
+        row=body["tests"]["arm64-v8a"]
+        self.assertEqual(row["cases"]["X14_OFF"],"ASSERTION_NOT_MET")
+        self.assertEqual(row["cases"]["L06_GUIDE"],"VERIFIED")
+        self.assertEqual(row["cases"]["P03_ENGINE"],"VERIFIED")
+        self.assertEqual(row["cases"]["A05_SOURCE_BACKUP"],"VERIFIED")
+        self.assertEqual(body["final"],"INCOMPLETE")
+
     def test_fixed_time_partitions_and_no_new_abi_or_marker(self):
-        self.assertEqual(RUNNER["hosted_limits"]("isolated","full",self.version),(2740,2500))
+        self.assertEqual(RUNNER["hosted_limits"]("isolated","full",self.version),(3100,2860))
         self.assertEqual(RUNNER["hosted_limits"]("isolated","full",CI["GUIDE_SWEEP_VERSION"]),(1620,1380))
         self.assertEqual(RUNNER["hosted_limits"]("isolated","full",CI["SOURCE_PROFILE_VERSION"]),(1500,1120))
         self.assertEqual(CI["expected_abis"](self.version),("arm64-v8a",))

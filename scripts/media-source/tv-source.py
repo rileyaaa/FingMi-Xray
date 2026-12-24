@@ -1395,6 +1395,58 @@ def live_guide_single_airing(src):
         }""")
 
 
+def live_guide_click_airing(src):
+    # A guide can remain open across the actual programme boundary. Its
+    # painted "selected" flag belongs to the earlier snapshot, not the
+    # playback decision. Bind the ordinary click to the current cached row
+    # and either the active replay airing or the actual first current airing.
+    src = one(src, """    public boolean selectEpg(EpgData data, long startPositionMs) {
+        Channel channel = state.getChannel();
+        if (channel == null || data == null) return false;
+        if (data.isSelected()) return requestCatchup(data, startPositionMs);""",
+        """    public boolean selectEpg(EpgData data, long startPositionMs) {
+        return selectEpg(data, startPositionMs, data != null && data.isSelected());
+    }
+
+    private boolean selectEpg(EpgData data, long startPositionMs, boolean sameAiring) {
+        Channel channel = state.getChannel();
+        if (channel == null || data == null) return false;
+        if (sameAiring) return requestCatchup(data, startPositionMs);""")
+    src = one(src, """        if (channel == null || state.getChannel() != channel) return;
+        // A refresh may have recomputed the live row before the UI callback.
+        restoreCatchupSelection(channel);
+        LivePlayRequest pending = state.getActiveRequest();
+        if (pending != null && !canResumePosition()) {""",
+        """        if (channel == null || item == null || state.getChannel() != channel) return;
+        EpgData liveAiring;
+        synchronized (channel) {
+            Epg guide = channel.getData(host.getZoneId());
+            // The earlier row click may be delivered after a day/provider refresh.
+            if (item.isFuture() || guide.getList().stream().noneMatch(row -> row == item)) return;
+            int current = guide.getInRange();
+            liveAiring = current >= 0 && current < guide.getList().size() ? guide.getList().get(current) : null;
+        }
+        LivePlayRequest pending = state.getActiveRequest();
+        boolean replay = pending != null && pending.isCatchup()
+                && pending.getChannel() == channel && pending.matches(channel);
+        EpgData active = replay ? pending.getCatchupData() : liveAiring;
+        boolean sameAiring = active != null && (replay ? active.sameAiring(item) : active == item);
+        // Restore the actual active airing before deciding whether this click
+        // can reuse its playback position, even after a quiet time boundary.
+        if (replay) restoreCatchupSelection(channel);
+        else if (active == null || !active.isSelected() || item.isSelected() != sameAiring) {
+            host.renderEpgSelection(active == null ? new EpgData() : active);
+        }
+        if (pending != null && !canResumePosition()) {""")
+    return one(src, """        selectEpg(item, position);
+    }
+
+    public void onEpgChanged(EpgData data) {""", """        selectEpg(item, position, sameAiring);
+    }
+
+    public void onEpgChanged(EpgData data) {""")
+
+
 def live_guide_cache_owner(src):
     # Direct TV service/browse requests enter the same positive HTTP gate as
     # session-owned playback guides. Keep the original client for each route.
@@ -2602,6 +2654,7 @@ def stage(dest):
                app / "api/parser/LiveParser.java": tv_live_child_http_status,
                app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),
                app / "bean/Epg.java": lambda s: live_guide_single_airing(live_empty_guide_retry_data(live_guide_gap_times(s))),
+               app / "playback/live/LivePlaybackController.java": live_guide_click_airing,
                app / "model/LiveViewModel.java": live_guide_view_owner,
                app / "api/config/WallConfig.java": wall_config,
                app / "ui/custom/CustomWallView.java": tv_wallpaper_view,

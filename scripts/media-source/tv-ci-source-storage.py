@@ -240,6 +240,7 @@ class Driver:
         self.pid=""
         self.serial=0
         self.grant_possible=False
+        self.a05_read=False
 
     def check(self):self.req(time.monotonic()<self.until,"STORAGE_TIME_EXPIRED")
 
@@ -258,17 +259,32 @@ class Driver:
         self.check()
         a=self.owns(pkg,cls)
         if a is None:return None
+        timeout=4
+        if self.a05_read:
+            # API30 DumpCommand itself can wait ten seconds for idle.
+            # The old four-second host cutoff can kill a valid read.
+            # Never extend the active deadline or count a late value.
+            left=self.until-time.monotonic()
+            self.req(left>=7,"STORAGE_A05_UI_READ_BUDGET_UNWITNESSED")
+            timeout=min(12,left-5)
         self.serial+=1
         # No XML, window tokens, settings fields or raw data are retained/reported.
         data=f"/data/local/tmp/atlas593-storage-{self.serial}.xml"
         try:
-            outcome=self.sh("uiautomator","dump",data,timeout=4,check=False)
+            outcome=self.sh("uiautomator","dump",data,timeout=timeout,check=False)
+            if self.a05_read:self.check()
             if outcome.returncode!=0:return None
-            raw=self.sh("cat",data,timeout=3,check=False)
+            cat_timeout=min(3,self.until-time.monotonic()) if self.a05_read else 3
+            if self.a05_read:self.req(cat_timeout>0,"STORAGE_A05_UI_READ_BUDGET_UNWITNESSED")
+            raw=self.sh("cat",data,timeout=cat_timeout,check=False)
+            if self.a05_read:self.check()
             nodes=clean_nodes(raw.stdout,pkg) if raw.returncode==0 else []
         finally:
-            self.sh("rm","-f",data,timeout=3,check=False)
-        return Surface(a,nodes) if nodes and self.owns(pkg,cls)==a else None
+            removed=self.sh("rm","-f",data,timeout=3,check=False)
+            if self.a05_read:self.req(removed.returncode==0,"STORAGE_A05_UI_FILE_CLEANUP_UNWITNESSED")
+        result=Surface(a,nodes) if nodes and self.owns(pkg,cls)==a else None
+        if self.a05_read:self.check()
+        return result
 
     def screen(self,cls):
         return self.wait(lambda:self.owns(PKG,cls),"STORAGE_SURFACE_UNWITNESSED",10)
@@ -614,6 +630,10 @@ def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240,only_a05=Fa
     req({name for _,name in socket.if_nameindex()}=={"lo"} and sh("getprop","ro.build.version.sdk")=="30"
         and sh("getprop","ro.kernel.qemu")=="1","STORAGE_RUNTIME_SCOPE")
     d=Driver(tv,active)
+    d.a05_read=only_a05
+    note=tv.get("storage_progress_note",lambda _:None)
+    def observe_stage(code):
+        if only_a05:note(code)
     def witness(stage):
         if only_a05:d.check()
         report(stage)
@@ -673,13 +693,18 @@ def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240,only_a05=Fa
             req(original is not None and (not only_a05 or digest()==original),"STORAGE_BACKUP_DIGEST_UNWITNESSED")
             witness(RESTORED[5])
             remaining(A05_BACKUP_TAIL,"STORAGE_A05_RESTORE_TAIL_BUDGET_UNWITNESSED")
+            observe_stage("STORAGE_A05_RETURN_SITE_STARTED")
             d.site(0)
+            observe_stage("STORAGE_A05_RETURN_SITE_SELECTED")
             d.cold_site(0,seen)
+            observe_stage("STORAGE_A05_RETURN_SITE_COLD_READBACK")
             remaining(A05_NORMAL_TAIL,"STORAGE_A05_NORMAL_TAIL_BUDGET_UNWITNESSED")
             d.settings()
             req(digest()==original,"STORAGE_BACKUP_REPLACED")
+            observe_stage("STORAGE_A05_GOOD_RESTORE_STARTED")
             if only_a05:d.restore(clean,expect_success=True,strict=True)
             else:d.restore(clean,expect_success=True)
+            observe_stage("STORAGE_A05_GOOD_RESTORE_CALLBACK")
             d.back(d.screen("SettingActivity"))
             d.cold_site(1,seen)
             if only_a05:req(digest()==original,"STORAGE_BACKUP_REPLACED_AFTER_RESTORE")
@@ -691,8 +716,10 @@ def run(tv,scratch,report,*,abi,confirmed_isolated=False,seconds=240,only_a05=Fa
                 req(digest(bad)==hashlib.sha256(BAD_BODY).hexdigest(),"STORAGE_BAD_FIXTURE_DIGEST_UNWITNESSED")
                 req(digest()==original,"STORAGE_BACKUP_REPLACED_BEFORE_BAD")
             d.settings()
+            observe_stage("STORAGE_A05_BAD_RESTORE_STARTED")
             if only_a05:d.restore(BAD,expect_success=False,strict=True)
             else:d.restore(BAD,expect_success=False)
+            observe_stage("STORAGE_A05_BAD_RESTORE_CALLBACK")
             d.back(d.screen("SettingActivity"))
             d.cold_site(1,seen)
             if only_a05:req(digest()==original,"STORAGE_BACKUP_REPLACED_AFTER_BAD")
