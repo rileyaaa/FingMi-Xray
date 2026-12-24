@@ -16,7 +16,9 @@ home = (src / "ui/activity/HomeActivity.java").read_text(encoding="utf-8")
 dlna = (src / "service/DLNARendererService.java").read_text(encoding="utf-8")
 cast = (src / "ui/activity/CastActivity.java").read_text(encoding="utf-8")
 renderer = tv / "fingmi593/tv/TvRendererLifecycle.java"
-if "Context.BIND_AUTO_CREATE" not in cast or "if (bound) unbindService(mRendererConnection);" not in cast:
+if ("Context.BIND_AUTO_CREATE" not in cast or
+        "if (bound) retireRendererBinding();" not in cast or
+        "try { unbindService(mRendererConnection); }" not in cast):
     raise ValueError("check CastActivity bound lifetime before changing the renderer test")
 
 

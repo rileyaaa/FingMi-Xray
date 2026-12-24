@@ -193,7 +193,12 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         if (castBindingsStarted) return;
         castBindingsStarted = true;
         super.initView(savedInstanceState);
-        bound = bindService(new Intent(this, DLNARendererService.class), mRendererConnection, Context.BIND_AUTO_CREATE);
+        try {
+            bound = bindService(new Intent(this, DLNARendererService.class), mRendererConnection, Context.BIND_AUTO_CREATE);
+        } catch (SecurityException | IllegalStateException unavailable) {
+            bound = false;
+        }
+        if (!bound) retireRendererBinding();
     }
 
     @Override
@@ -432,15 +437,20 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void notifyPrepared() {
-        if (service() == null || player().isEmpty() || mRenderer == null) return;
-        mRenderer.onPrepared(mPlaybackKey);
+        if (isFinishing() || isDestroyed() || service() == null || player().isEmpty() ||
+                mRenderer == null || !java.util.Objects.equals(mPlaybackKey, player().getKey())) return;
+        mRenderer.onPrepared(mDlnaOwner, mPlaybackKey);
     }
 
     private final ServiceConnection mRendererConnection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder binder) {
-            if (!bound) return;
-            mRenderer = ((DLNARendererService.LocalBinder) binder).getService();
+            if (!bound || isFinishing() || isDestroyed()) return;
+            if (!(binder instanceof DLNARendererService.LocalBinder local) || local.getService() == null) {
+                retireRendererBinding();
+                return;
+            }
+            mRenderer = local.getService();
             mRenderer.activateDlna(mDlnaOwner, mPlaybackKey);
             notifyPrepared();
         }
@@ -448,6 +458,14 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         @Override
         public void onServiceDisconnected(ComponentName name) {
             mRenderer = null;
+        }
+
+        @Override public void onBindingDied(ComponentName name) {
+            if (bound) retireRendererBinding();
+        }
+
+        @Override public void onNullBinding(ComponentName name) {
+            if (bound) retireRendererBinding();
         }
     };
 
@@ -476,7 +494,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     protected void onError(String msg) {
-        if (mRenderer != null) mRenderer.notifyError();
+        if (mRenderer != null) mRenderer.notifyError(mDlnaOwner, mPlaybackKey);
         player().resetTrack();
         player().reset();
         player().stop();
@@ -511,7 +529,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         var current = player();
         if (current.isReleased() || current.getPlaybackState() != Player.STATE_ENDED) return;
         if (isVisible(mBinding.progress.getRoot())) hideProgress();
-        CastAction next = mRenderer != null ? mRenderer.consumeNext() : null;
+        CastAction next = mRenderer != null ? mRenderer.consumeNext(mDlnaOwner, mPlaybackKey) : null;
         if (next == null) return;
         mCastState.replace(next);
         applyCastAction();
@@ -655,9 +673,17 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     private void releaseRenderer() {
         if (mRenderer != null && !isChangingConfigurations()) mRenderer.deactivateDlna(mDlnaOwner, mPlaybackKey);
-        if (bound) unbindService(mRendererConnection);
-        mRenderer = null;
+        if (bound) retireRendererBinding();
+        else mRenderer = null;
+    }
+
+    private void retireRendererBinding() {
         bound = false;
+        mRenderer = null;
+        // Android requires releasing its tracking even after bindService
+        // returns false. Never revive the LAN renderer from this failure.
+        try { unbindService(mRendererConnection); }
+        catch (IllegalArgumentException ignored) { }
     }
 
     @Override

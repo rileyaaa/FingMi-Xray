@@ -63,6 +63,10 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     private boolean launching;
     private boolean playerPrepared;
     private long generation;
+    // Disconnection of the local PlaybackService is not a new remote URI.
+    // Keep only a weak reference to the exact formerly prepared player.
+    private record Suspended(java.lang.ref.WeakReference<PlayerManager> player, long generation) {}
+    private Suspended suspended;
 
     public DLNAAvTransportImpl(Context context, Runnable onChange) {
         this.context = context;
@@ -71,12 +75,35 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     public synchronized void setPlayerManager(PlayerManager player) {
         this.player = player;
-        if (player == null) reset();
+        if (player == null) {
+            reset();
+            return;
+        }
+        Suspended previous = suspended;
+        suspended = null;
+        if (previous != null && previous.generation() == generation &&
+                previous.player().get() == player && dlnaActive &&
+                isCurrentURI(player.getKey()) && !player.isEmpty()) playerPrepared = true;
+    }
+
+    public synchronized void playbackServiceDisconnected(PlayerManager expected) {
+        if (expected == null || player != expected) return;
+        boolean owned = ownsPlayer();
+        player = null;
+        playerPrepared = false;
+        if (!owned) return;
+        suspended = new Suspended(new java.lang.ref.WeakReference<>(expected), generation);
+        // Preserve the selected URI, pending user command and next item. Do
+        // not claim active audio/video while the actual player is unavailable.
+        if (currentState != TransportState.STOPPED) fireStateChange(RenderState.PREPARING);
     }
 
     public synchronized void setDlnaActive(boolean active) {
         this.dlnaActive = active;
-        if (!active) generation++;
+        if (!active) {
+            generation++;
+            suspended = null;
+        }
     }
 
     public synchronized boolean isDlnaActive() {
@@ -85,6 +112,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     public synchronized void reset() {
         generation++;
+        suspended = null;
         dlnaActive = false;
         launching = false;
         playerPrepared = false;
@@ -163,6 +191,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         validateURI(currentURI);
         String previousURI = this.currentURI;
         generation++;
+        suspended = null;
         this.nextURI = "";
         this.nextMetaData = "";
         this.dlnaActive = false;
@@ -257,7 +286,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         }
         if (ownsPlayer() && player.getPlaybackState() != Player.STATE_ENDED && player.getPlaybackState() != Player.STATE_IDLE) {
             applyPendingCommands();
-        } else if (!launching) {
+        } else if (!launching && (suspended == null || suspended.generation() != generation)) {
             launching = true;
             fireStateChange(RenderState.PREPARING);
             startCastActivity(new CastAction(currentURI, currentMetaData, parseHeaders(currentMetaData)));
@@ -343,6 +372,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     public synchronized CastAction popNext() {
         if (nextURI.isEmpty()) return null;
         generation++;
+        suspended = null;
         dlnaActive = false;
         currentURI = nextURI;
         currentMetaData = nextMetaData;

@@ -59,7 +59,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-public class DLNARendererService extends AndroidUpnpServiceImpl implements ServiceConnection {
+public class DLNARendererService extends AndroidUpnpServiceImpl {
 
     private final IBinder binder = new LocalBinder();
 
@@ -73,7 +73,10 @@ public class DLNARendererService extends AndroidUpnpServiceImpl implements Servi
     private PlaybackService playbackService;
     private Player currentListenerPlayer;
     private Object dlnaOwner;
-    private boolean bound;
+    private String dlnaUri;
+    private PlaybackBinding playbackBinding;
+    private boolean rebindAvailable;
+    private boolean destroying;
 
     public static boolean start(Context context) {
         return context.startService(new Intent(context, DLNARendererService.class)) != null;
@@ -173,18 +176,28 @@ public class DLNARendererService extends AndroidUpnpServiceImpl implements Servi
 
     @Override
     public void onDestroy() {
-        avTransportEvents.close();
-        renderingControlEvents.close();
-        unbindPlaybackService();
+        destroying = true;
+        if (avTransportEvents != null) avTransportEvents.close();
+        if (renderingControlEvents != null) renderingControlEvents.close();
+        releaseDlna();
         super.onDestroy();
     }
 
     private void bindPlaybackService() {
-        if (bound) return;
-        bound = bindService(new Intent(this, PlaybackService.class).setAction(PlaybackService.LOCAL_BIND_ACTION), this, BIND_AUTO_CREATE);
+        if (destroying || playbackBinding != null || !isDlnaActive) return;
+        PlaybackBinding binding = new PlaybackBinding();
+        playbackBinding = binding;
+        boolean accepted;
+        try {
+            accepted = bindService(new Intent(this, PlaybackService.class).setAction(PlaybackService.LOCAL_BIND_ACTION), binding, BIND_AUTO_CREATE);
+        } catch (SecurityException | IllegalStateException unavailable) {
+            accepted = false;
+        }
+        if (!accepted && playbackBinding == binding) releaseDlna();
     }
 
-    private void cleanupPlaybackRefs() {
+    private void cleanupPlaybackRefs(boolean finalRelease) {
+        PlayerManager previous = player;
         App.removeCallbacks(positionUpdater);
         if (currentListenerPlayer != null) {
             currentListenerPlayer.removeListener(listener);
@@ -195,33 +208,48 @@ public class DLNARendererService extends AndroidUpnpServiceImpl implements Servi
             playbackService = null;
         }
         player = null;
-        if (avTransportImpl != null) avTransportImpl.setPlayerManager(null);
+        if (avTransportImpl != null) {
+            if (finalRelease) avTransportImpl.setPlayerManager(null);
+            else avTransportImpl.playbackServiceDisconnected(previous);
+        }
     }
 
-    private void unbindPlaybackService() {
-        if (!bound) return;
-        bound = false;
-        cleanupPlaybackRefs();
-        unbindService(this);
+    private void unbindPlaybackService(boolean finalRelease) {
+        PlaybackBinding binding = playbackBinding;
+        playbackBinding = null; // Invalidate pending callbacks before cleaning references.
+        cleanupPlaybackRefs(finalRelease);
+        if (binding != null) {
+            try { unbindService(binding); }
+            catch (IllegalArgumentException ignored) { }
+        }
     }
 
     public void activateDlna(Object owner, String uri) {
-        if (avTransportImpl == null || !avTransportImpl.isCurrentURI(uri)) return;
+        if (destroying || owner == null || avTransportImpl == null || !avTransportImpl.isCurrentURI(uri)) return;
+        if (dlnaOwner != owner || !avTransportImpl.isDlnaActive()) rebindAvailable = true;
         dlnaOwner = owner;
+        dlnaUri = uri;
         setDlnaActive(true);
         bindPlaybackService();
     }
 
     public void deactivateDlna(Object owner, String uri) {
-        if (dlnaOwner != owner || avTransportImpl == null || !avTransportImpl.isCurrentURI(uri)) return;
+        if (!ownsCast(owner, uri)) return;
         releaseDlna();
     }
 
     private void releaseDlna() {
+        // The remote may already have selected another URI (even the same
+        // text in a new request). Retire this binding without clearing that
+        // not-yet-activated replacement.
+        boolean reset = destroying || avTransportImpl != null && avTransportImpl.isDlnaActive() &&
+                avTransportImpl.isCurrentURI(dlnaUri);
         dlnaOwner = null;
-        setDlnaActive(false);
-        avTransportImpl.reset();
-        unbindPlaybackService();
+        dlnaUri = null;
+        rebindAvailable = false;
+        isDlnaActive = false;
+        if (reset) setDlnaActive(false);
+        unbindPlaybackService(reset);
     }
 
     private void setDlnaActive(boolean active) {
@@ -229,38 +257,77 @@ public class DLNARendererService extends AndroidUpnpServiceImpl implements Servi
         if (avTransportImpl != null) avTransportImpl.setDlnaActive(active);
     }
 
-    public void onPrepared(String uri) {
-        if (avTransportImpl != null) avTransportImpl.onPrepared(uri);
+    private boolean ownsCast(Object owner, String uri) {
+        return !destroying && owner != null && dlnaOwner == owner && avTransportImpl != null &&
+                java.util.Objects.equals(dlnaUri, uri) && avTransportImpl.isDlnaActive() &&
+                avTransportImpl.isCurrentURI(uri);
     }
 
-    public CastAction consumeNext() {
-        return avTransportImpl != null ? avTransportImpl.popNext() : null;
-    }
-
-    public void notifyError() {
-        if (avTransportImpl != null) avTransportImpl.fireStateChange(RenderState.STOPPED);
-    }
-
-    @Override
-    public void onServiceConnected(ComponentName name, IBinder binder) {
-        if (!bound || !isDlnaActive) {
-            unbindPlaybackService();
-            return;
-        }
-        playbackService = ((PlaybackService.LocalBinder) binder).getService();
-        playbackService.addPlayerCallback(playerCallback);
-        player = playbackService.player();
-        avTransportImpl.setPlayerManager(player);
-        currentListenerPlayer = player.getPlayer();
-        currentListenerPlayer.addListener(listener);
-        App.post(positionUpdater, 1000);
-        avTransportImpl.applyPendingCommands();
+    public void onPrepared(Object owner, String uri) {
+        if (!ownsCast(owner, uri)) return;
+        avTransportImpl.onPrepared(uri);
         notifyState();
     }
 
-    @Override
-    public void onServiceDisconnected(ComponentName name) {
-        cleanupPlaybackRefs();
+    public CastAction consumeNext(Object owner, String uri) {
+        return ownsCast(owner, uri) ? avTransportImpl.popNext() : null;
+    }
+
+    public void notifyError(Object owner, String uri) {
+        if (ownsCast(owner, uri)) avTransportImpl.fireStateChange(RenderState.STOPPED);
+    }
+
+    private final class PlaybackBinding implements ServiceConnection {
+        private boolean current() {
+            return playbackBinding == this && !destroying && isDlnaActive;
+        }
+
+        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+            if (!current()) return;
+            if (!(binder instanceof PlaybackService.LocalBinder local)) {
+                releaseDlna();
+                return;
+            }
+            PlaybackService connected = local.getService();
+            if (connected == null || connected.player() == null) {
+                releaseDlna();
+                return;
+            }
+            if (playbackService == connected && player != null) return;
+            cleanupPlaybackRefs(false);
+            playbackService = connected;
+            playbackService.addPlayerCallback(playerCallback);
+            player = playbackService.player();
+            avTransportImpl.setPlayerManager(player);
+            currentListenerPlayer = player.getPlayer();
+            currentListenerPlayer.addListener(listener);
+            App.post(positionUpdater, 1000);
+            avTransportImpl.applyPendingCommands();
+            notifyState();
+        }
+
+        @Override public void onServiceDisconnected(ComponentName name) {
+            // This binding remains valid and Android will reconnect it.
+            if (current()) cleanupPlaybackRefs(false);
+        }
+
+        @Override public void onBindingDied(ComponentName name) {
+            if (!current()) return;
+            boolean retry = rebindAvailable && avTransportImpl.isDlnaActive();
+            rebindAvailable = false;
+            if (!retry) {
+                releaseDlna();
+                return;
+            }
+            unbindPlaybackService(false);
+            // One replacement for this still-active cast. No background
+            // retry loop, new network operation, or restart of the media.
+            bindPlaybackService();
+        }
+
+        @Override public void onNullBinding(ComponentName name) {
+            if (current()) releaseDlna();
+        }
     }
 
     private void notifyState() {
@@ -314,7 +381,8 @@ public class DLNARendererService extends AndroidUpnpServiceImpl implements Servi
                 releaseDlna();
                 return;
             }
-            if (player != null) onPrepared(player.getKey());
+            // Only the actual CastActivity owner may publish preparation.
+            // A different controller can use the same URI.
             notifyState();
         }
 
