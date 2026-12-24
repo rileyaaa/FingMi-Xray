@@ -133,7 +133,13 @@ class Acceptance(unittest.TestCase):
                     assert not expected or callable(kw.get("note"))
                     return operation("P03_ENGINE")()
                 return {"run":engine}
-            if path.name=="tv-ci-live-guide.py":return {"run":operation("L06_GUIDE")}
+            if path.name=="tv-ci-live-guide.py":
+                def overlap(*a,**kw):
+                    assert profile==CI["NORMAL_DELIVERY_VERSION"]
+                    assert kw.get("abi")=="arm64-v8a"
+                    assert 0<kw["deadline"]-time.monotonic()<=225
+                    return operation("L06_GUIDE_OVERLAP")()
+                return {"run":operation("L06_GUIDE"),"run_overlap":overlap}
             if path.name=="tv-ci-history.py":return {"run":operation("V06_HISTORY")}
             if path.name=="tv-ci-keep.py":return {"run":operation("V06_KEEP")}
             if path.name=="tv-ci-recovery.py":return {"cancel_buffer":operation("P13"),
@@ -155,6 +161,12 @@ class Acceptance(unittest.TestCase):
                     bundle=(not enabled and names["REPORT"].load()["v"] in (CI["GUIDE_SWEEP_VERSION"],CI["POST_SWEEP_VERSION"],CI["NORMAL_DELIVERY_VERSION"]))
                     assert (kw.get("bundled_off_return") is True)==bundle
                     assert callable(kw.get("x14_gap_note"))==(not enabled and profile in (CI["GUIDE_SWEEP_VERSION"],CI["NORMAL_DELIVERY_VERSION"]))
+                    manual=(not enabled and profile==CI["NORMAL_DELIVERY_VERSION"])
+                    assert callable(kw.get("manual_recovery_note"))==manual
+                    assert ("manual_recovery_deadline" in kw)==manual
+                    if manual:
+                        assert not kw.get("x14_note")
+                        assert 0<kw["manual_recovery_deadline"]-time.monotonic()<=budget
                     return operation("X14_ON" if enabled else "X14_OFF")()
                 return {"run":bg}
             raise AssertionError(path.name)
@@ -295,7 +307,10 @@ class NormalDelivery(unittest.TestCase):
         failed,body,trace=self.run_cohort(budget=2500)
         self.assertEqual(failed,[])
         self.assertEqual(CI["case_order"](self.version),self.order)
-        self.assertEqual(tuple(i for i in trace if i not in {"INSTALL","UNINSTALL","FRESH","START"}),self.order)
+        position=self.order.index("L06_GUIDE")+1
+        expected=(*self.order[:position],"L06_GUIDE_OVERLAP",*self.order[position:])
+        self.assertEqual(tuple(i for i in trace if i not in {"INSTALL","UNINSTALL","FRESH","START"}),expected)
+        self.assertEqual(trace.count("L06_GUIDE_OVERLAP"),1)
         self.assertEqual((trace.count("INSTALL"),trace.count("UNINSTALL"),trace.count("FRESH")),(1,1,19))
         self.assertEqual(body["tests"]["arm64-v8a"]["apk_sha256"],APK)
         self.assertEqual(body["tests"]["arm64-v8a"]["proof"],{k:list(v) for k,v in CI["SOURCE_PROFILE_STEPS"].items()})
@@ -310,6 +325,17 @@ class NormalDelivery(unittest.TestCase):
                 self.assertEqual(failed,[case])
                 self.assertEqual(body["final"],"INCOMPLETE")
                 self.assertEqual(body["tests"]["arm64-v8a"]["cases"][case],"ASSERTION_NOT_MET")
+                self.assertEqual(trace[-1],"UNINSTALL")
+        for kwargs,result in (({"fails":"L06_GUIDE_OVERLAP"},"ASSERTION_NOT_MET"),
+                              ({"fails":"L06_GUIDE"},"ASSERTION_NOT_MET"),
+                              ({"guide_skips":True},"NOT_RUN")):
+            with self.subTest(guide=kwargs):
+                failed,body,trace=self.run_cohort(budget=2500,**kwargs)
+                self.assertEqual(failed,["L06_GUIDE"])
+                self.assertEqual(body["tests"]["arm64-v8a"]["cases"]["L06_GUIDE"],result)
+                self.assertEqual(trace.count("L06_GUIDE_OVERLAP"),int("L06_GUIDE_OVERLAP"==kwargs.get("fails")))
+                self.assertEqual(body["tests"]["arm64-v8a"]["cases"]["A05_SOURCE_BACKUP"],"VERIFIED")
+                self.assertEqual(body["final"],"INCOMPLETE")
                 self.assertEqual(trace[-1],"UNINSTALL")
         failed,body,trace=self.run_cohort(budget=1125)
         self.assertEqual(failed,list(self.order[2:-2]))
