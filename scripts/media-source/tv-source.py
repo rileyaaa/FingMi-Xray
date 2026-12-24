@@ -536,6 +536,73 @@ def panel(src):
     src = one(src, """return eventSource.isCommandAvailable(Player.COMMAND_GET_AUDIO_OFFSET)
                 && eventSource.isCommandAvailable(Player.COMMAND_SET_AUDIO_OFFSET);""",
               "return player.supportsAudioOffset();")
+    # A queued TV slider event must belong to the displayed band layout and
+    # the still-current panel, not a new output route or a closed sheet.
+    src = one(src, "    private boolean released;", """    private boolean released;
+    private long bandRevision;
+    private final java.util.IdentityHashMap<Slider, Object> sliderOwners = new java.util.IdentityHashMap<>();
+
+    private boolean ownsPanel() {
+        return !released && eventSource == player.getPlayer();
+    }""")
+    src = one(src, "        released = true;", """        released = true;
+        bandRevision++;
+        sliderOwners.clear();""")
+    src = one(src, "        bandViews.clear();", """        bandRevision++;
+        bandViews.clear();""")
+    src = one(src, """        Slider slider = item.slider;
+        int stepSize = getStepSize();""", """        Slider slider = item.slider;
+        long revision = bandRevision;
+        AudioEffectBands displayedBands = bands;
+        int stepSize = getStepSize();""")
+    src = one(src, """            if (!fromUser) return;
+            previewOriginal(false);
+            float snapped = SliderUtil.snap(source, value);
+            item.value.setText(formatLevel(snapped));""", """            if (!fromUser || !ownsPanel() || bandRevision != revision || bands != displayedBands
+                    || index >= bandViews.size() || bandViews.get(index) != item) return;
+            previewOriginal(false);
+            float snapped = SliderUtil.snap(source, value);
+            item.value.setText(formatLevel(snapped));""")
+    src = one(src, """    private void setupOptionSlider(ViewSettingSliderBinding item, int titleRes, int min, int max, int stepSize, int initial, LabelFormatter formatter, IntConsumer setter) {
+        Slider slider = item.slider;""", """    private void setupOptionSlider(ViewSettingSliderBinding item, int titleRes, int min, int max, int stepSize, int initial, LabelFormatter formatter, IntConsumer setter) {
+        Slider slider = item.slider;
+        Object owner = new Object();
+        sliderOwners.put(slider, owner);""")
+    src = one(src, """            if (!fromUser) return;
+            previewOriginal(false);
+            float snapped = SliderUtil.snap(source, value);
+            item.value.setText(formatter.getFormattedValue(snapped));""", """            if (!fromUser || !ownsPanel() || sliderOwners.get(source) != owner) return;
+            previewOriginal(false);
+            float snapped = SliderUtil.snap(source, value);
+            item.value.setText(formatter.getFormattedValue(snapped));""")
+    src = one(src, """        Slider slider = binding.offset.slider;
+        binding.offset.title.setText(R.string.audio_offset);""", """        Slider slider = binding.offset.slider;
+        Object owner = new Object();
+        sliderOwners.put(slider, owner);
+        binding.offset.title.setText(R.string.audio_offset);""")
+    src = one(src, "            if (!fromUser || !ownsAudioOffsetView()) return;",
+              "            if (!fromUser || !ownsAudioOffsetView() || sliderOwners.get(source) != owner) return;")
+    for header in (
+        "    private void onAudioPassThroughChanged(CompoundButton button, boolean enabled) {",
+        "    private void onPresetChecked(ChipGroup group, List<Integer> checkedIds) {",
+        "    private void onChannelModeChecked(ChipGroup group, List<Integer> checkedIds) {",
+        "    private void onLoudnessChanged(CompoundButton button, boolean enabled) {",
+        "    private void onReset(View view) {",
+    ):
+        src = one(src, header, header + "\n        if (!ownsPanel()) return;")
+    src = one(src, "    private boolean onResetLong(View view) {",
+              "    private boolean onResetLong(View view) {\n        if (!ownsPanel()) return true;")
+    src = one(src, """    private void previewOriginal(boolean original) {
+        if (previewOriginal == original) return;""", """    private void previewOriginal(boolean original) {
+        if (original && !ownsPanel()) return;
+        if (previewOriginal == original) return;""")
+    src = one(src, """        if (!isPlayerAvailable()) return;
+        player.previewAudioSetting(original);
+        updateControls();""", """        // On release, clean up the original player only. A replacement
+        // sheet or renderer must not inherit the retired panel's comparison.
+        if (!isPlayerAvailable() || eventSource != player.getPlayer()) return;
+        player.previewAudioSetting(original);
+        if (!released) updateControls();""")
     return one(src, """    private Runnable observeAudioOffset() {
         return null;
     }""", """    private Runnable observeAudioOffset() {
@@ -2109,6 +2176,23 @@ def tv_history_store_owner(src):
             new java.util.concurrent.locks.ReentrantReadWriteLock();
     private static volatile Object currentStore = new Object();
     private transient Object store = currentStore;
+
+    /** A visible TV source-history list belongs to one restored database state. */
+    public static final class StoreAccess {
+        private final Object owner = currentStore;
+
+        public boolean isCurrent() {
+            return owner == currentStore;
+        }
+
+        public boolean use(java.util.function.BooleanSupplier action) {
+            return withHistoryStore(owner, action);
+        }
+    }
+
+    public static StoreAccess captureStoreAccess() {
+        return new StoreAccess();
+    }
 
     public boolean ownsHistoryStore() {
         return store == currentStore;

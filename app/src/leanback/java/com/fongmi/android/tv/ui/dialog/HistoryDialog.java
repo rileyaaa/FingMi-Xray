@@ -87,7 +87,8 @@ public class HistoryDialog extends BaseAlertDialog implements ConfigAdapter.OnCl
     private FragmentActivity activeHost() {
         Dialog dialog = getDialog();
         FragmentActivity activity = getActivity();
-        if (dialog == null || !dialog.isShowing() || activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+        if (!isAdded() || isStateSaved() || dialog == null || !dialog.isShowing()
+                || activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
         return activity;
     }
 
@@ -98,7 +99,12 @@ public class HistoryDialog extends BaseAlertDialog implements ConfigAdapter.OnCl
     @Override
     public void onTextClick(Config item) {
         if (!ownsItem(item) || !(activeHost() instanceof ConfigListener listener)) return;
-        listener.setConfig(item);
+        Config current = adapter.resolveItem(item);
+        if (current == null) {
+            if (adapter.refresh(type) == 0) dismiss();
+            return;
+        }
+        listener.setConfig(current);
         dismiss();
     }
 

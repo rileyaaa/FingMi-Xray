@@ -256,10 +256,10 @@ public class ConfigDialog extends BaseAlertDialog {
         if (!canApply(currentUrl, true)) return;
         String name = binding.name.getText().toString().trim();
         String text = binding.text.getText().toString().trim();
-        // Editing an existing row has a persistent side effect before the
-        // SettingActivity loader runs. Obtain permission before that side effect.
+        // Creating or editing a local source can add a history row before
+        // the Activity loader. Do not commit any such row without normal permission.
         long revision = ++fileChoiceVersion;
-        if (edit && text.startsWith("file")) {
+        if (text.startsWith("file")) {
             DialogConfigBinding owner = binding;
             java.util.function.BooleanSupplier current = () -> binding == owner && fileChoiceVersion == revision
                     && canApply() && TextUtils.equals(currentUrl, getUrl())
@@ -332,23 +332,37 @@ public class ConfigDialog extends BaseAlertDialog {
         byte[] choice = pendingFileChoice;
         pendingFileChoice = null;
         Intent data = result.getData();
-        if (result.getResultCode() != Activity.RESULT_OK || data == null || !ownsChoice(choice)) return;
+        if (result.getResultCode() != Activity.RESULT_OK || data == null || !ownsChoice(choice)
+                || !FileChooser.isFileSource(data.getData())) return;
         long version = ++fileChoiceVersion;
         DialogConfigBinding owner = binding;
         java.util.function.BooleanSupplier current = () -> fileChoiceVersion == version
                 && binding == owner && ownsChoice(choice);
-        FileChooser.getFileUri(data.getData(), current, uri -> {
+        // The Activity would ask for this same ordinary local-file permission
+        // after receiving a file:// source. Check it before publishing the selected
+        // import or touching any source history; never save a denied selection.
+        PermissionUtil.requestFile(requireActivity(), current, granted -> {
             if (!current.getAsBoolean()) return;
-            fileChoiceVersion++;
-            String selected = UrlUtil.toLocalUrl(uri);
-            String currentUrl = getUrl();
-            if (edit && (type == 0 || type == 1) && !selected.isEmpty() && !TextUtils.equals(currentUrl, selected)) {
-                // The ordinary edit path keeps a previous source row detached until load succeeds.
-                commit(currentUrl, owner.name.getText().toString().trim(), selected);
-            } else {
-                ((ConfigListener) requireActivity()).setConfig(Config.find(selected, type));
-                dismiss();
+            long accepted = ++fileChoiceVersion;
+            if (!granted) {
+                Notify.show(R.string.error_file_open);
+                return;
             }
-        }, () -> {});
+            java.util.function.BooleanSupplier authorized = () -> fileChoiceVersion == accepted
+                    && binding == owner && ownsChoice(choice);
+            FileChooser.getFileUri(data.getData(), authorized, uri -> {
+                if (!authorized.getAsBoolean()) return;
+                fileChoiceVersion++;
+                String selected = UrlUtil.toLocalUrl(uri);
+                String currentUrl = getUrl();
+                if (edit && (type == 0 || type == 1) && !selected.isEmpty() && !TextUtils.equals(currentUrl, selected)) {
+                    // The ordinary edit path keeps a previous source row detached until load succeeds.
+                    commit(currentUrl, owner.name.getText().toString().trim(), selected);
+                } else {
+                    ((ConfigListener) requireActivity()).setConfig(Config.find(selected, type));
+                    dismiss();
+                }
+            }, () -> {});
+        });
     });
 }

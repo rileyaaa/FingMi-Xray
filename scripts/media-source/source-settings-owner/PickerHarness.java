@@ -26,7 +26,7 @@ class PickerHarness {
  static int row(int t,String u){return Config.rows.get(new Config.Key(t,u));}
  static void test(String name,Runnable body){
   total++;Config.init();VodConfig.selected="synthetic:original-0";LiveConfig.selected="synthetic:original-1";WallConfig.selected="synthetic:original-2";
-  FileChooser.pending=null;FileChooser.published=FileChooser.staged=0;FileChooser.failLaunch=false;PermissionUtil.pending=null;
+  FileChooser.pending=null;FileChooser.published=FileChooser.staged=0;FileChooser.failLaunch=false;PermissionUtil.pending=null;PermissionUtil.grant=true;PermissionUtil.defer=false;PermissionUtil.requests=0;
   try{body.run();pass++;System.out.println("PASS "+name);}catch(Throwable e){System.out.println("FAIL "+name+" "+e.getMessage());}
  }
  public static void main(String[] args){
@@ -47,6 +47,13 @@ class PickerHarness {
   test("restored exact chooser request can apply normally",()->{var h=new SettingActivity();var d=h.open(1,true);int id=row(1,LiveConfig.selected);choose(d);Bundle state=new Bundle();d.onSaveInstanceState(state);d.onStop();var other=new SettingActivity();var fresh=new ConfigDialog();fresh.setArguments(new Bundle(d.requireArguments()));fresh.host(other.getSupportFragmentManager(),state);fresh.onStart();result(fresh);worker();selected(other,id);});
   test("restored changed draft cannot accept old picker",()->{var h=new SettingActivity();var d=h.open(1,true);choose(d);Bundle state=new Bundle();d.onSaveInstanceState(state);d.onStop();var other=new SettingActivity();var fresh=new ConfigDialog();fresh.setArguments(new Bundle(d.requireArguments()));fresh.host(other.getSupportFragmentManager(),state);fresh.onStart();ui(fresh).text.setText(ALT);result(fresh);worker();noCommit(other);});
   test("launch error permits later normal retry",()->{var h=new SettingActivity();var d=h.open(0,false);FileChooser.failLaunch=true;choose(d);FileChooser.failLaunch=false;choose(d);result(d);worker();selected(h,row(0,FILE));});
+  test("new typed local source denied before touching history",()->{var h=new SettingActivity();var d=h.open(0,false);PermissionUtil.grant=false;ui(d).text.setText(FILE);ui(d).positive.performClick();noCommit(h);check(!d.dismissed&&PermissionUtil.requests==1,"denied typed input closed or not checked");});
+  test("new typed local source granted normally",()->{var h=new SettingActivity();var d=h.open(0,false);ui(d).text.setText(FILE);ui(d).positive.performClick();selected(h,row(0,FILE));check(PermissionUtil.requests==1,"permission gate missing");});
+  test("picker denial prevents import and source history",()->{var h=new SettingActivity();var d=h.open(0,false);PermissionUtil.grant=false;choose(d);result(d);worker();noCommit(h);check(FileChooser.staged==0&&!d.dismissed&&PermissionUtil.requests==1,"denied import staged");});
+  test("wallpaper picker denial cannot create saved source",()->{var h=new SettingActivity();var d=h.open(2,false);PermissionUtil.grant=false;choose(d);result(d);worker();noCommit(h);check(FileChooser.staged==0,"denied wallpaper staged");});
+  test("older picker authorization cannot override newly typed draft",()->{var h=new SettingActivity();var d=h.open(1,false);PermissionUtil.defer=true;choose(d);result(d);ui(d).name.setText("changed");if(PermissionUtil.pending!=null)PermissionUtil.pending.run();worker();noCommit(h);check(FileChooser.staged==0,"stale permission staged");});
+  test("ordinary deferred grant permits exactly one file materialization",()->{var h=new SettingActivity();var d=h.open(0,true);int id=row(0,VodConfig.selected);PermissionUtil.defer=true;choose(d);result(d);check(PermissionUtil.pending!=null&&FileChooser.staged==0,"file was staged before grant");PermissionUtil.pending.run();PermissionUtil.pending.run();worker();selected(h,id);check(FileChooser.staged==1&&FileChooser.published==1,"duplicate grant");});
+  test("invalid result does not request unneeded permission",()->{var h=new SettingActivity();var d=h.open(0,false);choose(d);launcher(d).deliver(new ActivityResult(Activity.RESULT_OK,new Intent().setData(Uri.parse("synthetic:unsupported"))));worker();noCommit(h);check(PermissionUtil.requests==0&&FileChooser.staged==0,"invalid result staged");});
   System.out.println("PICKER_OWNERSHIP "+pass+"/"+total);
   if(pass!=total)System.exit(1);
  }

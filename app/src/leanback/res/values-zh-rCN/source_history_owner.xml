@@ -1,0 +1,3 @@
+<resources>
+    <string name="source_history_delete_failed">无法移除来源，未保存任何变更。</string>
+</resources>

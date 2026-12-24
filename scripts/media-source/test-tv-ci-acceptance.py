@@ -273,6 +273,11 @@ class NormalDelivery(unittest.TestCase):
                         str(SCRIPTS / "source-settings-owner/check.py")],
                        check=True, timeout=45)
 
+    def test_ordinary_tv_config_history_row_and_store_owner(self):
+        subprocess.run([sys.executable, "-I", "-B",
+                        str(SCRIPTS / "config-history-owner/check.py")],
+                       check=True, timeout=45)
+
     def test_existing_19_core_then_two_approved_source_cases_same_install(self):
         failed,body,trace=self.run_cohort(budget=2500)
         self.assertEqual(failed,[])
