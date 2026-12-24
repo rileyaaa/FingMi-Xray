@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           mode=$(python3 -I -B -u scripts/media-source/tv-ci-lane.py .)
-          case "$mode" in full|synthetic-media|synthetic-hls|synthetic-mkv|dependency-only|android9-environment) ;; *) exit 2 ;; esac
+          case "$mode" in full|synthetic-media|synthetic-hls|synthetic-mkv|dependency-only|android9-environment|android9-license-view) ;; *) exit 2 ;; esac
           if [ "$mode" = synthetic-hls ] || [ "$mode" = synthetic-media ] || [ "$mode" = synthetic-mkv ] ||
              grep -Eqx 'scope=tv-(acceptance|followup)' .ac/fingmi593-tv-test ||
              grep -Eqx 'scope=tv-(return|remote|navigation|coverage|paging)' .ac/fingmi593-tv-test ||
@@ -42,10 +42,40 @@ jobs:
           if [ "$mode" = full ] && grep -Eqx 'scope=tv-(vod-line-(fallback|tail)|comment-management|module-readback|sustained-playback|n02-tls-rejection|settings-cache|local-file-picker|local-file-recovery|home-(task-recreate|apps-reentry)|v09-search-retry|v09-detail-tail|a05-hist-remove|a05-edit-rollback|p04-plain-rtmp)' .ac/fingmi593-tv-test; then
             printf 'v04_prepare_first=true\n' >> "$GITHUB_OUTPUT"
           fi
-          if [ "$mode" = android9-environment ]; then
+          if [ "$mode" = android9-environment ] || [ "$mode" = android9-license-view ]; then
             test "$GITHUB_RUN_ATTEMPT" = 1
           fi
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
+      - name: Read Android 9 SDK license prompt with closed stdin and read-only SDK
+        if: ${{ steps.lane.outputs.mode == 'android9-license-view' }}
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = Linux
+          test "$GITHUB_JOB" = android-test
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse --verify HEAD)" = "$GITHUB_SHA"
+          test -d /run/systemd/system
+          test ! -L "$RUNNER_TEMP"
+          root="$(mktemp -d "$RUNNER_TEMP/atlas-api28-license.XXXXXXXX")"
+          trap 'rm -rf -- "$root"' EXIT
+          script="$(realpath scripts/media-source/android9-env/a9_license_view.py)"
+          sdk="$(realpath "$ANDROID_HOME")"
+          /usr/bin/python3 -I -B -u scripts/media-source/android9-env/test_a9_license_view.py
+          sudo -n /usr/bin/systemd-run --quiet --wait --pipe --collect --service-type=exec \
+            "--uid=$(id -u)" "--gid=$(id -g)" "--working-directory=$root" \
+            -p ProtectSystem=strict -p "ReadOnlyPaths=$sdk" -p "ReadWritePaths=$root" \
+            -p NoNewPrivileges=yes -p PrivateTmp=yes -p RuntimeMaxSec=140 -p TimeoutStopSec=15 \
+            "--setenv=JAVA_HOME=$JAVA_HOME_21_X64" \
+            "--setenv=GITHUB_ACTIONS=true" "--setenv=GITHUB_RUN_ATTEMPT=$GITHUB_RUN_ATTEMPT" \
+            "--setenv=GITHUB_REPOSITORY=$GITHUB_REPOSITORY" "--setenv=GITHUB_REF=$GITHUB_REF" \
+            "--setenv=GITHUB_JOB=$GITHUB_JOB" \
+            -- /usr/bin/python3 -I -B -u "$script" "$root" "$sdk"
+          rm -rf -- "$root"
+          test ! -e "$root"
+          trap - EXIT
+          echo TV_ANDROID9_LICENSE_VIEW_ONLY_CLEANED
       - name: Verify Android 9 x86 ARMv7 translation environment only (no APK)
         if: ${{ steps.lane.outputs.mode == 'android9-environment' }}
         timeout-minutes: 25
