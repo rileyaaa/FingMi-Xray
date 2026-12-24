@@ -2066,6 +2066,77 @@ def tv_history_store_backup(src):
                "            database.getHistoryDao().insertOrUpdate(getHistory());\n        }));")
 
 
+def tv_backup_integrity(src):
+    # Both official 563 and 593 Backup.create emit these five persisted
+    # tables and the preference map. Missing arrays must not mean
+    # "delete every row" when the archive is supposed to be a full backup.
+    src = one(src, """        Backup backup = new Backup();
+        backup.setPrefers(Prefers.getPrefers().getAll());
+        backup.setSite(AppDatabase.get().getSiteDao().findAll());
+        backup.setLive(AppDatabase.get().getLiveDao().findAll());
+        backup.setKeep(AppDatabase.get().getKeepDao().findAll());
+        backup.setConfig(AppDatabase.get().getConfigDao().findAll());
+        backup.setHistory(AppDatabase.get().getHistoryDao().findAll());
+        return backup;""", """        Backup backup = new Backup();
+        AppDatabase database = AppDatabase.get();
+        database.runInTransaction(() -> {
+            backup.setPrefers(new HashMap<>(Prefers.getPrefers().getAll()));
+            backup.setSite(database.getSiteDao().findAll());
+            backup.setLive(database.getLiveDao().findAll());
+            backup.setKeep(database.getKeepDao().findAll());
+            backup.setConfig(database.getConfigDao().findAll());
+            backup.setHistory(database.getHistoryDao().findAll());
+        });
+        return backup;""")
+    src = one(src, "    public void restore() {", """    private record ConfigKey(int type, String url) {}
+
+    private static <T> boolean uniqueRows(List<T> rows, java.util.function.Function<T, String> key) {
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        for (T row : rows) {
+            if (row == null) return false;
+            String id = key.apply(row);
+            if (id == null || !seen.add(id)) return false;
+        }
+        return true;
+    }
+
+    public boolean isRestorableArchive() {
+        if (config == null || config.isEmpty() || site == null || live == null ||
+                keep == null || history == null || prefers == null) return false;
+        java.util.HashSet<Integer> ids = new java.util.HashSet<>();
+        java.util.HashSet<ConfigKey> keys = new java.util.HashSet<>();
+        for (Config row : config) {
+            if (row == null || row.getId() <= 0 || row.getType() < 0 || row.getType() > 2 ||
+                    row.getUrl() == null || row.getUrl().trim().isEmpty() ||
+                    !ids.add(row.getId()) || !keys.add(new ConfigKey(row.getType(), row.getUrl()))) return false;
+        }
+        // Do not infer that a history/keep must have a strictly positive
+        // catalog ID: local playback and historical records are legitimate.
+        // The database's real primary keys, rather than display names, must
+        // however be present and unique in a full archive.
+        return uniqueRows(site, Site::getKey) && uniqueRows(live, Live::getName) &&
+                uniqueRows(keep, Keep::getKey) && uniqueRows(history, History::getKey);
+    }
+
+    public void restore() {
+        if (!isRestorableArchive()) throw new IllegalArgumentException("Invalid TV backup");""")
+    return src
+
+
+def tv_backup_manager_integrity(src):
+    src = one(src, "            boolean success = save();", """            boolean success;
+            try {
+                success = save();
+            } catch (RuntimeException error) {
+                Log.w(TAG, "Backup save failed (" + error.getClass().getSimpleName() + ")");
+                success = false;
+            }""")
+    src = one(src, "        return !backup.getConfig().isEmpty() && Archive.gzipCompress(",
+              "        return backup.isRestorableArchive() && Archive.gzipCompress(")
+    return one(src, "        boolean valid = !backup.getConfig().isEmpty();",
+               "        boolean valid = backup.isRestorableArchive();")
+
+
 def tv_backup_manager(src):
     src = one(src, "import com.fongmi.android.tv.App;", "import com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.api.config.VodConfig;")
     return one(src, "        if (valid) backup.restore();", "        if (valid) VodConfig.restoreSourceState(backup::restore);")
@@ -2166,9 +2237,9 @@ def stage(dest):
                app / "utils/FileChooser.java": tv_imported_source_files,
                app / "utils/FileUtil.java": tv_source_cache_ownership,
                app / "api/config/BaseConfig.java": lambda s: tv_live_station_base(tv_backup_source_base(vod_commit_base(s))),
-               app / "db/BackupManager.java": tv_backup_manager,
+               app / "db/BackupManager.java": lambda s: tv_backup_manager_integrity(tv_backup_manager(s)),
                app / "bean/History.java": tv_history_store_owner,
-               app / "bean/Backup.java": tv_history_store_backup,
+               app / "bean/Backup.java": lambda s: tv_backup_integrity(tv_history_store_backup(s)),
                app / "api/config/VodConfig.java": lambda s: tv_vod_backup_source(tv_direct_vod_option_publication(tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s))))),
                app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
                app / "playback/vod/VodHistoryPolicy.java": lambda s: tv_history_write_ownership(tv_incognito_history_order(s)),

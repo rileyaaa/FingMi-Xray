@@ -1,0 +1,83 @@
+import com.fongmi.android.tv.bean.*;
+import com.fongmi.android.tv.db.*;
+import com.fongmi.android.tv.impl.Callback;
+import com.github.catvod.utils.*;
+import java.io.*;
+import java.nio.file.Files;
+import java.util.*;
+public class BackupIntegrity {
+    static final AppDatabase db=AppDatabase.get();
+    static final String OLD="file:///synthetic/old.json",NEW="file:///synthetic/new.json";
+    static int passed,total;
+    static void check(String n,boolean valid){total++;if(valid)passed++;System.out.println("RESULT "+n+" "+(valid?"PASS":"FAIL"));}
+    static Config cfg(int id,int type,String url){Config c=new Config();c.setId(id);c.setType(type);c.setUrl(url);return c;}
+    static void start(String name){
+        System.out.println("CASE "+name);db.reset();db.traceConfig=true;Task.pending.clear();
+        db.getConfigDao().insertOrUpdate(cfg(5,0,OLD));
+        History h=new History();h.setKey("synthetic@@@old@@@5");h.setCid(5);
+        h.setVodName("old");h.setVodPic("");h.setPosition(9000);h.setDuration(60000);h.save();
+    }
+    static class End extends Callback{
+        boolean success,error;
+        public void success(){success=true;}
+        public void error(){error=true;}
+    }
+    static void drain(){while(!Task.pending.isEmpty())Task.pending.remove().run();}
+    static End restore(String s)throws Exception{
+        File f=File.createTempFile("synthetic-integrity-", ".tv",new File(System.getProperty("case.dir")));
+        if(!Archive.gzipCompress(s.getBytes(java.nio.charset.StandardCharsets.UTF_8),f))throw new AssertionError();
+        End e=new End();BackupManager.restore(f,e);drain();return e;
+    }
+    static String full(String config,String extras){
+        return "{\"site\":[],\"live\":[],\"keep\":[],\"history\":[],\"prefers\":{},\"config\":"+config+extras+"}";
+    }
+    static String validConfig(){return "[{\"id\":7,\"type\":0,\"url\":\""+NEW+"\"}]";}
+    static boolean oldIntact(){
+        Config c=db.config(5);History h=db.getHistoryDao().find(5,"synthetic@@@old@@@5");
+        return db.configCount()==1&&c!=null&&OLD.equals(c.getUrl())&&h!=null&&h.getPosition()==9000;
+    }
+    static void refused(String label,String s)throws Exception{
+        start(label);End e=restore(s);check(label,e.error&&!e.success&&oldIntact());
+    }
+    static void accepted(String label,String s)throws Exception{
+        start(label);End e=restore(s);Config cfg=db.config(7);
+        check(label,e.success&&!e.error&&cfg!=null&&NEW.equals(cfg.getUrl())&&db.config(5)==null);
+    }
+    static File daily()throws Exception{
+        return new File(System.getProperty("case.dir"),java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ISO_DATE)+".tv");
+    }
+    public static void main(String[] args)throws Exception{
+        refused("INCOMPLETE_OBJECT","{\"config\":[{}]}");
+        refused("EMPTY_CONFIG_ROW",full("[{}]",""));
+        refused("MISSING_HISTORY","{\"site\":[],\"live\":[],\"keep\":[],\"prefers\":{},\"config\":"+validConfig()+"}");
+        refused("MISSING_PREFS","{\"site\":[],\"live\":[],\"keep\":[],\"history\":[],\"config\":"+validConfig()+"}");
+        refused("BLANK_CONFIG_URL",full("[{\"id\":7,\"type\":0,\"url\":\"  \"}]",""));
+        refused("UNSUPPORTED_CONFIG_TYPE",full("[{\"id\":7,\"type\":9,\"url\":\""+NEW+"\"}]",""));
+        refused("DUPLICATE_CONFIG_ID",full("[{\"id\":7,\"type\":0,\"url\":\""+NEW+"\"},{\"id\":7,\"type\":1,\"url\":\"file:///synthetic/b.txt\"}]",""));
+        refused("DUPLICATE_CONFIG_KEY",full("[{\"id\":7,\"type\":0,\"url\":\""+NEW+"\"},{\"id\":8,\"type\":0,\"url\":\""+NEW+"\"}]",""));
+        refused("NULL_CONFIG",full("[null]",""));
+        String h="{\"key\":\"synthetic@@@clip@@@7\",\"cid\":7,\"position\":2100,\"duration\":60000}";
+        refused("DUPLICATE_HISTORY_KEY",full(validConfig(),"").replace("\"history\":[]","\"history\":["+h+","+h+"]"));
+        refused("DUPLICATE_SITE_KEY",full(validConfig(),"").replace("\"site\":[]","\"site\":[{\"key\":\"site\"},{\"key\":\"site\"}]"));
+        refused("DUPLICATE_LIVE_KEY",full(validConfig(),"").replace("\"live\":[]","\"live\":[{\"name\":\"live\"},{\"name\":\"live\"}]"));
+        refused("DUPLICATE_KEEP_KEY",full(validConfig(),"").replace("\"keep\":[]","\"keep\":[{\"key\":\"keep\"},{\"key\":\"keep\"}]"));
+        refused("BROKEN_JSON","{\"config\":[");
+        accepted("LEGACY_COMPLETE_BACKUP",full("[{\"id\":7,\"type\":0,\"url\":\""+NEW+"\"},{\"id\":8,\"type\":1,\"url\":\""+NEW+"\"}]",""));
+        start("VALID_LOCAL_HISTORY");End e=restore(full(validConfig(),"").replace("\"history\":[]","\"history\":[{\"key\":\"local@@@clip@@@0\",\"cid\":0,\"position\":2100,\"duration\":60000}]"));
+        check("VALID_LOCAL_HISTORY",e.success&&db.config(7)!=null&&db.getHistoryDao().find(0,"local@@@clip@@@0")!=null);
+        start("INTENTIONAL_EMPTY_HISTORY");e=restore(full(validConfig(),""));
+        check("INTENTIONAL_EMPTY_HISTORY",e.success&&db.config(7)!=null&&db.getHistoryDao().find(5,"synthetic@@@old@@@5")==null);
+        start("SNAPSHOT_ONE_ROOM_TRANSACTION");Backup exact=Backup.create();
+        check("SNAPSHOT_ONE_ROOM_TRANSACTION",exact.getConfig().size()==1&&exact.getHistory().size()==1&&db.readCount==5&&db.readsOutside==0);
+
+        start("SAVE_READ_FAILURE");End first=new End();BackupManager.backup(first);drain();byte[] previous=Files.readAllBytes(daily().toPath());
+        db.readFailure=true;End second=new End();BackupManager.backup(second);boolean threw=false;
+        try{drain();}catch(RuntimeException failure){threw=true;}
+        check("SAVE_READ_FAILURE",first.success&&second.error&&!second.success&&!threw&&Arrays.equals(previous,Files.readAllBytes(daily().toPath())));
+
+        start("SAVE_INVALID_RECORD");first=new End();BackupManager.backup(first);drain();previous=Files.readAllBytes(daily().toPath());
+        db.getConfigDao().insertOrUpdate(cfg(5,0,null));second=new End();BackupManager.backup(second);drain();
+        check("SAVE_INVALID_RECORD",first.success&&second.error&&!second.success&&Arrays.equals(previous,Files.readAllBytes(daily().toPath())));
+        System.out.println("BACKUP_INTEGRITY "+passed+"/"+total);
+    }
+}

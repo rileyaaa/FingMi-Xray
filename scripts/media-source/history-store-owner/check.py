@@ -1,9 +1,10 @@
 """Actual generated TV history/backup, normal Home and alias methods, real GZIP/Gson
 and exact SQLite DDL replay. Android framework/Room execution is a host double."""
-import argparse,hashlib,json,re,runpy,sqlite3,subprocess,tempfile
+import argparse,hashlib,json,re,runpy,sqlite3,subprocess,tempfile,sys
 from pathlib import Path
 D=Path(__file__).resolve().parent
-p=argparse.ArgumentParser();p.add_argument('project',type=Path);p.add_argument('generated',type=Path);p.add_argument('--expect-baseline-defect',action='store_true');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('project',type=Path);p.add_argument('generated',type=Path);p.add_argument('--expect-baseline-defect',action='store_true');p.add_argument('--backup-integrity',action='store_true');p.add_argument('--expect-incomplete-backup',action='store_true');a=p.parse_args()
+assert not a.expect_incomplete_backup or a.backup_integrity
 root=a.project.resolve(); gen=a.generated.resolve()
 base=root/'app/src/main/java'; tv=root/'app/src/leanback/java'
 prefix='com/fongmi/android/tv/'
@@ -41,6 +42,10 @@ for marker,content in {
  '@ALIAS_REPLACE@':block(controller,'private void replaceVodId('),
  }.items():
  assert h.count(marker)==1;h=h.replace(marker,content)
+cfg=(base/prefix/'bean/Config.java').read_text()
+cfg_fields=cfg[cfg.index('    @PrimaryKey'):cfg.index('    @Ignore')]
+cfg_fields=cfg_fields.replace('@PrimaryKey(autoGenerate = true)','')
+config_projection='package com.fongmi.android.tv.bean; import com.google.gson.annotations.SerializedName; public class Config{'+cfg_fields+'\n'.join(block(cfg,n) for n in ('public int getId()','public void setId(','public int getType()','public void setType(','public String getUrl()','public void setUrl('))+'}'
 names={
  prefix+'bean/History.java':history, prefix+'bean/Backup.java':backup,
  prefix+'playback/vod/VodHistoryPolicy.java':policy,prefix+'db/BackupManager.java':manager,'Harness.java':h,
@@ -55,10 +60,10 @@ names={
  prefix+'setting/SpeedSetting.java':'package com.fongmi.android.tv.setting; public class SpeedSetting{public static final float NORMAL=1f;}',
  prefix+'setting/Setting.java':'package com.fongmi.android.tv.setting; public class Setting{public static boolean off; public static boolean isIncognito(){return off;}}',
  prefix+'api/config/VodConfig.java':'package com.fongmi.android.tv.api.config; public class VodConfig {public static int cid=1;public static int getCid(){return cid;} public static VodConfig get(){return new VodConfig();}public com.fongmi.android.tv.bean.Site getSite(String key){return new com.fongmi.android.tv.bean.Site();}public static void restoreSourceState(Runnable r){r.run();}}',
- prefix+'bean/Site.java':'package com.fongmi.android.tv.bean; public class Site{public String getName(){return "test";}}',
- prefix+'bean/Config.java':'package com.fongmi.android.tv.bean; public class Config{int type=0;}',
- prefix+'bean/Live.java':'package com.fongmi.android.tv.bean; public class Live{}',
- prefix+'bean/Keep.java':'package com.fongmi.android.tv.bean; public class Keep{public static int replaced;public static void replace(String from,String to){replaced++;}}',
+ prefix+'bean/Site.java':'package com.fongmi.android.tv.bean; public class Site{String key;public String getKey(){return key;}public String getName(){return "test";}}',
+ prefix+'bean/Config.java':config_projection,
+ prefix+'bean/Live.java':'package com.fongmi.android.tv.bean; public class Live{String name;public String getName(){return name;}}',
+ prefix+'bean/Keep.java':'package com.fongmi.android.tv.bean; public class Keep{String key;public String getKey(){return key;}public static int replaced;public static void replace(String from,String to){replaced++;}}',
  prefix+'bean/Flag.java':'package com.fongmi.android.tv.bean; public class Flag{public static Flag create(String s){return new Flag();} public String getFlag(){return "line";} public java.util.List<Episode> getEpisodes(){return java.util.List.of();}public Episode find(String s,boolean b){return new Episode();}}',
  prefix+'bean/Episode.java':'package com.fongmi.android.tv.bean; public class Episode{public static Episode create(String a,String b){return new Episode();}public String getName(){return "one";}public String getUrl(){return "episode";}public boolean matchesName(Episode e){return true;}}',
  prefix+'bean/Vod.java':'package com.fongmi.android.tv.bean; public class Vod{public String getName(){return "A";}public String getPic(){return "";}public void checkName(String s){} public java.util.List<Flag> getFlags(){return java.util.List.of();}}',
@@ -87,38 +92,61 @@ names={
  public class AppDatabase {
  public static String SYMBOL=":";
  static final AppDatabase instance=new AppDatabase();public static AppDatabase get(){return instance;}
- public boolean failure; public java.util.concurrent.CountDownLatch restored,finishRestore;
+ public boolean failure,readFailure,traceConfig,inside; public int readCount,readsOutside;
+ public java.util.concurrent.CountDownLatch restored,finishRestore;
+ final Map<Integer,String> configRows=new TreeMap<>();
+ private final ConfigRows configs=new ConfigRows();
+ public void read(){readCount++;if(!inside)readsOutside++;if(readFailure)throw new IllegalStateException("fixture read failed");}
+ public class ConfigRows extends Rows<Config>{
+  public List<Config> findAll(){read();return configRows.values().stream().map(s->App.gson().fromJson(s,Config.class)).toList();}
+  public void insertOrUpdate(List<Config> entries){entries.forEach(this::insertOrUpdate);}
+  public void insertOrUpdate(Config c){int id=c.getId();
+   if(id<=0){id=configRows.isEmpty()?1:Collections.max(configRows.keySet())+1;c.setId(id);}
+   // Reproduce exact nullable URL/type/id shape; real SQLite replay below checks the DB trace.
+   configRows.put(id,App.gson().toJson(c));
+   if(traceConfig)System.out.println("DB CONFIG_PUT "+id+" "+c.getType()+" "+(c.getUrl()==null?"NULL":c.getUrl().isEmpty()?"EMPTY":Base64.getEncoder().encodeToString(c.getUrl().getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+  }
+ }
+ public int configCount(){return configRows.size();}
+ public Config config(int id){String s=configRows.get(id);return s==null?null:App.gson().fromJson(s,Config.class);}
+
  private final Map<String,String> rows=new TreeMap<>();private final HistoryRows history=new HistoryRows();
- public void reset(){rows.clear();failure=false;restored=finishRestore=null;System.out.println("DB RESET");}
- public class Rows<T>{public List<T> findAll(){return List.of();}public void insertOrUpdate(List<T> l){}}
+ public void reset(){rows.clear();configRows.clear();failure=readFailure=inside=false;readCount=readsOutside=0;traceConfig=false;restored=finishRestore=null;System.out.println("DB RESET");}
+ public class Rows<T>{public List<T> findAll(){read();return List.of();}public void insertOrUpdate(List<T> l){}}
  public class HistoryRows extends Rows<History>{
  History read(String s){return App.gson().fromJson(s,History.class);}
  public History find(int cid,String key){String s=rows.get(key);if(s==null)return null;History h=read(s);return h.getCid()==cid?h:null;}
  public List<History> find(int cid,long t){return rows.values().stream().map(this::read).filter(h->h.getCid()==cid).toList();}
  public List<History> findByName(int cid,String name){return find(cid,0).stream().filter(h->name.equals(h.getVodName())).toList();}
- public List<History> findAll(){return rows.values().stream().map(this::read).toList();}
+ public List<History> findAll(){AppDatabase.this.read();return rows.values().stream().map(this::read).toList();}
  public void insertOrUpdate(History h){rows.put(h.getKey(),h.toString());System.out.println("DB PUT "+h.getCid()+" "+h.getKey()+" "+h.getPosition());}
  public void insertOrUpdate(List<History> l){if(failure){failure=false;throw new IllegalStateException();}l.forEach(this::insertOrUpdate);}
  public void delete(int cid,String key){if(find(cid,key)!=null)rows.remove(key);System.out.println("DB DELETE "+cid+" "+key);}
  public void delete(int cid){rows.entrySet().removeIf(e->read(e.getValue()).getCid()==cid);System.out.println("DB DELETE_CID "+cid);}
  }
  public HistoryRows getHistoryDao(){return history;}public Rows<Site> getSiteDao(){return new Rows<>();}public Rows<Live> getLiveDao(){return new Rows<>();}
- public Rows<Config> getConfigDao(){return new Rows<>();}public Rows<Keep> getKeepDao(){return new Rows<>();}
+ public ConfigRows getConfigDao(){return configs;}public Rows<Keep> getKeepDao(){return new Rows<>();}
  public TrackRows getTrackDao(){return new TrackRows();}public static class TrackRows{public void delete(String key){}}
- public void clearAllTables(){rows.clear();System.out.println("DB CLEAR");}
- public void runInTransaction(Runnable r){Map<String,String> before=new TreeMap<>(rows);System.out.println("DB BEGIN");try{r.run();if(restored!=null){restored.countDown();try{if(!finishRestore.await(4,java.util.concurrent.TimeUnit.SECONDS))throw new AssertionError("hold timeout");}catch(InterruptedException ex){throw new AssertionError(ex);}}
- System.out.println("DB COMMIT");}catch(RuntimeException e){rows.clear();rows.putAll(before);System.out.println("DB ROLLBACK");throw e;}}
+ public void clearAllTables(){rows.clear();configRows.clear();System.out.println("DB CLEAR");}
+ public void runInTransaction(Runnable r){Map<String,String> before=new TreeMap<>(rows);Map<Integer,String> oldConfigs=new TreeMap<>(configRows);inside=true;System.out.println("DB BEGIN");try{r.run();if(restored!=null){restored.countDown();try{if(!finishRestore.await(4,java.util.concurrent.TimeUnit.SECONDS))throw new AssertionError("hold timeout");}catch(InterruptedException ex){throw new AssertionError(ex);}}
+ System.out.println("DB COMMIT");}catch(RuntimeException e){rows.clear();rows.putAll(before);configRows.clear();configRows.putAll(oldConfigs);System.out.println("DB ROLLBACK");throw e;}finally{inside=false;}}
  }''',
  }
 for pkg,classes in [('androidx.annotation',['NonNull','Nullable']),('androidx.room',['Entity','PrimaryKey'])]:
  for n in classes:names[pkg.replace('.','/')+'/'+n+'.java']='package '+pkg+'; public @interface '+n+' {}'
+if a.backup_integrity:
+ names['BackupIntegrity.java']=(D/'BackupIntegrity.java.in').read_text()
 with tempfile.TemporaryDirectory(prefix='tv593-history-store-') as tmp:
  d=Path(tmp)
  for name,s in names.items():
   q=d/name;q.parent.mkdir(parents=True,exist_ok=True);q.write_text(s)
  subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','17','-target','17','-cp',str(gson),'-d',tmp,*map(str,d.rglob('*.java'))],check=True,timeout=30)
- trace=subprocess.run(['java','-Dcase.dir='+tmp,'-cp',tmp+':'+str(gson),'Harness'],check=True,capture_output=True,text=True,timeout=20).stdout
- print('\n'.join(x for x in trace.splitlines() if x.startswith(('RESULT ','HISTORY_STORE '))))
+ trace=subprocess.run(['java','-Dcase.dir='+tmp,'-cp',tmp+':'+str(gson),('BackupIntegrity' if a.backup_integrity else 'Harness')],check=True,capture_output=True,text=True,timeout=25).stdout
+ print('\n'.join(x for x in trace.splitlines() if x.startswith(('RESULT ','HISTORY_STORE ','BACKUP_INTEGRITY '))))
+if a.backup_integrity:
+ integrity=runpy.run_path(str(D/'backup-integrity-replay.py'))
+ integrity['check'](trace,schema,a.expect_incomplete_backup)
+ sys.exit(0)
 fail={x.split()[1] for x in trace.splitlines() if x.startswith('RESULT ') and x.endswith(' FAIL')}
 # All cases are independent of actual device or online content. Old failure list is fixed.
 old={'MANUAL_DELETE_PENDING','ALIAS_OLD_KEY','RESTORE_QUEUED','RESTORE_LATE_PLAYBACK','RESTORE_NEW_DETAIL','RESTORE_STALE_HOME','RESTORE_OLD_CLEAR','RESTORE_OLD_ALIAS','DELETE_THEN_REVISIT','TRANSIENT_COPY_AND_GSON','RESTORE_CONCURRENT_DELETE'}

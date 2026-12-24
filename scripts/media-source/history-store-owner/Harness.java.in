@@ -34,7 +34,11 @@ public class Harness {
     }
     static void drain(){while(!Task.pending.isEmpty())Task.pending.remove().run();}
     static File archive(boolean valid) throws Exception {
-        Backup b=new Backup();if(valid) b.setConfig(List.of(new Config()));
+        Backup b=new Backup();if(valid){
+            Config cfg=new Config();cfg.setId(1);cfg.setType(0);cfg.setUrl("file:///synthetic/source.json");
+            b.setConfig(List.of(cfg));
+        }
+        b.setSite(List.of());b.setLive(List.of());b.setKeep(List.of());b.setPrefers(Map.of());
         b.setHistory(List.of(item("A",1,9000),item("B",2,3300)));
         File f=File.createTempFile("synthetic-tv",".tv",new File(System.getProperty("case.dir")));
         if(!Archive.gzipCompress(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8),f))throw new AssertionError();
