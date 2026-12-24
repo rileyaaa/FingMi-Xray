@@ -2229,6 +2229,71 @@ def tv_source_cache_ownership(src):
 
 
 
+def tv_external_font_picker_owner(src):
+    # The existing font-load generation begins after selection. Bind normal
+    # permission and file results to the UI that requested them, before
+    # FileChooser can persist permission or enqueue a font read.
+    src = one(src, "    private int loadGeneration;",
+              """    private int loadGeneration;
+    @Nullable private Object permissionRequest;
+    @Nullable private ChipGroup pickerOwner;
+    private int pickerGeneration;
+    private boolean pickerPending;""")
+    src = one(src, "result -> FileChooser.getUri(result, this::openFont)",
+              "this::onPickerResult")
+    src = one(src, """    void release() {
+        loadGeneration++;""",
+              """    void release() {
+        loadGeneration++;
+        permissionRequest = null;
+        // Keep the outstanding result slot until Android returns or cancels
+        // it. Do not hold an obsolete View or launch a competing picker.
+        pickerOwner = null;""")
+    src = one(src, """    private void onImport(View view) {
+        PermissionUtil.requestFile(fragment, granted -> {
+            if (granted) FileChooser.from(launcher).show(MIME_TYPES);
+        });
+    }""", """    private void onImport(View view) {
+        ChipGroup owner = group;
+        int generation = loadGeneration;
+        if (!ownsPicker(generation, owner) || loading || permissionRequest != null || pickerPending) return;
+        Object request = new Object();
+        permissionRequest = request;
+        PermissionUtil.requestFile(fragment, granted -> {
+            if (permissionRequest != request) return;
+            permissionRequest = null;
+            if (!granted || !ownsPicker(generation, owner) || loading || pickerPending) return;
+            pickerPending = true;
+            pickerOwner = owner;
+            pickerGeneration = generation;
+            try {
+                FileChooser.from(launcher).show(MIME_TYPES);
+            } catch (IllegalStateException | android.content.ActivityNotFoundException e) {
+                pickerPending = false;
+                pickerOwner = null;
+                Notify.show(R.string.error_file_open);
+            }
+        });
+    }
+
+    private boolean ownsPicker(int generation, ChipGroup owner) {
+        return owner != null && group == owner && generation == loadGeneration && fragment.isAdded();
+    }
+
+    private void onPickerResult(androidx.activity.result.ActivityResult result) {
+        if (!pickerPending) return;
+        pickerPending = false;
+        ChipGroup owner = pickerOwner;
+        pickerOwner = null;
+        if (!ownsPicker(pickerGeneration, owner) || loading) return;
+        FileChooser.getUri(result, this::openFont);
+    }""")
+    return one(src, """    private void openFont(Uri uri) {
+        if (!fragment.isAdded() || loading) return;""",
+              """    private void openFont(Uri uri) {
+        if (group == null || !fragment.isAdded() || loading) return;""")
+
+
 def tv_danmaku_offset_owner(src):
     # A retained settings panel may outlive the current episode on the same
     # PlayerManager. General preferences must use its live per-content offset,
@@ -2367,6 +2432,7 @@ def stage(dest):
                app / "ui/dialog/SubtitleSearchDialog.java": tv_subtitle_search_owner,
                app / "ui/dialog/DanmakuSearchDialog.java": tv_danmaku_search_owner,
                app / "ui/dialog/DanmakuSettingPanel.java": tv_danmaku_offset_owner,
+               app / "ui/dialog/ExternalFontSelector.java": tv_external_font_picker_owner,
                app / "setting/SubtitleServiceSetting.java": tv_subtitle_service_owner,
                EXO.parent / "mpv/MpvScripts.java": local_scripts,
                EXO.parent / "mpv/MpvScriptSession.java": script_session,

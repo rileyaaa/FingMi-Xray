@@ -1,0 +1,87 @@
+import java.util.*;
+import java.util.function.Consumer;
+
+public class FontOwnerCase {
+    static class Uri {String name;Uri(String s){name=s;}}
+    static class Intent {final Uri data;Intent(Uri data){this.data=data;}Uri getData(){return data;}}
+    record ActivityResult(int resultCode,Intent data) {int getResultCode(){return resultCode;}Intent getData(){return data;}}
+    static class Activity {static final int RESULT_OK=-1;}
+    static class View {}
+    static class ActivityNotFoundException extends RuntimeException {}
+    static class R {static class string {static final int error_file_open=1;}}
+    static class Notify {static int progressCalls,errors;static void progress(Object x){progressCalls++;}static void dismiss(){}static void show(int code){errors++;}}
+    static class App {static final ArrayDeque<Runnable> queue=new ArrayDeque<>();static void post(Runnable task){queue.add(task);}static void flush(){while(!queue.isEmpty())queue.remove().run();}}
+    static class Task {static final ArrayDeque<Runnable> jobs=new ArrayDeque<>();static void execute(Runnable task){jobs.add(task);}static void flush(){while(!jobs.isEmpty())jobs.remove().run();App.flush();}}
+    static class ChipGroup {}
+    static class AlertDialog {}
+    static class ExternalFont {record Item(String name){}record Entry(Item item){}}
+    static final class ActivityResultContracts {static class StartActivityForResult{}}
+    static class ActivityResultLauncher<T> {}
+    static class Fragment {
+        boolean added=true;Consumer<ActivityResult> result;
+        boolean isAdded(){return added;}
+        Object requireContext(){return this;}
+        ActivityResultLauncher<Intent> registerForActivityResult(ActivityResultContracts.StartActivityForResult contract,Consumer<ActivityResult> callback){result=callback;return new ActivityResultLauncher<>();}
+    }
+    static class FileChooser {
+        static int shows,permissions;
+        static boolean throwLaunch;
+        static FileChooser from(ActivityResultLauncher<Intent> l){return new FileChooser();}
+        void show(String[] types){if(throwLaunch)throw new IllegalStateException("synthetic unavailable");shows++;}
+        static boolean isFileSource(Uri uri){return uri!=null;}
+        static boolean persistReadPermission(Intent data,Uri uri){permissions++;return true;}
+        @@GETURI@@
+    }
+    static class PermissionUtil {
+        static final List<Consumer<Boolean>> callbacks=new ArrayList<>();
+        static void requestFile(Fragment fragment,Consumer<Boolean> callback){callbacks.add(callback);}
+        static void grant(int index,boolean value){callbacks.get(index).accept(value);}
+    }
+    interface Listener {void onSelected(ExternalFont.Item selected);}
+    static class Selector {
+        @@FIELDS@@
+        @@CONSTRUCTOR@@
+        @@METHODS@@
+        void loadFonts(){loading=false;}
+        void render(){}
+        void dismissFaceDialog(){faceDialog=null;}
+        void dismissProgress(){progressVisible=false;Notify.dismiss();}
+        void readOriginalFont(Uri uri,int generation){postResult(generation,()->listener.onSelected(new ExternalFont.Item(uri.name)));}
+        void importFontFile(Uri uri,int generation){readOriginalFont(uri,generation);}
+    }
+    static class Fixture {
+        final Fragment fragment=new Fragment();
+        final List<ExternalFont.Item> applied=new ArrayList<>();
+        final Selector selector;
+        Fixture(boolean subtitles){
+            FileChooser.shows=0;FileChooser.permissions=0;FileChooser.throwLaunch=false;Notify.progressCalls=0;Notify.errors=0;
+            App.queue.clear();Task.jobs.clear();PermissionUtil.callbacks.clear();
+            selector=new Selector(fragment,applied::add,subtitles);rebind();
+        }
+        void rebind(){selector.bind(new ChipGroup(),null);}
+        void click(){selector.onImport(new View());}
+        void grant(int index,boolean yes){PermissionUtil.grant(index,yes);}
+        void result(boolean ok){fragment.result.accept(new ActivityResult(ok?Activity.RESULT_OK:0,ok?new Intent(new Uri("synthetic-font")):null));}
+        void flush(){Task.flush();}
+        void release(){selector.release();}
+    }
+    interface Test {boolean run();}
+    static int passed,total;static final List<String> failures=new ArrayList<>();
+    static void check(String name,Test test){total++;try{if(test.run())passed++;else failures.add(name);}catch(RuntimeException e){failures.add(name);}}
+    public static void main(String[] args){
+        check("old_permission_after_release_no_picker",()->{Fixture f=new Fixture(true);f.click();f.release();f.grant(0,true);return FileChooser.shows==0;});
+        check("old_permission_after_rebind_no_picker",()->{Fixture f=new Fixture(true);f.click();f.release();f.rebind();f.grant(0,true);return FileChooser.shows==0;});
+        check("old_result_after_release_no_grant_or_read",()->{Fixture f=new Fixture(true);f.click();f.grant(0,true);f.release();f.result(true);f.flush();return FileChooser.permissions==0&&Notify.progressCalls==0&&f.applied.isEmpty();});
+        check("old_result_after_rebind_no_apply",()->{Fixture f=new Fixture(false);f.click();f.grant(0,true);f.release();f.rebind();f.result(true);f.flush();return FileChooser.permissions==0&&f.applied.isEmpty();});
+        check("single_permission_and_single_picker",()->{Fixture f=new Fixture(true);f.click();f.click();f.grant(0,true);f.click();return PermissionUtil.callbacks.size()==1&&FileChooser.shows==1;});
+        check("ordinary_subtitle_font",()->{Fixture f=new Fixture(true);f.click();f.grant(0,true);f.result(true);f.flush();return FileChooser.shows==1&&FileChooser.permissions==1&&f.applied.equals(List.of(new ExternalFont.Item("synthetic-font")));});
+        check("ordinary_danmaku_font",()->{Fixture f=new Fixture(false);f.click();f.grant(0,true);f.result(true);f.flush();return FileChooser.permissions==1&&f.applied.size()==1;});
+        check("cancel_then_retry",()->{Fixture f=new Fixture(true);f.click();f.grant(0,true);f.result(false);f.click();f.grant(1,true);f.result(true);f.flush();return FileChooser.shows==2&&FileChooser.permissions==1&&f.applied.size()==1;});
+        check("deny_then_retry",()->{Fixture f=new Fixture(true);f.click();f.grant(0,false);f.click();f.grant(1,true);f.result(true);f.flush();return FileChooser.shows==1&&f.applied.size()==1;});
+        check("old_permission_cannot_steal_new_request",()->{Fixture f=new Fixture(true);f.click();f.release();f.rebind();f.click();f.grant(0,true);f.grant(1,true);f.result(true);f.flush();return FileChooser.shows==1&&f.applied.size()==1;});
+        check("new_picker_waits_for_old_result",()->{Fixture f=new Fixture(true);f.click();f.grant(0,true);f.release();f.rebind();f.click();if(PermissionUtil.callbacks.size()!=1)return false;f.result(false);f.click();f.grant(1,true);f.result(true);f.flush();return FileChooser.shows==2&&f.applied.size()==1;});
+        check("late_worker_existing_generation_still_rejects",()->{Fixture f=new Fixture(true);f.click();f.grant(0,true);f.result(true);f.release();f.rebind();f.flush();return f.applied.isEmpty();});
+        check("launch_failure_does_not_strand_gate",()->{Fixture f=new Fixture(true);f.click();FileChooser.throwLaunch=true;f.grant(0,true);FileChooser.throwLaunch=false;f.click();f.grant(1,true);f.result(true);f.flush();return Notify.errors==1&&FileChooser.shows==1&&f.applied.size()==1;});
+        System.out.println("EXTERNAL_FONT_PICKER_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));if(passed!=total)System.exit(2);
+    }
+}
