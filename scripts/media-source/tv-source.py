@@ -1381,6 +1381,20 @@ def live_guide_gap_times(src):
             return local.atZone(zoneId).toInstant().toEpochMilli();""")
 
 
+def live_guide_single_airing(src):
+    # Provider rows can overlap, including a previous day's overnight
+    # programme and today's first entry. The existing getInRange and
+    # getEpgData already choose the first sorted airing. Only that airing
+    # is the current row; explicit replay selection can mark another one.
+    return one(src, "        for (EpgData item : getList()) item.setSelected(item.isInRange(now));",
+        """        boolean selected = false;
+        for (EpgData item : getList()) {
+            boolean current = !selected && item.isInRange(now);
+            item.setSelected(current);
+            selected |= current;
+        }""")
+
+
 def live_guide_cache_owner(src):
     # Direct TV service/browse requests enter the same positive HTTP gate as
     # session-owned playback guides. Keep the original client for each route.
@@ -2587,7 +2601,7 @@ def stage(dest):
                app / "api/config/LiveConfig.java": lambda s: tv_live_station_owner(tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s)))),
                app / "api/parser/LiveParser.java": tv_live_child_http_status,
                app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),
-               app / "bean/Epg.java": lambda s: live_empty_guide_retry_data(live_guide_gap_times(s)),
+               app / "bean/Epg.java": lambda s: live_guide_single_airing(live_empty_guide_retry_data(live_guide_gap_times(s))),
                app / "model/LiveViewModel.java": live_guide_view_owner,
                app / "api/config/WallConfig.java": wall_config,
                app / "ui/custom/CustomWallView.java": tv_wallpaper_view,

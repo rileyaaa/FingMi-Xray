@@ -1,0 +1,175 @@
+package com.fongmi.android.tv.bean;
+
+import com.fongmi.android.tv.utils.Formatters;
+import java.time.*;
+import java.util.*;
+
+public final class SyntheticOverlapChecks {
+    private static final class C { static final long TIME_UNSET = Long.MIN_VALUE + 1; }
+
+    // Channel's data and ordinary guide journey methods are projected verbatim.
+    // Only network/player/Android boundaries are represented by small doubles.
+    private static final class Channel {
+        List<Epg> dataList;
+        boolean catchup, rtsp;
+        String getTvgId() { return "atlas-overlap"; }
+        boolean hasCatchup() { return catchup; }
+        boolean isRtsp() { return rtsp; }
+        // CHANNEL_METHODS
+    }
+
+    private static final class GuideHost {
+        final List<EpgData> mItems;
+        GuideHost(List<EpgData> rows) { mItems = rows; }
+        void notifyItemChanged(int index, Object payload) {}
+        void renderEpgSelection(EpgData row) { setSelected(row); }
+        // ADAPTER_METHODS
+    }
+
+    private static final class LivePlayRequest {
+        final Channel channel;
+        final EpgData row;
+        final long position;
+        LivePlayRequest(Channel channel, EpgData row, long position) {
+            this.channel = channel; this.row = row; this.position = position;
+        }
+        boolean isCatchup() { return row != null; }
+        Channel getChannel() { return channel; }
+        boolean matches(Channel candidate) { return channel == candidate; }
+        EpgData getCatchupData() { return row; }
+        long getPosition() { return position; }
+    }
+
+    private static final class State {
+        final Channel channel;
+        LivePlayRequest active, pending;
+        boolean awaiting;
+        State(Channel channel) { this.channel = channel; }
+        Channel getChannel() { return channel; }
+        LivePlayRequest getActiveRequest() { return active; }
+        LivePlayRequest getPendingRequest() { return pending; }
+        boolean isAwaitingPlayer() { return awaiting; }
+    }
+
+    private static final class RouteProjection {
+        final State state;
+        final GuideHost host;
+        int requests;
+        EpgData last;
+        long offset;
+        RouteProjection(Channel c, Epg guide) {
+            state = new State(c); host = new GuideHost(guide.getList());
+        }
+        boolean requestCatchup(EpgData row, long position) {
+            requests++; last = row; offset = position; return true;
+        }
+        // CONTROLLER_METHODS
+    }
+
+    private static int total, passed;
+    private static void check(String name, boolean ok) {
+        total++;
+        if (ok) passed++;
+        System.out.println(name + (ok ? " PASS" : " FAIL"));
+    }
+    private static int highlights(Epg guide) {
+        return (int) guide.getList().stream().filter(EpgData::isSelected).count();
+    }
+    private static Epg source(LocalDate day, ZoneId zone, String rows) {
+        String date = day.format(Formatters.DATE);
+        Epg epg = Epg.objectFrom("{\"date\":\"" + date + "\",\"epg_data\":[" + rows + "]}", "atlas-overlap", date, zone);
+        if (!epg.equal(date) || !epg.getKey().equals("atlas-overlap")) throw new AssertionError("synthetic guide parse");
+        return epg;
+    }
+    private static String row(String name, String start, String end) {
+        return "{\"title\":\""+name+"\",\"start\":\""+start+"\",\"end\":\""+end+"\"}";
+    }
+    private static EpgData timed(String title, long begin, long end) {
+        EpgData data = new EpgData();
+        data.setTitle(title); data.setStartTime(begin); data.setEndTime(end);
+        return data;
+    }
+    public static void main(String[] args) {
+        // Use a synthetic fixed UTC offset to make local time 00:30 on any
+        // wall-clock run, well within both valid overlapping intervals.
+        var utc = ZonedDateTime.now(ZoneOffset.UTC);
+        int minute = utc.getHour()*60 + utc.getMinute();
+        var zone = ZoneOffset.ofTotalSeconds((Math.floorMod(30-minute+720,1440)-720)*60);
+        LocalDate today = LocalDate.now(zone);
+        Channel channel = new Channel();
+        String night = row("Atlas Overnight", "23:30", "01:30");
+        channel.setData(source(today.minusDays(1), zone, night + "," + night));
+        String other = row("Atlas Overlap", "00:00", "02:00");
+        String upcoming = row("Atlas Next", "02:00", "03:00");
+        channel.setData(source(today, zone, other + "," + upcoming));
+        Epg guide = channel.getData(zone, today).selected();
+        if (guide.getList().size()!=3) throw new AssertionError("merged guide must retain all three distinct airings");
+        EpgData first=guide.getList().get(0), alternative=guide.getList().get(1), next=guide.getList().get(2);
+        check("DAY_HANDOFF_AND_EXACT_DUPLICATE", first.getTitle().equals("Atlas Overnight") &&
+                alternative.getTitle().equals("Atlas Overlap") && next.getTitle().equals("Atlas Next"));
+        check("CURRENT_METADATA_FIRST", guide.getInRange()==0 && guide.getSelected()==0 && guide.getEpgData()==first);
+        check("ONLY_ONE_CURRENT_HIGHLIGHT", highlights(guide)==1);
+        check("OVERLAP_REMAINS_VISIBLE_NOT_SELECTED", guide.getList().contains(alternative) && !alternative.isSelected());
+        check("NEXT_NOT_SELECTED_OR_CURRENT", next.isFuture() && !next.isSelected());
+
+        RouteProjection denied=new RouteProjection(channel,guide);
+        denied.selectGuideItem(channel,alternative,9000);
+        check("NO_CATCHUP_DOES_NOT_ADMIT_OTHER_AIRING", denied.requests==0);
+        RouteProjection current=new RouteProjection(channel,guide.selected());
+        current.selectGuideItem(channel,first,9000);
+        check("CURRENT_AIRING_RETURNS_EXISTING_POSITION",current.requests==1 && current.last==first && current.offset==9000);
+
+        channel.catchup=true;
+        RouteProjection fresh=new RouteProjection(channel,guide.selected());
+        fresh.selectGuideItem(channel,alternative,9000);
+        check("OTHER_AIRING_OPENS_NEW_POSITION",fresh.requests==1 && fresh.last==alternative && fresh.offset==C.TIME_UNSET);
+        check("EXPLICIT_OTHER_HIGHLIGHTS_ONLY_ACTUAL_ROW", alternative.isSelected() && !first.isSelected() && highlights(guide)==1);
+
+        // A fresh provider response with the same airing has new Java objects.
+        // The real catch-up ownership method restores the exact active airing.
+        channel.setData(source(today,zone,other+","+upcoming));
+        Epg refresh=channel.getData(zone,today).selected();
+        EpgData newFirst=refresh.getList().get(0), newOther=refresh.getList().get(1);
+        RouteProjection resumed=new RouteProjection(channel,refresh);
+        resumed.state.active=new LivePlayRequest(channel,alternative,4200);
+        resumed.restoreCatchupSelection(channel);
+        check("REFRESH_RESTORES_EXPLICIT_REPLAY",newOther!=alternative && newOther.sameAiring(alternative) &&
+                newOther.isSelected() && !newFirst.isSelected() && highlights(refresh)==1);
+        resumed.selectGuideItem(channel,newOther,12000);
+        check("EXPLICIT_REPLAY_RESUMES_OWN_POSITION",resumed.requests==1 && resumed.offset==12000 && resumed.last==newOther);
+        resumed.selectGuideItem(channel,newFirst,12000);
+        check("CHANGE_REPLAY_TO_ANOTHER_AIRING_STARTS_NEW",resumed.requests==2 && resumed.offset==C.TIME_UNSET &&
+                resumed.last==newFirst && newFirst.isSelected() && highlights(refresh)==1);
+        resumed.state.awaiting=true;
+        resumed.selectGuideItem(channel,newOther,99999);
+        check("PENDING_REPLAY_USES_OWN_SAVED_POSITION",resumed.requests==3 && resumed.last==newOther && resumed.offset==4200);
+        resumed.selectGuideItem(new Channel(),newOther,99999);
+        check("DETACHED_STATION_DOES_NOT_REQUEST",resumed.requests==3);
+
+        long now=System.currentTimeMillis();
+        Epg disjoint=Epg.create("atlas-overlap","fixture");
+        EpgData expired=timed("Earlier",now-40000,now-20000), only=timed("Only",now-10000,now+40000),
+                future=timed("Future",now+40000,now+80000);
+        disjoint.setList(new ArrayList<>(List.of(expired,only,future)));
+        expired.setSelected(true); future.setSelected(true);
+        disjoint.selected();
+        check("DISJOINT_AND_RETIRED_FLAGS",highlights(disjoint)==1 && disjoint.getSelected()==1 &&
+                disjoint.getEpgData()==only && !expired.isSelected() && !future.isSelected());
+        Epg ties=Epg.create("atlas-overlap","fixture");
+        EpgData left=timed("Tie A",now-5000,now+40000),right=timed("Tie B",now-5000,now+50000);
+        ties.setList(new ArrayList<>(List.of(left,right)));
+        ties.selected();
+        check("STABLE_PROVIDER_ORDER_FOR_TIE",highlights(ties)==1 && left.isSelected() && !right.isSelected());
+        Epg empty=Epg.create("atlas-overlap","fixture");
+        empty.selected();
+        check("EMPTY_STILL_EMPTY",empty.getSelected()==-1 && empty.getInRange()==-1 && highlights(empty)==0);
+        Epg gap=Epg.create("atlas-overlap","fixture");
+        expired.setSelected(true); future.setSelected(true);
+        gap.setList(new ArrayList<>(List.of(expired,future)));
+        gap.selected();
+        check("NO_CURRENT_CLEARS_OLD_HIGHLIGHTS",gap.getSelected()==-1 && highlights(gap)==0 &&
+                gap.getInRange()==-1 && !expired.isSelected() && !future.isSelected());
+        System.out.println("TV_GUIDE_OVERLAP_REAL_GSON_JVM "+passed+"/"+total);
+        if (passed!=total) System.exit(2);
+    }
+}

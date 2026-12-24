@@ -1256,3 +1256,9 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - 17:22:29 `TV_TEST_PAIR_REMOVED`。唯一 [829 B 合成工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51626430284/artifacts/17787616770)，ZIP SHA-256 `48b90b70b2a5be1babf49c1dfe39cc1b56ac0d9b0301ade88d01162bbb905503`，單一1373 B v126 JSON SHA-256 `0b7b4bf3770e61cac3495ac4c9e2211462ea38ab80a32d69f119fb6a6e41d3ad`，canonical checkpoint `5acc1d2cd840cff44c9939c25961b0bb99fbf3c6c8d1d69093ce3aa24eb0249d`。實際核同 run／attempt／job／提交／實裝、個案及兩組細階段。沒有 APK、圖片、音訊或使用者資料上傳。
  
 **正式69仍32通過、6未達、31待驗（46.4%）**；普通21項不是整份表。四個獨立產品維護區塊的主機101個控制與上述同一凍結版實際編譯／播放證據分開；不能以20個普通核心的實播替代其餘特定設定、完整搜尋／彈幕／字幕、實際聲畫輸出、原生 ARM/受保護路徑、真正區網設備、USB及海信斷網待機條件。Android 9 暫停，不能以不同ABI、試簽雜湊或另一環境宣稱同包。未作正式Release／Tag。
+
+### 2026-12-24：獨立正常 TV 節目表重疊與回看位置修正（產品，本機真對照）
+
+普通供應商可在跨午夜交接或排播重疊時，提供兩個同時有效的節目。原 `Epg.selected()` 同時標兩列為已選，但原 `getInRange/getEpgData` 只取第一列；`LivePlaybackController.selectEpg` 以已選列判斷同一節目是否沿用目前播放位置。真現行 Epg、EpgData、Channel 跨日合併、EpgDataAdapter 選取與 LivePlaybackController 方法＋原雙鎖 Gson（316,396 B、SHA `96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d`）在合成節目清單實際重現六個舊錯：多個當前高亮、非當前的重疊列仍已選、原本無回看能力的站亦對該另一列送出回看、可回看站切換另一播期沿用錯位置、明確選另一列仍雙高亮、同起點不只一個當前列。
+
+TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為選取，保留其他完整列、原播放時區及明確使用者回看區間選取。舊 / 新真 JVM（固定合成資料、網路/播放器及 Android UI 邊界替身）12/18→18/18；原時區16/16維持，正常同一節目續播位置、明確切另一節目從新位置、舊資料刷新恢復同一播期、待準備回看持位、錯頻道拒絕、無當前/空清單及跨午夜仍過。主機收據 SHA `61bfa66f509919fa13e35954d95cdf3b59048db98fdd0fd8dcc24ec3e2941287`、舊時區 `8f396c66dc02e51acdc57fad57657ad157da910ad9d7300624cad8b236d21573`。可重跑 `python3 -I -B scripts/media-source/test-tv-l06-overlap.py`。只改 TV generator 的 Epg 轉換（其餘全部既有 AST 不變）及普通本機驗收和精確 generator pin，未改共同原始碼、Mobile、核心、依賴、流程、簽章或觸發標記。舊本機整樹投影非最新版本，其原有 FileUtil 轉換錨點不同，未冒稱全生成或此新版本 Android 驗收通過。正式 32/69 不變；上一節 20/21 屬先前版 `66baec23`；X14_OFF 仍須原條件真通過。Android 9 與 Freestyle 暫停。
