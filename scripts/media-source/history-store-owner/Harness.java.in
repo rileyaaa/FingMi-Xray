@@ -1,0 +1,167 @@
+import com.fongmi.android.tv.*;
+import com.fongmi.android.tv.bean.*;
+import com.fongmi.android.tv.db.*;
+import com.fongmi.android.tv.api.config.*;
+import com.fongmi.android.tv.playback.vod.*;
+import com.fongmi.android.tv.impl.Callback;
+import com.github.catvod.utils.*;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.*;
+public class Harness {
+    static final AppDatabase db=AppDatabase.get();
+    static final VodHistoryPolicy policy=new VodHistoryPolicy();
+    static int passed;
+    static void expect(boolean actual,String name) {
+        System.out.println("RESULT "+name+" "+(actual?"PASS":"FAIL"));
+        if(actual)passed++;
+    }
+    static void start(String s) {
+        System.out.println("CASE "+s);
+        db.reset(); Task.pending.clear();VodConfig.cid=1;
+        com.fongmi.android.tv.setting.Setting.off=false;
+    }
+    static History item(String id,int cid,long pos) {
+        History h=new History();
+        h.setKey("site:"+id+":"+cid);h.setCid(cid);h.setVodName(id);h.setVodPic("");
+        h.setVodFlag("line");h.setEpisodeUrl("episode");h.setVodRemarks("one");
+        h.setCreateTime(42);h.setDuration(60000);h.setPosition(pos);
+        return h;
+    }
+    static History seed(String id,int cid,long pos) {return item(id,cid,pos).save();}
+    static long row(String id,int cid) {
+        History h=db.getHistoryDao().find(cid,"site:"+id+":"+cid);return h==null?-1:h.getPosition();
+    }
+    static void drain(){while(!Task.pending.isEmpty())Task.pending.remove().run();}
+    static File archive(boolean valid) throws Exception {
+        Backup b=new Backup();if(valid) b.setConfig(List.of(new Config()));
+        b.setHistory(List.of(item("A",1,9000),item("B",2,3300)));
+        File f=File.createTempFile("synthetic-tv",".tv",new File(System.getProperty("case.dir")));
+        if(!Archive.gzipCompress(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8),f))throw new AssertionError();
+        return f;
+    }
+    static class End extends Callback {boolean success,error; public void success(){success=true;}public void error(){error=true;}}
+    static End restore(boolean valid)throws Exception { End e=new End();BackupManager.restore(archive(valid),e);return e; }
+    static class HistoryPresenter {boolean isDelete(){return false;}void setDelete(boolean b){}}
+    static class Adapter {
+        final List<History> items=new ArrayList<>();
+        void remove(History h){items.remove(h);} int size(){return items.size();}
+        void removeItems(int i,int n){}void clear(){items.clear();}
+        int indexOf(History x){return items.indexOf(x);} History get(int i){return items.get(i);}
+    }
+    static class Home {
+        Adapter mHistoryAdapter=new Adapter(),mAdapter=new Adapter();
+        HistoryPresenter mPresenter=new HistoryPresenter();
+        int getHistoryIndex(){return 0;}
+        @HOME_DELETE@
+        @HOME_CLEAR@
+        @HOME_CURRENT@
+        void erase(History h){mHistoryAdapter.items.add(h);onItemDelete(h);}
+        void clear(History h){@CLEAR_CALL@}
+    }
+    static final class Source {static boolean isPush(String id){return false;}}
+    static final class Host {
+        String id="A";String getVodId(){return id;}String getHistoryKey(){return "site:"+id+":1";}
+        void setVodId(String s){id=s;}
+    }
+    static class Alias {
+        static final String PUSH_PREFIX="push:";
+        final Host host=new Host();
+        final ObjectPreloader preloader=new ObjectPreloader();
+        @ALIAS_REPLACE@
+        void rename(History h){replaceVodId(h,"C");}
+    }
+    static class ObjectPreloader {void clear(){}}
+    public static void main(String[] args)throws Exception {
+        start("manual-delete");
+        History a=seed("A",1,2000), b=seed("B",2,3000);
+        a.setPosition(14000); policy.saveCurrent(a,true);
+        b.setPosition(4000); policy.saveCurrent(b,true);
+        new Home().erase(a);drain();
+        expect(row("A",1)==-1 && row("B",2)==4000,"MANUAL_DELETE_PENDING");
+
+        start("alias-rename");
+        a=seed("A",1,2000);a.setPosition(14000);policy.saveCurrent(a);
+        new Alias().rename(a);policy.saveCurrent(a);drain();
+        expect(row("A",1)==-1 && row("C",1)==14000,"ALIAS_OLD_KEY");
+
+        start("restore-queued");
+        a=seed("A",1,1200);End end=restore(true);a.setPosition(14000);policy.saveCurrent(a,true);
+        drain();expect(end.success && row("A",1)==9000 && row("B",2)==3300,"RESTORE_QUEUED");
+
+        start("restore-late");
+        a=seed("A",1,1200);end=restore(true);drain();a.setPosition(18000);policy.saveCurrent(a,true);drain();
+        expect(end.success && row("A",1)==9000,"RESTORE_LATE_PLAYBACK");
+        History fresh=policy.findOrCreate(a.getKey(),"",new Vod(),a);
+        boolean loaded=fresh.getPosition()==9000;
+        fresh.setPosition(22000);policy.saveCurrent(fresh);drain();
+        expect(loaded && row("A",1)==22000,"RESTORE_NEW_DETAIL");
+
+        start("restore-delete");
+        a=seed("A",1,1200);end=restore(true);drain();
+        Home home=new Home();home.mHistoryAdapter.items.add(db.getHistoryDao().find(1,a.getKey()));
+        boolean stale=home.isCurrentHistory(home.mPresenter,a);
+        if(stale) home.onItemDelete(a);
+        expect(end.success && !stale && row("A",1)==9000,"RESTORE_STALE_HOME");
+
+        start("restore-clear");
+        a=seed("A",1,1200);end=restore(true);new Home().clear(a);drain();
+        expect(end.success && row("A",1)==9000 && row("B",2)==3300,"RESTORE_OLD_CLEAR");
+
+        start("restore-alias");
+        a=seed("A",1,1200);end=restore(true);drain();
+        Keep.replaced=0;new Alias().rename(a);policy.saveCurrent(a);drain();
+        expect(end.success && row("A",1)==9000 && row("C",1)==-1 && Keep.replaced==0,"RESTORE_OLD_ALIAS");
+
+        start("rollback");
+        a=seed("A",1,1200);end=restore(true);db.failure=true;
+        a.setPosition(16000);policy.saveCurrent(a);drain();
+        expect(end.error && !end.success && row("A",1)==16000,"ROLLBACK_PRESERVES");
+
+        start("invalid");
+        a=seed("A",1,1200);end=restore(false);a.setPosition(16000);policy.saveCurrent(a);drain();
+        expect(end.error && row("A",1)==16000,"INVALID_PRESERVES");
+
+        start("profile");
+        a=seed("A",1,1200);a.setPosition(5000);policy.saveCurrent(a);VodConfig.cid=2;seed("A",2,7000);drain();
+        expect(row("A",1)==5000 && row("A",2)==7000,"PROFILE_ORIGINAL_WRITE");
+
+        start("delete-revisit");
+        a=seed("A",1,1200);a.setPosition(5000);policy.saveCurrent(a);new Home().erase(a);
+        Task.pending.remove().run();boolean empty=row("A",1)==-1;
+        a=item("A",1,26000);policy.saveCurrent(a);drain();
+        expect(empty && row("A",1)==26000,"DELETE_THEN_REVISIT");
+
+        start("transient-owner");
+        a=seed("A",1,1200);end=restore(true);drain();
+        History copy=a.copy();
+        policy.saveCurrent(copy);drain();
+        History current=History.objectFrom(item("C",1,7700).toString());
+        policy.saveCurrent(current);drain();
+        Set<String> fields=App.gson().fromJson(current.toString(),com.google.gson.JsonObject.class).keySet();
+        expect(row("A",1)==9000 && row("C",1)==7700 && !fields.contains("store") && !fields.contains("currentStore"),"TRANSIENT_COPY_AND_GSON");
+        start("incognito");
+        a=seed("A",1,1800);a.setPosition(9000);policy.saveCurrent(a);
+        com.fongmi.android.tv.setting.Setting.off=true;
+        policy.findOrCreate(a.getKey(),"",new Vod(),null);drain();
+        expect(row("A",1)==-1,"INCOGNITO_STILL_ORDERS");
+
+        start("restore-concurrent-delete");
+        History old=seed("A",1,1200);end=restore(true);
+        db.restored=new CountDownLatch(1);db.finishRestore=new CountDownLatch(1);
+        Thread worker=new Thread(Task.pending.remove());
+        worker.start();
+        if(!db.restored.await(2,TimeUnit.SECONDS))throw new AssertionError("restore did not reach commit boundary");
+        CountDownLatch started=new CountDownLatch(1), ended=new CountDownLatch(1);
+        Thread erase=new Thread(()->{started.countDown();new Home().erase(old);ended.countDown();});
+        erase.start();if(!started.await(2,TimeUnit.SECONDS))throw new AssertionError("delete did not start");
+        // The old direct DELETE completes while the transaction double is
+        // paused. The candidate read lock is observed waiting for commit.
+        long cut=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
+        while(ended.getCount()!=0 && erase.getState()!=Thread.State.WAITING &&
+                erase.getState()!=Thread.State.BLOCKED && System.nanoTime()<cut)Thread.onSpinWait();
+        db.finishRestore.countDown();worker.join(2000);erase.join(2000);
+        expect(!worker.isAlive()&&!erase.isAlive()&&end.success&&row("A",1)==9000,"RESTORE_CONCURRENT_DELETE");
+        System.out.println("HISTORY_STORE "+passed+"/15");
+    }
+}

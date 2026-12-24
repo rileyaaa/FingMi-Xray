@@ -420,9 +420,9 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mHistoryAdapter.notifyArrayItemRangeChanged(0, mHistoryAdapter.size());
     }
 
-    private void clearHistory(int cid) {
+    private void clearHistory(History item) {
         mAdapter.removeItems(getHistoryIndex(), 1);
-        History.clear(cid);
+        item.clearOwnedStore();
         mPresenter.setDelete(false);
         mHistoryAdapter.clear();
     }
@@ -572,7 +572,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     public boolean isCurrentHistory(HistoryPresenter source, History item) {
-        if (source != mPresenter || item.getCid() != VodConfig.getCid()) return false;
+        if (source != mPresenter || !item.ownsHistoryStore() || item.getCid() != VodConfig.getCid()) return false;
         int index = mHistoryAdapter.indexOf(item);
         if (index < 0) return false;
         // History.equals matches keys only, even when the original displayed
@@ -588,7 +588,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     public void onItemDelete(History item) {
-        mHistoryAdapter.remove(item.delete());
+        mHistoryAdapter.remove(com.fongmi.android.tv.playback.vod.VodHistoryPolicy.forgetHistory(item));
         if (mHistoryAdapter.size() > 0) return;
         mAdapter.removeItems(getHistoryIndex(), 1);
         mPresenter.setDelete(false);
@@ -596,7 +596,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     public boolean onLongClick(History item) {
-        if (mPresenter.isDelete()) clearHistory(item.getCid());
+        if (mPresenter.isDelete()) clearHistory(item);
         else setHistoryDelete(true);
         return true;
     }

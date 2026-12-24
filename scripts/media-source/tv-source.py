@@ -1645,6 +1645,53 @@ def tv_incognito_history_order(src):
 """)
 
 
+def tv_history_replace_owner(src):
+    return one(src, """        history.replace(newKey);
+        Keep.replace(oldKey, newKey);""", """        history.withHistoryStore(() -> {
+            VodHistoryPolicy.forgetHistory(history);
+            history.setKey(newKey);
+            Keep.replace(oldKey, newKey);
+            return true;
+        });""")
+
+
+def tv_history_write_ownership(src):
+    src = one(src, "        if (Setting.isIncognito()) forgetIncognitoHistory(history);",
+              "        if (Setting.isIncognito()) forgetHistory(history);")
+    src = one(src, "    private static void forgetIncognitoHistory(History history) {",
+              """    public static History forgetHistory(History history) {
+        history.withHistoryStore(() -> {
+            forgetCurrentHistory(history);
+            return true;
+        });
+        return history;
+    }
+
+    private static void forgetCurrentHistory(History history) {""")
+    # Actual store ownership must be rechecked at write execution, not just
+    # enqueue. Copy preserves its original store token.
+    src = one(src, """                    synchronized (fence) {
+                        if (fence.retired) return;
+                        if (merge) snapshot.merge().save();
+                        else snapshot.save();
+                    }
+                    if (refresh) RefreshEvent.history();""", """                    boolean written = snapshot.withHistoryStore(() -> {
+                        synchronized (fence) {
+                            if (fence.retired) return false;
+                            if (merge) snapshot.merge().save();
+                            else snapshot.save();
+                            return true;
+                        }
+                    });
+                    if (written && refresh) RefreshEvent.history();""")
+    src = one(src, "        HistoryWriteKey key = writeKey(snapshot);", """        if (!snapshot.ownsHistoryStore()) return;
+        HistoryWriteKey key = writeKey(snapshot);""")
+    # A normal new detail request needs the restored row, not an old in-memory
+    # visit carried across a completed restore.
+    return one(src, "        if (history == null) {", """        if (history != null && !history.ownsHistoryStore()) history = null;
+        if (history == null) {""")
+
+
 def tv_vod_ordinary_status(src):
     src = one(src, """            String json = node ? loaded.json() : Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);""",
         """            Decoder.Content response = node ? null : Decoder.load(UrlUtil.convert(config.getUrl()), TAG);
@@ -1963,6 +2010,62 @@ def tv_live_station_owner(src):
     return src
 
 
+def tv_history_store_owner(src):
+    # Room and Gson both ignore transient fields. This is an in-memory
+    # ownership token, not an archive or schema change.
+    src = one(src, "    private transient long saveTime;", """    private transient long saveTime;
+    private static final java.util.concurrent.locks.ReentrantReadWriteLock historyStore =
+            new java.util.concurrent.locks.ReentrantReadWriteLock();
+    private static volatile Object currentStore = new Object();
+    private transient Object store = currentStore;
+
+    public boolean ownsHistoryStore() {
+        return store == currentStore;
+    }
+
+    public boolean withHistoryStore(java.util.function.BooleanSupplier action) {
+        return withHistoryStore(store, action);
+    }
+
+    private static boolean withHistoryStore(Object owner, java.util.function.BooleanSupplier action) {
+        var lock = historyStore.readLock();
+        lock.lock();
+        try {
+            return owner == currentStore && action.getAsBoolean();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public static void restoreHistoryStore(Runnable transaction) {
+        var lock = historyStore.writeLock();
+        lock.lock();
+        try {
+            transaction.run();
+            currentStore = new Object();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void clearOwnedStore() {
+        Object owner = store;
+        int cid = getCid();
+        Task.executeSerial(() -> withHistoryStore(owner, () -> {
+            delete(cid);
+            return true;
+        }));
+    }""")
+    return one(src, "        History item = new History();", """        History item = new History();
+        item.store = store;""")
+
+
+def tv_history_store_backup(src):
+    src = one(src, "        database.runInTransaction(() -> {", "        History.restoreHistoryStore(() -> database.runInTransaction(() -> {")
+    return one(src, "            database.getHistoryDao().insertOrUpdate(getHistory());\n        });",
+               "            database.getHistoryDao().insertOrUpdate(getHistory());\n        }));")
+
+
 def tv_backup_manager(src):
     src = one(src, "import com.fongmi.android.tv.App;", "import com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.api.config.VodConfig;")
     return one(src, "        if (valid) backup.restore();", "        if (valid) VodConfig.restoreSourceState(backup::restore);")
@@ -2064,10 +2167,12 @@ def stage(dest):
                app / "utils/FileUtil.java": tv_source_cache_ownership,
                app / "api/config/BaseConfig.java": lambda s: tv_live_station_base(tv_backup_source_base(vod_commit_base(s))),
                app / "db/BackupManager.java": tv_backup_manager,
+               app / "bean/History.java": tv_history_store_owner,
+               app / "bean/Backup.java": tv_history_store_backup,
                app / "api/config/VodConfig.java": lambda s: tv_vod_backup_source(tv_direct_vod_option_publication(tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s))))),
                app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
-               app / "playback/vod/VodHistoryPolicy.java": tv_incognito_history_order,
-               app / "playback/vod/VodPlaybackController.java": lambda s: vod_detail_preload_owner(vod_automatic_fallback_player(s)),
+               app / "playback/vod/VodHistoryPolicy.java": lambda s: tv_history_write_ownership(tv_incognito_history_order(s)),
+               app / "playback/vod/VodPlaybackController.java": lambda s: tv_history_replace_owner(vod_detail_preload_owner(vod_automatic_fallback_player(s))),
                app / "playback/vod/VodPlaybackHost.java": vod_catalogue_host,
                app / "api/config/LiveConfig.java": lambda s: tv_live_station_owner(tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s)))),
                app / "api/parser/LiveParser.java": tv_live_child_http_status,
