@@ -43,8 +43,11 @@ public final class MpvPlayer extends MpvTvSession implements TvAudioOutput.Offse
     public static final class Builder {
         private MpvDecoderMode decoder = MpvDecoderMode.AUTO;
         private MpvPlayerConfig config;
+        private final Context context;
 
-        public Builder(Context context) { Objects.requireNonNull(context); }
+        public Builder(Context context) {
+            this.context = Objects.requireNonNull(context);
+        }
 
         public Builder setConfig(MpvPlayerConfig value) {
             config = Objects.requireNonNull(value);
@@ -58,7 +61,7 @@ public final class MpvPlayer extends MpvTvSession implements TvAudioOutput.Offse
 
         public MpvPlayer build() {
             MpvLibrary.requireBundled();
-            return new MpvPlayer(Objects.requireNonNull(config), decoder);
+            return new MpvPlayer(context, Objects.requireNonNull(config), decoder);
         }
     }
 
@@ -122,8 +125,8 @@ public final class MpvPlayer extends MpvTvSession implements TvAudioOutput.Offse
     private ListenableFuture<Void> motionUpdate, audioUpdate;
     private int desiredFps, appliedFps;
 
-    private MpvPlayer(MpvPlayerConfig config, MpvDecoderMode decoder) {
-        super(config.input, decoder, config.output);
+    private MpvPlayer(Context context, MpvPlayerConfig config, MpvDecoderMode decoder) {
+        super(context, config.input, decoder, config.output);
         this.config = config;
         desiredFps = config.motionFps;
         configureSubtitleExclusion(config.excludeSecondary);

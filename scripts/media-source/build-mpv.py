@@ -253,7 +253,7 @@ def compile_owner(root, google, sdk, *, package_only=False, guava_jar=None):
                      google / "exoplayer-hls.jar", google / "transformer.jar", google / "muxer.jar",
                      root / "audio/classes.jar", pinned_guava(guava_jar) if package_only else compile_guava(sdk)])
     cp = deps + ([sdk] if sdk else [])
-    owner_types = ("MpvItemPlayer", "MpvTvInput", "MpvTvOutput", "MpvTvSession", "MpvTvCaptions")
+    owner_types = ("MpvItemPlayer", "MpvTvInput", "MpvTvOutput", "MpvTvSession", "MpvTvAudioFocus", "MpvTvCaptions")
     players = [HERE / (name + ".java") for name in owner_types] if sdk else []
     src = SCRIPTS.parent / "open-media/src/main/java"
     keys = [TEXT + key for key in TEXT_TYPES] + [READER, *HISTORY, *PCM, "androidx/media3/common/DecoderMode", "androidx/media3/common/MediaChapter",
@@ -576,7 +576,7 @@ def bundle(root, ff, ndk, sdk, deps, *, package_only=False):
                     "--output", dex, classes, root / "existing-app.jar", root / "fingmi593-text.jar"], check=True)
     data = (dex / "classes.dex").read_bytes()
     require(data.startswith(b"dex\n") and all(("L" + OWNER + key + ";").encode() in data
-            for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker", "MpvPlaybackSlot", "MpvItemPlayer", "MpvReadWindow", "MpvTvInput", "MpvTvOutput", "MpvTvSession", "MpvTvCaptions")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
+            for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker", "MpvPlaybackSlot", "MpvItemPlayer", "MpvReadWindow", "MpvTvInput", "MpvTvOutput", "MpvTvSession", "MpvTvAudioFocus", "MpvTvCaptions")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
     require(all(("L" + TEXT + key + ";").encode() in data for key in TEXT_TYPES), "Text DEX mismatch")
     require(all(("L" + key + ";").encode() in data for key in (READER, *HISTORY, *PCM, *ADAPTERS,
                 "androidx/media3/common/DolbyVisionOutputPolicy", "androidx/media3/mpvplayer/MpvAndroidOptions")), "Subtitle loader DEX mismatch")

@@ -1,0 +1,94 @@
+package com.fingmi593.tv;
+import android.content.Context;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.Handler;
+import android.view.Surface;
+import androidx.media3.common.*;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.mpvplayer.*;
+import java.util.*;
+public class Cases {
+    static Context ctx;static MpvTvSession s;static AudioManager a;static int passes,tests;
+    static void need(String name,boolean v){tests++;if(v)passes++;System.out.println(name+" "+(v?"PASS":"FAIL"));}
+    static void init(int sdk) {
+        Handler.clear();Build.VERSION.SDK_INT=sdk;ctx=new Context();a=ctx.audio;
+        MpvPlaybackWorker.latest=null;MpvPlaybackWorker.refusePause=false;MpvPlaybackWorker.refuseTune=false;
+        s=@NEW@;
+    }
+    static void media(){s.handleSetVideoOutput(new Surface());s.handleSetMediaItems(List.of(new MediaItem()),0,0);}
+    static void open(){media();s.handleSetPlayWhenReady(true);s.handlePrepare();Handler.step();}
+    static void event(int v){a.event(v);Handler.flush();}
+    static void old(AudioManager.OnAudioFocusChangeListener l,int n){if(l!=null)l.onAudioFocusChange(n);Handler.flush();}
+    static boolean playing(){return MpvPlaybackWorker.latest!=null&&MpvPlaybackWorker.latest.playing;}
+    static boolean waiting(){var w=s.getState();return w.playWhenReady&&w.suppression==Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS&&!playing();}
+    static boolean denied(){var w=s.getState();return !w.playWhenReady&&w.reason==Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS&&!playing();}
+    public static void main(String[] args){
+        init(30);a.next=AudioManager.AUDIOFOCUS_REQUEST_DELAYED;open();
+        boolean wait=waiting();event(AudioManager.AUDIOFOCUS_GAIN);
+        need("DELAYED_FOCUS",wait&&playing()&&a.requests==1&&s.getState().suppression==0);
+
+        init(28);open();s.handleSetVolume(.375f,0);event(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);wait=waiting();event(AudioManager.AUDIOFOCUS_GAIN);
+        need("TRANSIENT_API28",wait&&playing()&&a.requests==1&&MpvPlaybackWorker.latest.gain==.375f&&s.getState().volume==.375f);
+
+        init(30);open();event(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK);wait=waiting();event(AudioManager.AUDIOFOCUS_GAIN);
+        need("DUCK_PAUSE",wait&&playing()&&a.requests==1);
+
+        init(30);open();var prior=a.listener;event(AudioManager.AUDIOFOCUS_LOSS);boolean stop=denied()&&a.listener==null;
+        old(prior,AudioManager.AUDIOFOCUS_GAIN);boolean still=denied();s.handleSetPlayWhenReady(true);
+        need("PERMANENT_REQUIRES_EXPLICIT",stop&&still&&playing()&&a.requests==2);
+
+        init(30);open();prior=a.listener;event(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+        s.handleSetPlayWhenReady(false);old(prior,AudioManager.AUDIOFOCUS_GAIN);
+        need("USER_PAUSE_RETIRES",!playing()&&!s.getState().playWhenReady&&a.listener==null&&a.abandons==1);
+
+        init(30);open();prior=a.listener;event(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+        a.next=AudioManager.AUDIOFOCUS_REQUEST_DELAYED;
+        s.handleSetMediaItems(List.of(new MediaItem()),0,0);Handler.step();
+        old(prior,AudioManager.AUDIOFOCUS_GAIN);wait=waiting();event(AudioManager.AUDIOFOCUS_GAIN);
+        need("NEW_ITEM_OLD_GRANT_IGNORED",wait&&playing()&&a.requests==2&&a.abandons==1);
+
+        init(30);open();prior=a.listener;s.handleStop();old(prior,AudioManager.AUDIOFOCUS_GAIN);
+        need("STOP_ABANDONS",!playing()&&a.abandons==1&&a.listener==null);
+
+        init(30);open();prior=a.listener;s.handleRelease();old(prior,AudioManager.AUDIOFOCUS_GAIN);
+        need("RELEASE_ABANDONS",!playing()&&a.abandons==1&&a.listener==null);
+
+        init(30);a.next=AudioManager.AUDIOFOCUS_REQUEST_FAILED;open();boolean refuse=denied();a.next=1;s.handleSetPlayWhenReady(true);
+        need("FAILURE_EXPLICIT_RETRY",refuse&&playing()&&a.requests==2);
+
+        init(24);open();event(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);wait=waiting();event(AudioManager.AUDIOFOCUS_GAIN);boolean resumed=playing();s.handleStop();
+        need("LEGACY_API24",wait&&resumed&&a.legacy==1&&a.abandons==1);
+
+        init(30);a.throwRequest=true;open();need("PLATFORM_FAILURE_CLOSED",denied()&&a.requests==1);
+
+        init(30);open();prior=a.listener;s.handleClearVideoOutput(null);old(prior,AudioManager.AUDIOFOCUS_GAIN);
+        stop=!playing()&&a.listener==null;s.handleSetVideoOutput(new Surface());Handler.step();
+        need("SURFACE_RECLAIM",stop&&playing()&&a.requests==2&&a.abandons==1);
+
+        init(30);open();MpvPlaybackWorker.refusePause=true;event(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+        need("REJECTED_PAUSE_RETIRES",!playing()&&!s.getState().playWhenReady&&a.listener==null);
+
+        init(30);open();MpvPlaybackWorker.latest.state=Player.STATE_ENDED;MpvPlaybackWorker.latest.playing=false;Handler.step();
+        need("NATURAL_END_ABANDONS",a.listener==null&&a.abandons==1);
+
+        init(30);s.handleSetPlayWhenReady(true);s.handlePrepare();need("NOT_PREPARED_NO_FOCUS",a.requests==0&&!playing());
+
+        init(30);open();prior=a.listener;s.replaceOutputOptions(new MpvAndroidOptions());Handler.step();
+        need("SAME_OWNER_NO_EXTRA_FOCUS",a.requests==1&&playing()&&a.listener==prior);
+
+        init(30);open();s.handleSetVolume(0f,0);event(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);event(AudioManager.AUDIOFOCUS_GAIN);
+        need("MUTED_STAYS_MUTED",playing()&&s.getState().volume==0f&&MpvPlaybackWorker.latest.gain==0f&&a.requests==1);
+        init(30);media();s.handleSetPlayWhenReady(true);MpvPlaybackWorker.refuseTune=true;
+        boolean rejected=false;try{s.handlePrepare();}catch(IllegalStateException expected){rejected=true;}
+        need("REJECTED_TUNE_ABANDONS",rejected&&a.requests==1&&a.abandons==1&&a.listener==null&&!playing());
+
+        init(30);open();prior=a.listener;s.handleRelease();s=@NEW@;open();
+        old(prior,AudioManager.AUDIOFOCUS_LOSS);
+        need("OLD_ENGINE_CALLBACK_REJECTED",playing()&&s.getState().playWhenReady&&a.requests==2&&a.abandons==1);
+
+        init(30);open();MpvPlaybackWorker.refusePause=true;s.handleSetPlayWhenReady(false);Handler.flush();
+        need("USER_PAUSE_REASON_NOT_FOCUS",!playing()&&!s.getState().playWhenReady&&s.getState().reason==Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST&&a.abandons==1);
+        System.out.println("MPV_TV_AUDIO_FOCUS "+passes+"/"+tests);
+    }
+}

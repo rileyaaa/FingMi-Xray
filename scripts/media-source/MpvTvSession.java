@@ -1,6 +1,7 @@
 package com.fingmi593.tv;
 
 import android.net.Uri;
+import android.content.Context;
 import android.os.Handler;
 import androidx.media3.common.Format;
 import androidx.media3.common.text.CueGroup;
@@ -49,6 +50,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private final MpvTvOutput output = new MpvTvOutput(slot, this::surfaceChanged, this::textureFrame);
     private final ListenableFutureTask<Void> drained = ListenableFutureTask.create(() -> null);
     private final Handler ui;
+    private final MpvTvAudioFocus focus;
     private final IsoNavigationPlayerController navigation;
     private final Runnable pulse = this::refresh;
     private MpvAndroidOptions options;
@@ -64,7 +66,9 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private Surface surface;
     private Object identity;
     private long position = C.TIME_UNSET;
+    // User intent is not proof of usable Android audio focus.
     private boolean play, prepared, released, opening, initialized;
+    private int playReason = PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST;
     private boolean primaryVisible = true, secondaryVisible = true;
     private long endingMs;
     private PlaybackException failure;
@@ -80,9 +84,10 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private float volume = 1f, unmuteVolume = 1f;
     private int repeatMode = REPEAT_MODE_OFF;
 
-    public MpvTvSession(DataSource.Factory input, MpvDecoderMode decoder, MpvAndroidOptions options) {
+    public MpvTvSession(Context context, DataSource.Factory input, MpvDecoderMode decoder, MpvAndroidOptions options) {
         super(Objects.requireNonNull(Looper.myLooper()));
         ui = new Handler(getApplicationLooper());
+        focus = new MpvTvAudioFocus(context, ui, this::focusChanged);
         navigation = new IsoNavigationPlayerController(this);
         next = Objects.requireNonNull(input);
         this.decoder = Objects.requireNonNull(decoder);
@@ -93,6 +98,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         ui.removeCallbacks(pulse);
         if (!ui.postDelayed(pulse, 40)) {
             slot.close();
+            focus.abandon();
             drained.cancel(false);
         }
     }
@@ -110,12 +116,13 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
                 if (worker != null) {
                     worker.ending(endingMs);
                     if (!primaryVisible || !secondaryVisible) worker.visibility(primaryVisible, secondaryVisible);
-                    item = MpvItemPlayer.attach(media, identity, play, worker);
+                    item = MpvItemPlayer.attach(media, identity, canPlayWithFocus(), worker);
                     opening = false;
                 }
             } catch (IOException | RuntimeException | LinkageError rejected) {
                 slot.retire();
                 opening = prepared = false;
+                focus.abandon();
                 firstFrame.discard();
                 failure = new PlaybackException("Unavailable MPV media input", null,
                         PlaybackException.ERROR_CODE_IO_UNSPECIFIED);
@@ -137,10 +144,11 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
                 if (!equalizer.equals(MpvVideoEqualizer.DEFAULT)) item.setVideoEqualizer(equalizer);
                 if (audioOffsetMs != 0) applyAudioOffset(item, audioOffsetMs);
                 if (!offsets.equals(SubtitleOffsets.ZERO)) applySubtitleOffsets(item, offsets);
-                if (snapshot.playWhenReady != play) item.handleSetPlayWhenReady(play);
+                if (snapshot.playWhenReady != canPlayWithFocus()) applyItemPlay();
             }
             if (snapshot.playbackState == STATE_ENDED || snapshot.playerError != null) {
                 prepared = false;
+                focus.abandon();
                 firstFrame.discard();
             } else again = true;
         }
@@ -170,11 +178,75 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         if (slot.draining()) schedule();
     }
 
+    private boolean canPlayWithFocus() {
+        return play && focus.state() == MpvTvAudioFocus.GRANTED;
+    }
+
+    private int focusSuppression() {
+        return play && prepared && media != null && focus.state() == MpvTvAudioFocus.WAITING
+                ? PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
+                : PLAYBACK_SUPPRESSION_REASON_NONE;
+    }
+
+    private void requestPlaybackFocus() {
+        if (!play || !prepared || media == null || surface == null || !surface.isValid()) return;
+        if (focus.request() == MpvTvAudioFocus.DENIED) {
+            play = false;
+            playReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS;
+        }
+    }
+
+    private ListenableFuture<?> applyItemPlay() {
+        if (!initialized) return Futures.immediateVoidFuture();
+        MpvItemPlayer owner = item;
+        boolean allowed = canPlayWithFocus();
+        ListenableFuture<?> applied = owner.handleSetPlayWhenReady(allowed);
+        // If the normal pause command cannot be accepted, do not knowingly
+        // leave a focus-suppressed native worker audible. Retire just that
+        // still-current item; normal explicit preparation can reopen it.
+        if (!allowed) applied.addListener(() -> {
+            if (released || item != owner || canPlayWithFocus()) return;
+            try {
+                applied.get();
+            } catch (java.util.concurrent.ExecutionException | java.util.concurrent.CancellationException rejected) {
+                stopAfterFailedPause();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                stopAfterFailedPause();
+            }
+        }, command -> ui.post(command));
+        return applied;
+    }
+
+    private void stopAfterFailedPause() {
+        detach(true);
+        if (play) playReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS;
+        prepared = play = false;
+        focus.abandon();
+        invalidateState();
+    }
+
+    private void focusChanged(int state) {
+        if (released || !prepared || media == null || !play) return;
+        if (state == MpvTvAudioFocus.DENIED) {
+            play = false;
+            playReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS;
+        }
+        applyItemPlay();
+        invalidateState();
+    }
+
     private void tune() {
         if (released || !prepared || media == null || surface == null || !surface.isValid()) return;
+        requestPlaybackFocus();
         failure = null;
         String uri = Objects.requireNonNull(media.localConfiguration).uri.toString();
-        slot.tune(surface, uri, new MpvTvInput(active), position, false, decoder, options);
+        try {
+            slot.tune(surface, uri, new MpvTvInput(active), position, false, decoder, options);
+        } catch (RuntimeException | LinkageError rejected) {
+            focus.abandon();
+            throw rejected;
+        }
         opening = true;
         schedule();
     }
@@ -183,6 +255,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         if (released) return;
         detach(true);
         surface = target;
+        if (target == null || !target.isValid()) focus.abandon();
         firstFrame.surface(target);
         tune();
         schedule();
@@ -215,12 +288,14 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
             return state.buildUpon().setAvailableCommands(commands.build())
                     .setNewlyRenderedFirstFrame(rendered)
                     .setVolume(volume).setUnmuteVolume(unmuteVolume).setRepeatMode(repeatMode)
-                    .setPlayWhenReady(play, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST).build();
+                    .setPlayWhenReady(play, playReason)
+                    .setPlaybackSuppressionReason(focusSuppression()).build();
         }
         var state = new State.Builder().setAvailableCommands(commands.build())
                 .setVolume(volume).setUnmuteVolume(unmuteVolume).setRepeatMode(repeatMode)
                 .setPlaybackState(prepared && media != null ? STATE_BUFFERING : STATE_IDLE)
-                .setPlayWhenReady(play, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                .setPlayWhenReady(play, playReason)
+                .setPlaybackSuppressionReason(focusSuppression())
                 .setIsLoading(prepared && media != null).setPlaybackParameters(rate)
                 .setTrackSelectionParameters(selection).setPlayerError(failure);
         if (media != null) state.setPlaylist(List.of(new MediaItemData.Builder(identity)
@@ -239,6 +314,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         if (start != C.TIME_UNSET && (start < 0 || start >= 1L << 42))
             throw new IllegalArgumentException("Invalid playback position");
         detach(false);
+        focus.abandon();
         extraCaptions.clear();
         media = incoming;
         active = navigation.prepareInput(incoming, next);
@@ -267,6 +343,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         prepared = false;
         firstFrame.discard();
         detach(true);
+        focus.abandon();
         failure = null;
         return Futures.immediateVoidFuture();
     }
@@ -278,6 +355,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         prepared = false;
         ui.removeCallbacks(pulse);
         detach(false);
+        focus.abandon();
         navigation.close();
         output.clear(null);
         firstFrame.item(null);
@@ -304,7 +382,11 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
 
     @Override protected ListenableFuture<?> handleSetPlayWhenReady(boolean value) {
         play = value;
-        return initialized ? item.handleSetPlayWhenReady(value) : Futures.immediateVoidFuture();
+        playReason = PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST;
+        if (play) requestPlaybackFocus();
+        ListenableFuture<?> changed = applyItemPlay();
+        if (!play) focus.abandon();
+        return changed;
     }
 
     @Override protected ListenableFuture<?> handleSetRepeatMode(int mode) {
