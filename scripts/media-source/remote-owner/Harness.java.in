@@ -1,0 +1,184 @@
+import java.util.*;
+import java.util.function.*;
+public class NormalRemoteOwner {
+    @interface NonNull {}
+    static class Context {}
+    static class KeyEvent {
+        static final int ACTION_DOWN=0,ACTION_UP=1,KEYCODE_UNKNOWN=0,KEYCODE_0=7,KEYCODE_9=16,
+            KEYCODE_DPAD_UP=19,KEYCODE_DPAD_DOWN=20,KEYCODE_DPAD_LEFT=21,KEYCODE_DPAD_RIGHT=22,KEYCODE_DPAD_CENTER=23,
+            KEYCODE_SPACE=62,KEYCODE_ENTER=66,KEYCODE_MENU=82,KEYCODE_MEDIA_NEXT=87,KEYCODE_MEDIA_PREVIOUS=88,
+            KEYCODE_PAGE_UP=92,KEYCODE_PAGE_DOWN=93,KEYCODE_NUMPAD_0=144,KEYCODE_NUMPAD_9=153,KEYCODE_NUMPAD_ENTER=160,
+            KEYCODE_CHANNEL_UP=166,KEYCODE_CHANNEL_DOWN=167,KEYCODE_MEDIA_TOP_MENU=226,KEYCODE_TV_CONTENTS_MENU=256;
+        final int action,device,code,repeat;final long downTime,eventTime;final boolean canceled,longPress;
+        KeyEvent(int action,int device,int code,long downTime,long eventTime,int repeat,boolean canceled,boolean longPress){
+            this.action=action;this.device=device;this.code=code;this.downTime=downTime;this.eventTime=eventTime;this.repeat=repeat;this.canceled=canceled;this.longPress=longPress;
+        }
+        int getAction(){return action;}int getKeyCode(){return code;}int getDeviceId(){return device;}
+        long getDownTime(){return downTime;}long getEventTime(){return eventTime;}int getRepeatCount(){return repeat;}
+        boolean isCanceled(){return canceled;}boolean isLongPress(){return longPress;}
+    }
+    static KeyEvent down(int code,int device,long t){return new KeyEvent(0,device,code,t,t,0,false,false);}
+    static KeyEvent up(int code,int device,long t){return new KeyEvent(1,device,code,t,t+20,0,false,false);}
+    static KeyEvent repeat(int code,int device,long t){return new KeyEvent(0,device,code,t,t+500,1,false,true);}
+    static KeyEvent canceled(int code,int device,long t){return new KeyEvent(1,device,code,t,t+20,0,true,false);}
+    static final int MENU=KeyEvent.KEYCODE_MENU,CENTER=KeyEvent.KEYCODE_DPAD_CENTER,UP=KeyEvent.KEYCODE_DPAD_UP,
+        DOWN=KeyEvent.KEYCODE_DPAD_DOWN,LEFT=KeyEvent.KEYCODE_DPAD_LEFT,RIGHT=KeyEvent.KEYCODE_DPAD_RIGHT;
+    static class KeyUtil {@@KEY_UTIL@@}
+    static class Constant {static final long INTERVAL_SEEK=10_000;}
+    // Mirrors App.post(r, delay) replacing and Handler.removeCallbacks canceling one task.
+    // All invocations here are deterministic local doubles, not Android input injection.
+    static class App {
+        static final Map<Runnable,Long> pending=new LinkedHashMap<>();
+        static void post(Runnable r,long delay){pending.remove(r);if(delay>=0)pending.put(r,delay);}
+        static void removeCallbacks(Runnable... r){for(Runnable x:r)pending.remove(x);}
+        static void fire(){for(Runnable r:new ArrayList<>(pending.keySet()))if(pending.remove(r)!=null)r.run();}
+        static void reset(){pending.clear();}
+    }
+    static class SystemClock {static long now=1000;static long uptimeMillis(){return now;}}
+    static class MotionEvent {
+        static final int ACTION_DOWN=0,ACTION_UP=1,ACTION_MOVE=2,ACTION_CANCEL=3,ACTION_POINTER_DOWN=5;
+        final int action;final long down,time;final float x,y;
+        MotionEvent(int action,long down,long time){this.action=action;this.down=down;this.time=time;x=32;y=24;}
+        int getActionMasked(){return action;}long getDownTime(){return down;}long getEventTime(){return time;}float getX(){return x;}float getY(){return y;}
+    }
+    static class ViewConfiguration {
+        static ViewConfiguration get(Context c){return new ViewConfiguration();}
+        int getScaledTouchSlop(){return 8;}static int getLongPressTimeout(){return 500;}
+    }
+    static class GestureDetector {
+        static class SimpleOnGestureListener {
+            public boolean onDown(MotionEvent e){return false;}
+            public boolean onDoubleTap(MotionEvent e){return false;}
+            public boolean onSingleTapConfirmed(MotionEvent e){return false;}
+        }
+        GestureDetector(Context c,SimpleOnGestureListener listener){}
+        boolean onTouchEvent(MotionEvent e){return false;}
+    }
+    @@BASE_INPUT@@
+    @@SEEK_INPUT@@
+    @@LIVE_INPUT@@
+    @@VOD_INPUT@@
+
+    static class Live implements LiveInput.Listener {
+        final LiveInput input=LiveInput.create(new Context(),this);
+        boolean allowed=true,seekable=false;
+        int menus,centers,ups,downs,lefts,rights,seeks,cancel,seeking;
+        String digits="",found="";
+        void key(KeyEvent e){input.onKeyEvent(e);}
+        void tap(int code,int d,long t){key(down(code,d,t));key(up(code,d,t));}
+        public boolean canHandleKeyEvent(){return allowed;}
+        public boolean canSeek(){return seekable;}
+        public void onShow(String s){digits=s;}
+        public void onFind(String s){found=s;}
+        public void onKeyUp(){ups++;}
+        public void onKeyDown(){downs++;}
+        public void onKeyLeft(){lefts++;}
+        public void onKeyRight(){rights++;}
+        public void onKeyCenter(){centers++;}
+        public void onMenu(){menus++;}
+        public void onSeeking(long t){seeking++;}
+        public void onSeekEnd(long t){seeks++;}
+        public void onSeekCancel(){cancel++;}
+        public void onSingleTap(){}
+    }
+    static class View {static final int GONE=8,VISIBLE=0;int visibility=GONE;boolean isShown(){return visibility==VISIBLE;}void setVisibility(int v){visibility=v;}}
+    static class Panel {final View root=new View();View getRoot(){return root;}}
+    static class Widget {final View center=new View();}
+    static class Binding {final Panel control=new Panel();final Widget widget=new Widget();}
+    static class HomeActivity {}
+    static class Intent {static final int FLAG_ACTIVITY_NEW_TASK=1,FLAG_ACTIVITY_CLEAR_TOP=2,FLAG_ACTIVITY_SINGLE_TOP=4;Intent(Object c,java.lang.Class<?> k){}Intent addFlags(int n){return this;}}
+    static class SearchModel {void stopSearch(){}}
+    static class ActivityBase {
+        int delegated,backs;
+        public boolean dispatchKeyEvent(KeyEvent event){delegated++;return false;}
+        public void onWindowFocusChanged(boolean hasFocus){}
+        protected void onBackInvoked(){backs++;}
+    }
+    static class TvNetworkRecovery {static void lostVideoFocus(Object x){}}
+    static class VodScreen extends ActivityBase implements VodInput.Listener {
+        final Binding mBinding=new Binding();final SearchModel mViewModel=new SearchModel();
+        final Runnable mR1=()->{},mWebControlFocus=()->{};
+        final Map<Object,Object> mMediaSeekPresses=new HashMap<>();
+        final VodInput mInput=VodInput.create(new Context(),this);
+        boolean fullscreen=true,owner=true,seekable=true;
+        int centers,ups,downs,menuToggles,seeks,cancel,seeking,speedStart,speedEnd;
+        VodScreen(){mInput.setFullscreen(true);}
+        boolean isFullscreen(){return fullscreen;}
+        boolean isBindingOwner(){return owner;}
+        boolean isFinishing(){return false;}
+        boolean isDestroyed(){return false;}
+        boolean isWebPlaybackActive(){return false;}
+        boolean shouldHandleMediaSeek(){return true;}
+        boolean dispatchDiscMenuKey(KeyEvent event){return false;}
+        boolean handleMediaSeekKey(KeyEvent event){return false;}
+        boolean handleWebViewNavigation(){return false;}
+        boolean handleDiscMenuBack(){return false;}
+        void exitFullscreen(){fullscreen=false;mInput.setFullscreen(false);}
+        boolean isTaskRoot(){return false;}
+        void startActivity(Intent i){}
+        boolean isVisible(View v){return v.visibility==View.VISIBLE;}
+        boolean isGone(View v){return v.visibility==View.GONE;}
+        void setR1Callback(){}
+        boolean rememberControlFocus(){return true;}
+        View getFocus2(){return new View();}
+        void updateDiscMenuVisibility(){}
+        void focusControl(View v){}
+        void cancelControlScrub(){}
+        void hideCenter(){mBinding.widget.center.setVisibility(View.GONE);}
+        boolean open(){return isVisible(mBinding.control.getRoot());}
+        void key(KeyEvent e){dispatchKeyEvent(e);}
+        void tap(int code,int d,long t){key(down(code,d,t));key(up(code,d,t));}
+        public boolean canSeek(){return seekable;}
+        public void onSeeking(long t){seeking++;mBinding.widget.center.setVisibility(View.VISIBLE);}
+        public void onSeekEnd(long t){seeks++;hideCenter();}
+        public void onSeekCancel(){cancel++;hideCenter();}
+        public boolean onSpeedPressStart(){speedStart++;return true;}
+        public void onSpeedPressEnd(){speedEnd++;}
+        public void onKeyUp(){ups++;}
+        public void onKeyDown(){downs++;}
+        public void onKeyCenter(){centers++;}
+        public void onSingleTap(){}
+        @@VOD_ACTIVITY@@
+    }
+    interface Check {boolean run();}
+    static int total,passed;static final List<String> failures=new ArrayList<>();
+    static void check(String name,Check c){App.reset();SystemClock.now=1000;total++;if(c.run())passed++;else failures.add(name);}
+    public static void main(String[] args) {
+        check("live_menu_one_owned_key",()->{Live l=new Live();boolean d=l.input.onKeyEvent(down(MENU,1,1000)),u=l.input.onKeyEvent(up(MENU,1,1000));return d&&u&&l.menus==1;});
+        check("live_menu_orphan_release",()->{Live l=new Live();l.key(up(MENU,1,1000));return l.menus==0;});
+        check("live_menu_after_back_cancel",()->{Live l=new Live();l.key(down(MENU,1,1000));l.input.cancelPendingInput();l.key(up(MENU,1,1000));return l.menus==0;});
+        check("live_menu_after_channel_change",()->{Live l=new Live();l.key(down(MENU,1,1000));l.input.onChannelSelection(true);l.key(up(MENU,1,1000));return l.menus==0;});
+        check("live_menu_other_remote_release",()->{Live l=new Live();l.key(down(MENU,1,1000));l.key(up(MENU,2,1000));l.key(up(MENU,1,1000));return l.menus==1;});
+        check("live_menu_older_down_time",()->{Live l=new Live();l.key(down(MENU,1,1000));l.key(down(MENU,1,1100));l.key(up(MENU,1,1000));l.key(up(MENU,1,1100));return l.menus==1;});
+        check("live_menu_unadmitted_down",()->{Live l=new Live();l.allowed=false;l.key(down(MENU,1,1000));l.allowed=true;l.key(up(MENU,1,1000));return l.menus==0;});
+        check("live_menu_cancel_release",()->{Live l=new Live();l.key(down(MENU,1,1000));l.key(canceled(MENU,1,1000));return l.menus==0;});
+        check("live_menu_repeat_one_release",()->{Live l=new Live();l.key(down(MENU,1,1000));l.key(repeat(MENU,1,1000));if(l.menus!=0)return false;l.key(up(MENU,1,1000));return l.menus==1;});
+        check("live_long_center_opens_once",()->{Live l=new Live();l.key(down(CENTER,1,1000));l.key(repeat(CENTER,1,1000));l.key(up(CENTER,1,1000));return l.menus==1&&l.centers==0;});
+        check("live_center_fresh",()->{Live l=new Live();l.tap(CENTER,1,1000);return l.centers==1;});
+        check("live_numeric_confirm",()->{Live l=new Live();l.tap(KeyEvent.KEYCODE_0+1,1,1000);l.tap(KeyEvent.KEYCODE_0+2,1,1100);l.tap(CENTER,1,1200);return "12".equals(l.found)&&l.centers==0;});
+        check("live_direction_held_surf",()->{Live l=new Live();l.key(down(DOWN,1,1000));l.key(repeat(DOWN,1,1000));l.key(up(DOWN,1,1000));return l.downs==2;});
+        check("live_line_on_non_seekable_left",()->{Live l=new Live();l.tap(LEFT,1,1000);return l.lefts==1&&l.seeks==0;});
+        check("live_menu_cancels_pending_seek",()->{Live l=new Live();l.seekable=true;l.tap(RIGHT,1,1000);l.tap(MENU,1,1100);App.fire();return l.menus==1&&l.seeks==0&&l.cancel==1;});
+
+        check("vod_menu_one_owned_consumed_key",()->{VodScreen v=new VodScreen();boolean d=v.dispatchKeyEvent(down(MENU,1,1000)),u=v.dispatchKeyEvent(up(MENU,1,1000));return d&&u&&v.open()&&v.delegated==0;});
+        check("vod_menu_orphan_release",()->{VodScreen v=new VodScreen();v.key(up(MENU,1,1000));return !v.open();});
+        check("vod_menu_after_source_change",()->{VodScreen v=new VodScreen();v.key(down(MENU,1,1000));v.cancelInputForPlaybackChange();v.key(up(MENU,1,1000));return !v.open();});
+        check("vod_menu_after_focus_loss",()->{VodScreen v=new VodScreen();v.key(down(MENU,1,1000));v.onWindowFocusChanged(false);v.onWindowFocusChanged(true);v.key(up(MENU,1,1000));return !v.open();});
+        check("vod_menu_back_does_not_reopen_panel",()->{VodScreen v=new VodScreen();v.showControl(new View());v.key(down(MENU,1,1000));v.onBackInvoked();v.key(up(MENU,1,1000));return !v.open();});
+        check("vod_menu_other_remote_release",()->{VodScreen v=new VodScreen();v.key(down(MENU,1,1000));v.key(up(MENU,2,1000));if(v.open())return false;v.key(up(MENU,1,1000));return v.open();});
+        check("vod_menu_older_down_time",()->{VodScreen v=new VodScreen();v.key(down(MENU,1,1000));v.key(down(MENU,1,1200));v.key(up(MENU,1,1000));if(v.open())return false;v.key(up(MENU,1,1200));return v.open();});
+        check("vod_menu_not_binding_owner",()->{VodScreen v=new VodScreen();v.owner=false;v.tap(MENU,1,1000);return !v.open();});
+        check("vod_menu_repeated_down_release_once",()->{VodScreen v=new VodScreen();v.key(down(MENU,1,1000));v.key(repeat(MENU,1,1000));if(v.open())return false;v.key(up(MENU,1,1000));return v.open();});
+        check("vod_menu_panel_toggle_both_directions",()->{VodScreen v=new VodScreen();v.tap(MENU,1,1000);if(!v.open())return false;v.tap(MENU,1,1100);return !v.open();});
+        check("vod_menu_canceled_up",()->{VodScreen v=new VodScreen();v.key(down(MENU,1,1000));v.key(canceled(MENU,1,1000));return !v.open();});
+        check("vod_menu_compact_delegated_normally",()->{VodScreen v=new VodScreen();v.exitFullscreen();v.tap(MENU,1,1000);return !v.open()&&v.delegated==2;});
+        check("vod_center_after_focus_loss",()->{VodScreen v=new VodScreen();v.key(down(CENTER,1,1000));v.onWindowFocusChanged(false);v.onWindowFocusChanged(true);v.key(up(CENTER,1,1000));return v.centers==0;});
+        check("vod_down_after_focus_loss",()->{VodScreen v=new VodScreen();v.key(down(DOWN,1,1000));v.onWindowFocusChanged(false);v.onWindowFocusChanged(true);v.key(up(DOWN,1,1000));return v.downs==0;});
+        check("vod_seek_commit_canceled_on_focus_loss",()->{VodScreen v=new VodScreen();v.tap(RIGHT,1,1000);v.onWindowFocusChanged(false);App.fire();return v.seeks==0&&v.cancel==1;});
+        check("vod_normal_seek_commits_once",()->{VodScreen v=new VodScreen();v.tap(RIGHT,1,1000);App.fire();App.fire();return v.seeks==1;});
+        check("vod_normal_center_once",()->{VodScreen v=new VodScreen();v.tap(CENTER,1,1000);return v.centers==1;});
+        check("vod_speed_restored_on_focus_loss",()->{VodScreen v=new VodScreen();v.key(down(UP,1,1000));v.key(repeat(UP,1,1000));v.onWindowFocusChanged(false);v.key(up(UP,1,1000));return v.speedStart==1&&v.speedEnd==1&&v.ups==0;});
+        System.out.println("TV_REMOTE_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));
+        if(passed!=total)System.exit(2);
+    }
+}

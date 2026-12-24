@@ -1366,3 +1366,14 @@ TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為
 - 22:55:38 正常試包移除，22:55:39 唯一 [834 B 合成 ZIP 工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51675594764/artifacts/17807710324)，SHA-256 `8382d660ddb268ed3fd1af220e0e907a84387ab39379fbb577c898531133b7e3`，單一1382 B v126 JSON SHA-256 `23018125459cdffdb49ac318eba0afe3b609436348a72384e5875100a8072cda`，canonical `fe30754a9bb85cece146c63a494fc3c4af4c38a1b6812c1c1b856e6006e86d4d`。實際下載、解壓、byte hash、schema、run/attempt/job/head/ABI/APK對比同次裝機、19+2以及 source／backup proof 完全對得上日誌，`ANDROID_READY / INCOMPLETE / INCOMPLETE_BATCH`；Step21 fail、25/26 success，不上傳 APK、聲畫或真私人資料。
 
 正式69仍 **32通過／6未達／31待驗（46.4%）**。以上是最新同一 stock ARM64 的普通 21 整合，不是全部69個項目。CPU轉譯並非真ARM／海信，實體音畫／外設／原生與所限真來源各缺獨立證據；X14、L06仍是普通 Android11 的未達門檻，未聲稱可交付、未進Android9／Freestyle／正式發布、不擴原試簽准入。
+
+
+### 2026-12-24 23:18 UTC：TV 普通遙控按鍵擁有權及視窗狀態（本機，非 Android）
+
+精確基底 `4067622f0dd6cf6eb04f504b0b47cf1790fd6e9b`。三個 Leanback 產品檔的完整普通輸入維護：LiveInput、VodInput、VideoActivity。原 TV 實際 KeyUtil.menu 判定是 ACTION_UP，因此舊 LiveInput 對不曾在目前視窗承認的 MENU release 仍開面板；VideoActivity fullscreen 同樣直接以 MENU UP 切換且將事件繼續交給 super。失焦時原 VideoActivity 取消倍速及 dedicated media-seek 記錄，但未取消一般 held OK/Down 與待提交 D-pad seek。舊視窗、Back／換來源後殘留按鍵因此可能誤啟動當前 UI 或延遲 seek。這是普通輸入擁有權，不是 X14 自動返回的時間測具修正。
+
+- 新普通 MENU 要同一裝置、key/downTime 的有效 DOWN 才完成一次 UP；過期／取消／來源切換／Back／失焦後的孤兒 UP 不觸發，fullscreen 消費正常 MENU，compact 原系統鍵派送保持。普通 MENU 長按重複不多發，既有長按 Center 開直播控制、正常短按、數字台、方向換台／備線、D-pad seek 與 speed 還原均保留。VideoActivity 失焦取消當前未完成的普通輸入/seek，沒有改已提交的位置或背景自動返回邏輯。
+- Java17 以真現行 Leanback 類、真 KeyUtil/SeekInput，精確普通 VideoActivity route／focus／Back 方法和 local KeyEvent／Handler doubles：舊 `TV_REMOTE_OWNER 14/33` → 候選 **33/33**，原 stdout SHA-256 `145a1e4b5e64480f2247b111bd3c06a87819021946b696e6a2fcd8345a3bab8e`、新 `6fdc3e08e257ff8d1fb148bcec1f5649a1bca84477a41219a3a873d22b6c588b`。不把 TV 不使用的 touch-seek-area 契約當 TV 缺陷。既有 direct-resume preload 及旗標選取回調逐位元相同，只更新現有 host source pin；合併完整普通 TV host **24/24**，stdout SHA-256 `af993c258bb9a27723c1e0cda90390f3ba1bd48f39bb164cd8858ca4852b5cc5`。
+- 3個 Leanback 源檔＋4個本機 QA 檔，+283/−11，patch `ea0410931714c440f35ffa650287bc231020b04f0b35f05e17b615f5ae41b072` clean apply／reverse／bytes 一致。這批未新跑 Android；可用仍明確准入的普通 P03_ENGINE MENU 開 action strip 等既有正常路徑作後續批量產品回歸，不擴試簽、不使用其他含受限診斷的流程、不重跑相同 X14/L06 失證。P07 真機 orphan-release／焦點切換仍未驗，未冒充全部遙控或正式69項通過。
+
+最後實際整版仍 [#51675594764](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51675594764) 的19/21（與本機新塊分開），正式69為32/6/31。TV-only，無 Mobile、核心/依賴、workflow、marker、正式簽章、A9 或 Freestyle 變更。

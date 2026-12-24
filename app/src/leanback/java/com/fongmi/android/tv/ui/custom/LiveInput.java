@@ -36,7 +36,7 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
     }
 
     private boolean isSupportedKey(KeyEvent event) {
-        return KeyUtil.isEnterKey(event) || KeyUtil.isUpKey(event) || KeyUtil.isDownKey(event) || KeyUtil.isLeftKey(event) || KeyUtil.isRightKey(event) || KeyUtil.isDigitKey(event) || KeyUtil.isMenuKey(event);
+        return KeyUtil.isEnterKey(event) || KeyUtil.isUpKey(event) || KeyUtil.isDownKey(event) || KeyUtil.isLeftKey(event) || KeyUtil.isRightKey(event) || KeyUtil.isDigitKey(event) || event.getKeyCode() == KeyEvent.KEYCODE_MENU;
     }
 
     public boolean onKeyEvent(KeyEvent event) {
@@ -51,10 +51,8 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
             return;
         }
         if (onSeekKey(event)) return;
-        if (KeyUtil.isDigitKey(event) || KeyUtil.isEnterKey(event)) {
+        if (KeyUtil.isDigitKey(event) || KeyUtil.isEnterKey(event) || event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
             handleReleaseKey(event);
-        } else if (KeyUtil.isMenuKey(event) && !event.isCanceled()) {
-            listener.onMenu();
         }
     }
 
@@ -83,9 +81,14 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
     // digits must still work and a stale release must not erase a newer press.
     private void handleReleaseKey(KeyEvent event) {
         RemoteKey key = new RemoteKey(event.getDeviceId(), event.getKeyCode(), KeyUtil.isDigitKey(event));
+        boolean menu = key.code() == KeyEvent.KEYCODE_MENU;
         if (KeyUtil.isActionDown(event)) {
             if (event.getRepeatCount() == 0) {
-                presses.put(key, new Press(event.getDownTime(), key.digit() ? null : channelEntry));
+                if (menu && event.isCanceled()) {
+                    presses.remove(key);
+                    return;
+                }
+                presses.put(key, new Press(event.getDownTime(), key.digit() || menu ? null : channelEntry));
                 if (key.digit() && channelNumber.length() > 0 && channelNumber.length() < MAX_CHANNEL_DIGITS) {
                     App.post(findChannel, CHANNEL_NUMBER_TIMEOUT_MS);
                 }
@@ -93,13 +96,15 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
         }
         Press press = presses.get(key);
         if (press == null || press.downTime() != event.getDownTime()) return;
-        if (KeyUtil.isActionDown(event) && event.isLongPress() && !key.digit()) {
+        if (KeyUtil.isActionDown(event) && event.isLongPress() && !key.digit() && !menu) {
             presses.remove(key);
             if (press.channelEntry() == null || press.channelEntry() == channelEntry) listener.onMenu();
         } else if (KeyUtil.isActionUp(event)) {
             presses.remove(key);
             if (event.isCanceled()) return;
-            if (key.digit()) appendChannelDigit(event);
+            // The dedicated MENU key opens controls only for its admitted press.
+            if (menu) listener.onMenu();
+            else if (key.digit()) appendChannelDigit(event);
             else if (press.channelEntry() == null) listener.onKeyCenter();
             else confirmChannelEntry(press.channelEntry());
         }

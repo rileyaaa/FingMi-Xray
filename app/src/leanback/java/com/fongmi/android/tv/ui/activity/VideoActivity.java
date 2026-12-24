@@ -2011,7 +2011,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             hideControl();
             return true;
         }
-        if (isFullscreen() && KeyUtil.isMenuKey(event) && !event.isCanceled()) onToggle();
+        if (isFullscreen() && keyCode == KeyEvent.KEYCODE_MENU) {
+            mInput.onMenuKey(event, isBindingOwner() && !isFinishing() && !isDestroyed(), this::onToggle);
+            if (isVisible(mBinding.control.getRoot())) {
+                setR1Callback();
+                rememberControlFocus();
+            }
+            return true;
+        }
         if (isVisible(mBinding.control.getRoot())) {
             setR1Callback();
             rememberControlFocus();
@@ -2198,9 +2205,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) {
             TvNetworkRecovery.lostVideoFocus(this);
-            mMediaSeekPresses.clear();
             App.removeCallbacks(mWebControlFocus);
-            if (mInput != null) mInput.cancelSpeedPress();
+            // A held OK, MENU or queued seek still belongs to the window that lost focus.
+            cancelInputForPlaybackChange();
         } else if (mBinding != null && isWebPlaybackActive() && mBinding.control.getRoot().isShown() && !rememberControlFocus()) {
             App.post(mWebControlFocus, 0);
         }
@@ -2252,6 +2259,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onBackInvoked() {
+        if (mInput != null) mInput.cancelMenuPress();
         // The TV controls and seek preview are layered over the web fullscreen view.
         if (isVisible(mBinding.control.getRoot())) {
             hideControl();

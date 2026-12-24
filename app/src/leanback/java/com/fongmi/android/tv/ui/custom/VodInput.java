@@ -44,6 +44,31 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
         finishSpeedPress();
     }
 
+    public void cancelMenuPress() {
+        presses.keySet().removeIf(key -> key.code() == KeyEvent.KEYCODE_MENU);
+    }
+
+    // MENU is an Activity-level toggle: it works in fullscreen with the
+    // control rail either open or closed, but only for the current press.
+    public void onMenuKey(KeyEvent event, boolean allowed, Runnable toggle) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_MENU) return;
+        RemoteKey key = new RemoteKey(event.getDeviceId(), event.getKeyCode());
+        if (!fullscreen || !allowed) {
+            presses.remove(key);
+            return;
+        }
+        Press press = new Press(event.getDownTime(), false);
+        if (KeyUtil.isActionDown(event) && event.getRepeatCount() == 0) {
+            if (event.isCanceled()) presses.remove(key);
+            else {
+                cancelSeek();
+                presses.put(key, press);
+            }
+        } else if (KeyUtil.isActionUp(event) && presses.remove(key, press) && !event.isCanceled()) {
+            toggle.run();
+        }
+    }
+
     public void cancelSpeedPress() {
         // A held UP can start a new speed gesture on its first repeat, even on another remote.
         presses.values().removeIf(Press::up);
