@@ -1,0 +1,200 @@
+import java.util.*;
+import java.util.function.*;
+public class TvSelectorInput {
+    @interface NonNull {}
+    @interface Nullable {}
+    static class View {
+        interface OnClickListener {void onClick(View view);}
+        interface OnLongClickListener {boolean onLongClick(View view);}
+        OnClickListener click;OnLongClickListener longClick;Runnable refresh;
+        boolean attached=true,shown=true,enabled=true,pressed,selected;
+        final ArrayDeque<Runnable> events=new ArrayDeque<>();
+        boolean isAttachedToWindow(){return attached;}boolean isShown(){return shown;}boolean isEnabled(){return enabled;}
+        void setOnClickListener(OnClickListener l){click=l;}void setOnLongClickListener(OnLongClickListener l){longClick=l;}
+        void setPressed(boolean v){pressed=v;}void setSelected(boolean v){selected=v;}
+        void cancelPendingInputEvents(){events.clear();}
+        void performClick(){if(click!=null)click.onClick(this);}
+        void postClick(){events.add(this::performClick);}
+        void down(){pressed=true;}void up(){if(pressed){pressed=false;performClick();}}
+        void flush(){while(!events.isEmpty())events.remove().run();}
+        Context getContext(){return new Context();}
+    }
+    static class Context {String getString(int id,int n){return "Option "+n;}}
+    static class TextView extends View {
+        String text;void setText(String s){text=s;}void setNextFocusDownId(int id){}
+        void setCompoundDrawablePadding(int p){}void setCompoundDrawablesWithIntrinsicBounds(int a,int b,int c,int d){}
+        void setListener(Runnable r){refresh=r;}
+    }
+    static class ImageView extends View {void setImageResource(int x){}}
+    static class ViewGroup extends View {}
+    static class LayoutInflater {static LayoutInflater from(Object c){return new LayoutInflater();}}
+    static class R {
+        static class id {static final int episode=1;}
+        static class string {static final int play_quality_option=2;}
+        static class drawable {
+            static final int ic_vod_filter_off=3,ic_vod_filter_on=4,ic_keyboard_remote=5,ic_keyboard_left=6,
+                ic_keyboard_right=7,ic_keyboard_back=8,ic_keyboard_search=9,ic_keyboard=10,ic_setting_home=11;
+        }
+    }
+    static class ResUtil {static int dp2px(int n){return n;}}
+    static class Setting {static boolean zhuyin;static boolean isZhuyin(){return zhuyin;}static void putZhuyin(boolean b){zhuyin=b;}}
+    static class AdapterFlagBinding {
+        final TextView text=new TextView();View getRoot(){return text;}
+        static AdapterFlagBinding inflate(LayoutInflater i,ViewGroup p,boolean a){return new AdapterFlagBinding();}
+    }
+    static class AdapterQualityBinding {
+        final TextView text=new TextView();View getRoot(){return text;}
+        static AdapterQualityBinding inflate(LayoutInflater i,ViewGroup p,boolean a){return new AdapterQualityBinding();}
+    }
+    static class AdapterTypeBinding {
+        final TextView text=new TextView();View getRoot(){return text;}
+        static AdapterTypeBinding inflate(LayoutInflater i,ViewGroup p,boolean a){return new AdapterTypeBinding();}
+    }
+    static class AdapterKeyboardTextBinding {
+        final TextView text=new TextView();View getRoot(){return text;}
+        static AdapterKeyboardTextBinding inflate(LayoutInflater i,ViewGroup p,boolean a){return new AdapterKeyboardTextBinding();}
+    }
+    static class AdapterKeyboardIconBinding {
+        final ImageView icon=new ImageView();View getRoot(){return icon;}
+        static AdapterKeyboardIconBinding inflate(LayoutInflater i,ViewGroup p,boolean a){return new AdapterKeyboardIconBinding();}
+    }
+    static class RecyclerView {
+        static final int NO_POSITION=-1;
+        static class ViewHolder {
+            final View itemView;int position=-1;Adapter<?> adapter;
+            ViewHolder(View v){itemView=v;}int getBindingAdapterPosition(){return position;}
+            Adapter<?> getBindingAdapter(){return adapter;}
+        }
+        static abstract class Adapter<H extends ViewHolder> {
+            int updates;
+            void notifyDataSetChanged(){updates++;}
+            void notifyItemRangeRemoved(int start,int n){}
+            void notifyItemRangeInserted(int start,int n){}
+            void notifyItemRangeChanged(int start,int n){}
+            void notifyItemChanged(int i){}
+            public int getItemViewType(int position){return 0;}
+            public abstract int getItemCount();
+            public abstract H onCreateViewHolder(ViewGroup parent,int type);
+            public abstract void onBindViewHolder(H h,int pos);
+            public void onViewRecycled(H h){}
+        }
+    }
+    static class Flag {
+        final String name;boolean selected;Flag(String n){name=n;}
+        String getShow(){return name;}boolean isSelected(){return selected;}
+    }
+    static class Class {
+        final String name;boolean visible;Class(String s){name=s;}
+        String getTypeName(){return name;}List<String> getFilters(){return List.of("year");}boolean getFilter(){return visible;}
+    }
+    static class Url {
+        final List<String> values;int position;
+        Url(String... names){values=List.of(names);}
+        List<String> getValues(){return values;}String n(int n){return values.get(n);}
+        int getPosition(){return position;}void set(int p){position=p;}
+    }
+    static class Result {
+        final Url urls;Result(String... data){urls=new Url(data);}
+        static Result empty(){return new Result();}
+        Url getUrl(){return urls;}
+    }
+    @@FLAG@@
+    @@QUALITY@@
+    @@TYPE@@
+    @@KEYBOARD@@
+    static abstract class OnChildViewHolderSelectedListener {
+        public abstract void onChildViewHolderSelected(RecyclerView parent,RecyclerView.ViewHolder child,int position,int subposition);
+    }
+    static class FlagGrid extends RecyclerView {
+        OnChildViewHolderSelectedListener listener;
+        void addOnChildViewHolderSelectedListener(OnChildViewHolderSelectedListener x){listener=x;}
+    }
+    static class Binding {final FlagGrid flag=new FlagGrid();}
+    static class F implements FlagAdapter.OnClickListener {
+        final Flag a=new Flag("North"),b=new Flag("South");
+        final FlagAdapter mFlagAdapter=new FlagAdapter(this);final Binding mBinding=new Binding();
+        final FlagAdapter.ViewHolder h;
+        int calls;Flag last;
+        F(){mFlagAdapter.addAll(List.of(a,b));h=mFlagAdapter.onCreateViewHolder(new ViewGroup(),0);bind(mFlagAdapter,h,0);install();}
+        void install(){@@FLAG_FOCUS@@}
+        void focus(){mBinding.flag.listener.onChildViewHolderSelected(mBinding.flag,h,0,0);}
+        void replace(){mFlagAdapter.addAll(List.of(b,a));bind(mFlagAdapter,h,0);}
+        public void onItemClick(Flag item){calls++;last=item;}
+    }
+    static class Q implements QualityAdapter.OnClickListener {
+        final Result a=new Result("low","high"),b=new Result("HD","SD");
+        final QualityAdapter adapter=new QualityAdapter(this);final QualityAdapter.ViewHolder h;
+        boolean allowed=true,reload=true;int calls;Result last;
+        Q(){adapter.addAll(a);h=adapter.onCreateViewHolder(new ViewGroup(),0);bind(adapter,h,1);}
+        View key(){return h.binding.text;}
+        void replace(){adapter.addAll(b);bind(adapter,h,1);}
+        public boolean canSelectQuality(Result r){return allowed;}
+        public boolean canReloadSelectedQuality(){return reload;}
+        public void onItemClick(Result r){calls++;last=r;}
+    }
+    static class T implements TypeAdapter.OnClickListener {
+        final Class a=new Class("One"),b=new Class("Two");
+        final TypeAdapter adapter=new TypeAdapter(this);final TypeAdapter.ViewHolder h;int clicks,refreshes;Class last;
+        T(){adapter.addAll(List.of(a,b));h=adapter.onCreateViewHolder(new ViewGroup(),0);bind(adapter,h,0);}
+        void replace(){adapter.addAll(List.of(b,a));bind(adapter,h,0);}
+        public void onItemClick(Class item){clicks++;last=item;}
+        public void onRefresh(Class item){refreshes++;last=item;}
+    }
+    static class K implements KeyboardAdapter.OnClickListener {
+        final KeyboardAdapter adapter;final RecyclerView.ViewHolder text,icon;int texts,icons,longs;String last;
+        K(){Setting.zhuyin=false;adapter=new KeyboardAdapter(this);text=adapter.onCreateViewHolder(new ViewGroup(),0);icon=adapter.onCreateViewHolder(new ViewGroup(),1);bind(adapter,text,7);bind(adapter,icon,0);}
+        void toggle(){adapter.toggle();bind(adapter,text,7);}
+        public void onTextClick(String s){texts++;last=s;}
+        public void onIconClick(int x){icons++;}
+        public boolean onLongClick(int x){longs++;return true;}
+    }
+    static <H extends RecyclerView.ViewHolder> void bind(RecyclerView.Adapter<H> a,H h,int p){h.adapter=a;h.position=p;a.onBindViewHolder(h,p);}
+    interface Check {boolean run();}
+    static int total,passed;static final List<String> fails=new ArrayList<>();
+    static void check(String name,Check c){total++;if(c.run())passed++;else fails.add(name);}
+    public static void main(String[] args) {
+        check("flag_fresh_click",()->{F f=new F();f.h.itemView.performClick();return f.calls==1&&f.last==f.a;});
+        check("flag_fresh_focus",()->{F f=new F();f.focus();return f.calls==1&&f.last==f.a;});
+        check("flag_stale_child_after_refresh",()->{F f=new F();f.mFlagAdapter.addAll(List.of(f.b,f.a));f.focus();return f.calls==0;});
+        check("flag_click_rebind",()->{F f=new F();f.h.itemView.postClick();f.replace();f.h.itemView.flush();return f.calls==0;});
+        check("flag_held_rebind",()->{F f=new F();f.h.itemView.down();f.replace();f.h.itemView.up();return f.calls==0;});
+        check("flag_same_row_old_callback",()->{F f=new F();var old=f.h.itemView.click;f.mFlagAdapter.addAll(List.of(f.a,f.b));bind(f.mFlagAdapter,f.h,0);old.onClick(f.h.itemView);return f.calls==0;});
+        check("flag_recycle_queued",()->{F f=new F();f.h.itemView.postClick();f.mFlagAdapter.onViewRecycled(f.h);bind(f.mFlagAdapter,f.h,1);f.h.itemView.flush();return f.calls==0;});
+        check("flag_hidden_focus_refused",()->{F f=new F();f.h.itemView.shown=false;f.focus();return f.calls==0;});
+        check("flag_detached_click_refused",()->{F f=new F();f.h.itemView.attached=false;f.h.itemView.performClick();return f.calls==0;});
+        check("flag_layout_only_update_preserves_fresh_input",()->{F f=new F();f.h.itemView.down();f.mFlagAdapter.setNextFocusDown(99);bind(f.mFlagAdapter,f.h,0);f.h.itemView.up();return f.calls==1&&f.last==f.a;});
+        check("flag_new_focus_selects_new_actual_row",()->{F f=new F();f.replace();f.focus();return f.calls==1&&f.last==f.b;});
+
+        check("quality_fresh_select",()->{Q q=new Q();q.key().performClick();return q.calls==1&&q.last==q.a&&q.a.urls.position==1;});
+        check("quality_same_no_reload",()->{Q q=new Q();q.a.urls.position=1;q.reload=false;q.key().performClick();return q.calls==0;});
+        check("quality_same_explicit_retry",()->{Q q=new Q();q.a.urls.position=1;q.key().performClick();return q.calls==1;});
+        check("quality_app_guard_retained",()->{Q q=new Q();q.allowed=false;q.key().performClick();return q.calls==0&&q.a.urls.position==0;});
+        check("quality_old_callback_new_result",()->{Q q=new Q();var old=q.key().click;q.replace();old.onClick(q.key());return q.calls==0&&q.b.urls.position==0;});
+        check("quality_queued_rebind",()->{Q q=new Q();q.key().postClick();q.replace();q.key().flush();return q.calls==0&&q.b.urls.position==0;});
+        check("quality_held_rebind",()->{Q q=new Q();q.key().down();q.replace();q.key().up();return q.calls==0&&q.b.urls.position==0;});
+        check("quality_same_result_old_callback",()->{Q q=new Q();var old=q.key().click;q.adapter.addAll(q.a);bind(q.adapter,q.h,1);old.onClick(q.key());return q.calls==0;});
+        check("quality_hidden_refused",()->{Q q=new Q();q.key().shown=false;q.key().performClick();return q.calls==0;});
+        check("quality_recycle_queued",()->{Q q=new Q();q.key().postClick();q.adapter.onViewRecycled(q.h);bind(q.adapter,q.h,0);q.key().flush();return q.calls==0;});
+        check("quality_fresh_after_rebind",()->{Q q=new Q();q.replace();q.key().performClick();return q.calls==1&&q.last==q.b&&q.b.urls.position==1;});
+
+        check("category_fresh_click_and_refresh",()->{T t=new T();t.h.itemView.performClick();t.h.binding.text.refresh.run();return t.clicks==1&&t.refreshes==1&&t.last==t.a;});
+        check("category_stale_click",()->{T t=new T();var click=t.h.itemView.click;t.replace();click.onClick(t.h.itemView);return t.clicks==0;});
+        check("category_stale_refresh",()->{T t=new T();var refresh=t.h.binding.text.refresh;t.replace();refresh.run();return t.refreshes==0;});
+        check("category_queued_rebind",()->{T t=new T();t.h.itemView.postClick();t.replace();t.h.itemView.flush();return t.clicks==0;});
+        check("category_held_rebind",()->{T t=new T();t.h.itemView.down();t.replace();t.h.itemView.up();return t.clicks==0;});
+        check("category_hidden_refresh",()->{T t=new T();t.h.itemView.shown=false;t.h.binding.text.refresh.run();return t.refreshes==0;});
+        check("category_fresh_after_rebind",()->{T t=new T();t.replace();t.h.itemView.performClick();t.h.binding.text.refresh.run();return t.clicks==1&&t.refreshes==1&&t.last==t.b;});
+
+        check("keyboard_fresh_text",()->{K k=new K();k.text.itemView.performClick();return k.texts==1&&"A".equals(k.last);});
+        check("keyboard_after_toggle_before_rebind",()->{K k=new K();k.adapter.toggle();k.text.itemView.performClick();return k.texts==0;});
+        check("keyboard_queued_language_switch",()->{K k=new K();k.text.itemView.postClick();k.toggle();k.text.itemView.flush();return k.texts==0;});
+        check("keyboard_held_language_switch",()->{K k=new K();k.text.itemView.down();k.toggle();k.text.itemView.up();return k.texts==0;});
+        check("keyboard_recycled_text_old_queue",()->{K k=new K();k.text.itemView.postClick();k.adapter.onViewRecycled(k.text);bind(k.adapter,k.text,8);k.text.itemView.flush();return k.texts==0;});
+        check("keyboard_hidden_refused",()->{K k=new K();k.text.itemView.shown=false;k.text.itemView.performClick();return k.texts==0;});
+        check("keyboard_fresh_zhuyin",()->{K k=new K();k.toggle();k.text.itemView.performClick();return k.texts==1&&"ㄅ".equals(k.last);});
+        check("keyboard_icons_valid_during_text_switch",()->{K k=new K();k.icon.itemView.down();k.toggle();k.icon.itemView.up();return k.icons==1;});
+        check("keyboard_icon_long_action_preserved",()->{K k=new K();return k.icon.itemView.longClick.onLongClick(k.icon.itemView)&&k.longs==1;});
+        System.out.println("TV_SELECTOR_INPUT_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",fails));
+        if(passed!=total)System.exit(2);
+    }
+}

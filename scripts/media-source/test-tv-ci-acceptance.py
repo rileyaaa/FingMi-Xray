@@ -316,6 +316,10 @@ class NormalDelivery(unittest.TestCase):
                 subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / name)],
                                check=True, timeout=45)
 
+    def test_ordinary_playback_category_keyboard_input_owner(self):
+        subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-selector-input-owner.py")],
+                       check=True, timeout=45)
+
     def test_ordinary_direct_resume_content_owner(self):
         subprocess.run([sys.executable, "-I", "-B",
                         str(SCRIPTS / "test-tv-direct-resume-content-owner.py")],

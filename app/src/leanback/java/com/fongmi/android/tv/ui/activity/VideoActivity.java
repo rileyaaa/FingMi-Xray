@@ -427,8 +427,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.flag.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
-                if (child == null || position < 0 || position >= mFlagAdapter.getItemCount()) return;
-                if (child.getBindingAdapterPosition() == position) onItemClick(mFlagAdapter.get(position));
+                Flag item = mFlagAdapter.getCurrentItem(child, position);
+                if (item != null) onItemClick(item);
             }
         });
         mBinding.episode.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {

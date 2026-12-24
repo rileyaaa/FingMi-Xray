@@ -4,6 +4,7 @@ import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.R;
@@ -18,6 +19,7 @@ public class FlagAdapter extends RecyclerView.Adapter<FlagAdapter.ViewHolder> {
     private final OnClickListener mListener;
     private final List<Flag> mItems;
     private int nextFocusDown;
+    private long generation;
 
     public FlagAdapter(OnClickListener listener) {
         mListener = listener;
@@ -26,12 +28,14 @@ public class FlagAdapter extends RecyclerView.Adapter<FlagAdapter.ViewHolder> {
     }
 
     public void addAll(List<Flag> items) {
+        generation++;
         mItems.clear();
         mItems.addAll(items);
         notifyDataSetChanged();
     }
 
     public void clear() {
+        generation++;
         mItems.clear();
         notifyDataSetChanged();
     }
@@ -68,13 +72,31 @@ public class FlagAdapter extends RecyclerView.Adapter<FlagAdapter.ViewHolder> {
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Flag item = mItems.get(position);
+        long owner = generation;
+        holder.bind(item, owner);
         holder.binding.text.setText(item.getShow());
         holder.binding.text.setSelected(item.isSelected());
         holder.binding.text.setNextFocusDownId(nextFocusDown);
         holder.binding.getRoot().setOnClickListener(v -> {
-            int row = holder.getBindingAdapterPosition();
-            if (row >= 0 && row < mItems.size() && mItems.get(row) == item) mListener.onItemClick(item);
+            if (v == holder.itemView && owner == generation && getCurrentItem(holder, holder.getBindingAdapterPosition()) == item)
+                mListener.onItemClick(item);
         });
+    }
+
+    // Leanback can deliver a selection callback for a child from the previous layout.
+    @Nullable
+    public Flag getCurrentItem(@Nullable RecyclerView.ViewHolder child, int position) {
+        if (!(child instanceof ViewHolder holder) || holder.getBindingAdapter() != this
+                || holder.generation != generation || holder.getBindingAdapterPosition() != position
+                || !holder.itemView.isAttachedToWindow() || !holder.itemView.isShown() || !holder.itemView.isEnabled()
+                || position < 0 || position >= mItems.size() || mItems.get(position) != holder.item) return null;
+        return holder.item;
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.bind(null, generation);
+        super.onViewRecycled(holder);
     }
 
     public interface OnClickListener {
@@ -85,6 +107,16 @@ public class FlagAdapter extends RecyclerView.Adapter<FlagAdapter.ViewHolder> {
     public static class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterFlagBinding binding;
+        private Flag item;
+        private long generation;
+
+        private void bind(@Nullable Flag next, long owner) {
+            if (item == next && generation == owner) return;
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
+            item = next;
+            generation = owner;
+        }
 
         ViewHolder(@NonNull AdapterFlagBinding binding) {
             super(binding.getRoot());

@@ -1340,3 +1340,16 @@ TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為
 - 真臨時合成檔案／目錄＋原 FileAdapter／FileActivity 場景方法：`FILE_CARD_OWNER` 舊5/10→新10/10；舊 stdout `854c76ab39dca34d0ae2e55ace7e46d9a0ae3939e2d18510af5b37337f118e4f`、新 `54e57fc06a0a72829aa242e6fabb8852dfc5203969182af7ff20c2828cd24fe8`。Java17 classfile、合併完整本機 host **22/22**，stdout SHA-256 `aecac6331565e25314bfb9d42db7fd3d561b0b9942204711c2a36439ab341fd2`。7個 TV 產品檔、5個QA檔合計 patch SHA-256 `3d9ff03b434f31b5a551a21b272b5ad2499f753fe0366dc4b756c69a805f3404`。此獨立產品塊尚未納入上述 Android APK，其結果不增 Android 驗收分。
 
 正式69項仍為 **32通過／6未達／31待驗（46.4%）**，不混算21項整合。保持對 X14_OFF/L06的未達證據及 A05 的未證撤權，未重觸相同失敗、未擴試簽准入、未進受拒診斷。A9、Freestyle、實際保護/真人來源及海信實機尚未完成。本次沒有正式簽章或發布。
+
+
+### 2026-12-24 22:06 UTC：普通 TV 選源、畫質、分類及鍵盤輸入擁有權（本機，非 Android）
+
+精確基底 `38ac14a1522c2a48e9f3abb34759a1cd21f2e352`。上一批收藏／歷史／搜尋詞／本機檔案是獨立產品修正；本批處理同一普通 UI 操作鏈的點播選擇和搜尋鍵盤，不修改 X14/L06/A05 的驗收門檻。
+
+- **FlagAdapter + Leanback VideoActivity**：真 Leanback 選取 callback 原只比 position，決定選取的資料可能已被新列表重綁。普通頁選線現在必須與當次實際綁定的 Flag、adapter／代際／行及可用 View 一致；仍保留正常選旗焦點事件與顯式確認，不改播放控制器或代理路徑。
+- **QualityAdapter**：排隊的 OK 或 held OK 在新媒體／畫質結果重綁後，原可使用新 listener 改到新結果；同一結果重發前的舊 callback 亦未全守住。新只確認綁定的同 Result、row、generation 和當下實際可用 View，保留已有 canSelectQuality、canReloadSelectedQuality、畫質無名稱顯示及明確重試。
+- **TypeAdapter / KeyboardAdapter**：標頭重新綁定後的舊確認及 refresh 不得落入另一分類；鍵盤原只從當前索引讀取字元，舊英文鍵在切換注音後可能被當作新字元。取消舊 pressed／pending，文字鍵持有實際顯示字元與語言代際、不取消正常仍相同的控制 icon；不更動語言偏好、搜尋請求或產品網絡契約。
+
+以實際四個 stock Adapter 類和原 VideoActivity 正常焦點 callback 進行 Java17 合成 View queue 正負控制（Android 公開 PerformClick／cancelPendingInputEvents 語義；無實機或網路，非裝置實測）。Layout 以 exact `adapter_flag/quality/type/keyboard_text/keyboard_icon.xml` 的既有 root=id text/icon 形狀對照。舊 `TV_SELECTOR_INPUT_OWNER 16/38` → 新 **38/38**；舊 stdout SHA-256 `788c50f13d70f926299d75254149d48ebde1845b6547a06a4bdbbf5d95e786a4`、新 `7cc949fe2db316fd94bf8942de51a62ac003cd9479c000e3022e5d75f5f4cf11`。候選原普通 direct-resume preloadPlayback 方法逐位元保持、只更新既有 TV host 測試釘定的新源檔；該測試 12/12 未變。完整合併 host **23/23**，stdout `524dc4e28cd57cc8b2415eb092306df41bc09a44f3bc13e9a54c461cfaf1077f`。5個 Leanback 源檔＋4個 QA 檔，patch +393/−19，clean apply／reverse／再套後精確 bytes 通過，SHA-256 `14234e374f5c67f97e6cdc1603ed10f8e966f64f434ffc1cfadd507c46e199ed`。
+
+與最新 Android 已實裝 commit46076分開；這兩批 ordinary stock UI 產品修正沒有另跑原判據的 X14_OFF／L06/A05，不視作修復已證機上失證、也不增正式69分。正常產品 scope 無 workflow／門鈴／依賴／簽章准入、Mobile、受限路徑、A9 或 Freestyle 修改。正式69仍32／6／31；最後實際21案為18／21。

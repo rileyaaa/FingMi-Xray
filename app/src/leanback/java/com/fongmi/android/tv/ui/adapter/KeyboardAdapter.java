@@ -15,6 +15,7 @@ import com.fongmi.android.tv.setting.Setting;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 
 public class KeyboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
@@ -25,6 +26,7 @@ public class KeyboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private final OnClickListener listener;
     private final List<Object> mItems;
     private boolean zhuyin;
+    private long textGeneration;
 
     public KeyboardAdapter(OnClickListener listener) {
         this.mItems = new ArrayList<>();
@@ -47,6 +49,7 @@ public class KeyboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         // Another search screen may have changed the preference since this layout was bound.
         zhuyin = !zhuyin;
         Setting.putZhuyin(zhuyin);
+        textGeneration++;
         int start = icons.size();
         int removed = mItems.size() - start;
         mItems.subList(start, mItems.size()).clear();
@@ -75,26 +78,59 @@ public class KeyboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+        Object key = mItems.get(position);
         switch (getItemViewType(position)) {
             case 0:
                 TextHolder text = (TextHolder) holder;
-                text.binding.text.setText(mItems.get(position).toString());
+                text.bindKey(key, position, textGeneration);
+                text.binding.text.setText(key.toString());
                 break;
             case 1:
                 IconHolder icon = (IconHolder) holder;
-                icon.binding.icon.setImageResource((int) mItems.get(position));
+                icon.bindKey(key, position, 0);
+                icon.binding.icon.setImageResource((int) key);
                 break;
         }
     }
 
-    private Object getClickedKey(RecyclerView.ViewHolder holder) {
-        // The last layout may still display text keys removed by a language switch.
-        if (holder.getBindingAdapter() != this) return null;
-        int position = holder.getBindingAdapterPosition();
-        return position >= 0 && position < mItems.size() ? mItems.get(position) : null;
+    @Override
+    public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
+        if (holder instanceof KeyHolder key) key.bindKey(null, RecyclerView.NO_POSITION, -1);
+        super.onViewRecycled(holder);
     }
 
-    class TextHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
+    private Object getClickedKey(KeyHolder holder, View view) {
+        int position = holder.getBindingAdapterPosition();
+        // Text input belongs to the language and key displayed at key-down;
+        // icon rows are unchanged by a language switch.
+        if (view != holder.itemView || holder.getBindingAdapter() != this
+                || !view.isAttachedToWindow() || !view.isShown() || !view.isEnabled()
+                || position < 0 || position >= mItems.size() || holder.position != position
+                || !Objects.equals(holder.key, mItems.get(position))
+                || holder.key instanceof String && holder.owner != textGeneration) return null;
+        return holder.key;
+    }
+
+    abstract static class KeyHolder extends RecyclerView.ViewHolder {
+        Object key;
+        int position = RecyclerView.NO_POSITION;
+        long owner;
+
+        KeyHolder(@NonNull View view) {
+            super(view);
+        }
+
+        void bindKey(Object next, int row, long generation) {
+            if (Objects.equals(key, next) && position == row && owner == generation) return;
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
+            key = next;
+            position = row;
+            owner = generation;
+        }
+    }
+
+    class TextHolder extends KeyHolder implements View.OnClickListener {
 
         private final AdapterKeyboardTextBinding binding;
 
@@ -106,11 +142,11 @@ public class KeyboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         @Override
         public void onClick(View view) {
-            if (getClickedKey(this) instanceof String text) listener.onTextClick(text);
+            if (getClickedKey(this, view) instanceof String text) listener.onTextClick(text);
         }
     }
 
-    class IconHolder extends RecyclerView.ViewHolder implements View.OnClickListener, View.OnLongClickListener {
+    class IconHolder extends KeyHolder implements View.OnClickListener, View.OnLongClickListener {
 
         private final AdapterKeyboardIconBinding binding;
 
@@ -123,12 +159,12 @@ public class KeyboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         @Override
         public void onClick(View view) {
-            if (getClickedKey(this) instanceof Integer resId) listener.onIconClick(resId);
+            if (getClickedKey(this, view) instanceof Integer resId) listener.onIconClick(resId);
         }
 
         @Override
         public boolean onLongClick(View view) {
-            return !(getClickedKey(this) instanceof Integer resId) || listener.onLongClick(resId);
+            return !(getClickedKey(this, view) instanceof Integer resId) || listener.onLongClick(resId);
         }
     }
 }
