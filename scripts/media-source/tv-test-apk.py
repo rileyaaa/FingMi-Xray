@@ -60,6 +60,8 @@ def download(url, path, pin):
 
 
 def prepare(root, sdk):
+    # All three already-locked public source trees are verified before any fetch.
+    locked_sources = runpy.run_path(str(HERE / "tv-ci-derived-sources.py"))["checkout"]()
     root.mkdir(mode=0o700)
     tmp = root.parent
     pkg = root / "jbr.tar.gz"
@@ -92,9 +94,9 @@ def prepare(root, sdk):
             "Incomplete Maven input")
     M["variant_names"](m2, rows)
     print("TV_TEST_MAVEN", MIRROR)
-    R["rebuild"](root / "rtmp", None, sdk=sdk)
-    S["rebuild"](root / "sardine", None, sdk, m2)
-    N["build"](m2, None, N["DEFAULT_LICENSE"], root / "nanojson")
+    R["rebuild"](root / "rtmp", locked_sources["rtmp"], sdk=sdk)
+    S["rebuild"](root / "sardine", locked_sources["sardine"], sdk, m2)
+    N["build"](m2, locked_sources["nanojson"], locked_sources["nanojson_license"], root / "nanojson")
     print("TV_TEST_DERIVED", {n: receipt(root / n)["sha256"] for n in ("rtmp", "sardine", "nanojson")})
 
 

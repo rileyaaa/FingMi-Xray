@@ -1,0 +1,4 @@
+Sardine Android v0.9, https://github.com/thegrizzlylabs/sardine-android/tree/d0af7ae8e7ee0654a763c4c6f638a5e98b1782e9
+Copyright 2009-2011 Jon Stevens et al.
+copyright(c) 2014 SAS Institute, Cary NC 27513 Created on Oct 23, 2014
+Independent TV source build. Implementation and consumer rules unchanged.
