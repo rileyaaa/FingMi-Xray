@@ -1,2 +1,3 @@
-mode=android9-license-view
-run=20261224t144429z-01
+mode=full
+scope=tv-acceptance
+run=20261224t152137z-01

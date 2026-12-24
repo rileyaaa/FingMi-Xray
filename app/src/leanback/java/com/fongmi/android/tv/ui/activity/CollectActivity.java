@@ -33,9 +33,8 @@ import com.fongmi.android.tv.ui.adapter.CollectAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.fragment.CollectFragment;
 import com.fongmi.android.tv.utils.ResUtil;
-import com.google.gson.reflect.TypeToken;
+import com.fongmi.android.tv.utils.TvSearchRecords;
 
-import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +68,7 @@ public class CollectActivity extends BaseActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         getIntent().putExtras(intent);
+        saveKeyword();
         mAdapter.clear();
         setSites();
         setPager();
@@ -125,11 +125,9 @@ public class CollectActivity extends BaseActivity {
     }
 
     private void saveKeyword() {
-        List<String> items = Setting.getKeyword().isEmpty() ? new ArrayList<>() : App.gson().fromJson(Setting.getKeyword(), TypeToken.getParameterized(List.class, String.class).getType());
-        items.remove(getKeyword());
-        items.add(0, getKeyword());
-        if (items.size() > 9) items.remove(9);
-        Setting.putKeyword(App.gson().toJson(items));
+        String keyword = getKeyword();
+        if (keyword == null || keyword.trim().isEmpty()) return;
+        Setting.putKeyword(App.gson().toJson(TvSearchRecords.record(Setting.getKeyword(), keyword)));
     }
 
     private void setSites() {

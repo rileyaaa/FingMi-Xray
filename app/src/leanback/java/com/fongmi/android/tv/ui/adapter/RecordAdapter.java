@@ -11,9 +11,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.databinding.AdapterSearchRecordBinding;
 import com.fongmi.android.tv.setting.Setting;
-import com.google.gson.reflect.TypeToken;
+import com.fongmi.android.tv.utils.TvSearchRecords;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder> {
@@ -36,9 +35,7 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
     }
 
     private List<String> getItems() {
-        String stored = Setting.getKeyword();
-        if (stored.isEmpty()) return new ArrayList<>();
-        return App.gson().fromJson(stored, TypeToken.getParameterized(List.class, String.class).getType());
+        return TvSearchRecords.read(Setting.getKeyword());
     }
 
     private void checkToAdd(String item) {
@@ -49,6 +46,17 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
 
     public void add(String item) {
         checkToAdd(item);
+        generation++;
+        notifyDataSetChanged();
+        listener.onDataChanged(getItemCount());
+    }
+
+    /** The normal result screen persists a query; a returned search sees that actual history. */
+    public void reload() {
+        List<String> saved = getItems();
+        if (mItems.equals(saved)) return;
+        mItems.clear();
+        mItems.addAll(saved);
         generation++;
         notifyDataSetChanged();
         listener.onDataChanged(getItemCount());

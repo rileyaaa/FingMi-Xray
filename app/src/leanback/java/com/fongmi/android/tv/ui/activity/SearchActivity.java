@@ -36,7 +36,9 @@ import com.google.android.flexbox.FlexboxLayoutManager;
 import com.google.common.net.HttpHeaders;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import okhttp3.Call;
 import okhttp3.Response;
@@ -153,7 +155,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
 
     private void getHot(long revision) {
         mBinding.word.setText(R.string.search_hot);
-        showWords(Setting.getHot(), "", revision);
+        showWords(usableWords(Setting.getHot()), "", revision);
         requestWords(OkHttp.newCall("https://api.web.360kan.com/v1/rank?cat=1", Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general")), "", revision, ++sHotRequest);
     }
 
@@ -191,21 +193,29 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     private void setAdapter(Call call, String result, String query, long revision, long hotRequest) {
         if (mWordCall != call || !ownsWords(query, revision)) return;
         mWordCall = null;
+        List<Word.Data> words = usableWords(result);
         if (query.isEmpty()) {
+            // An empty or malformed public recommendation response must not erase a usable cache.
+            if (words.isEmpty()) return;
             if (hotRequest > sHotSaved) {
                 sHotSaved = hotRequest;
                 Setting.putHot(result);
             } else {
-                result = Setting.getHot();
+                words = usableWords(Setting.getHot());
             }
         }
-        showWords(result, query, revision);
+        showWords(words, query, revision);
     }
 
-    private void showWords(String result, String query, long revision) {
+    private static List<Word.Data> usableWords(String result) {
+        return Word.objectFrom(result).getData().stream().filter(Objects::nonNull)
+                .filter(item -> !item.getTitle().trim().isEmpty()).toList();
+    }
+
+    private void showWords(List<Word.Data> words, String query, long revision) {
         long render = ++mWordRender;
         mWordSelectionReady = false;
-        mWordAdapter.setItems(Word.objectFrom(result).getData(), () -> {
+        mWordAdapter.setItems(words, () -> {
             if (render == mWordRender && ownsWords(query, revision)) mWordSelectionReady = true;
         });
     }
@@ -230,7 +240,6 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     public void onSearch() {
         if (empty()) return;
         String keyword = mBinding.keyword.getText().toString().trim();
-        App.post(() -> mRecordAdapter.add(keyword), 250);
         Util.hideKeyboard(mBinding.keyword);
         CollectActivity.start(this, keyword);
     }
@@ -368,6 +377,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     protected void onResume() {
         super.onResume();
         mBinding.mic.setFocusable(true);
+        mRecordAdapter.reload();
         mBinding.keyword.requestFocus();
     }
 
