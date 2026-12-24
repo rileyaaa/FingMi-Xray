@@ -1377,3 +1377,13 @@ TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為
 - 3個 Leanback 源檔＋4個本機 QA 檔，+283/−11，patch `ea0410931714c440f35ffa650287bc231020b04f0b35f05e17b615f5ae41b072` clean apply／reverse／bytes 一致。這批未新跑 Android；可用仍明確准入的普通 P03_ENGINE MENU 開 action strip 等既有正常路徑作後續批量產品回歸，不擴試簽、不使用其他含受限診斷的流程、不重跑相同 X14/L06 失證。P07 真機 orphan-release／焦點切換仍未驗，未冒充全部遙控或正式69項通過。
 
 最後實際整版仍 [#51675594764](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51675594764) 的19/21（與本機新塊分開），正式69為32/6/31。TV-only，無 Mobile、核心/依賴、workflow、marker、正式簽章、A9 或 Freestyle 變更。
+
+
+### 2026-12-24 23:29 UTC：TV 普通來源與 DNS 選擇畫面擁有權（本機，非 Android）
+
+精確基底 `5f945e38c7eb21e30fd6d29a296f83991227f637`。三個 Leanback 產品類：LiveAdapter、DohAdapter、DohDialog。不改 DNS 通訊、權限、驗證或播放核心。來源列重綁／回收或改操作模式時取消先前排隊的普通 click/長按；真正可見、已掛載、同 owner/adapter/列/操作模式才接受該選擇。DoH 選擇亦要求目前仍開啟的合法 dialog/host 及未被替換的顯示列，依現行 catalog 的名稱/URL/完整 bootstrap 清單比對新舊選項，避免 URL 相同但選項已改；正常合法選擇仍用原 callback、原設定語意，不多派重複 click。
+
+- 本機 Java17 真產品類、精確 TV 綁定及普通 synthetic View/Fragment doubles：舊 8/29 → 新 **29/29**，正/負對照含排隊 click、held/長按、回收、模式切換、無效視窗、catalog 移除/變更、合法項與單次完成；只有合成欄位及 callback 計數，沒有真來源、DNS 或實際開機/通行設定操作。stdout SHA-256 `5a81619afcc9421d40bd6cec4d4586ccade3151432179dab4cff6b587c4b63d2` / `be47b0f5fb389804624d1f8af7504f2728aff3caca9b558b091609d8a2c73a24`。既有完整普通 TV host **25/25**，stdout `e089e4f2254b3517c01e4bae01b8a57fa8f873a046d1075adc5c3d70b675039f`。
+- 原六檔（3產品、3 QA）+311/-15，patch `e7a7b733f6bf464e7c9e511d3e92f8eb89662091638f55b0ac04e326e1cb0961`，clean apply/reverse/逐檔回讀。與前批普通遙控 ownership 的本機證據合併保留，尚未 Android 安裝/選擇驗證，不冒充 A06/D07 或 69 正式通過。
+
+最後實際整版仍為 [#51675594764](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51675594764) 的 19/21，X14 OFF／L06 未達的原門檻未改。正式 32/69；TV-only，未改 Mobile、依賴、簽章、觸發或發布。

@@ -1,0 +1,172 @@
+import java.util.*;
+import java.util.function.*;
+public class OrdinaryChoiceOwner {
+    @interface NonNull {}
+    static class View {
+        static final int VISIBLE=0,GONE=8;
+        interface OnClickListener {void onClick(View v);}
+        interface OnLongClickListener {boolean onLongClick(View v);}
+        OnClickListener click;OnLongClickListener longClick;
+        final ArrayDeque<Runnable> queue=new ArrayDeque<>();
+        boolean shown=true,attached=true,enabled=true,pressed,selected;
+        int visibility=VISIBLE;
+        boolean isShown(){return shown&&visibility==VISIBLE;}boolean isAttachedToWindow(){return attached;}
+        boolean isEnabled(){return enabled;}void setVisibility(int v){visibility=v;}
+        void setOnClickListener(OnClickListener c){click=c;}void setOnLongClickListener(OnLongClickListener c){longClick=c;}
+        void setSelected(boolean s){selected=s;}void setPressed(boolean p){pressed=p;}
+        void cancelPendingInputEvents(){queue.clear();}
+        void performClick(){if(click!=null)click.onClick(this);}
+        void postClick(){queue.add(this::performClick);}
+        void postLong(){pressed=true;queue.add(()->{if(pressed&&longClick!=null)longClick.onLongClick(this);});}
+        void down(){pressed=true;}void up(){if(pressed){pressed=false;performClick();}}
+        void flush(){while(!queue.isEmpty())queue.remove().run();}
+    }
+    static class TextView extends View {String text;void setText(String s){text=s;}}
+    static class ImageView extends View {void setImageResource(int x){}}
+    static class ViewGroup extends View {Object getContext(){return this;}}
+    static class LayoutInflater {static LayoutInflater from(Object c){return new LayoutInflater();}}
+    static class RecyclerView extends ViewGroup {
+        Adapter<?> displayed;
+        static class ViewHolder {
+            final View itemView;int row=-1;Adapter<?> owner;
+            ViewHolder(View v){itemView=v;}int getBindingAdapterPosition(){return row;}
+            Adapter<?> getBindingAdapter(){return owner;}
+        }
+        static abstract class Adapter<H extends ViewHolder> {
+            public abstract int getItemCount();
+            public abstract H onCreateViewHolder(ViewGroup p,int kind);
+            public abstract void onBindViewHolder(H h,int position);
+            public void onViewRecycled(H h){}
+        }
+        void setAdapter(Adapter<?> a){displayed=a;}
+        Adapter<?> getAdapter(){return displayed;}
+        void setHasFixedSize(boolean v){}
+        void addItemDecoration(Object x){}
+        void post(Runnable r){queue.add(r);}
+        void scrollToPosition(int i){if(i<0)throw new IllegalArgumentException("negative scroll");}
+    }
+    static class AdapterLiveBinding {
+        final View root=new View();final TextView text=new TextView();final ImageView boot=new ImageView(),pass=new ImageView();
+        View getRoot(){return root;}static AdapterLiveBinding inflate(LayoutInflater i,ViewGroup p,boolean a){return new AdapterLiveBinding();}
+    }
+    static class AdapterDohBinding {
+        final TextView text=new TextView();View getRoot(){return text;}
+        static AdapterDohBinding inflate(LayoutInflater i,ViewGroup p,boolean a){return new AdapterDohBinding();}
+    }
+    static class Live {
+        final String name;Live(String s){name=s;}String getName(){return name;}int getBootIcon(){return 1;}int getPassIcon(){return 2;}
+    }
+    static class LiveConfig {static LiveConfig get(){return new LiveConfig();}Live getHome(){return null;}}
+    // Normal value equality of actual Doh bean is URL-only; choices are newly
+    // reconstructed by VodConfig for each list. No resolver is contacted.
+    static class Doh {
+        final String name,url;final List<String> ips;
+        Doh(String n,String u,String... i){name=n;url=u;ips=List.of(i);}
+        String getName(){return name;}String getUrl(){return url;}List<String> getIps(){return ips;}
+        Doh copy(){return new Doh(name,url,ips.toArray(new String[0]));}
+        static Doh objectFrom(String ignored){return VodConfig.saved.copy();}
+        public boolean equals(Object o){return o instanceof Doh d&&url.equals(d.url);}
+        public int hashCode(){return url.hashCode();}
+    }
+    static class VodConfig {
+        static List<Doh> choices=new ArrayList<>();
+        static Doh saved=new Doh("None","");
+        static VodConfig get(){return new VodConfig();}
+        List<Doh> getDoh(){return new ArrayList<>(choices.stream().map(Doh::copy).toList());}
+    }
+    static class Setting {static String getDoh(){return "{}";}}
+    static class FragmentActivity {
+        boolean finishing,destroyed;boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+        Object getSupportFragmentManager(){return this;}
+    }
+    static class Dialog {boolean showing=true;boolean isShowing(){return showing;}}
+    interface ViewBinding {View getRoot();}
+    static class DialogDohBinding implements ViewBinding {
+        final RecyclerView recycler=new RecyclerView();public View getRoot(){return recycler;}
+        static DialogDohBinding inflate(LayoutInflater li){return new DialogDohBinding();}
+    }
+    static class MaterialAlertDialogBuilder {MaterialAlertDialogBuilder setView(View v){return this;}}
+    static class SpaceItemDecoration {SpaceItemDecoration(int a,int b){}}
+    static abstract class BaseAlertDialog {
+        FragmentActivity host;final Dialog dialog=new Dialog();boolean saved;
+        FragmentActivity getActivity(){return host;}
+        FragmentActivity requireActivity(){if(host==null)throw new IllegalStateException("no host");return host;}
+        Dialog getDialog(){return dialog;}boolean isStateSaved(){return saved;}
+        void dismiss(){dialog.showing=false;}
+        void show(Object manager,Object tag){}
+        LayoutInflater getLayoutInflater(){return new LayoutInflater();}
+        MaterialAlertDialogBuilder builder(){return new MaterialAlertDialogBuilder();}
+        protected abstract ViewBinding getBinding();
+        protected abstract MaterialAlertDialogBuilder getBuilder();
+        protected abstract void initView();
+        public void onStart(){}void setWidth(float ignored){}
+    }
+    @@LIVE@@
+    @@DOH@@
+    @@DIALOG@@
+    static <H extends RecyclerView.ViewHolder> void bind(RecyclerView.Adapter<H> a,H h,int row){h.row=row;h.owner=a;a.onBindViewHolder(h,row);}
+    static class L implements LiveAdapter.OnClickListener {
+        final Live a=new Live("North"),b=new Live("South");
+        final List<Live> rows=new ArrayList<>(List.of(a,b));final LiveAdapter adapter=new LiveAdapter(this,rows);
+        final LiveAdapter.ViewHolder h;Live selected;int texts,boots,passes,longBoot,longPass;boolean allowed=true;
+        L(){adapter.setAction(true);h=adapter.onCreateViewHolder(new ViewGroup(),0);bind(adapter,h,0);}
+        void rebind(){bind(adapter,h,1);}
+        public boolean canSelect(LiveAdapter a){return allowed&&a==adapter;}
+        public void onItemClick(Live item){texts++;selected=item;}
+        public void onBootClick(int pos,Live item){boots++;selected=item;}
+        public void onPassClick(int pos,Live item){passes++;selected=item;}
+        public boolean onBootLongClick(Live item){longBoot++;selected=item;return true;}
+        public boolean onPassLongClick(Live item){longPass++;selected=item;return true;}
+        View text(){return h.binding.text;}View boot(){return h.binding.boot;}View pass(){return h.binding.pass;}
+    }
+    static class Host extends FragmentActivity implements DohDialog.Listener {
+        int changes;Doh chosen;
+        public void setDoh(Doh item){changes++;chosen=item;}
+    }
+    static class D {
+        final Doh alpha=new Doh("Alpha","https://alpha.invalid/dns-query","192.0.2.1"),
+            beta=new Doh("Beta","https://beta.invalid/dns-query","192.0.2.2");
+        final Host host=new Host();final DohDialog dialog=new DohDialog();
+        DohAdapter adapter;DohAdapter.ViewHolder h;
+        D(){VodConfig.choices=List.of(alpha,beta);VodConfig.saved=new Doh("Old","https://old.invalid/dns-query");dialog.host=host;newView();}
+        void newView(){dialog.getBinding();dialog.initView();adapter=(DohAdapter)dialog.binding.recycler.getAdapter();h=adapter.onCreateViewHolder(new ViewGroup(),0);bind(adapter,h,0);}
+        void rebind(){bind(adapter,h,1);}
+        View row(){return h.itemView;}
+    }
+    interface Check{boolean run();}
+    static int total,passed;static List<String> failures=new ArrayList<>();
+    static void check(String name,Check c){total++;try{if(c.run()){passed++;return;}}catch(RuntimeException problem){}failures.add(name);}
+    public static void main(String[] args){
+        check("live_fresh_text",()->{L l=new L();l.text().performClick();return l.texts==1&&l.selected==l.a;});
+        check("live_fresh_boot_pass",()->{L l=new L();l.boot().performClick();l.pass().performClick();return l.boots==1&&l.passes==1&&l.selected==l.a;});
+        check("live_queued_text_rebind",()->{L l=new L();l.text().postClick();l.rebind();l.text().flush();return l.texts==0;});
+        check("live_queued_boot_rebind",()->{L l=new L();l.boot().postClick();l.rebind();l.boot().flush();return l.boots==0;});
+        check("live_held_pass_rebind",()->{L l=new L();l.pass().down();l.rebind();l.pass().up();return l.passes==0;});
+        check("live_queued_long_rebind",()->{L l=new L();l.boot().postLong();l.rebind();l.boot().flush();return l.longBoot==0;});
+        check("live_recycled_same_row_old_listener",()->{L l=new L();var old=l.boot().click;l.adapter.onViewRecycled(l.h);bind(l.adapter,l.h,0);old.onClick(l.boot());return l.boots==0;});
+        check("live_mode_retires_prior_action",()->{L l=new L();var old=l.pass().click;l.adapter.setAction(false);l.adapter.setAction(true);bind(l.adapter,l.h,0);old.onClick(l.pass());return l.passes==0;});
+        check("live_hidden_row_no_click",()->{L l=new L();l.h.itemView.shown=false;l.text().performClick();return l.texts==0;});
+        check("live_hidden_action_no_click",()->{L l=new L();l.boot().shown=false;l.boot().performClick();return l.boots==0;});
+        check("live_retired_catalog_refused",()->{L l=new L();l.allowed=false;l.boot().performClick();l.text().performClick();return l.boots==0&&l.texts==0;});
+        check("live_fresh_rebind_correct_item",()->{L l=new L();l.rebind();l.pass().performClick();return l.passes==1&&l.selected==l.b;});
+        check("live_normal_long_still_consumed",()->{L l=new L();return l.pass().longClick.onLongClick(l.pass())&&l.longPass==1&&l.selected==l.a;});
+        check("live_read_only_action_disabled",()->{L l=new L();l.adapter.setAction(false);bind(l.adapter,l.h,0);l.boot().performClick();return l.boots==0;});
+
+        check("doh_normal_current_choice",()->{D d=new D();d.row().performClick();return d.host.changes==1&&d.host.chosen.getIps().equals(d.alpha.getIps())&&!d.dialog.dialog.showing;});
+        check("doh_closed_dialog_refused",()->{D d=new D();d.dialog.dismiss();d.row().performClick();return d.host.changes==0;});
+        check("doh_detached_activity_refused",()->{D d=new D();d.dialog.host=null;d.row().performClick();return d.host.changes==0;});
+        check("doh_finishing_activity_refused",()->{D d=new D();d.host.finishing=true;d.row().performClick();return d.host.changes==0;});
+        check("doh_saved_fragment_refused",()->{D d=new D();d.dialog.saved=true;d.row().performClick();return d.host.changes==0;});
+        check("doh_removed_catalog_choice_refused",()->{D d=new D();VodConfig.choices=List.of(d.beta);d.row().performClick();return d.host.changes==0;});
+        check("doh_changed_bootstrap_ips_refused",()->{D d=new D();VodConfig.choices=List.of(new Doh(d.alpha.name,d.alpha.url,"192.0.2.3"),d.beta);d.row().performClick();return d.host.changes==0;});
+        check("doh_same_url_changed_label_refused",()->{D d=new D();VodConfig.choices=List.of(new Doh("Different",d.alpha.url,"192.0.2.1"),d.beta);d.row().performClick();return d.host.changes==0;});
+        check("doh_old_dialog_adapter_refused",()->{D d=new D();View old=d.row();d.newView();old.performClick();return d.host.changes==0;});
+        check("doh_old_queued_rebind",()->{D d=new D();d.row().postClick();d.rebind();d.row().flush();return d.host.changes==0;});
+        check("doh_old_held_rebind",()->{D d=new D();d.row().down();d.rebind();d.row().up();return d.host.changes==0;});
+        check("doh_hidden_row_refused",()->{D d=new D();d.row().shown=false;d.row().performClick();return d.host.changes==0;});
+        check("doh_recycle_queued",()->{D d=new D();d.row().postClick();d.adapter.onViewRecycled(d.h);bind(d.adapter,d.h,1);d.row().flush();return d.host.changes==0;});
+        check("doh_fresh_rebind_correct_choice",()->{D d=new D();d.rebind();d.row().performClick();return d.host.changes==1&&d.host.chosen.getUrl().equals(d.beta.url);});
+        check("doh_duplicate_release_only_once",()->{D d=new D();var cb=d.row().click;cb.onClick(d.row());cb.onClick(d.row());return d.host.changes==1;});
+        System.out.println("TV_CHOICE_DIALOG_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));if(passed!=total)System.exit(2);
+    }
+}

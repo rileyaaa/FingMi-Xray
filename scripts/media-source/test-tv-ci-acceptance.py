@@ -324,6 +324,10 @@ class NormalDelivery(unittest.TestCase):
         subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-normal-remote-owner.py")],
                        check=True, timeout=45)
 
+    def test_ordinary_live_and_resolver_dialog_owner(self):
+        subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-choice-dialog-owner.py")],
+                       check=True, timeout=45)
+
     def test_ordinary_direct_resume_content_owner(self):
         subprocess.run([sys.executable, "-I", "-B",
                         str(SCRIPTS / "test-tv-direct-resume-content-owner.py")],

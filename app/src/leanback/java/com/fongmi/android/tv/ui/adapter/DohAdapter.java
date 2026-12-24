@@ -10,6 +10,7 @@ import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.databinding.AdapterDohBinding;
 import com.github.catvod.bean.Doh;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class DohAdapter extends RecyclerView.Adapter<DohAdapter.ViewHolder> {
@@ -24,6 +25,8 @@ public class DohAdapter extends RecyclerView.Adapter<DohAdapter.ViewHolder> {
     }
 
     public interface OnClickListener {
+
+        boolean canSelect(DohAdapter displayed);
 
         void onItemClick(Doh item);
     }
@@ -50,14 +53,39 @@ public class DohAdapter extends RecyclerView.Adapter<DohAdapter.ViewHolder> {
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Doh item = mItems.get(position);
-        holder.binding.text.setText(item.getName());
+        holder.retireInput();
+        Object owner = new Object();
+        holder.owner = owner;
+        String name = item.getName();
+        String url = item.getUrl();
+        List<String> ips = new ArrayList<>(item.getIps());
+        holder.binding.text.setText(name);
         holder.binding.text.setSelected(select == position);
-        holder.binding.text.setOnClickListener(v -> listener.onItemClick(item));
+        holder.binding.text.setOnClickListener(v -> {
+            int row = holder.getBindingAdapterPosition();
+            if (holder.owner == owner && v == holder.binding.text && v.isAttachedToWindow() && v.isShown() && v.isEnabled()
+                    && holder.getBindingAdapter() == this && row == position && row >= 0 && row < mItems.size()
+                    && mItems.get(row) == item && name.equals(item.getName()) && url.equals(item.getUrl()) && ips.equals(item.getIps())
+                    && listener.canSelect(this)) listener.onItemClick(item);
+        });
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.retireInput();
+        super.onViewRecycled(holder);
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterDohBinding binding;
+        private Object owner;
+
+        private void retireInput() {
+            owner = null;
+            binding.text.cancelPendingInputEvents();
+            binding.text.setPressed(false);
+        }
 
         public ViewHolder(@NonNull AdapterDohBinding binding) {
             super(binding.getRoot());
