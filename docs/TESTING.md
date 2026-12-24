@@ -1209,3 +1209,17 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 - 獨立本機用官方 pinned Media3 1.11.1 `MediaSessionImpl`（Git blob `b0d99063e6a316e5a552a72aa0e451b1ef4a2ff8`）、`MediaSessionLegacyStub`（`3f162bc13d084c0c33690a30db4bfd2c6a611d5d`）及 `MediaSession`（`dce8f7b11327cb0970e168f8719f9964317673c2`）公開方法，合成 Handler 時計 JVM 9／9：正常周期 3s；合法 loading 邊沿在播放中可反覆重排，legacy callback 為原預設空，例子下一筆發布可到 11.4s；pending PlayerInfo 或異 period 亦可跳過當次發布。這是發布落後不必然代表畫面停止的具體版本機制，不是上一輪的已證根因、不放寬原 X14 驗收或改 Media3。
 - TV 一般字幕／彈幕字型選擇修正：`ExternalFontSelector` 原已防晚到字型載入，但普通檔案授權與 ActivityResult 沒綁定發起面板，舊授權可在放棄後開 chooser、舊 chooser 回覆可進入新面板且先持久化讀取權限。真原 Java `ExternalFontSelector`／`FileChooser.getUri` 方法及合成、已按正常流程的授權回呼，舊 5／13→新 13／13：明確核 UI owner 與 generation，不讓過期選擇交到原 URI 邏輯、不啟競爭 picker、正常取消／拒絕可再試、合法字幕與彈幕字型照舊、啟動失敗不困住流程。無真檔案或額外權限；僅 TV 生成類，原 Mobile、授權安全門及依賴不變。五檔增量乾淨套用、其餘 71 個生成函數逐字相同。與前一產品塊合計 **56／56 本機**，已用全部 exact 原件重新執行原正常 checkout 兩個測試入口和 generator pin，非上機結果。
 - 下一輪只走本來獨立批准的**正常 stock TV 整體 A11** `tv-acceptance`（v126），含上述真產品更新，不添加任何被拒 trace／光學診斷、檔案或簽章准入；單獨用正常用戶功能判據。正式69仍 32／6／31；Android 9 同產物和海信未驗。
+
+### 2026-12-24：凍結最新版正常 stock A11 全 21 整合 v126
+
+[#51589167175](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51589167175)（`3aacc6b046ebdc53669f36ff0c20cd20b855f455`、job `159449960894`、attempt 1），12:53:52 UTC 啟動、13:44:14 UTC 完成唯一工件。正常 stock `tv-acceptance`，沒有被拒的 return trace／optical 投影。Step 8／9／11／13／14／15／18 真通過；Step 11 12:55 UTC 的原源碼測試字幕12／12、服務9／9、彈幕搜尋12／12、偏移10／10、字型13／13（56／56）；Step 14 13:08 UTC 真 TV 完整型別檢查，綁定132／132、106 binding imports、137 generated Java。13:12:16 UTC 當輪 ARM64 一次性試簽（114905289 B）與 13:14:04 UTC 實裝 `base.apk` SHA-256 `7a98d6f265350f70a0d37d216f83f2d5a17c2d1064fff3fcbc4009a00b537e2a` 完全相符。API30 x86_64 KVM + libndk_translation，ARM64 轉譯，非實體電視。
+
+**20／21 VERIFIED + 1 ASSERTION_NOT_MET + 0 未跑，同一實裝**：
+
+- 已過：A02、A03-A07、V06_KEEP、N01_EXTERNAL、D07、D08、MEDIA_HLS、MEDIA_DASH、MKV_TRANSPORT、MKV_VISUAL、VOD_DETAIL、V06_HISTORY、P13、N01_HOME、N01_PLAYER、X14_ON、L06_GUIDE、P03_ENGINE、VOD_SOURCE_SWITCH、A05_SOURCE_BACKUP。
+- 來源切換當輪三個正式階段全過，13:35:33 A 在途、13:35:58 B 暖態新完整回覆、13:36:38 A 結算後 B 原分類正常返回，回執 `A_TRANSPORT_CLOSED_BEFORE_B_ACCEPTED`。不是證明 A 晚到完整回覆；A05 兩站冷啟、有效備份建立、還原、壞檔不污染已還原值及正常撤權五階段也實證。上一版 19／21 的來源前置缺口在此最新版同一 APK 補回，非不同包拼湊。
+- 唯一未達 X14_OFF：13:27:01 OFF 設定；13:28:08 同第2集 PLAYING；13:28:10 OFF 暫停持位，均 VERIFIED。13:28:17 `OFF_GAP_INTERMEDIATE_PUBLICATION_OBSERVED / BG_OFF_RETURN_PUBLICATION_GAP`：原 6000ms 發布守門未證，未認定續進、快速返回及普通退出；不能據此單獨判定實際畫面跳動或黑屏，也不把先前版本的成功替代此輪。原 pinned Media3 本機已證合理發布延後機制，未能證實此輪的實際成因。拒絕的原 trace/optical 准入保持不變，不能用診斷假過或放寬原判據。
+
+13:44:13 `TV_TEST_PAIR_REMOVED`；Step 23／24 成功，唯一 [合成工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51589167175/artifacts/17772936402) 828 B ZIP SHA-256 `1112fb1eadf2b3784fd6e208380d9d54c3318f8b5be17bbdffd339462a168c59`，內 1373 B v126 canonical JSON SHA-256 `cf424469d1352fc2fb32d2c7f34718bb779660d2a640408fa822d34a505d0c9e`，獨立下載核同 run／attempt／job／提交／實裝 pin、來源三證及 A05 五證、各 case 與 log 一致，`INCOMPLETE / ANDROID_READY / INCOMPLETE_BATCH`。沒有 APK、圖像或真來源上傳；試簽品已清除，不可事後宣稱可拿同 SHA 上 A9。
+
+**正式69列仍32通過／6未達／31待驗（46.4%）**。15列 X02/03/04/05/06/07/09/10/11/12/13/14/15/16/17 涉及受保護功能／跨裝置／原生／實體待機，11列 A07/A08/P02/P03/P04/P05/P06/P10/N01/N02/N04 尚包含實體USB、模組、硬解／音訊／DRM／外部裝置／真網路等超出本輪的條件，11列 A03/A04/A05/A06/V04/V09/L04/L06/P07/P08/P09 為較廣普通UI或多種場景，已有各自子案，但不將20個普通核心項冒稱全部完整。Android9 同一ARM64真相容、海信、原生受保護路徑及實際聲畫仍待驗。一致原需求為同 package 全新安裝、非覆蓋563或自動遷移；不擅改版本碼、正式簽章、Mobile或使用者現有設備。
