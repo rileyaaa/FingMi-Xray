@@ -16,7 +16,9 @@ def run(mode, baseline=None):
     template=(HERE/"l06-guide/ordinary-layout.java.in").read_text().replace("@@METHODS@@",real)
     with TemporaryDirectory(prefix="tv593-normal-guide-layout-") as td:
         p=Path(td)/"OrdinaryGuideLayout.java";p.write_text(template)
-        subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","21","-target","21","-d",td,str(p)],check=True,timeout=30)
+        subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-d",td,str(p)],check=True,timeout=30)
+        for compiled in Path(td).glob("*.class"):
+            assert int.from_bytes(compiled.read_bytes()[6:8],"big")==61
         r=subprocess.run(["java","-cp",td,"OrdinaryGuideLayout"],capture_output=True,text=True,timeout=10)
         print(r.stdout,end="")
         if r.stderr:print(r.stderr);return 5

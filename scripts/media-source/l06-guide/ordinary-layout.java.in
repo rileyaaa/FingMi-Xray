@@ -1,5 +1,17 @@
 import java.util.*;
 public class OrdinaryGuideLayout {
+    // The product uses Java 21 Math.clamp, but the existing isolated host
+    // runner uses Java 17 before the full TV type-check. Model just this
+    // integer API in the UI-double projection; no product method is changed.
+    static class Math {
+        static int min(int a,int b){return java.lang.Math.min(a,b);}
+        static int max(int a,int b){return java.lang.Math.max(a,b);}
+        static int clamp(long value,int lo,int hi){
+            if(lo>hi)throw new IllegalArgumentException("min > max");
+            return (int)java.lang.Math.min(hi,java.lang.Math.max(lo,value));
+        }
+    }
+
     static class ViewGroup {static class LayoutParams{int width;}}
     static class View {
         static final int VISIBLE=0,GONE=8;
@@ -65,6 +77,11 @@ public class OrdinaryGuideLayout {
     static void verify(String name,Check c){total++;if(c.run())passed++;else failures.add(name);}
     static Epg guide(EpgData...rows){return new Epg("local",rows);}
     public static void main(String[] args){
+        if (Math.clamp(Long.MIN_VALUE,-3,5)!=-3 || Math.clamp(Long.MAX_VALUE,-3,5)!=5
+                || Math.clamp(2,-3,5)!=2 || Math.clamp(4,4,4)!=4) throw new AssertionError("clamp bounds");
+        try { Math.clamp(0,1,0); throw new AssertionError("invalid clamp"); }
+        catch(IllegalArgumentException expected) {}
+
         verify("visible_no_position_recovers_live",()->{Activity a=new Activity(guide(row("old","A",true)));a.next(guide(row("first","B",false),row("now","C",true)));return a.mBinding.epgData.selected==1&&a.mBinding.epgData.changes==1;});
         verify("visible_removed_position_recovers_live",()->{Activity a=new Activity(guide(row("old","A",true)));a.mBinding.epgData.selected=7;a.next(guide(row("first","B",false),row("now","C",true)));return a.mBinding.epgData.selected==1&&a.mBinding.epgData.changes==1;});
         verify("visible_no_current_recovers_first",()->{Activity a=new Activity(guide(row("old","A",true)));a.next(guide(row("future","B",false)));return a.mBinding.epgData.selected==0;});

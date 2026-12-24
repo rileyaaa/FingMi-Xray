@@ -1310,3 +1310,13 @@ TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為
 - 20:09:53 `TV_TEST_PAIR_REMOVED`。唯一 [831 B 合成工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51652431905/artifacts/17796399279)，ZIP SHA-256 `eb7cbf68f2978dd5e60f9d70875ddc18bceb80619210afa2901b2f11e175cf9b`，單一 1382 B v126 JSON SHA-256 `a9334e7f443a9236de6057623301f4719272c775f0e574976ccc187c71bf07b2`，canonical `9692fb8ded659221434354fc26e0b332db6f3c74414ee7d13d45be98790ce753`。核同次run／attempt／job／提交／APK、19 VERIFIED及兩個ASSERTION_NOT_MET、source三段和backup五段，`ANDROID_READY / INCOMPLETE / INCOMPLETE_BATCH`。沒有 APK、使用者資料、照片或聲音上傳。
 
 正式69仍32通過／6未達／31待驗（46.4%），普通21為另一個完整旅程控制。此版本的 L06 普通跨播期產品修正已真編譯但新增 Android 選取證據未完整；X14 原6秒標準維持，不降低測試、未新增或擴大既有試簽准入，之前被拒的受限診斷不再執行。沒有 Android9、Freestyle、真實媒體來源、實體海信或正式Release。
+
+### 2026-12-24 20:55 UTC：三塊普通 TV 產品整合驗收前置（Android 尚未執行）
+
+[Actions #51665105315](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51665105315)，`7276268e`、job `159703516523`、attempt 1。鎖定依賴與前置1–12（適用步驟）成功；Step13 主機測具的 `test-tv-guide-layout-owner.py` 使用 source release 21，而本步驟既有 javac 不支援，實際 `invalid source release: 21`。同輪普通主機 `HOME_FUNCTION_OWNER 12/12`、`ORDINARY_GUIDE_ROW_OWNER 13/13`、`DANMAKU_PANEL_CONTROL_OWNER 16/16` 成功；整個主機套件20項僅該一編譯錯。未到 TV 完整型別檢查、組裝／試簽、Android 開機或真實播放；不判 App 功能失敗。
+
+- [唯一 470 B 合成工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51665105315/artifacts/17800891843)，官方 metadata ZIP SHA-256 `e1ee07bdb3d2b7d11da1dbcab08e22fa9fd1d083f47e28902847a05105b455dc`，與同 run、head commit 和 job 匯出日誌相符；日誌明確 `TV_CI_RECEIPT NOT_RUN RUNNER_READY PRIOR_STEP_FAILED`。已核官方工件身分及日誌，未能直接在本地讀取單 JSON，不冒稱已解壓核對。無 APK、真來源或畫面上傳。
+- 後續已在本機把普通布局 fixture 改成 Java17 classfile 61；獨立整數相容函數與實際 Java21 `Math.clamp` 147/147 一致，原布局舊8/14→新14/14 判據不變，產品原碼的 Math.clamp 不改。
+- 新普通直連產品根因：MediaItem 的歷史 key/URI 可以在兩集相同，而真正邏輯集切換會更新 playbackId。背景返回必須仍是原 playbackId；舊版普通本機11/12→候選12/12，保留同一集 metadata／重試、explicit Pause 及原 owner。只強化普通直連，未改受保護路徑、原6秒時間判據或工件協議。不宣稱此為上次 X14 發布間隔失證的原因或已 Android 通過。
+
+正式仍為32/69（46.4%）；最新已執行的普通21旅程仍是前輪19/21。這輪 Android 21個項目全未執行，不重算、不新增通過。

@@ -1,0 +1,73 @@
+import java.util.*;
+public class DirectResumeOwner {
+    static class okhttp3 {static class Call {interface Factory {}}}
+    static class MediaItem {
+        final String mediaId,localConfiguration,metadata;
+        MediaItem(String id,String config,String meta){mediaId=id;localConfiguration=config;metadata=meta;}
+    }
+    static class Player {
+        static final int STATE_READY=3,STATE_BUFFERING=2,STATE_ENDED=4,PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST=1;
+        interface Listener {default void onPlayWhenReadyChanged(boolean playing,int reason){}}
+        final List<Listener> listeners=new ArrayList<>();MediaItem current;boolean playing;int state=STATE_READY,plays,pauses;
+        Player(MediaItem item){current=item;playing=true;}
+        int getPlaybackState(){return state;}
+        MediaItem getCurrentMediaItem(){return current;}
+        boolean getPlayWhenReady(){return playing;}
+        void setPlayWhenReady(boolean value){boolean before=playing;playing=value;if(before!=value)for(Listener l:List.copyOf(listeners))l.onPlayWhenReadyChanged(value,PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST);}
+        void play(){plays++;setPlayWhenReady(true);}
+        void pause(){pauses++;setPlayWhenReady(false);}
+        void addListener(Listener l){listeners.add(l);}
+        void removeListener(Listener l){listeners.remove(l);}
+    }
+    static class Wake {void reset(){}void invalidate(){}}
+    static class PlayerManager {
+        final Player player=new Player(new MediaItem("same-vod-history-key","same-open-local-media","episode_one"));
+        private String playbackId;private long playbackAttempt;Object tvGain;
+        final Wake networkWakeRetry=new Wake();
+        void cancelTextSubtitleTranslation(){}void cancelAudioTranslationForSourceChange(){}void logPlaybackAttempt(){}
+        PlayerManager(){beginPlaybackAttempt(true);}
+        Player getPlayer(){return player;}
+        okhttp3.Call.Factory getScopedPlaybackCalls(){return null;}
+        // The exact product beginPlaybackAttempt(true) is also reached on a
+        // normal preload transition; the two episodes may share a media URL.
+        void preloadTransition(String config){player.current=new MediaItem(player.current.mediaId,config,"episode_two");beginPlaybackAttempt(true);player.playing=false;}
+        @@MANAGER@@
+    }
+    static class Service {long revision;long directSessionPauseRevision(){return revision;}}
+    static class Activity {
+        final PlayerManager manager=new PlayerManager();Service mService=new Service();PlaybackResume pendingResume;
+        boolean playbackReplaced,owner=true,bindingOwner=true,finishing,changing,pip;int attaches,reclaims;
+        PlayerManager player(){return manager;}
+        boolean isOwner(){return owner;}
+        boolean isBindingOwner(){return bindingOwner;}
+        boolean isFinishing(){return finishing;}
+        boolean isChangingConfigurations(){return changing;}
+        boolean isInPictureInPictureMode(){return pip;}
+        boolean isIsoPlaybackOngoing(){return false;}
+        boolean isWebPlaybackActive(){return false;}
+        boolean isNativePlaybackCurrent(){return !playbackReplaced&&owner&&bindingOwner;}
+        boolean canResumeScopedPlayback(okhttp3.Call.Factory unused){throw new AssertionError("OUT_OF_SCOPE");}
+        void pauseWebPlaybackForResume(){throw new AssertionError("OUT_OF_SCOPE");}
+        void attachPlayerView(){attaches++;}
+        void reclaimPlayback(){reclaims++;}
+        @@ACTIVITY@@
+    }
+    interface Check {boolean run();}
+    static int total,ok;static List<String> failures=new ArrayList<>();
+    static void verify(String name,Check c){total++;if(c.run())ok++;else failures.add(name);}
+    public static void main(String[] args){
+        verify("normal_same_original_item",()->{Activity a=new Activity();a.pausePlayback();Player p=a.manager.player;if(p.playing||a.pendingResume==null)return false;a.resumePlayback();return p.playing&&p.plays==1&&a.pendingResume==null&&p.listeners.isEmpty();});
+        verify("same_uri_new_episode_not_resumed",()->{Activity a=new Activity();a.pausePlayback();String before=a.manager.getPlaybackId();MediaItem original=a.manager.player.current;a.manager.preloadTransition(original.localConfiguration);if(Objects.equals(before,a.manager.getPlaybackId())||!a.manager.player.current.mediaId.equals(original.mediaId)||!a.manager.player.current.localConfiguration.equals(original.localConfiguration))return false;a.resumePlayback();return !a.manager.player.playing&&a.manager.player.plays==0;});
+        verify("same_item_retry_attempt_allowed",()->{Activity a=new Activity();a.pausePlayback();String id=a.manager.getPlaybackId();long attempt=a.manager.getPlaybackAttempt();a.manager.beginPlaybackAttempt(false);a.resumePlayback();return Objects.equals(id,a.manager.getPlaybackId())&&a.manager.getPlaybackAttempt()==attempt+1&&a.manager.player.playing;});
+        verify("same_item_metadata_replaced_allowed",()->{Activity a=new Activity();a.pausePlayback();Player p=a.manager.player;MediaItem item=p.current;p.current=new MediaItem(item.mediaId,item.localConfiguration,"updated description");a.resumePlayback();return p.playing&&p.plays==1;});
+        verify("different_uri_existing_gate_preserved",()->{Activity a=new Activity();a.pausePlayback();a.manager.preloadTransition("different local media");a.resumePlayback();return !a.manager.player.playing&&a.manager.player.plays==0;});
+        verify("explicit_session_pause_stays_paused",()->{Activity a=new Activity();a.pausePlayback();a.mService.revision++;a.resumePlayback();return !a.manager.player.playing&&a.manager.player.plays==0;});
+        verify("background_manual_restart_then_pause_stays_paused",()->{Activity a=new Activity();a.pausePlayback();Player p=a.manager.player;p.setPlayWhenReady(true);p.setPlayWhenReady(false);a.resumePlayback();return !p.playing&&p.plays==0;});
+        verify("preexisting_manual_pause_stays_paused",()->{Activity a=new Activity();a.manager.player.setPlayWhenReady(false);a.pausePlayback();a.resumePlayback();return !a.manager.player.playing&&a.manager.player.plays==0;});
+        verify("owner_change_not_resumed",()->{Activity a=new Activity();a.pausePlayback();a.owner=false;a.resumePlayback();return a.reclaims==1&&!a.manager.player.playing;});
+        verify("rapid_original_returns_have_no_stale_listener",()->{Activity a=new Activity();a.pausePlayback();a.resumePlayback();a.pausePlayback();a.resumePlayback();return a.manager.player.playing&&a.manager.player.plays==2&&a.manager.player.listeners.isEmpty();});
+        verify("ended_item_not_restarted",()->{Activity a=new Activity();a.manager.player.state=Player.STATE_ENDED;a.pausePlayback();a.resumePlayback();return !a.manager.player.playing&&a.manager.player.plays==0;});
+        verify("new_already_playing_not_replayed",()->{Activity a=new Activity();a.pausePlayback();a.manager.preloadTransition("same-open-local-media");a.manager.player.setPlayWhenReady(true);a.resumePlayback();return a.manager.player.playing&&a.manager.player.plays==0;});
+        System.out.println("DIRECT_RESUME_CONTENT_OWNER "+ok+"/"+total+" FAILURES "+String.join(",",failures));if(ok!=total)System.exit(2);
+    }
+}

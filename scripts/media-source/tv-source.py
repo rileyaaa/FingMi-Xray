@@ -1785,6 +1785,25 @@ def tv_background_explicit_pause_activity(src):
 
 
 
+def tv_direct_resume_content_owner(src):
+    # MediaItem.mediaId is the history key of the series, not necessarily
+    # its current episode. Equal mediaId/localConfiguration can survive a
+    # preloaded episode transition. Keep an ordinary direct resume decision
+    # with the logical playback identity captured at pause.
+    src = one(src, """            captured = new PlaybackResume(current, current.getCurrentMediaItem(), player().getScopedPlaybackCalls(),
+                    mService.directSessionPauseRevision(), this::onBackgroundPlaybackRestarted);""",
+              """            var calls = player().getScopedPlaybackCalls();
+            captured = new PlaybackResume(current, current.getCurrentMediaItem(), calls,
+                    mService.directSessionPauseRevision(), calls == null ? player().getPlaybackId() : null,
+                    this::onBackgroundPlaybackRestarted);""")
+    src = one(src, "                                  long pauseRevision, java.util.function.Consumer<PlaybackResume> restarted)",
+              "                                  long pauseRevision, String directPlaybackId, java.util.function.Consumer<PlaybackResume> restarted)")
+    return one(src, "            if (resume.calls() == null && resume.pauseRevision() != mService.directSessionPauseRevision()) return;",
+               """            if (resume.calls() == null && (resume.pauseRevision() != mService.directSessionPauseRevision()
+                    || !Objects.equals(resume.directPlaybackId(), player().getPlaybackId()))) return;""")
+
+
+
 def tv_incognito_history_order(src):
     src = one(src, "        if (Setting.isIncognito()) history.delete();",
               "        if (Setting.isIncognito()) forgetIncognitoHistory(history);")
@@ -2726,7 +2745,7 @@ def stage(dest):
                EXO.parent / "media/MediaItemFactory.java": media_item,
                EXO / "ExoCommand.java": command,
                EXO / "ExoSubtitleController.java": secondary_caption_canvas,
-               app / "ui/activity/PlaybackActivity.java": lambda s: tv_background_explicit_pause_activity(comments(s)),
+               app / "ui/activity/PlaybackActivity.java": lambda s: tv_direct_resume_content_owner(tv_background_explicit_pause_activity(comments(s))),
                app / "service/PlaybackService.java": lambda s: tv_playback_control_session(tv_background_explicit_pause_service(s)),
                app / "ui/custom/LiveSubtitleOverlay.java": overlay,
                app / "setting/PlayerSetting.java": mpv_selector,
