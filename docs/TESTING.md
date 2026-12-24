@@ -1239,3 +1239,9 @@ Actions 時間取啟動時間。狀態以該輪為準，**單項通過不代表�
 獨立於正在跑的上一批，完成三個正常 TV 產品缺口：來源歷史舊 ID／URL／列版本、備份還原所有者與被回收卡片的排隊遙控可能誤刪新帳本的歷史／收藏或進錯來源。新以既有 History store讀鎖→Room交易核對當前列、普通刪除三個相關表才提交；失敗回滾並提示，正常現役及唯讀來源保護不變。原／新真 JVM 6／16→16／16、實Java lock4／4、真SQLite5／5（Keep 限 type=0，其他類型不動）。普通音效介面頻段或輸出變更及關閉界面後舊滑桿回呼可越界或改錯頻段；TV 生成面板綁定實際舊/新播放器、頻段及 slider owner，舊比較只解除自己的播放器：真現行 AudioEffectBands 與精確 JVM 方法 4／13→13／13，不證任何實際音訊輸出。普通文件來源輸入／選檔在原本相同標準權限前可先物化或新增歷史；新先檢正常權限及 owner，不存拒絕選擇，原17／24→新24／24。沒有新增權限、改安全准入、降核心或 Mobile。合批本機 80／80（來源／桌布42、來源歷史25、音效13）加搜尋21／21，均不得計作 Android；本批 SHA與實際試裝另記。
 
 **正式69仍32／6／31（46.4%）**，不把普通合成21項、主機證據和全表混算。所有 Android9 授權／環境嘗試暫停；只有 Android11 正常功能實質驗收達到交付門檻後才接續9，不換 ABI 冒充同包。真實來源、物理海信待機、實體音畫／USB／外設及先前未許可原生診斷仍分開，不重做被拒項。
+
+### 2026-12-24 16:29 UTC：整批凍結候選的前置失敗（非 Android 結果）
+
+- [#51623543138](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51623543138)（`92604842`／job `159565049979`、attempt 1）。固定依賴、原編譯圖及 Step13 合成測具通過；Step15 `test-tv-audio-delay.py` 的舊 Java 方法投影漏掉新版正式 `sliderOwners` 欄位，兩處 `cannot find symbol`。未執行全 TV Javac、APK 組裝／試簽、Android 啟動或裝機，不能判產品音訊偏移或生命週期故障。
+- 唯一 [471 B 合成工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51623543138/artifacts/17783732045)：ZIP SHA-256 `35ef1ec20a758bf29a0ed44a9c9d4ce20904573fa25ffdc11dfe0098ccd727cc`，單一 453 B v126 JSON SHA-256 `5516f1e840f4f56603ed37bb8f08d0a2244c621cfa7af9b0decb42964d6e5013`，canonical checkpoint `9bc645cff55feb156a1837acb850a587d22825f7cd64a6ed3073ce6eed881784`；同次 run／attempt／commit／job、`RUNNER_READY / NOT_RUN / PRIOR_STEP_FAILED`，零裝機、零測項，無 APK、畫面或真來源。
+- 本機以同提交精確 TV generator、AudioSettingPanel、SliderUtil 與 TvAudioOutput 正常 Java 源碼重現兩個編譯錯；原測具僅補其正式欄位投影，保留 272/272 標籤、提示及調整測試，加入同 Slider 重綁前／後回呼控制，11/11 通過。刻意移除本機投影的回呼擁有權條件反對照只得 9/11；以上使用真 JVM 和標明的 Media3 API 邊界替身，無 Android 或實際音訊輸出主張。這次只改測具，不改 App、原依賴、試簽政策、工作流程與原測項；原 20/21 及正式 32/69（6 未達、31 待驗）不變。

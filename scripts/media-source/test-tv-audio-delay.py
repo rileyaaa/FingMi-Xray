@@ -115,7 +115,7 @@ class AudioDelay {
     }
     static void receipt(){
         Locale.setDefault(Locale.US);Util.tv=true;
-        int good=0,total=9;
+        int good=0,total=11;
         var working=new AudioDelay();working.setupOffsetSlider();working.slider.user(200);
         if(check("one accepted change",working.player.writes==1 && working.verify(200)))good++;
         var refused=new AudioDelay();refused.player.real.setAudioOffsetMs(137);refused.player.reject=true;
@@ -145,6 +145,16 @@ class AudioDelay {
         var closed=new AudioDelay();closed.setupOffsetSlider();closed.released=true;
         closed.slider.user(400);closed.resetOffset();
         if(check("destroyed output panel cannot write",closed.player.writes==0 && closed.previewCalls==0))good++;
+        var rebound=new AudioDelay();rebound.player.real.setAudioOffsetMs(137);
+        rebound.setupOffsetSlider();
+        Slider.Listener retired=rebound.slider.listener;
+        rebound.setupOffsetSlider();
+        retired.changed(rebound.slider,700,true);
+        if(check("queued callback from an earlier slider binding is ignored",
+                 rebound.player.writes==0 && rebound.previewCalls==0 && rebound.verify(137)))good++;
+        rebound.slider.user(300);
+        if(check("current slider binding still accepts normal change",
+                 rebound.player.writes==1 && rebound.verify(300)))good++;
         var notReady=new AudioDelay(false);notReady.setupOffsetSlider();
         notReady.slider.user(400);notReady.resetOffset();
         if(check("missing engine remains disabled",!notReady.slider.enabled && notReady.player.writes==0 && notReady.previewCalls==0))good++;
@@ -155,6 +165,10 @@ class AudioDelay {
 }
 """
 parts = re.findall(r"(?m)^    private static final int (?:MIN_AUDIO_OFFSET_MS|MAX_AUDIO_OFFSET_MS|AUDIO_OFFSET_STEP_MS) = .*?;$", panel)
+# Project the production binding-owner field as well as the methods that use
+# it. An independent map would let this regression diverge from the TV code.
+owners, = re.findall(r"(?m)^    private final java\.util\.IdentityHashMap<Slider, Object> sliderOwners = .*?;$", panel)
+parts.append(owners)
 for name in ("setupOffsetSlider", "getAudioOffsetMs", "setAudioOffsetMs", "formatOffset", "resetOffset",
              "syncOffsetSlider", "canEditAudioOffset", "ownsAudioOffsetView", "supportsAudioOffset"):
     bodies = re.findall(r"(?ms)^    private \w+ " + name + r"\(.*?^    \}", panel)
