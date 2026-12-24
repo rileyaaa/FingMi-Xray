@@ -1,5 +1,7 @@
 """Rehearse the ARM64 TV-wide runner without invoking Android or a network."""
+import ast
 import contextlib
+import hashlib
 from pathlib import Path
 import runpy
 import tempfile
@@ -238,6 +240,22 @@ class NormalDelivery(unittest.TestCase):
     def run_cohort(self,**kwargs):
         t=Acceptance();t.prepare=self.prepare
         return t.rehearse(profile=self.version,**kwargs)
+
+    def test_source_profile_generator_matches_actual_checkout(self):
+        # The real profile-batch computes this Git blob before any source
+        # switching operation. Rehearse it against actual checkout bytes,
+        # instead of just the synthetic run_source substitute above.
+        tree = ast.parse((SCRIPTS / "source-handoff/entry.py").read_text())
+        pins = [node.value for node in tree.body if isinstance(node, ast.Assign)
+                and any(isinstance(name, ast.Name) and name.id == "GENERATOR"
+                        for name in node.targets)]
+        self.assertEqual(len(pins), 1)
+        pin = ast.literal_eval(pins[0])
+        self.assertRegex(pin, r"^[a-f0-9]{40}$")
+        source = (SCRIPTS / "tv-source.py").read_bytes()
+        actual = hashlib.sha1(f"blob {len(source)}\0".encode() + source,
+                              usedforsecurity=False).hexdigest()
+        self.assertEqual(pin, actual, "TV_ORDINARY_SOURCE_PROFILE_GENERATOR")
 
     def test_existing_19_core_then_two_approved_source_cases_same_install(self):
         failed,body,trace=self.run_cohort(budget=2500)
