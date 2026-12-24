@@ -1,0 +1,234 @@
+/* Host-only ordinary TV controls regression. Actual generated source methods
+ * and TV transfer code are projected by check.py; fake Android/Media3 owners
+ * model normal public calls only. Never an Android or native-core receipt. */
+import java.util.*;
+import java.util.function.Consumer;
+
+class Harness {
+    @interface Nullable {}
+    @interface NonNull {}
+    interface ListenableFuture<T> {}
+    static class Futures { static ListenableFuture<?> immediateVoidFuture(){ return null; } }
+    static class C {
+        static final int TIME_UNSET=-1, INDEX_UNSET=-1;
+        static final int VOLUME_OPERATION_TYPE_SET_VOLUME=0, VOLUME_OPERATION_TYPE_MUTE=1,VOLUME_OPERATION_TYPE_UNMUTE=2;
+        @interface VolumeOperationType {}
+    }
+    record SubtitleOffsets(long primaryMs,long secondaryMs){
+        static final SubtitleOffsets ZERO=new SubtitleOffsets(0,0);
+    }
+    record PlaybackParameters(float speed) {}
+    static class MediaItem {
+        final String mediaId;
+        MediaItem(String id){mediaId=id;}
+    }
+    static class MediaEdition {boolean selected; int index;}
+    static class Tracks {boolean isEmpty(){return true;}}
+    interface Player {
+        int COMMAND_GET_VOLUME=1, COMMAND_GET_CURRENT_MEDIA_ITEM=2,COMMAND_SET_SPEED_AND_PITCH=3,COMMAND_SET_REPEAT_MODE=4,
+            COMMAND_SET_SHUFFLE_MODE=5,COMMAND_SET_VOLUME=6,COMMAND_PLAY_PAUSE=7,
+            STATE_IDLE=1,STATE_BUFFERING=2,STATE_READY=3,STATE_ENDED=4,
+            EVENT_VOLUME_CHANGED=1, EVENT_MEDIA_ITEM_TRANSITION=2, EVENT_TIMELINE_CHANGED=3,
+            EVENT_TRACKS_CHANGED=4,EVENT_TRACK_SELECTION_PARAMETERS_CHANGED=5,EVENT_PLAYBACK_STATE_CHANGED=6;
+        class Events {final int event; Events(int x){event=x;}
+            boolean contains(int x){return event==x;}
+            boolean containsAny(int... xs){for(int x:xs)if(x==event)return true;return false;}}
+        interface Listener {default void onEvents(Player p,Events e){}}
+        boolean isCommandAvailable(int command);
+        MediaItem getCurrentMediaItem(); float getVolume(); void setVolume(float v);
+        void mute(); void unmute(); void prepare(); void play(); void setPlayWhenReady(boolean v); boolean getPlayWhenReady();
+        PlaybackParameters getPlaybackParameters();void setPlaybackParameters(PlaybackParameters value);
+        boolean getShuffleModeEnabled();void setShuffleModeEnabled(boolean value);
+        int getRepeatMode();void setRepeatMode(int value);
+        int getPlaybackState();Object getPlayerError();void addListener(Listener l);void removeListener(Listener l);
+        Tracks getCurrentTracks();
+        class Commands {
+            Builder buildUpon(){return new Builder();}
+            static class Builder {
+                Builder removeAll(int... x){return this;} Builder add(int x){return this;} Builder addAll(int...x){return this;}
+                Commands build(){return new Commands();}
+            }
+        }
+    }
+    static class TestPlayer implements Player {
+        MediaItem item; float volume=1f,unmute=1f;
+        boolean ready=true,playing=true,allowVolume=true,allowItem=true;
+        PlaybackParameters speed=new PlaybackParameters(1f);int repeat=0;boolean shuffle;
+        Tracks tracks=new Tracks();
+        List<Float> gains=new ArrayList<>();List<Listener> listeners=new ArrayList<>();
+        Runnable beforePrepare=()->{},beforePlay=()->{};
+        public boolean isCommandAvailable(int c){return c==COMMAND_GET_VOLUME||c==COMMAND_SET_VOLUME?allowVolume:c==COMMAND_GET_CURRENT_MEDIA_ITEM?allowItem:true;}
+        public MediaItem getCurrentMediaItem(){return item;}
+        public float getVolume(){return volume;}
+        public void setVolume(float v){if(!allowVolume)throw new AssertionError("unavailable volume");if(v>0)unmute=v;volume=v;gains.add(v);for(Listener l:List.copyOf(listeners))l.onEvents(this,new Events(EVENT_VOLUME_CHANGED));}
+        public void mute(){setVolume(0);}
+        public void unmute(){if(volume==0)setVolume(unmute);}
+        public void prepare(){beforePrepare.run();ready=true;}
+        public void play(){beforePlay.run();playing=true;}
+        public boolean getPlayWhenReady(){return playing;}
+        public void setPlayWhenReady(boolean v){playing=v;}
+        public PlaybackParameters getPlaybackParameters(){return speed;}
+        public void setPlaybackParameters(PlaybackParameters v){speed=v;}
+        public boolean getShuffleModeEnabled(){return shuffle;}
+        public void setShuffleModeEnabled(boolean v){shuffle=v;}
+        public int getRepeatMode(){return repeat;}
+        public void setRepeatMode(int v){repeat=v;}
+        public int getPlaybackState(){return ready?STATE_READY:STATE_BUFFERING;}
+        public Object getPlayerError(){return null;}
+        public void addListener(Listener l){listeners.add(l);}
+        public void removeListener(Listener l){listeners.remove(l);}
+        public Tracks getCurrentTracks(){return tracks;}
+    }
+    static class PlaySpec {
+        final String key;final boolean scoped;boolean admit=true;
+        PlaySpec(String k,boolean scoped){key=k;this.scoped=scoped;}
+        Object getScopedCalls(){return scoped?this:null;}
+        String getKey(){return key;} Object getAuth(){return null;}
+        PlaySpec checkUa(){return this;} void refresh(){} Float getInitialSpeed(){return null;}
+    }
+    static class MediaItemFactory {static MediaItem from(PlaySpec s){return new MediaItem(s.key);}}
+    static class IsoDiscPreparation {static boolean isIso(MediaItem item){return false;}}
+    static class OpticalPlaybackAdmission {
+        enum Decision {REJECT,ACCEPT}
+        static final String BLOCKED_MESSAGE="blocked";
+        static Decision decide(MediaItem i,Object c,Object a,boolean iso){return Decision.ACCEPT;}
+    }
+    static class App {static void removeCallbacks(Runnable r){} static void post(Runnable r,long n){}}
+    static class Notify {static void show(String s){}}
+    static class TextUtils {static boolean equals(String a,String b){return Objects.equals(a,b);}}
+    static class SpeedSetting {static final float NORMAL=1;}
+    static class DanmakuSetting {static Object getConfig(){return new Object();}}
+    static class AudioEpisodeTranslation {}
+    static class NetworkWakeRetry {void reset(){}}
+    static class TrackSelectionRestorer {void clear(){}}
+    static class Timeshift {void start(PlaySpec spec){} State getState(State s){return s;}}
+    static class Callback {void onPrepare(){} void onPreloadTransition(Object t,long pos,long dur){}void onTracksChanged(){}void onMediaOptionsChanged(){}}
+    static class TvChapters {void clear(){}}
+    record PendingPreload(Object tag){}
+    static class Engine {
+        final TestPlayer player=new TestPlayer(); final boolean mpv;
+        SubtitleOffsets offsets=SubtitleOffsets.ZERO;boolean support=true;
+        int starts,loads; boolean prepared;
+        Engine(boolean mpv){this.mpv=mpv;}
+        boolean setMediaItem(PlaySpec spec,long start){
+            ++loads;if(!spec.admit)return false;
+            player.item=new MediaItem(spec.key);
+            if(mpv) offsets=SubtitleOffsets.ZERO; // actual MPV new-item reset
+            return true;
+        }
+        void start(PlaySpec spec,long start){++starts;if(!setMediaItem(spec,start))return;player.prepare();player.play();}
+        SubtitleOffsets getSubtitleOffsets(){return offsets;}
+        void setSubtitleOffsets(SubtitleOffsets v){offsets=v;}
+        boolean supportsSubtitleOffsets(){return support;}
+        void prepareForNewMedia(){prepared=true;}
+    }
+    // CHECK inserts exact TV transfer implementation and pending-bit owner.
+    @@TRANSFER@@
+    @@HANDOFF@@
+    static class PlayerManager {
+        Player player; Engine engine; PlaySpec spec;
+        String playbackId="seed"; long playbackAttempt;boolean browsePreparing,browseItemReady,refreshAttempted,mpvDrmExoFallback,initTrack;
+        AudioEpisodeTranslation audioEpisodeTranslation;
+        NetworkWakeRetry networkWakeRetry=new NetworkWakeRetry();TrackSelectionRestorer trackSelectionRestorer=new TrackSelectionRestorer();
+        Timeshift timeshift=new Timeshift(); Callback callback=new Callback();
+        TvChapters tvChapters=new TvChapters();
+        Object pendingPreload,queuedPreload;
+        Runnable runnable=()->{};
+        PlayerManager(boolean mpv){engine=new Engine(mpv);player=engine.player;spec=new PlaySpec("episode-A",false);engine.setMediaItem(spec,0);player.addListener(volumeListener);}
+        void replace(boolean mpv){engine=new Engine(mpv);player=engine.player;engine.setMediaItem(spec,0);player.addListener(volumeListener);}
+        public Player getPlayer(){return player;} long getPosition(){return 6150;}
+        public Timeshift getTimeshift(){return timeshift;}List<MediaEdition> getCurrentMediaEditions(){return List.of();}
+        void endSpeedPress(){} void stop(){} void ensureEngine(PlaySpec spec){} void applySpeed(float v){}
+        void setDanmakuConfig(Object config){} void notifyDanmakuSourceChanged(){} void cancelTextSubtitleTranslation(){}
+        void cancelAudioTranslationForSourceChange(){}void logPlaybackAttempt(){}void reset(){}
+        void rememberAudioTranslationForEpisode(){} void retainSubtitlePublications(){} void restoreTrackSelection(){}
+        void onSubtitleSourceChanged(){}void resumeAudioTranslationForEpisode(){}
+        @@GAIN@@
+        @@METHODS@@
+        @@SNAPSHOT@@
+        final Player.Listener volumeListener=new Player.Listener(){
+            @@EVENTS@@
+        };
+    }
+    static final int COMMAND_SEEK_TO_PREVIOUS=8,COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM=9,COMMAND_SEEK_TO_NEXT=10,COMMAND_SEEK_TO_NEXT_MEDIA_ITEM=11,COMMAND_STOP=12;
+    static class State {
+        final float volume,unmute;final Player.Commands availableCommands=new Player.Commands();
+        State(float volume,float unmute){this.volume=volume;this.unmute=unmute;}
+        Builder buildUpon(){return new Builder(volume,unmute);}
+        static class Builder{
+            float volume,unmute;Builder(float v,float u){volume=v;unmute=u;}
+            Builder setAvailableCommands(Player.Commands c){return this;}
+            Builder setUnmuteVolume(float v){unmute=v;return this;}
+            State build(){return new State(volume,unmute);}
+        }
+    }
+    static class Base {
+        Player target;Base(Player p){target=p;}
+        Player getPlayer(){return target;}
+        State getState(){return new State(target.getVolume(),target.getVolume()>0?target.getVolume():1f);}
+        // Media3 1.11.1 ForwardingSimpleBasePlayer public control dispatch.
+        protected ListenableFuture<?> handleSetVolume(float volume,int volumeOperationType){
+            if(volumeOperationType==C.VOLUME_OPERATION_TYPE_SET_VOLUME)target.setVolume(volume);
+            else if(volumeOperationType==C.VOLUME_OPERATION_TYPE_MUTE)target.mute();
+            else if(volumeOperationType==C.VOLUME_OPERATION_TYPE_UNMUTE)target.unmute();
+            else throw new IllegalStateException("unknown operation");
+            return Futures.immediateVoidFuture();}
+    }
+    static class Service{
+        final PlayerManager player;boolean external;
+        Service(PlayerManager p){player=p;}
+        boolean hasExternalPlayback(){return external;}boolean canRemoteNavigate(){return true;}
+        class SessionPlayer extends Base{
+            SessionPlayer(Player p){super(p);}
+            @@SESSION@@
+        }
+    }
+    static final SubtitleOffsets OFFSET=new SubtitleOffsets(1875,-2200);
+    static PlayerManager pm(boolean mpv){return new PlayerManager(mpv);}
+    static void need(boolean b,String name){if(!b)throw new AssertionError(name);}
+    static void check(String name,Runnable test,List<String> failures){
+        try{test.run();System.out.println("PASS "+name);}catch(AssertionError e){failures.add(name);System.out.println("FAIL "+name);}
+    }
+    static void load(PlayerManager m,boolean newMedia,boolean prepare){
+        m.startMediaItem(1000,6150,newMedia,prepare);
+    }
+    static void mutedTo(boolean fromMpv,boolean toMpv){
+        PlayerManager m=pm(fromMpv);Service s=new Service(m);
+        Service.SessionPlayer old=s.new SessionPlayer(m.player);
+        old.handleSetVolume(.375f,C.VOLUME_OPERATION_TYPE_SET_VOLUME);
+        old.handleSetVolume(0,C.VOLUME_OPERATION_TYPE_MUTE);
+        var snap=PlayerManager.PlaybackSnapshot.capture(m);
+        m.replace(toMpv);
+        TestPlayer target=(TestPlayer)m.player;
+        target.gains.clear();
+        snap.restorePlayerState(m);
+        need(target.volume==0,"handoff effective silence");
+        Service.SessionPlayer next=s.new SessionPlayer(m.player);
+        float remembered=next.getState().unmute;
+        next.handleSetVolume(remembered,C.VOLUME_OPERATION_TYPE_UNMUTE);
+        need(target.volume==.375f,"explicit unmute original gain");
+        need(target.gains.stream().filter(v->v>0).toList().equals(List.of(.375f)),"no full-gain intermediate");
+    }
+    public static void main(String[] argv) {
+        List<String> f=new ArrayList<>();
+        check("EXO_new_episode_resets",()->{var m=pm(false);m.setSubtitleOffsets(OFFSET);
+            m.spec=new PlaySpec("episode-B",false);((TestPlayer)m.player).beforePrepare=()->need(m.getSubtitleOffsets().equals(SubtitleOffsets.ZERO),"before prepare");load(m,true,true);},f);
+        check("MPV_same_retry_retains",()->{var m=pm(true);m.setSubtitleOffsets(OFFSET);
+            ((TestPlayer)m.player).beforePrepare=()->need(m.getSubtitleOffsets().equals(OFFSET),"before prepare");load(m,false,true);},f);
+        check("EXO_preload_new_resets",()->{var m=pm(false);m.setSubtitleOffsets(OFFSET);m.engine.player.item=new MediaItem("episode-B");m.applyPreloadTransition(new PendingPreload(new Object()),new PlaySpec("episode-B",false),1000,5000);need(m.getSubtitleOffsets().equals(SubtitleOffsets.ZERO),"preload offset reset");},f);
+        check("browse_replace_sets_zero",()->{var m=pm(false);m.setSubtitleOffsets(OFFSET);m.spec=new PlaySpec("episode-B",false);load(m,true,false);need(m.getSubtitleOffsets().equals(SubtitleOffsets.ZERO)&&m.browseItemReady,"browse");},f);
+        check("browse_retry_preserves",()->{var m=pm(true);m.setSubtitleOffsets(OFFSET);load(m,false,false);need(m.getSubtitleOffsets().equals(OFFSET)&&m.browseItemReady,"browse retry");},f);
+        check("failed_admission_does_not_clear",()->{var m=pm(false);m.setSubtitleOffsets(OFFSET);m.spec=new PlaySpec("episode-B",false);m.spec.admit=false;load(m,true,true);need(m.getSubtitleOffsets().equals(OFFSET),"reject");},f);
+        check("scoped_unchanged",()->{var m=pm(false);m.setSubtitleOffsets(OFFSET);m.spec=new PlaySpec("episode-B",true);load(m,true,true);need(m.getSubtitleOffsets().equals(OFFSET)&&m.engine.starts==1,"scoped unchanged");},f);
+        check("different_key_not_same_retry",()->{var m=pm(false);m.setSubtitleOffsets(OFFSET);m.spec=new PlaySpec("other",false);load(m,false,true);need(m.getSubtitleOffsets().equals(SubtitleOffsets.ZERO),"wrong key");},f);
+        check("EXO_to_MPV_muted_gain",()->mutedTo(false,true),f);
+        check("MPV_to_EXO_muted_gain",()->mutedTo(true,false),f);
+        check("nonmute_transfer_unchanged",()->{var m=pm(false);m.player.setVolume(.5f);var snap=PlayerManager.PlaybackSnapshot.capture(m);m.replace(true);snap.restorePlayerState(m);need(m.player.getVolume()==.5f,"positive volume");},f);
+        check("new_playback_id_does_not_use_old_gain",()->{var m=pm(false);Service s=new Service(m);var old=s.new SessionPlayer(m.player);old.handleSetVolume(.375f,C.VOLUME_OPERATION_TYPE_SET_VOLUME);old.handleSetVolume(0,C.VOLUME_OPERATION_TYPE_MUTE);var snap=PlayerManager.PlaybackSnapshot.capture(m);m.replace(true);m.resetPlaybackAttempt();snap.restorePlayerState(m);var n=s.new SessionPlayer(m.player);n.handleSetVolume(n.getState().unmute,C.VOLUME_OPERATION_TYPE_UNMUTE);need(m.player.getVolume()==1f,"not old gain");},f);
+        check("old_owner_event_cannot_win",()->{var m=pm(false);Service s=new Service(m);var o=s.new SessionPlayer(m.player);o.handleSetVolume(.375f,C.VOLUME_OPERATION_TYPE_SET_VOLUME);o.handleSetVolume(0,C.VOLUME_OPERATION_TYPE_MUTE);var snap=PlayerManager.PlaybackSnapshot.capture(m);Player retired=m.player;m.replace(true);snap.restorePlayerState(m);retired.setVolume(.9f);var n=s.new SessionPlayer(m.player);n.handleSetVolume(n.getState().unmute,C.VOLUME_OPERATION_TYPE_UNMUTE);need(m.player.getVolume()==.375f,"retired event");},f);
+        check("external_session_not_custom",()->{var m=pm(false);Service s=new Service(m);var old=s.new SessionPlayer(m.player);old.handleSetVolume(.375f,C.VOLUME_OPERATION_TYPE_SET_VOLUME);old.handleSetVolume(0,C.VOLUME_OPERATION_TYPE_MUTE);var snap=PlayerManager.PlaybackSnapshot.capture(m);m.replace(true);snap.restorePlayerState(m);var n=s.new SessionPlayer(m.player);s.external=true;n.handleSetVolume(1,C.VOLUME_OPERATION_TYPE_UNMUTE);need(m.player.getVolume()==1f,"external original forwarding");},f);
+        check("scoped_session_not_custom",()->{var m=pm(false);m.spec=new PlaySpec("episode-A",true);Service s=new Service(m);var o=s.new SessionPlayer(m.player);o.handleSetVolume(.375f,C.VOLUME_OPERATION_TYPE_SET_VOLUME);o.handleSetVolume(0,C.VOLUME_OPERATION_TYPE_MUTE);var snap=PlayerManager.PlaybackSnapshot.capture(m);m.replace(true);snap.restorePlayerState(m);var n=s.new SessionPlayer(m.player);n.handleSetVolume(1,C.VOLUME_OPERATION_TYPE_UNMUTE);need(m.player.getVolume()==1f,"scoped original forwarding");},f);
+        System.out.println("PRODUCT_CONTROL_HOST  "+(15-f.size())+"/15 failures="+String.join(",",f));
+        if(!argv[0].equals(String.join(",",f)))System.exit(2);
+    }
+}

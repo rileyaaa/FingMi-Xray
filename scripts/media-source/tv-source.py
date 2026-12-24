@@ -363,6 +363,173 @@ def manager(src):
                "manager.supportsSubtitleOffsets() ? manager.getSubtitleOffsets() : null")
 
 
+def tv_playback_control_ownership(src):
+    # Offsets belong to the currently admitted media, not the Exo session
+    # or a retired MPV item. A retry of the same ordinary item keeps its
+    # offsets; a new item, including a consumed preload, begins at zero.
+    # Keep protected/scoped routing and its existing controls untouched.
+    src = one(src, """        boolean playWhenReady = player.getPlayWhenReady();
+        AudioEpisodeTranslation episode = audioEpisodeTranslation;""",
+              """        SubtitleOffsets tvNextOffsets = null;
+        if (spec.getScopedCalls() == null) {
+            tvNextOffsets = !newMedia && current != null && Objects.equals(current.mediaId, spec.getKey())
+                    && supportsSubtitleOffsets() ? getSubtitleOffsets() : SubtitleOffsets.ZERO;
+        }
+        boolean playWhenReady = player.getPlayWhenReady();
+        AudioEpisodeTranslation episode = audioEpisodeTranslation;""")
+    src = one(src, "        loadMediaItem(startPositionMs, newMedia, prepare, playWhenReady);",
+              "        loadMediaItem(startPositionMs, newMedia, prepare, playWhenReady, tvNextOffsets);")
+    src = one(src, """    private void loadMediaItem(long startPositionMs, boolean newMedia, boolean prepare, boolean playWhenReady) {
+        if (!prepare) {
+            browseItemReady = engine.setMediaItem(spec, startPositionMs);
+            player.setPlayWhenReady(playWhenReady);
+        } else if (browsePreparing || !newMedia) {
+            prepareMediaItem(startPositionMs, playWhenReady);
+        } else {
+            engine.start(spec, startPositionMs);
+        }
+    }
+
+    private void prepareMediaItem(long startPositionMs, boolean playWhenReady) {
+        if (engine.setMediaItem(spec, startPositionMs)) {
+            player.setPlayWhenReady(playWhenReady);
+            player.prepare();
+        }
+        browsePreparing = false;
+    }""",
+              """    private void loadMediaItem(long startPositionMs, boolean newMedia, boolean prepare, boolean playWhenReady,
+                               @Nullable SubtitleOffsets tvNextOffsets) {
+        if (!prepare) {
+            browseItemReady = engine.setMediaItem(spec, startPositionMs);
+            if (browseItemReady && tvNextOffsets != null) setSubtitleOffsets(tvNextOffsets);
+            player.setPlayWhenReady(playWhenReady);
+        } else if (browsePreparing || !newMedia) {
+            prepareMediaItem(startPositionMs, playWhenReady, tvNextOffsets);
+        } else if (tvNextOffsets == null) {
+            engine.start(spec, startPositionMs);
+        } else if (engine.setMediaItem(spec, startPositionMs)) {
+            // Set only after admission succeeded, before preparing or playing.
+            setSubtitleOffsets(tvNextOffsets);
+            player.prepare();
+            player.play();
+        }
+    }
+
+    private void prepareMediaItem(long startPositionMs, boolean playWhenReady,
+                                  @Nullable SubtitleOffsets tvNextOffsets) {
+        if (engine.setMediaItem(spec, startPositionMs)) {
+            if (tvNextOffsets != null) setSubtitleOffsets(tvNextOffsets);
+            player.setPlayWhenReady(playWhenReady);
+            player.prepare();
+        }
+        browsePreparing = false;
+    }""")
+    src = one(src, """        spec = next;
+        retainSubtitlePublications();
+        beginPlaybackAttempt(true);""", """        spec = next;
+        if (next.getScopedCalls() == null) setSubtitleOffsets(SubtitleOffsets.ZERO);
+        retainSubtitlePublications();
+        beginPlaybackAttempt(true);""")
+
+    # Media3's public Player reports effective volume, not the previous
+    # gain remembered by unmute(). Observe that gain in the existing TV
+    # owner, never carry it across a new playback or a scoped route.
+    src = one(src, "    private String playbackId;",
+              """    private String playbackId;
+    private record TvGain(Player owner, String playback, String mediaId, float gain) {}
+    private TvGain tvGain;
+
+    @Nullable
+    private MediaItem tvVolumeItem(Player target) {
+        if (target == null || target != player || spec == null || spec.getScopedCalls() != null
+                || playbackId == null || !target.isCommandAvailable(Player.COMMAND_GET_VOLUME)
+                || !target.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)) return null;
+        MediaItem item = target.getCurrentMediaItem();
+        return item != null && Objects.equals(item.mediaId, spec.getKey()) ? item : null;
+    }
+
+    public void tvObserveVolume(Player target) {
+        MediaItem item = tvVolumeItem(target);
+        if (item == null) return;
+        float gain = target.getVolume();
+        if (gain > 0f && gain <= 1f) tvGain = new TvGain(target, playbackId, item.mediaId, gain);
+    }
+
+    @Nullable
+    private TvGain tvMutedGain(Player target) {
+        MediaItem item = tvVolumeItem(target);
+        TvGain saved = tvGain;
+        return item != null && saved != null && saved.owner() == target
+                && Objects.equals(saved.playback(), playbackId) && Objects.equals(saved.mediaId(), item.mediaId)
+                && target.getVolume() == 0f ? saved : null;
+    }
+
+    public float tvUnmuteGain(Player target) {
+        TvGain saved = tvMutedGain(target);
+        return saved == null ? Float.NaN : saved.gain();
+    }
+
+    private void tvCarryMutedGain(@Nullable TvGain saved) {
+        if (saved == null) return;
+        MediaItem item = tvVolumeItem(player);
+        if (item != null && Objects.equals(saved.playback(), playbackId)
+                && Objects.equals(saved.mediaId(), item.mediaId)) {
+            tvGain = new TvGain(player, playbackId, item.mediaId, saved.gain());
+        }
+    }""")
+    src = one(src, """    private void resetPlaybackAttempt() {
+        playbackId = UUID.randomUUID().toString();""", """    private void resetPlaybackAttempt() {
+        tvGain = null;
+        playbackId = UUID.randomUUID().toString();""")
+    # The original snapshot already belongs to the app's same-item rebuild.
+    src = one(src, """    private record PlaybackSnapshot(long positionMs, PlaybackSettings settings, int selectedIsoEditionIndex) {""",
+              """    private record PlaybackSnapshot(long positionMs, PlaybackSettings settings, int selectedIsoEditionIndex,
+                                    @Nullable TvGain mutedGain) {""")
+    src = one(src, """            return new PlaybackSnapshot(manager.getPosition(), PlaybackSettings.fromPlayer(player, offsets), getSelectedIsoEditionIndex(manager, player));""",
+              """            return new PlaybackSnapshot(manager.getPosition(), PlaybackSettings.fromPlayer(player, offsets),
+                    getSelectedIsoEditionIndex(manager, player), manager.tvMutedGain(player));""")
+    src = one(src, """            settings.applyTo(manager.player, manager.supportsSubtitleOffsets() ? manager::setSubtitleOffsets : null);""",
+              """            manager.tvCarryMutedGain(mutedGain);
+            settings.applyTo(manager.player, manager.supportsSubtitleOffsets() ? manager::setSubtitleOffsets : null);""")
+    return one(src, """            if (player != PlayerManager.this.player) return;
+            boolean sourceChanged =""", """            if (player != PlayerManager.this.player) return;
+            if (events.contains(Player.EVENT_VOLUME_CHANGED)) tvObserveVolume(player);
+            boolean sourceChanged =""")
+
+
+def tv_playback_control_session(src):
+    src = one(src, """        @Override
+        protected State getState() {
+            State state = player.getTimeshift().getState(super.getState());""",
+              """        @Override
+        protected ListenableFuture<?> handleSetVolume(float volume, @C.VolumeOperationType int operation) {
+            Player target = getPlayer();
+            if (!hasExternalPlayback()) {
+                player.tvObserveVolume(target);
+                if (operation == C.VOLUME_OPERATION_TYPE_UNMUTE) {
+                    float gain = player.tvUnmuteGain(target);
+                    if (gain > 0f && gain <= 1f) {
+                        // Never briefly unmute at the replacement engine default.
+                        target.setVolume(gain);
+                        return Futures.immediateVoidFuture();
+                    }
+                }
+            }
+            return super.handleSetVolume(volume, operation);
+        }
+
+        @Override
+        protected State getState() {
+            State state = player.getTimeshift().getState(super.getState());""")
+    return one(src, """            return state.buildUpon().setAvailableCommands(commands.build()).build();""",
+              """            State.Builder builder = state.buildUpon().setAvailableCommands(commands.build());
+            if (!hasExternalPlayback() && state.volume == 0f) {
+                float gain = player.tvUnmuteGain(getPlayer());
+                if (gain > 0f && gain <= 1f) builder.setUnmuteVolume(gain);
+            }
+            return builder.build();""")
+
+
 def panel(src):
     src = one(src, "if (exo.getAudioProcessingSupport() != ExoPlayer.AUDIO_PROCESSING_UNAVAILABLE) return true;",
               "if (player.exoOutputReady()) return true;")
@@ -1801,6 +1968,91 @@ def tv_backup_manager(src):
     return one(src, "        if (valid) backup.restore();", "        if (valid) VodConfig.restoreSourceState(backup::restore);")
 
 
+def tv_imported_source_files(src):
+    src = one(src, "import com.fongmi.android.tv.App;",
+              "import com.fingmi593.tv.TvImportedFile;\nimport com.fongmi.android.tv.App;")
+    src = one(src, """    private static void resolveFileUri(Uri uri, BooleanSupplier current, Consumer<Uri> callback, Runnable onFailure) {
+        try {
+            Uri file = resolveFileUri(uri);
+            App.post(() -> {
+                if (current.getAsBoolean()) callback.accept(file);
+            });
+        } catch (IOException | SecurityException | IllegalArgumentException e) {
+            App.post(() -> {
+                if (!current.getAsBoolean()) return;
+                Notify.show(Notify.getError(R.string.error_file_open, e));
+                onFailure.run();
+            });
+        }
+    }
+
+    private static Uri resolveFileUri(Uri uri) throws IOException {
+        File file = getLocalFile(uri);
+        return file == null ? materialize(uri, getCacheFile(uri)) : Uri.fromFile(file);
+    }""", """    private static void resolveFileUri(Uri uri, BooleanSupplier current, Consumer<Uri> callback, Runnable onFailure) {
+        try {
+            File local = getLocalFile(uri);
+            if (local != null) {
+                App.post(() -> {
+                    if (current.getAsBoolean()) callback.accept(Uri.fromFile(local));
+                });
+                return;
+            }
+            String name = getFileName(uri);
+            TvImportedFile staged = TvImportedFile.stage(Path.files("tv-imported-sources"),
+                    Crypto.md5(uri.toString()), name == null ? "file" : name,
+                    file -> Path.writeAtomically(file, uri));
+            App.post(() -> {
+                Uri accepted;
+                try (staged) {
+                    if (!current.getAsBoolean()) return;
+                    accepted = Uri.fromFile(staged.publish());
+                } catch (IOException | SecurityException | IllegalArgumentException e) {
+                    tvImportFailure(current, onFailure);
+                    return;
+                }
+                callback.accept(accepted);
+            });
+        } catch (IOException | SecurityException | IllegalArgumentException e) {
+            App.post(() -> tvImportFailure(current, onFailure));
+        }
+    }
+
+    private static void tvImportFailure(BooleanSupplier current, Runnable onFailure) {
+        if (!current.getAsBoolean()) return;
+        Notify.show(R.string.error_file_open);
+        onFailure.run();
+    }""")
+    src = one(src, """    private static File getCacheFile(Uri uri) {
+        String name = getFileName(uri);
+        File dir = new File(getCacheDir(), Crypto.md5(uri.toString()));
+        return new File(dir, name == null ? "file" : name);
+    }
+
+""", "")
+    return one(src, """    private static Uri materialize(Uri uri, File target) throws IOException {
+        Path.writeAtomically(target, uri);
+        return Uri.fromFile(target);
+    }
+
+""", "")
+
+
+def tv_source_cache_ownership(src):
+    # Earlier TV imports point at this old chooser directory. Preserve it
+    # during normal cache clearing: histories can still refer to any version.
+    # Future content imports live in the private files directory.
+    src = one(src, """                Download.clearCache(Path.cache());
+                App.post(callback::success);""",
+              """                try (java.io.Closeable retained = Download.retain(FileChooser.getCacheDir())) {
+                    Download.clearCache(Path.cache());
+                }
+                App.post(callback::success);""")
+    return one(src, """            String usage = byteCountToDisplaySize(Path.size(Path.cache()));""",
+               """            String usage = byteCountToDisplaySize(Math.max(0L,
+                    Path.size(Path.cache()) - Path.size(FileChooser.getCacheDir())));""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -1808,6 +2060,8 @@ def stage(dest):
     original = REPO / "app/src/main/java"
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
+               app / "utils/FileChooser.java": tv_imported_source_files,
+               app / "utils/FileUtil.java": tv_source_cache_ownership,
                app / "api/config/BaseConfig.java": lambda s: tv_live_station_base(tv_backup_source_base(vod_commit_base(s))),
                app / "db/BackupManager.java": tv_backup_manager,
                app / "api/config/VodConfig.java": lambda s: tv_vod_backup_source(tv_direct_vod_option_publication(tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s))))),
@@ -1829,7 +2083,7 @@ def stage(dest):
                EXO / "ExoCommand.java": command,
                EXO / "ExoSubtitleController.java": secondary_caption_canvas,
                app / "ui/activity/PlaybackActivity.java": lambda s: tv_background_explicit_pause_activity(comments(s)),
-               app / "service/PlaybackService.java": tv_background_explicit_pause_service,
+               app / "service/PlaybackService.java": lambda s: tv_playback_control_session(tv_background_explicit_pause_service(s)),
                app / "ui/custom/LiveSubtitleOverlay.java": overlay,
                app / "setting/PlayerSetting.java": mpv_selector,
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
@@ -1842,7 +2096,7 @@ def stage(dest):
                EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,
                EXO / "ExoPlayerEngine.java": engine, EXO / "ExoMediaSourceFactory.java": media_source,
                EXO.parent / "subtitle/PrefetchedAudioSubtitleTranslation.java": prefetch,
-               EXO.parent / "PlayerManager.java": lambda s: vod_catalogue_manager(manager(s)),
+               EXO.parent / "PlayerManager.java": lambda s: tv_playback_control_ownership(vod_catalogue_manager(manager(s))),
                EXO.parent / "NetworkWakeRetry.java": network_wake_retry, EXO / "ExoPlayerEffect.java": effects}
     files = {}
     for path, convert in changed.items():

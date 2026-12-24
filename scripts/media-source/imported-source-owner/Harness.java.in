@@ -1,0 +1,169 @@
+/* Offline normal content-provider import and cache ownership. Real temp files,
+ * actual generated entry methods, actual Download retention logic; framework
+ * content resolver and UI posting are deterministic substitutes. */
+import com.fingmi593.tv.TvImportedFile;
+import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.StandardCopyOption;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.*;
+
+class Imports {
+    static final class R {static class string {static final int error_file_open=1;}}
+    static class Notify {static void show(int x){}static void show(String x){} static String getError(int n,Exception e){return "read failed";}}
+    @interface Nullable {}
+    interface Callback {void success();default void success(String v){}}
+    static class App {
+        static final Queue<Runnable> queue=new ConcurrentLinkedQueue<>();
+        static void post(Runnable r){queue.add(r);}
+        static void drain(){for(Runnable r;(r=queue.poll())!=null;)r.run();}
+    }
+    static class Task {static void execute(Runnable r){r.run();}}
+    static File scratch;
+    static class Path {
+        static File cache(){return new File(scratch,"cache");}
+        static File cache(String n){return new File(cache(),n);}
+        static File files(String n){return new File(new File(scratch,"files"),n);}
+        static boolean exists(File f){return f.exists();}
+        static long size(File f){
+            if(!f.exists())return 0;
+            if(!f.isDirectory())return f.length();
+            long n=0;for(File c:Objects.requireNonNull(f.listFiles()))n+=size(c);return n;
+        }
+        static void writeAtomically(File file,Uri source) throws IOException {writeAtomically(file,source.open());}
+        @@ATOMIC@@
+        static void transfer(InputStream a,OutputStream b)throws IOException{a.transferTo(b);}
+        static void move(File a,File b)throws IOException{Files.move(a.toPath(),b.toPath(),StandardCopyOption.REPLACE_EXISTING);}
+        static void writeSynced(File file,InputStream input)throws IOException{
+            try(FileOutputStream out=new FileOutputStream(file)){transfer(input,out);out.flush();out.getFD().sync();}
+        }
+        static void clear(File f){try{Files.deleteIfExists(f.toPath());}catch(IOException e){throw new UncheckedIOException(e);}}
+        static void deleteIfExists(File f)throws IOException{Files.deleteIfExists(f.toPath());}
+    }
+    static class Crypto {
+        static String md5(String a){try{return HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(a.getBytes(StandardCharsets.UTF_8)));}catch(Exception e){throw new AssertionError(e);}}
+    }
+    static class Uri {
+        final String name,key,bytes;final File direct;
+        final CountDownLatch begun,finish;final boolean fail;
+        Uri(String bytes){this("one-content-uri","source.m3u",bytes,null,null,null,false);}
+        Uri(String k,String n,String b,File f,CountDownLatch a,CountDownLatch z,boolean fail){key=k;name=n;bytes=b;direct=f;begun=a;finish=z;this.fail=fail;}
+        public String toString(){return key;}
+        static Uri fromFile(File f){return new Uri(f.getPath(),f.getName(),"",f,null,null,false);}
+        InputStream open() throws IOException {
+            if(begun!=null)begun.countDown();
+            if(finish!=null)try{if(!finish.await(5,TimeUnit.SECONDS))throw new IOException("test wait");}catch(InterruptedException e){throw new IOException(e);}
+            if(fail)throw new IOException("ordinary read failed");
+            return new ByteArrayInputStream(bytes.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+    static class FileChooser {
+        static File getLocalFile(Uri uri){return uri.direct;}
+        static String getFileName(Uri uri){return uri.name;}
+        @@CHOOSER@@
+    }
+    static class Download {
+        private static final Map<String,Integer> RETAINED=new HashMap<>();
+        @@DOWNLOAD@@
+    }
+    static class FileUtil {
+        static String byteCountToDisplaySize(long n){return Long.toString(n);}
+        @@CACHE@@
+    }
+    static void need(boolean b,String why){if(!b)throw new AssertionError(why);}
+    static File select(Uri data,BooleanSupplier current)throws IOException {
+        AtomicReference<Uri> result=new AtomicReference<>();AtomicInteger failed=new AtomicInteger();
+        FileChooser.resolveFileUri(data,current,result::set,failed::incrementAndGet);App.drain();
+        need(failed.get()==0,"unexpected file read failure");
+        return result.get()==null?null:result.get().direct;
+    }
+    static String read(File f){try{return Files.readString(f.toPath());}catch(IOException e){throw new AssertionError(e);}}
+    static void write(File f,String b)throws IOException{Files.createDirectories(f.getParentFile().toPath());Files.writeString(f.toPath(),b);}
+    static final List<String> failures=new ArrayList<>();
+    interface Test {void run()throws Exception;}
+    static void test(String name,Test t)throws Exception{
+        scratch=Files.createTempDirectory("source-import").toFile();
+        try {
+            App.queue.clear();t.run();System.out.println("PASS "+name);
+        }catch(AssertionError e){failures.add(name);System.out.println("FAIL "+name);}
+        finally {
+            try(var paths=Files.walk(scratch.toPath())){for(var p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}
+        }
+    }
+    public static void main(String[] args)throws Exception{
+        test("slow_retired_copy_cannot_replace_new",()->{
+            var began=new CountDownLatch(1);var release=new CountDownLatch(1);var owner=new AtomicBoolean(true);
+            var oldResult=new AtomicReference<Uri>();
+            var old=new Uri("one-content-uri","source.m3u","old",null,began,release,false);
+            var executor=Executors.newSingleThreadExecutor();
+            try {
+                Future<?> pending=executor.submit(()->FileChooser.resolveFileUri(old,owner::get,oldResult::set,()->{throw new AssertionError("old failure");}));
+                need(began.await(5,TimeUnit.SECONDS),"first authorized read entered");
+                owner.set(false);
+                File current=select(new Uri("new"),()->true);
+                release.countDown();pending.get(5,TimeUnit.SECONDS);App.drain();
+                need(oldResult.get()==null&&read(current).equals("new"),"retired read replaced accepted data");
+            }finally{release.countDown();executor.shutdownNow();}
+        });
+        test("cancelled_reimport_keeps_saved_bytes",()->{
+            File saved=select(new Uri("persisted"),()->true);
+            // Same provider URI, newer contents, but the dialog retires before
+            // the queued Android UI callback.
+            AtomicBoolean active=new AtomicBoolean(true);AtomicReference<Uri> callback=new AtomicReference<>();
+            FileChooser.resolveFileUri(new Uri("discarded"),active::get,callback::set,()->{});
+            active.set(false);App.drain();
+            need(callback.get()==null&&read(saved).equals("persisted"),"cancelled draft rewrote saved bytes");
+        });
+        test("new_version_does_not_mutate_previous_config",()->{
+            File a=select(new Uri("A"),()->true),b=select(new Uri("B"),()->true);
+            need(!a.equals(b)&&read(a).equals("A")&&read(b).equals("B"),"old retained source overwritten");
+            need(a.equals(select(new Uri("A"),()->true)),"equal bytes do not dedupe");
+        });
+        test("identical_reimport_reuses_version",()->{
+            File a=select(new Uri("same"),()->true),b=select(new Uri("same"),()->true);
+            need(a.equals(b)&&read(b).equals("same"),"repeat import");
+        });
+        test("failed_copy_does_not_modify_old",()->{
+            File a=select(new Uri("A"),()->true);
+            AtomicInteger failed=new AtomicInteger();
+            FileChooser.resolveFileUri(new Uri("one-content-uri","source.m3u","",null,null,null,true),()->true,
+                x->{throw new AssertionError("no callback");},failed::incrementAndGet);App.drain();
+            need(failed.get()==1&&read(a).equals("A"),"copy failure");
+        });
+        test("direct_local_file_unchanged",()->{
+            File a=new File(scratch,"local.m3u");write(a,"direct");
+            File b=select(new Uri("local","local.m3u","",a,null,null,false),()->true);
+            need(a.equals(b)&&read(b).equals("direct"),"must not materialize ordinary readable file");
+        });
+        test("cache_clear_preserves_legacy_and_new_sources",()->{
+            File legacy=new File(FileChooser.getCacheDir(),"old-key/config.json");write(legacy,"saved legacy");
+            File current=select(new Uri("new saved source"),()->true);
+            File disposable=new File(Path.cache(),"normal-epg");write(disposable,"discard");
+            AtomicInteger done=new AtomicInteger();
+            FileUtil.clearCache(done::incrementAndGet);App.drain();
+            need(done.get()==1&&!disposable.exists()&&legacy.isFile()&&current.isFile()
+                &&read(legacy).equals("saved legacy")&&read(current).equals("new saved source"),"cache removed selected config");
+        });
+        test("cache_meter_excludes_legacy_selected_files",()->{
+            write(new File(FileChooser.getCacheDir(),"legacy/config.json"),"1234567");
+            write(new File(Path.cache(),"real-cache"),"123");
+            AtomicReference<String> size=new AtomicReference<>();
+            FileUtil.getCacheSize(new Callback(){public void success(){}public void success(String value){size.set(value);}});App.drain();
+            need("3".equals(size.get()),"legacy selected file counted as removable cache");
+        });
+        test("rejected_staging_never_publishes",()->{
+            var returned=new AtomicReference<Uri>();var owner=new AtomicBoolean(true);
+            FileChooser.resolveFileUri(new Uri("staged"),owner::get,returned::set,()->{});
+            owner.set(false);App.drain();
+            File files=Path.files("tv-imported-sources");
+            need(returned.get()==null&&Path.size(files)==0&&Path.size(FileChooser.getCacheDir())==0,"retired draft left a published source");
+        });
+        System.out.println("TV_IMPORTED_SOURCE_HOST "+(9-failures.size())+"/9 failures="+String.join(",",failures));
+        if(!args[0].equals(String.join(",",failures)))System.exit(2);
+    }
+}
