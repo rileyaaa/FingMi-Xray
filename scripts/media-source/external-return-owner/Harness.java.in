@@ -1,0 +1,111 @@
+import java.util.*;
+import java.util.function.*;
+public class ExternalReturnOwner {
+  @interface NonNull{} @interface Nullable{}
+  static class Bundle {Map<String,Object> values=new HashMap<>();void putString(String k,String v){values.put(k,v);}String getString(String k){Object v=values.get(k);return v instanceof String?(String)v:null;}String getString(String k,String fallback){String v=getString(k);return v==null?fallback:v;}Object get(String k){return values.get(k);}}
+  static class Intent {Bundle extras;Bundle getExtras(){return extras;}
+    Intent putExtra(String k,int v){if(extras==null)extras=new Bundle();extras.values.put(k,v);return this;}
+    Intent putExtra(String k,String v){if(extras==null)extras=new Bundle();extras.putString(k,v);return this;}
+    Intent putExtra(String k,boolean v){if(extras==null)extras=new Bundle();extras.values.put(k,v);return this;}
+    boolean getBooleanExtra(String k,boolean d){Object v=extras==null?null:extras.get(k);return v instanceof Boolean?(boolean)v:d;}
+  }
+  static class App {static ArrayDeque<Runnable> callbacks=new ArrayDeque<>();static void post(Runnable r){callbacks.add(r);}static void flush(){while(!callbacks.isEmpty())callbacks.remove().run();}}
+  static class PlaybackIntent {@@PARSER@@}
+  static class ExternalPlayback {@@OUTBOUND@@}
+  @@OWNER@@
+  static class Player {
+    String doc="00000000-0000-0000-0000-000000000001";boolean seekable=true;int seeks;long position=8000;
+    String getDocumentId(){return doc;}boolean canSeek(){return seekable;}void seekTo(long p){position=p;seeks++;}
+  }
+  static class Service {int next;void dispatchNext(){next++;}}
+  static class Activity {
+    static final int RESULT_OK=-1;boolean finishing;Intent resultData;int resultWrites,resultCode;
+    boolean isFinishing(){return finishing;}
+    void setResult(int code,Intent data){resultCode=code;resultData=data;resultWrites++;}
+    public void finish(){finishing=true;}
+  }
+  static abstract class Base extends Activity {
+    final Player player;final Service service;
+    boolean bound=true,current=true,destroyed,hasSource=true,launchOK=true;
+    int launches;
+    Base(Player p,Service s){player=p;service=s;}
+    final Intent intent=new Intent();long duration=90000;
+    boolean isDestroyed(){return destroyed;}
+    Intent getIntent(){return intent;}
+    long getActivePlaybackPosition(){return isNativePlaybackCurrent()?player.position:Long.MIN_VALUE+1;}
+    long getActivePlaybackDuration(){return isNativePlaybackCurrent()?duration:Long.MIN_VALUE+1;}
+    boolean isBindingOwner(){return bound;}boolean isNativePlaybackCurrent(){return bound&&current;}
+    boolean hasPlaybackSource(){return hasSource;}
+    Player player(){return player;}Service service(){return service;}
+    boolean launchExternalPlayer(){launches++;return launchOK;}
+    public void onChoose(){}
+    protected void onActivityResult(int r,int c,Intent d){}
+    protected void onSaveInstanceState(Bundle state){}
+    protected void onServiceConnected(){}
+    protected void onResume(){}
+    protected void onPlaybackEnded(){}
+  }
+  static class Vod {int ends;void onPlaybackServiceReady(){}void playbackEnded(){ends++;}}
+  static class TvNetworkRecovery {static void ownerReady(Base b){}}
+  static class Video extends Base{
+    final Vod mVod=new Vod();
+    @@FIELDS@@
+    Video(Player p,Service s){super(p,s);}
+    @@METHODS@@
+    void restore(Bundle savedInstanceState){@@RESTORE@@}
+    void retireOrdinaryDelivery(){@@RETIRE@@}
+  }
+  static class Journey{
+    final Player player=new Player();final Service service=new Service();Video video=new Video(player,service);
+    void choose(){video.onChoose();}
+    void result(Intent i){video.onActivityResult(1001,-1,i);}
+    void cancel(){video.onActivityResult(1001,0,null);}
+    void recreate(boolean bound,boolean current){
+      Bundle b=new Bundle();video.onSaveInstanceState(b);video.destroyed=true;
+      video=new Video(player,service);video.bound=bound;video.current=current;video.restore(b);
+    }
+    void ready(){video.bound=true;video.current=true;video.onServiceConnected();video.onResume();}
+  }
+  static Intent result(String kind,Object pos){Intent i=new Intent();i.extras=new Bundle();i.extras.putString("end_by",kind);if(pos!=null)i.extras.values.put("position",pos);return i;}
+  static void replace(Journey j){j.player.doc="00000000-0000-0000-0000-000000000002";}
+  interface Check{boolean run();}
+  static int pass,total;static List<String> failures=new ArrayList<>();
+  static void check(String name,Check c){App.callbacks.clear();total++;try{if(c.run()){pass++;return;}}catch(RuntimeException e){}failures.add(name);}
+  public static void main(String[] args){
+    check("ordinary_no_timestamp",()->{Journey j=new Journey();j.choose();j.result(result("user",null));App.flush();return j.player.seeks==0&&j.service.next==0&&j.player.position==8000;});
+    check("ordinary_zero",()->{Journey j=new Journey();j.choose();j.result(result("user",0));return j.player.seeks==1&&j.player.position==0;});
+    check("ordinary_long",()->{Journey j=new Journey();j.choose();j.result(result("user",6200L));return j.player.seeks==1&&j.player.position==6200;});
+    check("negative_ignored",()->{Journey j=new Journey();j.choose();j.result(result("user",-1));return j.player.seeks==0;});
+    check("string_ignored",()->{Journey j=new Journey();j.choose();j.result(result("user","6200"));return j.player.seeks==0;});
+    check("nonseekable_ignored",()->{Journey j=new Journey();j.choose();j.player.seekable=false;j.result(result("user",6200));return j.player.seeks==0;});
+    check("cancel_and_next_choose",()->{Journey j=new Journey();j.choose();j.cancel();j.choose();return j.video.launches==2&&j.player.seeks==0&&j.service.next==0;});
+    check("other_request_ignored",()->{Journey j=new Journey();j.choose();j.video.onActivityResult(777,-1,result("user",6200));j.choose();j.result(result("user",6200));return j.video.launches==1&&j.player.seeks==1;});
+    check("only_one_outstanding",()->{Journey j=new Journey();j.choose();j.choose();return j.video.launches==1;});
+    check("failed_launch_not_outstanding",()->{Journey j=new Journey();j.video.launchOK=false;j.choose();j.video.launchOK=true;j.choose();return j.video.launches==2;});
+    check("original_document_only",()->{Journey j=new Journey();j.choose();replace(j);j.result(result("user",6200));return j.player.seeks==0;});
+    check("ordinary_completion_once",()->{Journey j=new Journey();j.choose();j.result(result("playback_completion",null));App.flush();App.flush();return j.service.next==1&&j.player.seeks==0;});
+    check("prior_completion_retired_after_new_cancel",()->{Journey j=new Journey();j.choose();j.result(result("playback_completion",null));j.choose();j.cancel();App.flush();return j.video.launches==2&&j.service.next==0;});
+    check("prior_completion_retired_after_new_seek",()->{Journey j=new Journey();j.choose();j.result(result("playback_completion",null));j.choose();j.result(result("user",6200));App.flush();return j.player.seeks==1&&j.service.next==0;});
+    check("destroyed_owner_completion_refused",()->{Journey j=new Journey();j.choose();j.result(result("playback_completion",null));j.video.destroyed=true;App.flush();return j.service.next==0;});
+    check("same_document_restored_activity",()->{Journey j=new Journey();j.choose();j.recreate(true,true);j.result(result("user",6200L));return j.player.seeks==1&&j.player.position==6200;});
+    check("restored_activity_waits_binding",()->{Journey j=new Journey();j.choose();j.recreate(false,false);j.result(result("user",6200L));if(j.player.seeks!=0)return false;j.ready();return j.player.seeks==1&&j.player.position==6200;});
+    check("restored_completion_waits_binding",()->{Journey j=new Journey();j.choose();j.recreate(false,false);j.result(result("playback_completion",null));App.flush();if(j.service.next!=0)return false;j.ready();return j.service.next==1;});
+    check("restored_different_document_rejected",()->{Journey j=new Journey();j.choose();j.recreate(true,true);replace(j);j.result(result("user",6200L));return j.player.seeks==0;});
+    check("restored_pending_new_document_rejected",()->{Journey j=new Journey();j.choose();j.recreate(false,false);j.result(result("user",6200L));replace(j);j.ready();return j.player.seeks==0;});
+    check("pending_retired_by_ordinary_replacement",()->{Journey j=new Journey();j.choose();j.recreate(false,false);j.result(result("user",6200L));j.video.retireOrdinaryDelivery();j.ready();return j.player.seeks==0;});
+    check("restored_cancel_releases",()->{Journey j=new Journey();j.choose();j.recreate(true,true);j.cancel();j.choose();return j.video.launches==1&&j.player.seeks==0;});
+    check("restored_invalid_state_rejected",()->{Journey j=new Journey();Bundle b=new Bundle();b.putString("tv_external_document_owner","not-a-document");j.video.restore(b);j.result(result("user",6200L));return j.player.seeks==0;});
+    check("old_normal_unbound_result_not_deferred",()->{Journey j=new Journey();j.choose();j.video.bound=false;j.video.current=false;j.result(result("user",6200L));j.ready();return j.player.seeks==0;});
+    check("outbound_known_time",()->{Journey j=new Journey();j.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);j.player.position=6200;j.video.finish();return j.video.resultWrites==1&&j.video.resultCode==-1&&j.video.resultData.extras.get("position").equals(6200)&&"user".equals(j.video.resultData.extras.get("end_by"));});
+    check("outbound_explicit_zero",()->{Journey j=new Journey();j.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);j.player.position=0;j.video.finish();return j.video.resultData.extras.get("position").equals(0);});
+    check("outbound_unknown_time_omitted",()->{Journey j=new Journey();j.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);j.player.position=Long.MIN_VALUE+1;j.video.finish();return !j.video.resultData.extras.values.containsKey("position")&&"user".equals(j.video.resultData.extras.get("end_by"));});
+    check("outbound_retired_owner_omitted",()->{Journey j=new Journey();j.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);j.video.current=false;j.video.finish();return !j.video.resultData.extras.values.containsKey("position");});
+    check("outbound_completed_duration",()->{Journey j=new Journey();j.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);j.video.duration=90000;j.video.onPlaybackEnded();return j.video.resultData.extras.get("position").equals(90000)&&"playback_completion".equals(j.video.resultData.extras.get("end_by"));});
+    check("outbound_unknown_completed_duration",()->{Journey j=new Journey();j.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);j.video.duration=Long.MIN_VALUE+1;j.video.onPlaybackEnded();return !j.video.resultData.extras.values.containsKey("position")&&"playback_completion".equals(j.video.resultData.extras.get("end_by"));});
+    check("outbound_first_finish_owns_result",()->{Journey j=new Journey();j.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);j.player.position=6200;j.video.finish();j.video.current=false;j.video.finish();return j.video.resultWrites==1&&j.video.resultData.extras.get("position").equals(6200);});
+    check("outbound_not_requested",()->{Journey j=new Journey();j.video.onPlaybackEnded();return j.video.resultWrites==0&&j.video.mVod.ends==1&&!j.video.finishing;});
+    check("outbound_legacy_int_range",()->{Journey j=new Journey();j.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);j.player.position=Long.MAX_VALUE;j.video.finish();return j.video.resultData.extras.get("position").equals(Integer.MAX_VALUE);});
+    check("unknown_outbound_does_not_rewind_caller",()->{Journey source=new Journey();source.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);source.player.position=Long.MIN_VALUE+1;source.video.finish();Journey caller=new Journey();caller.choose();caller.result(source.video.resultData);return caller.player.seeks==0&&caller.player.position==8000;});
+    System.out.println("TV_EXTERNAL_RETURN_OWNER "+pass+"/"+total+" FAILURES "+String.join(",",failures));if(pass!=total)System.exit(2);
+  }
+}

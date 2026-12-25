@@ -344,6 +344,10 @@ class NormalDelivery(unittest.TestCase):
         subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-doh-choice-display.py")],
                        check=True, timeout=45)
 
+    def test_ordinary_external_result_owner(self):
+        subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-external-return-owner.py")],
+                       check=True, timeout=45)
+
     def test_ordinary_direct_resume_content_owner(self):
         subprocess.run([sys.executable, "-I", "-B",
                         str(SCRIPTS / "test-tv-direct-resume-content-owner.py")],
