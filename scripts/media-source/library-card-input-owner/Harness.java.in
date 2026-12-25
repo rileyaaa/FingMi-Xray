@@ -56,10 +56,13 @@ public class LibraryCardInput {
         void notifyItemRangeChanged(int start,int n){}
         T getItem(int i){return items.get(i);}int getItemCount(){return items.size();}
         void remove(T item,Runnable callback){items.remove(item);callback.run();}
+        void setItems(List<T> rows,Runnable callback){items.clear();items.addAll(rows);callback.run();}
         abstract H onCreateViewHolder(ViewGroup p,int kind);abstract void onBindViewHolder(H h,int i);
         void onViewRecycled(H holder){}
     }
     static class History {
+        static class StoreAccess {boolean isCurrent(){return true;}boolean use(BooleanSupplier a){return a.getAsBoolean();}}
+        static StoreAccess captureStoreAccess(){return new StoreAccess();}
         final String key;final int cid;final long timestamp;boolean owned=true;
         History(String k,int c,long t){key=k;cid=c;timestamp=t;}
         int getCid(){return cid;}long getCreateTime(){return timestamp;}boolean ownsHistoryStore(){return owned;}
@@ -67,21 +70,32 @@ public class LibraryCardInput {
         public boolean equals(Object o){return o instanceof History h&&key.equals(h.key);}public int hashCode(){return key.hashCode();}
     }
     static class Keep {
+        static final List<Keep> stored=new ArrayList<>();
         final String key;final int cid;final long timestamp;int deletes;
         Keep(String k,int c,long t){key=k;cid=c;timestamp=t;}
-        String getKey(){return key;}int getCid(){return cid;}long getCreateTime(){return timestamp;}
-        Keep delete(){deletes++;return this;}String getVodName(){return key;}String getVodPic(){return "";}String getSiteName(){return "synthetic";}
+        String getKey(){return key;}int getCid(){return cid;}long getCreateTime(){return timestamp;}int getType(){return 0;}
+        static List<Keep> getVod(){return new ArrayList<>(stored);}
+        static Keep find(int cid,String key){return stored.stream().filter(k->k.cid==cid&&k.key.equals(key)).findFirst().orElse(null);}
+        Keep delete(){deletes++;stored.remove(this);return this;}String getVodName(){return key;}String getVodPic(){return "";}String getSiteName(){return "synthetic";}
     }
     static class VodConfig {static int getCid(){return 1;}}
     @@KEEP@@
     @@HISTORY@@
+    static class AppDatabase{static AppDatabase get(){return new AppDatabase();}boolean runInTransaction(BooleanSupplier a){return a.getAsBoolean();}}
+    static class Notify{static void show(int value){}}
+    static class R{static class string{static final int keep_change_failed=1;}}
+    static class KeepBinding{final Progress progressLayout=new Progress();}
+    static class Progress{void showContent(boolean visible,int count){}}
     static class KeepScreen implements KeepAdapter.OnClickListener {
+        History.StoreAccess mFavoriteStore=History.captureStoreAccess();
+        long mFavoriteRender;
+        final KeepBinding mBinding=new KeepBinding();
         final KeepAdapter mAdapter=new KeepAdapter(this);
         boolean finishing,destroyed;int opened,discarded;
         static class PendingFavorite {Keep item;}
         PendingFavorite sPendingFavorite;
         void discardFavoriteIntent(){discarded++;sPendingFavorite=null;}
-        boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+        boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}boolean hasWindowFocus(){return true;}
         public void onItemClick(Keep item){if(!finishing&&!destroyed)opened++;}
         @@KEEP_ACTIONS@@
     }
@@ -106,7 +120,7 @@ public class LibraryCardInput {
     static class K {
         final KeepScreen screen=new KeepScreen();final Keep a=new Keep("A",1,2),b=new Keep("B",1,3);
         final KeepAdapter.ViewHolder holder;
-        K(){screen.mAdapter.items.add(a);screen.mAdapter.items.add(b);holder=screen.mAdapter.onCreateViewHolder(new ViewGroup(),0);holder.position=0;bind();}
+        K(){screen.mAdapter.items.add(a);screen.mAdapter.items.add(b);Keep.stored.clear();Keep.stored.add(a);Keep.stored.add(b);holder=screen.mAdapter.onCreateViewHolder(new ViewGroup(),0);holder.position=0;bind();}
         View v(){return holder.itemView;}void bind(){screen.mAdapter.onBindViewHolder(holder,0);}
         void mode(){screen.mAdapter.setDelete(true);bind();}
     }

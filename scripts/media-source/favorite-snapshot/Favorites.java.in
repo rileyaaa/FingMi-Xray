@@ -1,0 +1,185 @@
+import java.util.*;
+import java.util.stream.Stream;
+import java.util.function.*;
+import java.lang.ref.WeakReference;
+import java.lang.reflect.Type;
+import java.util.concurrent.Callable;
+
+public class Favorites {
+    @interface NonNull{} @interface Nullable{} @interface PrimaryKey{} @interface SerializedName{String value();}
+    static class TypeToken {static TypeToken getParameterized(Object a,Object b){return new TypeToken();}Type getType(){return List.class;}}
+    static class App {static App gson(){return new App();}<T>T fromJson(String str,Type type){return null;}}
+    static class View {
+        static final int VISIBLE=0,GONE=8;
+        static class Params {int width,height;}
+        final Params params=new Params();
+        boolean attached=true,shown=true,enabled=true,pressed,selected; int visibility=VISIBLE;
+        Consumer<View> click; Function<View,Boolean> longClick; ArrayDeque<Runnable> queue=new ArrayDeque<>();
+        boolean isAttachedToWindow(){return attached;} boolean isShown(){return shown&&visibility==VISIBLE;}boolean isEnabled(){return enabled;}
+        void cancelPendingInputEvents(){queue.clear();} void setPressed(boolean b){pressed=b;}void setSelected(boolean b){selected=b;}
+        void setOnClickListener(Consumer<View> cb){click=cb;}void setOnLongClickListener(Function<View,Boolean> cb){longClick=cb;}
+        void setVisibility(int value){visibility=value;}Params getLayoutParams(){return params;}
+        void press(){if(click!=null)click.accept(this);}void longPress(){if(longClick!=null)longClick.apply(this);}
+        void setOnFocusChangeListener(BiConsumer<View,Boolean> cb){}void setTranslationZ(float v){}
+        View animate(){return this;}View scaleX(float v){return this;}View scaleY(float v){return this;}View setDuration(long n){return this;}void start(){}
+    }
+    static class TextView extends View {String text;void setText(String s){text=s;}}
+    static class ViewGroup extends View {Object getContext(){return this;}}
+    static class LayoutInflater {static LayoutInflater from(Object o){return new LayoutInflater();}}
+    static class AdapterVodBinding {
+        final View root=new View(),image=new View(),delete=new View();
+        final TextView name=new TextView(),site=new TextView(),remark=new TextView();
+        View getRoot(){return root;}
+        static AdapterVodBinding inflate(LayoutInflater l,ViewGroup p,boolean attach){return new AdapterVodBinding();}
+    }
+    static class ImgUtil{static void load(String n,String p,View v){}}
+    static class Product{static int getColumn(){return 5;}}
+    static class ResUtil{static int dp2px(int dp){return dp;}static int getScreenWidth(){return 600;}}
+    static class RecyclerView {
+        static class ViewHolder {final View itemView;int position;ViewHolder(View view){itemView=view;}int getBindingAdapterPosition(){return position;}}
+        static abstract class Adapter<T extends ViewHolder>{
+            int rangeChanged;
+            abstract int getItemCount(); abstract T onCreateViewHolder(ViewGroup p,int kind);abstract void onBindViewHolder(T h,int position);
+            void notifyItemRangeChanged(int start,int n){rangeChanged++;} void onViewRecycled(T v){}
+        }
+        void setHasFixedSize(boolean b){}void setItemAnimator(Object o){}void setAdapter(Adapter<?> a){}void setLayoutManager(Object o){}void addItemDecoration(Object o){}
+    }
+    static class BaseItemCallback<T>{}
+    static class AsyncListDiffer<T>{
+        List<T> current=null; final ArrayDeque<Runnable> work=new ArrayDeque<>();
+        int generation,applied;
+        AsyncListDiffer(Object a,Object callback){}
+        List<T> getCurrentList(){return current==null?List.of():Collections.unmodifiableList(current);}
+        void submitList(List<T> items,Runnable callback){
+            int token=++generation;
+            Runnable apply=()->{
+                if(token!=generation)return;
+                current=List.copyOf(items);applied++;
+                if(callback!=null)callback.run();
+            };
+            if(current==null)apply.run();else work.add(apply);
+        }
+        void complete(){while(!work.isEmpty())work.remove().run();}
+    }
+    static class GridLayoutManager {GridLayoutManager(Object c,int n){}}
+    static class SpaceItemDecoration{SpaceItemDecoration(int col,int px){}}
+    interface ViewBinding{}static class ActivityKeepBinding implements ViewBinding{
+        final RecyclerView recycler=new RecyclerView(); final ProgressLayout progressLayout=new ProgressLayout();
+        static ActivityKeepBinding inflate(LayoutInflater l){return new ActivityKeepBinding();}
+    }
+    static class ProgressLayout{int number=-1,updates;void showContent(boolean b,int n){number=n;updates++;}}
+    static class Bundle{}static class Intent{Intent(Activity a,Class<?> c){}}
+    static class Activity{void startActivity(Intent i){}}
+    static abstract class BaseActivity extends Activity {
+        boolean finishing,destroyed; protected abstract ViewBinding getBinding();
+        protected void initView(Bundle b){}LayoutInflater getLayoutInflater(){return new LayoutInflater();}
+        protected void onStop(){}protected void onBackInvoked(){finishing=true;}boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}boolean hasWindowFocus(){return true;}
+    }
+    @interface Subscribe{ThreadMode threadMode();}enum ThreadMode{MAIN}
+    static class RefreshEvent{enum Type{KEEP,OTHER}Type type=Type.KEEP;Type getType(){return type;}}
+    interface Callback{void success();void error(String msg);}
+    static class Config{
+        int id;Config(int x){id=x;}int getId(){return id;}
+        static Config find(int id){return id>0?new Config(id):null;}
+        static Config find(Config c){return c;}
+    }
+    static class VodConfig{
+        static int cid=1; static Callback pending; static boolean loading;
+        static int getCid(){return cid;}static VodConfig get(){return new VodConfig();}boolean hasCompletedAsyncLoad(){return !loading;}
+        static BooleanSupplier loadTracked(Config c,Callback callback){cid=c.id;pending=callback;loading=true;return ()->loading;}
+    }
+    static class VideoActivity{
+        static List<String> opened=new ArrayList<>();
+        static void start(KeepActivity a,String site,String id,String n,String p){opened.add(site+"/"+id);}
+    }
+    static class CollectActivity{static int calls;static void start(KeepActivity a,String name){calls++;}}
+    static class R{static class string{static final int keep_change_failed=1;}}
+    static class Notify{static int messages;static void show(int res){messages++;}static void show(String msg){messages++;}}
+    static class History {
+@@HISTORY_STORE@@
+    }
+    interface Diffable<T>{boolean isSameItem(T other);boolean isSameContent(T other);}
+    static class AppDatabase{
+        static final String SYMBOL="@@@"; static AppDatabase db=new AppDatabase();
+        final KeepDao dao=new KeepDao(); boolean tx;
+        static AppDatabase get(){return db;}KeepDao getKeepDao(){return dao;}
+        <T>T runInTransaction(Callable<T> operation){
+            var before=new LinkedHashMap<>(dao.rows);tx=true;
+            try{return operation.call();}catch(RuntimeException failure){dao.rows.clear();dao.rows.putAll(before);throw failure;}
+            catch(Exception checked){dao.rows.clear();dao.rows.putAll(before);throw new IllegalStateException(checked);}finally{tx=false;}
+        }
+    }
+    static class KeepDao{
+        final Map<String,Keep> rows=new LinkedHashMap<>();boolean failDelete,failRead;
+        int deletes;
+        List<Keep> getVod(){if(failRead)throw new IllegalStateException("synthetic read");return rows.values().stream().filter(x->x.getType()==0).sorted(Comparator.comparingLong(Keep::getCreateTime).reversed()).toList();}
+        List<Keep> getLive(){return rows.values().stream().filter(x->x.getType()==1).toList();}
+        Keep find(int cid,String key){Keep k=rows.get(key);return k!=null&&k.getCid()==cid&&k.getType()==0?k:null;}
+        Keep find(String key){Keep k=rows.get(key);return k!=null&&k.getType()==1?k:null;}
+        void insertOrUpdate(Keep k){rows.put(k.getKey(),k);}
+        void delete(int cid,String key){Keep k=find(cid,key);if(k!=null){rows.remove(key);deletes++;}if(failDelete)throw new IllegalStateException("synthetic delete");}
+        void delete(String key){if(find(key)!=null)rows.remove(key);}
+        void delete(int cid){rows.values().removeIf(k->k.getType()==0&&k.getCid()==cid);}
+        void delete(){rows.values().removeIf(k->k.getType()==0);}
+    }
+    @@Keep@@
+    @@BaseDiffAdapter@@
+    @@KeepAdapter@@
+    @@KeepActivity@@
+    static Keep make(String id,int cid,long stamp,int type){
+        Keep k=new Keep();k.setKey("fixture@@@"+id+"@@@"+cid);k.setCid(cid);k.setCreateTime(stamp);k.setType(type);
+        k.setVodName(id);k.setVodPic("");k.setSiteName("synthetic");return k;
+    }
+    static class Fx {
+        final KeepActivity screen;
+        final Keep a=make("a",1,30,0),b=make("b",1,20,0),c=make("c",2,10,0);
+        final KeepDao dao;final KeepAdapter adapter;
+        Fx(int count){
+            AppDatabase.db=new AppDatabase();History.restoreHistoryStore(()->{});VodConfig.cid=1;VodConfig.loading=false;VodConfig.pending=null;
+            VideoActivity.opened.clear();CollectActivity.calls=0;Notify.messages=0;KeepActivity.sPendingFavorite=null;
+            dao=AppDatabase.db.dao;if(count>0)a.save();if(count>1)b.save();if(count>2)c.save();
+            screen=new KeepActivity();screen.getBinding();screen.initView(new Bundle());adapter=screen.mAdapter;drain();
+        }
+        void drain(){screen.mAdapter.differ.complete();}
+        KeepAdapter.ViewHolder holder(Keep item){
+            int i=adapter.getItems().indexOf(item);if(i<0)throw new AssertionError("row not visible");
+            var h=adapter.onCreateViewHolder(new ViewGroup(),0);h.position=i;adapter.onBindViewHolder(h,i);return h;
+        }
+        void mode(){holder(a).itemView.longPress();}
+        List<Keep> rows(){return adapter.getItems();}
+        boolean has(Keep k){return dao.find(k.getCid(),k.getKey())!=null;}
+        boolean dataMatches(){return rows().equals(dao.getVod())&&screen.mBinding.progressLayout.number==dao.getVod().size();}
+    }
+    static int total,passed;
+    static List<String> failures=new ArrayList<>();
+    static void test(String name,BooleanSupplier proof){
+        total++;
+        try{if(proof.getAsBoolean())passed++;else failures.add(name);}
+        catch(Throwable failure){failures.add(name+"("+failure.getClass().getSimpleName()+")");}
+    }
+    public static void main(String[] args){
+        test("normal_open",()->{Fx f=new Fx(2);f.holder(f.a).itemView.press();return VideoActivity.opened.equals(List.of("fixture/a"));});
+        test("normal_long_mode_then_back",()->{Fx f=new Fx(2);f.mode();if(!f.adapter.isDelete())return false;f.screen.onBackInvoked();return !f.adapter.isDelete()&&f.rows().size()==2;});
+        test("ordinary_single_delete",()->{Fx f=new Fx(3);f.mode();f.holder(f.a).itemView.press();f.drain();return !f.has(f.a)&&f.has(f.b)&&f.has(f.c)&&f.rows().equals(List.of(f.b,f.c))&&f.adapter.isDelete();});
+        test("single_delete_updates_empty_layout",()->{Fx f=new Fx(1);f.mode();f.holder(f.a).itemView.press();f.drain();return !f.has(f.a)&&f.rows().isEmpty()&&!f.adapter.isDelete()&&f.screen.mBinding.progressLayout.number==0;});
+        test("rapid_distinct_deletes_do_not_revive",()->{Fx f=new Fx(3);f.mode();var a=f.holder(f.a);var b=f.holder(f.b);a.itemView.press();b.itemView.press();f.drain();return !f.has(f.a)&&!f.has(f.b)&&f.has(f.c)&&f.rows().equals(List.of(f.c))&&f.dataMatches();});
+        test("rapid_last_two_exit_edit_and_show_empty",()->{Fx f=new Fx(2);f.mode();var a=f.holder(f.a);var b=f.holder(f.b);a.itemView.press();b.itemView.press();f.drain();return f.dao.getVod().isEmpty()&&f.rows().isEmpty()&&!f.adapter.isDelete()&&f.dataMatches();});
+        test("ordinary_delete_during_pending_new_rows_keeps_them",()->{Fx f=new Fx(2);f.mode();var a=f.holder(f.a);f.c.save();f.screen.onRefreshEvent(new RefreshEvent());a.itemView.press();f.drain();return f.rows().equals(List.of(f.b,f.c))&&f.dataMatches();});
+        test("same_key_newer_record_not_deleted",()->{Fx f=new Fx(2);f.mode();var a=f.holder(f.a);Keep fresh=make("a",1,100,0);fresh.save();a.itemView.press();f.drain();return f.dao.find(1,fresh.getKey())==fresh&&f.rows().get(0)==fresh&&!f.adapter.isDelete();});
+        test("restore_same_visible_identity_not_deleted",()->{Fx f=new Fx(2);f.mode();var a=f.holder(f.a);History.restoreHistoryStore(()->{});Keep fresh=make("a",1,30,0);fresh.save();a.itemView.press();f.drain();return f.dao.find(1,fresh.getKey())==fresh&&f.rows().get(0)==fresh&&!f.adapter.isDelete();});
+        test("delete_failure_rollback_and_reenable",()->{Fx f=new Fx(2);f.mode();var a=f.holder(f.a);f.dao.failDelete=true;a.itemView.press();f.drain();if(!f.has(f.a)||!f.has(f.b)||Notify.messages!=1||f.adapter.isDelete()||!f.dataMatches())return false;f.dao.failDelete=false;f.mode();f.holder(f.a).itemView.press();f.drain();return !f.has(f.a)&&f.has(f.b)&&f.dataMatches();});
+        test("refresh_empty_exits_edit",()->{Fx f=new Fx(2);f.mode();f.a.delete();f.b.delete();f.screen.onRefreshEvent(new RefreshEvent());f.drain();return f.rows().isEmpty()&&!f.adapter.isDelete()&&f.dataMatches();});
+        test("ghost_deleted_browse_not_reopened",()->{Fx f=new Fx(2);var a=f.holder(f.a);f.a.delete();a.itemView.press();f.drain();return VideoActivity.opened.isEmpty()&&f.rows().equals(List.of(f.b))&&f.dataMatches();});
+        test("restored_bookmark_does_not_start_old_load",()->{Fx f=new Fx(3);var c=f.holder(f.c);History.restoreHistoryStore(()->{});c.itemView.press();f.drain();return VodConfig.pending==null&&VideoActivity.opened.isEmpty();});
+        test("metadata_only_update_of_same_row_retains_normal_action",()->{Fx f=new Fx(2);var a=f.holder(f.a);Keep updated=make("a",1,30,0);updated.setSiteName("updated");updated.save();a.itemView.press();return VideoActivity.opened.equals(List.of("fixture/a"));});
+        test("ordinary_other_profile_favorite_load_still_works",()->{Fx f=new Fx(3);f.holder(f.c).itemView.press();if(VodConfig.pending==null)return false;VodConfig.pending.success();return VideoActivity.opened.equals(List.of("fixture/c"));});
+        test("cross_profile_load_navigation_retired_on_restore",()->{Fx f=new Fx(3);f.holder(f.c).itemView.press();if(VodConfig.pending==null)return false;History.restoreHistoryStore(()->{});f.screen.onRefreshEvent(new RefreshEvent());f.drain();VodConfig.pending.success();return VideoActivity.opened.isEmpty();});
+        test("failed_read_disables_pending_old_callback",()->{Fx f=new Fx(2);f.c.save();f.screen.onRefreshEvent(new RefreshEvent());f.dao.failRead=true;f.screen.onRefreshEvent(new RefreshEvent());f.drain();f.dao.failRead=false;var a=f.holder(f.a);a.itemView.longPress();f.drain();return Notify.messages==1&&!f.adapter.isDelete()&&f.dataMatches();});
+        test("uncommitted_snapshot_cannot_enable_restored_delete",()->{Fx f=new Fx(2);f.mode();var a=f.holder(f.a);History.restoreHistoryStore(()->{make("a",1,30,0).save();});f.screen.onRefreshEvent(new RefreshEvent());a.itemView.press();f.drain();return f.has(f.a)&&!f.adapter.isDelete()&&f.dataMatches();});
+        test("deleted_last_card_does_not_reappear_on_back",()->{Fx f=new Fx(1);f.mode();var a=f.holder(f.a);a.itemView.press();f.screen.onBackInvoked();f.drain();return !f.has(f.a)&&f.rows().isEmpty()&&!f.adapter.isDelete()&&f.dataMatches();});
+        test("other_profile_and_live_row_untouched",()->{Fx f=new Fx(3);Keep live=make("a",9,60,1);live.save();f.mode();f.holder(f.a).itemView.press();f.drain();return f.has(f.b)&&f.has(f.c)&&f.dao.getLive().equals(List.of(live));});
+        test("finishing_delete_rejected",()->{Fx f=new Fx(2);f.mode();var a=f.holder(f.a);f.screen.finishing=true;a.itemView.press();f.drain();return f.has(f.a)&&f.has(f.b);});
+        test("explicit_second_pick_during_catalog_load",()->{Fx f=new Fx(3);f.holder(f.c).itemView.press();f.holder(f.b).itemView.press();return VodConfig.pending!=null;});
+        System.out.println("TV_FAVORITES_SNAPSHOT "+passed+"/"+total+" "+String.join(",",failures));if(passed!=total)System.exit(2);
+    }
+}

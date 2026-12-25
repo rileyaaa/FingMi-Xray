@@ -30,4 +30,5 @@
     <string name="tv_keep_state_saved">Keep, saved</string>
     <string name="tv_keep_state_not_saved">Keep, not saved</string>
     <string name="history_change_failed">Could not update viewing history</string>
+    <string name="keep_change_failed">Could not update favorites</string>
 </resources>

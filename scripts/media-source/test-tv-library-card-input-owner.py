@@ -22,6 +22,8 @@ def run(mode,before=None):
     keep=keep[keep.index("public class KeepAdapter"):].replace("public class KeepAdapter","static class KeepAdapter",1)
     history=history[history.index("public class HistoryPresenter"):].replace("public class HistoryPresenter","static class HistoryPresenter",1)
     km="\n".join(extract(keep_activity,x) for x in ("public void onItemDelete(Keep item) {","public boolean onLongClick() {"))
+    if "private Keep exactFavorite(Keep displayed) {" in keep_activity:
+        km+="\n"+"\n".join(extract(keep_activity,x) for x in ("private void getKeep() {","private Keep exactFavorite(Keep displayed) {"))
     hm="\n".join(extract(home,x) for x in ("public boolean isCurrentHistory(HistoryPresenter source, History item) {","public boolean onLongClick(History item) {"))
     if "private boolean historyClearPending(History item) {" in home:
         hm+="\n"+extract(home,"private boolean historyClearPending(History item) {")

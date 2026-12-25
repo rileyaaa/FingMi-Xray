@@ -8,10 +8,13 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.Product;
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Config;
+import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.databinding.ActivityKeepBinding;
+import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.ui.adapter.KeepAdapter;
@@ -23,12 +26,16 @@ import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 
 public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickListener {
 
     private ActivityKeepBinding mBinding;
     private KeepAdapter mAdapter;
+    private History.StoreAccess mFavoriteStore;
+    private long mFavoriteRender;
     // One shared VOD catalog load, with UI ownership only on the main thread.
     private static PendingFavorite sPendingFavorite;
 
@@ -37,6 +44,7 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         BooleanSupplier loading = () -> false;
         WeakReference<KeepActivity> owner;
         Keep item;
+        History.StoreAccess store;
 
         PendingFavorite(int catalogId, KeepActivity owner, Keep item) {
             this.catalogId = catalogId;
@@ -46,11 +54,13 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         void choose(KeepActivity screen, Keep favorite) {
             owner = new WeakReference<>(screen);
             item = favorite;
+            store = screen.mFavoriteStore;
         }
 
         void clearNavigation() {
             owner.clear();
             item = null;
+            store = null;
         }
     }
 
@@ -78,7 +88,51 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
     }
 
     private void getKeep() {
-        mAdapter.setItems(Keep.getVod(), () -> mBinding.progressLayout.showContent(true, mAdapter.getItemCount()));
+        if (isFinishing() || isDestroyed() || mAdapter == null) return;
+        if (mFavoriteStore != null && !mFavoriteStore.isCurrent()) {
+            discardFavoriteIntent();
+            // A restored database is a different set of choices. Never keep
+            // the previous screen's enabled deletion action across that change.
+            mAdapter.setDelete(false);
+        }
+        long render = ++mFavoriteRender;
+        History.StoreAccess owner = History.captureStoreAccess();
+        List<Keep> rows = new ArrayList<>();
+        try {
+            if (!owner.use(() -> {
+                rows.addAll(Keep.getVod());
+                return true;
+            })) return;
+        } catch (RuntimeException unavailable) {
+            mFavoriteStore = null;
+            mAdapter.setDelete(false);
+            if (hasWindowFocus()) Notify.show(R.string.keep_change_failed);
+            return;
+        }
+        mAdapter.setItems(rows, () -> {
+            if (render != mFavoriteRender || isFinishing() || isDestroyed() || !owner.isCurrent()) return;
+            mFavoriteStore = owner;
+            int count = mAdapter.getItemCount();
+            if (count == 0 && mAdapter.isDelete()) mAdapter.setDelete(false);
+            mBinding.progressLayout.showContent(true, count);
+        });
+    }
+
+    private Keep exactFavorite(Keep displayed) {
+        if (displayed == null || displayed.getType() != 0) return null;
+        Keep current = Keep.find(displayed.getCid(), displayed.getKey());
+        // Match the same stable row identity as the visible card; an update
+        // to the same bookmark's title or image is not a different bookmark.
+        return current != null && current.getCreateTime() == displayed.getCreateTime() ? current : null;
+    }
+
+    private boolean ownsFavorite(Keep item) {
+        History.StoreAccess owner = mFavoriteStore;
+        try {
+            return owner != null && owner.use(() -> exactFavorite(item) != null);
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
     }
 
     private static void loadConfig(KeepActivity screen, Config config, Keep item) {
@@ -90,7 +144,7 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
                 if (sPendingFavorite != pending || !pending.loading.getAsBoolean()) return;
                 sPendingFavorite = null;
                 KeepActivity owner = pending.owner.get();
-                if (owner != null && pending.item != null) owner.openFavorite(pending.item);
+                if (owner != null && pending.item != null && pending.store != null && pending.store.isCurrent()) owner.openFavorite(pending.item);
             }
 
             @Override
@@ -98,7 +152,7 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
                 if (sPendingFavorite != pending || !pending.loading.getAsBoolean()) return;
                 sPendingFavorite = null;
                 KeepActivity owner = pending.owner.get();
-                if (owner != null && pending.item != null && !owner.isFinishing() && !owner.isDestroyed()) Notify.show(msg);
+                if (owner != null && pending.item != null && pending.store != null && pending.store.isCurrent() && !owner.isFinishing() && !owner.isDestroyed()) Notify.show(msg);
                 pending.clearNavigation();
             }
         });
@@ -107,6 +161,10 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     private void openFavorite(Keep item) {
         if (isFinishing() || isDestroyed()) return;
+        if (!ownsFavorite(item)) {
+            getKeep();
+            return;
+        }
         VideoActivity.start(this, item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic());
     }
 
@@ -130,6 +188,10 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
     @Override
     public void onItemClick(Keep item) {
         if (isFinishing() || isDestroyed()) return;
+        if (!ownsFavorite(item)) {
+            getKeep();
+            return;
+        }
         Config config = Config.find(item.getCid());
         PendingFavorite pending = sPendingFavorite;
         int currentCatalog = VodConfig.getCid();
@@ -153,14 +215,36 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
     public void onItemDelete(Keep item) {
         if (item == null || isFinishing() || isDestroyed() || mAdapter == null || !mAdapter.isDelete()) return;
         if (sPendingFavorite != null && item.equals(sPendingFavorite.item)) discardFavoriteIntent();
-        mAdapter.remove(item.delete(), () -> {
-            if (mAdapter.getItemCount() == 0) mAdapter.setDelete(false);
-        });
+        History.StoreAccess owner = mFavoriteStore;
+        boolean committed;
+        try {
+            // Same lock order as ordinary source deletion and restore.
+            // The still-visible card may be older than the database row.
+            committed = owner != null && owner.use(() -> AppDatabase.get().runInTransaction(() -> {
+                Keep current = exactFavorite(item);
+                if (current == null) return false;
+                current.delete();
+                return true;
+            }));
+        } catch (RuntimeException unavailable) {
+            committed = false;
+        }
+        if (!committed) {
+            mAdapter.setDelete(false);
+            if (hasWindowFocus()) Notify.show(R.string.keep_change_failed);
+        }
+        // AsyncListDiffer can discard earlier submitted lists. Always use
+        // the persisted snapshot, never remove from its last committed list.
+        getKeep();
     }
 
     @Override
     public boolean onLongClick() {
         if (isFinishing() || isDestroyed() || mAdapter == null) return true;
+        if (mFavoriteStore == null || !mFavoriteStore.isCurrent()) {
+            getKeep();
+            return true;
+        }
         discardFavoriteIntent();
         mAdapter.setDelete(true);
         return true;
