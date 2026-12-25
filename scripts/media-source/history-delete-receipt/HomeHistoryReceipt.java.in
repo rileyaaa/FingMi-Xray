@@ -1,0 +1,98 @@
+import java.util.*;
+public class HomeHistoryReceipt {
+    @interface NonNull{} @interface Nullable{}
+    static class R { static class string {static final int home_history=10,home_recommend=11,history_change_failed=12;} }
+    static class VodConfig {static int cid=1;static int getCid(){return cid;}}
+    static class Constant {static final long HISTORY_TIME=Long.MAX_VALUE;}
+    static class Task {
+        static final Deque<Runnable> serial=new ArrayDeque<>();static boolean reject;
+        static void executeSerial(Runnable r){if(reject)throw new java.util.concurrent.RejectedExecutionException();serial.add(r);}
+        static void next(){try{serial.removeFirst().run();}catch(RuntimeException fail){storageFailures++;}}
+    }
+    static class App {static final Deque<Runnable> main=new ArrayDeque<>();static void post(Runnable r){main.add(r);}static void flush(){while(!main.isEmpty())main.removeFirst().run();}}
+    static class Notify {static int failed;static void show(int message){if(message!=R.string.history_change_failed)throw new AssertionError();failed++;}}
+    static int storageFailures;
+    static class History {
+        int cid;String key;long createTime;
+        History(int cid,String key,long time){this.cid=cid;this.key=key;this.createTime=time;}
+        int getCid(){return cid;}String getKey(){return key;}long getCreateTime(){return createTime;}
+        @@STORE@@
+        @@HISTORY_METHODS@@
+    }
+    static class AppDatabase {
+        static final AppDatabase instance=new AppDatabase();
+        static AppDatabase get(){return instance;}
+        final Map<Integer,List<History>> data=new HashMap<>();boolean failDelete,failRead;int deletes;
+        final HistoryDao dao=new HistoryDao();final TrackDao tracks=new TrackDao();
+        HistoryDao getHistoryDao(){return dao;}TrackDao getTrackDao(){return tracks;}
+        class HistoryDao {
+            List<History> find(int cid,long since){if(failRead)throw new IllegalStateException("synthetic");return data.getOrDefault(cid,List.of()).stream().map(x->new History(x.cid,x.key,x.createTime)).toList();}
+            void delete(int cid){deletes++;if(failDelete)throw new IllegalStateException("synthetic");data.remove(cid);}
+            void delete(int cid,String key){deletes++;if(failDelete)throw new IllegalStateException("synthetic");data.computeIfAbsent(cid,x->new ArrayList<>()).removeIf(h->Objects.equals(h.key,key));}
+        }
+        class TrackDao{void delete(String key){}}
+        void seed(int cid,History... values){data.put(cid,new ArrayList<>(List.of(values)));}
+    }
+    static class VodHistoryPolicy {
+        @@FORGET@@
+    }
+    static class BaseDiffCallback<T>{}
+    static class ListRow {ArrayObjectAdapter adapter;ListRow(ArrayObjectAdapter adapter){this.adapter=adapter;}}
+    static class ArrayObjectAdapter {
+        final List<Object> items=new ArrayList<>();int binds;
+        ArrayObjectAdapter(){}ArrayObjectAdapter(HistoryPresenter p){}
+        int size(){return items.size();}int indexOf(Object o){return items.indexOf(o);}Object get(int i){return items.get(i);}
+        void add(int p,Object o){items.add(p,o);}void add(Object o){items.add(o);}
+        void removeItems(int p,int n){for(int i=0;i<n;i++)items.remove(p);}
+        void remove(Object o){items.remove(o);}void clear(){items.clear();}
+        <T> void setItems(List<T> next,BaseDiffCallback<T> cb){items.clear();items.addAll(next);}
+        void notifyArrayItemRangeChanged(int p,int n){if(p<0||p+n>size())throw new AssertionError();binds+=n;}
+    }
+    static class HistoryPresenter {
+        boolean delete;HistoryPresenter(HomeScreen screen){}boolean isDelete(){return delete;}void setDelete(boolean on){delete=on;}
+    }
+    static class HomeScreen {
+        final ArrayObjectAdapter mAdapter=new ArrayObjectAdapter();
+        ArrayObjectAdapter mHistoryAdapter;HistoryPresenter mPresenter;
+        boolean finishing,destroyed,focused=true;boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}boolean hasWindowFocus(){return focused;}
+        @@HOME_FIELDS@@
+        HomeScreen(){mPresenter=new HistoryPresenter(this);mHistoryAdapter=new ArrayObjectAdapter(mPresenter);
+            mAdapter.add(new Object());mAdapter.add(R.string.home_history);mAdapter.add(R.string.home_recommend);getHistory();}
+        History first(){return (History)mHistoryAdapter.get(0);}
+        int count(){return mHistoryAdapter.size();}boolean has(String key){return mHistoryAdapter.items.stream().anyMatch(o->((History)o).key.equals(key));}
+        void enterDelete(){setHistoryDelete(true);}
+        void userClear(History item){enterDelete();onLongClick(item);}
+        void userDelete(History item){enterDelete();onItemDelete(item);}
+        @@HOME_METHODS@@
+    }
+    static final AppDatabase db=AppDatabase.get();
+    static HomeScreen fresh(){
+        Task.serial.clear();Task.reject=false;App.main.clear();Notify.failed=storageFailures=0;db.failDelete=db.failRead=false;db.deletes=0;VodConfig.cid=1;
+        History.restoreHistoryStore(()->{db.data.clear();db.seed(1,new History(1,"a",1),new History(1,"b",2));db.seed(2,new History(2,"a",3));});
+        return new HomeScreen();
+    }
+    static int total,passed;static final List<String> failures=new ArrayList<>();
+    interface Check{boolean run();}
+    static void check(String n,Check c){total++;try{if(c.run()){passed++;return;}}catch(RuntimeException|AssertionError e){}failures.add(n);}
+    public static void main(String[] args){
+        check("clear_ui_waits_for_serial_storage_and_main_confirmation",()->{var h=fresh();h.userClear(h.first());if(h.count()!=2||h.mPresenter.isDelete()||Task.serial.size()!=1)return false;Task.next();if(h.count()!=2||!db.data.getOrDefault(1,List.of()).isEmpty())return false;App.flush();return h.count()==0&&h.mAdapter.size()==3&&Notify.failed==0;});
+        check("clear_failure_preserves_rows_and_notifies",()->{var h=fresh();db.failDelete=true;h.userClear(h.first());Task.next();App.flush();return h.count()==2&&h.has("a")&&h.has("b")&&!h.mPresenter.isDelete()&&Notify.failed==1&&db.data.get(1).size()==2;});
+        check("clear_scheduling_rejection_preserves_rows",()->{var h=fresh();Task.reject=true;h.userClear(h.first());return h.count()==2&&db.deletes==0&&Notify.failed==1;});
+        check("clear_pending_refuses_duplicate_old_row",()->{var h=fresh();var row=h.first();h.userClear(row);h.onLongClick(row);h.onLongClick(row);if(Task.serial.size()!=1||h.mPresenter.isDelete())return false;Task.next();App.flush();return h.count()==0&&db.deletes==1;});
+        check("clear_pending_does_not_delete_current_other_catalog",()->{var h=fresh();h.userClear(h.first());VodConfig.cid=2;h.getHistory();Task.next();App.flush();return h.count()==1&&h.has("a")&&db.data.get(2).size()==1&&Notify.failed==0;});
+        check("restored_store_refuses_old_clear",()->{var h=fresh();h.userClear(h.first());History.restoreHistoryStore(()->db.seed(1,new History(1,"restored",10)));h.getHistory();Task.next();App.flush();return h.count()==1&&h.has("restored")&&db.deletes==0&&Notify.failed==0;});
+        check("old_clear_does_not_retire_new_store_same_catalog",()->{var h=fresh();h.userClear(h.first());History.restoreHistoryStore(()->db.seed(1,new History(1,"restored",10)));h.getHistory();h.userClear(h.first());Task.next();App.flush();if(!h.has("restored"))return false;Task.next();App.flush();return h.count()==0&&db.deletes==1;});
+        check("failed_clear_does_not_notify_other_profile",()->{var h=fresh();db.failDelete=true;h.userClear(h.first());VodConfig.cid=2;h.getHistory();Task.next();App.flush();return h.count()==1&&h.has("a")&&Notify.failed==0;});
+        check("destroyed_screen_does_not_receive_clear_completion",()->{var h=fresh();h.userClear(h.first());h.destroyed=true;Task.next();App.flush();return h.count()==2&&db.deletes==1&&Notify.failed==0;});
+        check("single_delete_keeps_other_card_and_source",()->{var h=fresh();h.userDelete(h.first());return h.count()==1&&h.has("b")&&db.data.get(2).size()==1&&h.mPresenter.isDelete()&&Notify.failed==0;});
+        check("single_delete_failure_keeps_row_rebinds_for_retry",()->{var h=fresh();db.failDelete=true;var row=h.first();h.userDelete(row);if(h.count()!=2||Notify.failed!=1||!h.has("a")||h.mHistoryAdapter.binds<3)return false;db.failDelete=false;h.userDelete(h.first());return h.count()==1&&h.has("b");});
+        check("single_delete_retired_store_not_removed_from_ui",()->{var h=fresh();var a=h.first();History.restoreHistoryStore(()->db.seed(1,new History(1,"a",10)));h.userDelete(a);return h.count()==2&&h.has("a")&&db.deletes==0;});
+        check("single_delete_stale_card_cannot_delete_new_visible_replacement",()->{var h=fresh();var a=h.first();db.seed(1,new History(1,"a",10),new History(1,"b",2));h.getHistory();h.userDelete(a);return h.count()==2&&db.deletes==0&&db.data.get(1).get(0).createTime==10;});
+        check("single_delete_last_row_hides_history_only",()->{var h=fresh();h.userDelete(h.first());h.userDelete(h.first());return h.count()==0&&h.mAdapter.size()==3&&!h.mPresenter.isDelete()&&db.data.get(2).size()==1;});
+        check("clear_completion_read_failure_does_not_claim_empty",()->{var h=fresh();h.userClear(h.first());Task.next();db.failRead=true;App.flush();return h.count()==2&&Notify.failed==1;});
+        check("clear_pending_uses_current_presenter_after_resize",()->{var h=fresh();h.userClear(h.first());h.getHistory(true);Task.next();App.flush();return h.count()==0&&h.mAdapter.size()==3&&Notify.failed==0;});
+        check("clear_does_not_remove_new_history_written_after_commit",()->{var h=fresh();h.userClear(h.first());Task.next();db.seed(1,new History(1,"new",10));App.flush();return h.count()==1&&h.has("new")&&Notify.failed==0;});
+        check("background_clear_failure_does_not_intrude_on_other_window",()->{var h=fresh();db.failDelete=true;h.userClear(h.first());h.focused=false;Task.next();App.flush();return h.count()==2&&Notify.failed==0;});
+        System.out.println("TV_HOME_HISTORY_RECEIPT "+passed+"/"+total+" FAILURES "+String.join(",",failures));if(passed!=total)System.exit(2);
+    }
+}

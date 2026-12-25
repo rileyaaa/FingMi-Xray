@@ -87,6 +87,7 @@ public class LibraryCardInput {
     }
     static class Home implements HistoryPresenter.OnClickListener {
         final HistoryPresenter mPresenter=new HistoryPresenter(this);final List<History> mHistoryAdapter=new ArrayList<>();
+        final Map<Integer,History> pendingHistoryClears=new HashMap<>();
         int opened,deleted,cleared;boolean finishing,destroyed;
         boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
         void setHistoryDelete(boolean value){mPresenter.setDelete(value);}

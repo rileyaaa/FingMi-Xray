@@ -46,22 +46,29 @@ public class Harness {
     }
     static class End extends Callback {boolean success,error; public void success(){success=true;}public void error(){error=true;}}
     static End restore(boolean valid)throws Exception { End e=new End();BackupManager.restore(archive(valid),e);return e; }
-    static class HistoryPresenter {boolean isDelete(){return false;}void setDelete(boolean b){}}
+    static class Notify {static void show(int resource){}}
+    static class HistoryPresenter {boolean delete;boolean isDelete(){return delete;}void setDelete(boolean b){delete=b;}}
     static class Adapter {
         final List<History> items=new ArrayList<>();
         void remove(History h){items.remove(h);} int size(){return items.size();}
         void removeItems(int i,int n){}void clear(){items.clear();}
         int indexOf(History x){return items.indexOf(x);} History get(int i){return items.get(i);}
+        void notifyArrayItemRangeChanged(int p,int n){}
     }
     static class Home {
         Adapter mHistoryAdapter=new Adapter(),mAdapter=new Adapter();
         HistoryPresenter mPresenter=new HistoryPresenter();
+        final Map<Integer,History> pendingHistoryClears=new HashMap<>();
+        boolean isFinishing(){return false;}boolean isDestroyed(){return false;}boolean hasWindowFocus(){return true;}
+        void setHistoryDelete(boolean value){mPresenter.setDelete(value);}
+        void getHistory(){mHistoryAdapter.items.clear();mHistoryAdapter.items.addAll(History.get());}
         int getHistoryIndex(){return 0;}
         @HOME_DELETE@
         @HOME_CLEAR@
         @HOME_CURRENT@
-        void erase(History h){mHistoryAdapter.items.add(h);onItemDelete(h);}
-        void clear(History h){@CLEAR_CALL@}
+        @HOME_RECEIPT@
+        void erase(History h){mHistoryAdapter.items.add(h);mPresenter.setDelete(true);onItemDelete(h);}
+        void clear(History h){mHistoryAdapter.items.add(h);mPresenter.setDelete(true);@CLEAR_CALL@}
     }
     static final class Source {static boolean isPush(String id){return false;}}
     static final class Host {

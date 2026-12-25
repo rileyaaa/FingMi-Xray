@@ -73,6 +73,7 @@ import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.net.OkHttp;
+import com.github.catvod.utils.Task;
 import com.google.common.collect.Lists;
 
 import org.greenrobot.eventbus.Subscribe;
@@ -80,7 +81,9 @@ import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
@@ -103,6 +106,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private ArrayObjectAdapter mFuncAdapter;
     private ArrayObjectAdapter mAdapter;
     private HistoryPresenter mPresenter;
+    private final Map<Integer, History> pendingHistoryClears = new HashMap<>();
     private VodPresenter mVodPresenter;
     private SiteViewModel mViewModel;
     private Intent pendingAction;
@@ -466,11 +470,58 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mHistoryAdapter.notifyArrayItemRangeChanged(0, mHistoryAdapter.size());
     }
 
+    private boolean historyClearPending(History item) {
+        History pending = pendingHistoryClears.get(item.getCid());
+        return pending != null && pending.ownsHistoryStore();
+    }
+
     private void clearHistory(History item) {
-        mAdapter.removeItems(getHistoryIndex(), 1);
-        item.clearOwnedStore();
-        mPresenter.setDelete(false);
-        mHistoryAdapter.clear();
+        if (!isCurrentHistory(mPresenter, item) || historyClearPending(item)) return;
+        int cid = item.getCid();
+        pendingHistoryClears.put(cid, item);
+        // Return to browse mode now, but keep the actual rows until storage
+        // confirms the clear. The serial queue still orders ordinary history writes.
+        setHistoryDelete(false);
+        try {
+            Task.executeSerial(() -> {
+                boolean committed;
+                try {
+                    committed = item.withHistoryStore(() -> {
+                        History.delete(cid);
+                        return true;
+                    });
+                } catch (RuntimeException failure) {
+                    committed = false;
+                }
+                boolean success = committed;
+                App.post(() -> finishHistoryClear(item, success));
+            });
+        } catch (RuntimeException unavailable) {
+            finishHistoryClear(item, false);
+        }
+    }
+
+    private void finishHistoryClear(History item, boolean committed) {
+        int cid = item.getCid();
+        if (pendingHistoryClears.get(cid) != item) return;
+        pendingHistoryClears.remove(cid);
+        refreshHistoryAfterDelete(item, committed);
+    }
+
+    private void refreshHistoryAfterDelete(History item, boolean committed) {
+        if (isFinishing() || isDestroyed() || !item.ownsHistoryStore() || item.getCid() != VodConfig.getCid()) return;
+        // Read the current catalog again instead of changing displayed rows
+        // optimistically. This also keeps any newer, already persisted history.
+        try {
+            getHistory();
+        } catch (RuntimeException unavailable) {
+            committed = false;
+        }
+        if (!committed) {
+            int row = mHistoryAdapter.indexOf(item);
+            if (row >= 0) mHistoryAdapter.notifyArrayItemRangeChanged(row, 1);
+            if (hasWindowFocus()) Notify.show(R.string.history_change_failed);
+        }
     }
 
     private int getHistoryIndex() {
@@ -646,14 +697,22 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     public void onItemDelete(History item) {
-        mHistoryAdapter.remove(com.fongmi.android.tv.playback.vod.VodHistoryPolicy.forgetHistory(item));
-        if (mHistoryAdapter.size() > 0) return;
-        mAdapter.removeItems(getHistoryIndex(), 1);
-        mPresenter.setDelete(false);
+        if (!isCurrentHistory(mPresenter, item) || !mPresenter.isDelete() || historyClearPending(item)) return;
+        boolean committed;
+        try {
+            committed = item.withHistoryStore(() -> {
+                com.fongmi.android.tv.playback.vod.VodHistoryPolicy.forgetHistory(item);
+                return true;
+            });
+        } catch (RuntimeException failure) {
+            committed = false;
+        }
+        refreshHistoryAfterDelete(item, committed);
     }
 
     @Override
     public boolean onLongClick(History item) {
+        if (!isCurrentHistory(mPresenter, item) || historyClearPending(item)) return true;
         if (mPresenter.isDelete()) clearHistory(item);
         else setHistoryDelete(true);
         return true;
@@ -744,6 +803,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     protected void onDestroy() {
+        pendingHistoryClears.clear();
         menuInput.retire();
         if (--instanceCount == 0 && !isChangingConfigurations()) {
             BackupManager.backup();

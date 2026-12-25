@@ -23,6 +23,8 @@ def run(mode,before=None):
     history=history[history.index("public class HistoryPresenter"):].replace("public class HistoryPresenter","static class HistoryPresenter",1)
     km="\n".join(extract(keep_activity,x) for x in ("public void onItemDelete(Keep item) {","public boolean onLongClick() {"))
     hm="\n".join(extract(home,x) for x in ("public boolean isCurrentHistory(HistoryPresenter source, History item) {","public boolean onLongClick(History item) {"))
+    if "private boolean historyClearPending(History item) {" in home:
+        hm+="\n"+extract(home,"private boolean historyClearPending(History item) {")
     wm=word[word.index("public class WordAdapter"):].replace("public class WordAdapter","static class WordAdapter",1)
     sm="\n".join(extract(search,x) for x in ("public void onItemClick(String text) {","public void onSearch() {","private void setKeyword(String text) {","private boolean empty() {"))
     code=(HERE/"library-card-input-owner/Harness.java.in").read_text()

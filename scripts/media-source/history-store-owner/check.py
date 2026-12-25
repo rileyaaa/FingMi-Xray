@@ -34,10 +34,13 @@ def block(src,label):
  return src[i:j+1]
 check=D/'Harness.java.in'
 h=check.read_text()
+receipt='private boolean historyClearPending(History item)' in home
+receipt_methods='\n'.join(block(home,name) for name in ('private boolean historyClearPending(','private void finishHistoryClear(','private void refreshHistoryAfterDelete(')) if receipt else ''
 for marker,content in {
  '@HOME_DELETE@':block(home,'public void onItemDelete(History item)'),
  '@HOME_CLEAR@':block(home,'private void clearHistory('),
  '@HOME_CURRENT@':block(home,'public boolean isCurrentHistory('),
+ '@HOME_RECEIPT@':receipt_methods,
  '@CLEAR_CALL@':'clearHistory(h.getCid());' if a.expect_baseline_defect else 'clearHistory(h);',
  '@ALIAS_REPLACE@':block(controller,'private void replaceVodId('),
  }.items():
@@ -56,7 +59,7 @@ names={
  'androidx/media3/common/C.java':'package androidx.media3.common; public class C {public static final long TIME_UNSET=-99L;}',
  prefix+'App.java':'package com.fongmi.android.tv; public class App {static final com.google.gson.Gson g=new com.google.gson.Gson();public static com.google.gson.Gson gson(){return g;} public static void post(Runnable r){r.run();}}',
  prefix+'Constant.java':'package com.fongmi.android.tv; public class Constant {public static final long HISTORY_TIME=999999999999L;}',
- prefix+'R.java':'package com.fongmi.android.tv; public class R {public static final class string{public static final int play_backward=1,play_forward=2,play_backward_hint=3,play_forward_hint=4;}}',
+ prefix+'R.java':'package com.fongmi.android.tv; public class R {public static final class string{public static final int play_backward=1,play_forward=2,play_backward_hint=3,play_forward_hint=4,history_change_failed=5;}}',
  prefix+'setting/SpeedSetting.java':'package com.fongmi.android.tv.setting; public class SpeedSetting{public static final float NORMAL=1f;}',
  prefix+'setting/Setting.java':'package com.fongmi.android.tv.setting; public class Setting{public static boolean off; public static boolean isIncognito(){return off;}}',
  prefix+'api/config/VodConfig.java':'package com.fongmi.android.tv.api.config; public class VodConfig {public static int cid=1;public static int getCid(){return cid;} public static VodConfig get(){return new VodConfig();}public com.fongmi.android.tv.bean.Site getSite(String key){return new com.fongmi.android.tv.bean.Site();}public static void restoreSourceState(Runnable r){r.run();}}',

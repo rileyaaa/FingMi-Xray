@@ -29,4 +29,5 @@
     <string name="play_quality_option">畫質選項 %1$d</string>
     <string name="tv_keep_state_saved">收藏，已收藏</string>
     <string name="tv_keep_state_not_saved">收藏，未收藏</string>
+    <string name="history_change_failed">無法更新觀看歷史</string>
 </resources>
