@@ -1,0 +1,159 @@
+import java.util.*;
+import java.util.function.*;
+import java.util.concurrent.*;
+import java.lang.annotation.*;
+class VideoProjection {
+    @interface Nullable {}
+    static class R {
+        static class id { static final int dolbyVisionOn=2,dolbyVisionOff=3; }
+        static class string {static final int player_dolby_vision_output=1,mpv_script_error=2;}
+    }
+    static class View {
+        static final int VISIBLE=0,GONE=8;
+        boolean shown=true,enabled=true,attached=true,clickable=true,selected;
+        void setVisibility(int v){shown=v==VISIBLE;}
+        boolean isShown(){return shown;}
+        void setEnabled(boolean b){enabled=b;}
+        boolean isEnabled(){return enabled;}
+        boolean isAttachedToWindow(){return attached;}
+        void setClickable(boolean b){clickable=b;}
+        void setSelected(boolean b){selected=b;}
+        void setOnClickListener(Object listener){}
+    }
+    static class Text {
+        void setText(int t){}
+        void setText(String t){}
+        String getText(){return "control";}
+    }
+    interface OnChecked {void changed(CompoundButton button,boolean checked);}
+    static class CompoundButton extends View {
+        OnChecked listener;
+        boolean checked;
+        void setOnCheckedChangeListener(OnChecked listener){this.listener=listener;}
+        void setChecked(boolean value){boolean changed=checked!=value;checked=value;if(changed&&listener!=null)listener.changed(this,value);}
+        boolean isChecked(){return checked;}
+    }
+    static class Chip extends View {
+        final int id;Chip(int id){this.id=id;}int getId(){return id;}
+    }
+    interface Choice {void changed(ChipGroup group,List<Integer> ids);}
+    static class ChipGroup extends View {
+        int checked;Choice listener;
+        void check(int v){checked=v;if(listener!=null)listener.changed(this,List.of(v));}
+        void setOnCheckedStateChangeListener(Choice e){listener=e;}
+    }
+    static class ButtonGroup {void clearOnButtonCheckedListeners(){}}
+    static class Slider extends View {
+        interface Listener { void change(Slider source,float value,boolean user); }
+        Listener listener;float value;
+        void clearOnChangeListeners(){listener=null;}
+        void addOnChangeListener(Listener l){listener=l;}
+        void setContentDescription(String s){}
+        void setValueFrom(float v){}
+        void setValueTo(float v){}
+        void setStepSize(float v){}
+        void setLabelFormatter(Function<Float,String> label){}
+        Runnable queued(float v,boolean user){Listener old=listener;return ()->old.change(this,v,user);}
+    }
+    static class ViewSettingSliderBinding {Text title=new Text(),value=new Text();Slider slider=new Slider();}
+    static class SliderUtil {
+        static float snap(float value,float from,float to,float step){return Math.min(to,Math.max(from,value));}
+        static float snap(Slider slider,float value){return value;}
+        static void setValue(Slider s,float value){s.value=value;if(s.listener!=null)s.listener.change(s,value,false);}
+    }
+    static class DolbyVisionOutputPolicy {static final int AUTO=0,ASSUME_SUPPORTED=1,ASSUME_UNSUPPORTED=2;}
+    enum VideoOutputOption {GPU_NEXT,VULKAN}
+    static class MpvUtil {static boolean isMotionEnabled(){return false;}}
+    static class Player {
+        static final int EVENT_TRACKS_CHANGED=1,EVENT_RENDERED_FIRST_FRAME=2,EVENT_PLAYBACK_STATE_CHANGED=3;
+        static class Events {boolean containsAny(int... events){return true;}}
+        void removeListener(Object t){}
+    }
+    static class MpvPlayer extends Player {
+        Integer pending;
+        Integer getPendingDolbyVisionOutputPolicy(){return pending;}
+        boolean canSetVideoOutputOption(){return true;}
+        void removeMotionInterpolationListener(Runnable r){}
+    }
+    static class MotionPanel { int updates;void release(){} void updateMotion(){updates++;} }
+    static class Future {
+        Consumer<Void> success;Consumer<Throwable> failure;
+        void finish(Throwable e){if(e==null)success.accept(null);else failure.accept(e);}
+    }
+    record Callback(Consumer<Void> success,Consumer<Throwable> failure){}
+    static class Futures {static void addCallback(Future f,Callback b,Executor ex){f.success=b.success;f.failure=b.failure;}}
+    static class Task {static Callback callback(Consumer<Void> yes,Consumer<Throwable> no){return new Callback(yes,no);}}
+    static class MoreExecutors {static Executor directExecutor(){return Runnable::run;}}
+    static class Notify {
+        static int calls;
+        static String getError(int code,Throwable error){return "error";}
+        static void show(String text){calls++;}
+    }
+    static class OutputSetting {
+        static boolean tunneling;
+        static int policy;
+        static boolean isTunnelingEnabled(){return tunneling;}
+        static int getDolbyVisionOutputPolicy(){return policy;}
+    }
+    static class PlayerManager {
+        Player current=new Player();
+        boolean retired,canTunnel=true,refuseTunnel;
+        int tunnelWrites,policyWrites,gpuWrites,previewCalls,applies;
+        boolean preview;
+        Future pending=new Future();
+        Player getVideoSettingEventSource(){return current;}
+        boolean isReleased(){return retired;}
+        boolean canSetTunneling(){return canTunnel;}
+        void setTunnelingEnabled(boolean value){tunnelWrites++;if(canTunnel&&!refuseTunnel)OutputSetting.tunneling=value;}
+        Future setDolbyVisionOutputPolicy(Player source,int policy){policyWrites++;return pending=new Future();}
+        Future setMpvVideoOutput(Player source,VideoOutputOption option,boolean value){gpuWrites++;return pending=new Future();}
+        Boolean getPendingMpvVideoOutput(Player source,VideoOutputOption option){return null;}
+        void previewVideoSetting(boolean b){previewCalls++;preview=b;}
+        void refreshVideoSetting(){applies++;}
+    }
+    static class MpvOutput {
+        CompoundButton mpvGpuNext=new CompoundButton(),mpvVulkan=new CompoundButton();
+        View mpvVulkanRow=new View();
+    }
+    static class Binding {
+        View tunnelRow=new View(), compare=new View(),reset=new View();
+        CompoundButton tunnel=new CompoundButton();
+        ChipGroup dolbyVisionGroup=new ChipGroup();
+        Chip dolbyVisionAuto=new Chip(1),dolbyVisionOn=new Chip(2),dolbyVisionOff=new Chip(3);
+        MpvOutput mpvOutput=new MpvOutput();
+        ButtonGroup tabGroup=new ButtonGroup();
+    }
+    final Binding binding=new Binding();
+    final PlayerManager player=new PlayerManager();
+    final Player eventSource;
+    final MotionPanel motionPanel=new MotionPanel();
+    final Runnable mpvMotionListener=this::updateMpvControls;
+    boolean released,previewOriginal;
+    int currentTab,controlReads,outputReads,presets,resets,custom;
+    Runnable stopComparing;
+    /*FIELDS*/
+    VideoProjection(boolean mpv){if(mpv)player.current=new MpvPlayer();eventSource=player.current;}
+    void bind(){bindTunneling();}
+    void event(Player source){onEvents(source,new Player.Events());}
+    void tunnel(boolean v){onTunnelChanged(binding.tunnel,v);}
+    void wrongButton(){onTunnelChanged(new CompoundButton(),true);}
+    void policy(int id){onDolbyVisionChecked(binding.dolbyVisionGroup,List.of(id));}
+    void gpu(){onMpvGpuNextClicked(binding.mpvOutput.mpvGpuNext);}
+    void vulkan(){onMpvVulkanClicked(binding.mpvOutput.mpvVulkan);}
+    void switches(CompoundButton button,Boolean pending,boolean enabled,boolean canChange){updateMpvOutputSwitch(button,pending,enabled,canChange);}
+    void bindSlider(ViewSettingSliderBinding item,Consumer<Float> setter){setupSlider(item,1,0,2,.1f,1,"%+.2f",setter);}
+    void preview(boolean value){previewOriginal(value);}
+    void preset(ChipGroup group){onPresetChecked(group,List.of(1));}
+    void reset(){onReset(binding.reset);}
+    void resetAllInput(){onResetLong(binding.reset);}
+    void refreshOutput(){updateMpvControls();}
+    void updateControls(){controlReads++;}
+    void updateMpvOutput(){outputReads++;}
+    void updatePresetCheck(){}
+    void applyPreset(ChipGroup group,int id){presets++;}
+    void resetAll(){resets++;}
+    void resetPreset(){resets++;}
+    void resetAdjust(){resets++;}
+    void switchToCustom(){custom++;}
+    /*METHODS*/
+}

@@ -3099,6 +3099,247 @@ def tv_danmaku_menu_owner(src):
         super.onDestroyView();""")
 
 
+def tv_live_navigation_and_bookmarks(src):
+    # No active favourite row can exist after removing the last saved station.
+    # Keep normal Across/local-wrap policy and never select from an old catalog.
+    src = one(src, """    private void moveChannel(int delta) {
+        Group group = state.getGroup();
+        if (group == null || group.isEmpty()) return;
+        int size = group.getChannel().size();
+        int position = group.getPosition() + delta;
+        boolean limit = position < 0 || position >= size;
+        if (LiveSetting.isAcross() && limit) moveGroup(delta);
+        else group.setPosition(limit ? wrap(position, size) : position);
+        group = state.getGroup();
+        if (group != null && !group.isEmpty()) selectChannel(group.current());
+    }
+
+    private void moveGroup(int delta) {
+        int count = host.getGroupCount();
+        if (count <= 1) return;
+        Group current = state.getGroup();
+        int position = host.getGroupPosition();
+        // Focus can still point to the previous section between two remote presses.
+        if (position < 0 || position >= count || host.getGroup(position) != current) {
+            position = 0;
+            while (position < count && host.getGroup(position) != current) position++;
+            if (position == count) return;
+        }
+        for (int i = 0; i < count; i++) {
+            position = wrap(position + delta, count);
+            Group target = host.getGroup(position);
+            if (target.skip() || target.isEmpty()) continue;
+            target.setPosition(delta > 0 ? 0 : target.getChannel().size() - 1);
+            if (target == current) return; // Wrap locally when no other section is playable.
+            state.setGroup(target);
+            host.renderGroupSelection(target);
+            host.renderGroupChannels(target);
+            return;
+        }
+    }""", """    private void moveChannel(int delta) {
+        Group group = state.getGroup();
+        if (group == null) return;
+        int count = host.getGroupCount();
+        int groupIndex = host.getGroupPosition();
+        // The displayed selection may lag or a catalog may have been replaced.
+        if (groupIndex < 0 || groupIndex >= count || host.getGroup(groupIndex) != group) {
+            groupIndex = 0;
+            while (groupIndex < count && host.getGroup(groupIndex) != group) groupIndex++;
+            if (groupIndex == count) return;
+        }
+        int size = group.getChannel().size();
+        int position = group.getPosition();
+        if (size == 0) {
+            // Deleting the last favourite does not stop its current stream.
+            // With Across enabled the next/previous channel can leave the empty section.
+            if (!LiveSetting.isAcross() || !moveGroup(delta, groupIndex)) return;
+        } else if (position < 0 || position >= size) {
+            group.setPosition(delta > 0 ? 0 : size - 1);
+        } else {
+            int next = position + delta;
+            if (next >= 0 && next < size) group.setPosition(next);
+            else if (!LiveSetting.isAcross() || !moveGroup(delta, groupIndex)) {
+                group.setPosition(delta > 0 ? 0 : size - 1);
+            }
+        }
+        group = state.getGroup();
+        if (group != null && group.getPosition() >= 0 && group.getPosition() < group.getChannel().size()) {
+            selectChannel(group.current());
+        }
+    }
+
+    private boolean moveGroup(int delta, int position) {
+        int count = host.getGroupCount();
+        Group current = state.getGroup();
+        for (int i = 0; i < count; i++) {
+            position = wrap(position + delta, count);
+            Group target = host.getGroup(position);
+            if (target.skip() || target.isEmpty()) continue;
+            target.setPosition(delta > 0 ? 0 : target.getChannel().size() - 1);
+            if (target == current) return true;
+            state.setGroup(target);
+            host.renderGroupSelection(target);
+            host.renderGroupChannels(target);
+            return true;
+        }
+        return false;
+    }""")
+    return src
+
+
+def tv_live_favorite_resume(src):
+    # When a playing favourite has been removed, its saved name and exact
+    # line still identify an ordinary provider if and only if the match is unique.
+    # This is a same-catalog lookup; never fetch another source or unlock a row.
+    src = one(src, """        if (chosen == null) return new int[]{1, 0};
+        if (unnamed) items.get(chosen[0]).getChannel().get(chosen[1]).setIndex(savedLine);
+        return chosen;
+    }
+
+    public int[] findByChannelNumber""", """        if (!items.isEmpty() && items.get(0).isKeep()
+                && items.get(0).getName().equals(splits[0]) && chosen == null) {
+            int[] fallback = findRemovedFavorite(items, splits[1], splits[2]);
+            if (fallback != null) return fallback;
+        }
+        if (chosen == null) return new int[]{1, 0};
+        if (unnamed) items.get(chosen[0]).getChannel().get(chosen[1]).setIndex(savedLine);
+        return chosen;
+    }
+
+    private int[] findRemovedFavorite(List<Group> items, String name, String line) {
+        int[] match = null;
+        int lineIndex = -1;
+        for (int i = 1; i < items.size(); i++) {
+            Group group = items.get(i);
+            if (group.isKeep() || group.isHidden()) continue;
+            List<Channel> rows = group.getChannel();
+            for (int j = 0; j < rows.size(); j++) {
+                Channel row = rows.get(j);
+                if (!row.getName().equals(name)) continue;
+                int index = row.findSavedLine(line);
+                if (index < 0) continue;
+                if (match != null) return null;
+                match = new int[]{i, j};
+                lineIndex = index;
+            }
+        }
+        if (match != null) items.get(match[0]).getChannel().get(match[1]).setIndex(lineIndex);
+        return match;
+    }
+
+    public int[] findByChannelNumber""")
+    return src
+
+
+def tv_video_output_panel_owner(src):
+    # The TV settings sheet may outlive an engine handoff or a rebind.
+    # Keep the existing capabilities and all player command checks; only a
+    # currently displayed, enabled control may initiate an ordinary preference.
+    src = one(src, "    private boolean released;", """    private boolean released;
+    private final java.util.IdentityHashMap<Slider, Object> sliderOwners = new java.util.IdentityHashMap<>();
+
+    private boolean ownsPanel() {
+        return !released && eventSource != null && !player.isReleased() && eventSource == player.getVideoSettingEventSource();
+    }
+
+    private static boolean usable(View view) {
+        return view != null && view.isAttachedToWindow() && view.isShown() && view.isEnabled();
+    }""")
+    src = one(src, "        released = true;", "        released = true;\n        sliderOwners.clear();")
+    src = one(src, "        if (source != player.getVideoSettingEventSource()) return;",
+              "        if (!ownsPanel() || source != eventSource) return;")
+    src = one(src, """            updateControls();
+            updateMpvOutput();
+            motionPanel.updateMotion();""", """            bindTunneling();
+            updateControls();
+            updateMpvOutput();
+            motionPanel.updateMotion();""")
+    src = one(src, """        binding.tunnelRow.setVisibility(tunnelingAvailable ? View.VISIBLE : View.GONE);
+        binding.tunnel.setChecked(OutputSetting.isTunnelingEnabled());""",
+              """        binding.tunnel.setOnCheckedChangeListener(null);
+        binding.tunnelRow.setVisibility(tunnelingAvailable ? View.VISIBLE : View.GONE);
+        binding.tunnel.setEnabled(tunnelingAvailable);
+        binding.tunnel.setChecked(OutputSetting.isTunnelingEnabled());""")
+    src = one(src, """    private void onTunnelChanged(CompoundButton button, boolean enabled) {
+        player.setTunnelingEnabled(enabled);
+    }""", """    private void onTunnelChanged(CompoundButton button, boolean enabled) {
+        if (!ownsPanel() || button != binding.tunnel || !usable(button) || !binding.tunnelRow.isShown()
+                || !player.canSetTunneling()) return;
+        player.setTunnelingEnabled(enabled);
+        if (ownsPanel()) bindTunneling();
+    }""")
+    src = one(src, """    private void onDolbyVisionChecked(ChipGroup group, List<Integer> checkedIds) {
+        if (checkedIds.isEmpty()) return;""", """    private void onDolbyVisionChecked(ChipGroup group, List<Integer> checkedIds) {
+        if (!ownsPanel() || group != binding.dolbyVisionGroup || !usable(group) || checkedIds.isEmpty()) return;""")
+    for method in ("onDolbyVisionFinished", "onMpvOutputFinished"):
+        src = one(src, f"    private void {method}(@Nullable Throwable error) {{\n        if (released) return;",
+                  f"    private void {method}(@Nullable Throwable error) {{\n        if (!ownsPanel()) return;")
+    src = one(src, """    private void updateMpvControls() {
+        updateDolbyVision();""", """    private void updateMpvControls() {
+        if (!ownsPanel()) return;
+        updateDolbyVision();""")
+    src = one(src, """        if (canChange || pending != null) button.setEnabled(pending == null);
+        button.setClickable(canChange && pending == null);""",
+              """        boolean available = canChange && pending == null;
+        button.setEnabled(available);
+        button.setClickable(available);""")
+    src = one(src, """    private void onMpvGpuNextClicked(View view) {
+        setMpvVideoOutput""", """    private void onMpvGpuNextClicked(View view) {
+        if (!ownsPanel() || view != binding.mpvOutput.mpvGpuNext || !usable(view)) return;
+        setMpvVideoOutput""")
+    src = one(src, """    private void onMpvVulkanClicked(View view) {
+        setMpvVideoOutput""", """    private void onMpvVulkanClicked(View view) {
+        if (!ownsPanel() || view != binding.mpvOutput.mpvVulkan || !usable(view)
+                || !binding.mpvOutput.mpvVulkanRow.isShown()) return;
+        setMpvVideoOutput""")
+    src = one(src, """    private void onPresetChecked(ChipGroup group, List<Integer> checkedIds) {
+        if (checkedIds.isEmpty())""", """    private void onPresetChecked(ChipGroup group, List<Integer> checkedIds) {
+        if (!ownsPanel() || !usable(group)) return;
+        if (checkedIds.isEmpty())""")
+    src = one(src, """    private boolean onResetLong(View view) {
+        resetAll();""", """    private boolean onResetLong(View view) {
+        if (!ownsPanel() || view != binding.reset || !usable(view)) return true;
+        resetAll();""")
+    src = one(src, """    private void onReset(View view) {
+        previewOriginal(false);""", """    private void onReset(View view) {
+        if (!ownsPanel() || view != binding.reset || !usable(view)) return;
+        previewOriginal(false);""")
+    src = one(src, """        Slider slider = item.slider;
+        slider.setContentDescription(item.title.getText());""", """        Slider slider = item.slider;
+        Object owner = new Object();
+        sliderOwners.put(slider, owner);
+        slider.setContentDescription(item.title.getText());""")
+    src = one(src, """            if (!fromUser) return;
+            previewOriginal(false);""", """            if (!fromUser || !ownsPanel() || source != slider || !usable(source) || sliderOwners.get(source) != owner) return;
+            previewOriginal(false);""")
+    src = one(src, """    private void apply() {
+        if (isPlayerAvailable()) player.refreshVideoSetting();""", """    private void apply() {
+        if (ownsPanel()) player.refreshVideoSetting();""")
+    src = one(src, """    private void previewOriginal(boolean original) {
+        if (previewOriginal == original) return;""", """    private void previewOriginal(boolean original) {
+        if (original && (!ownsPanel() || !usable(binding.compare))) return;
+        if (previewOriginal == original) return;""")
+    return one(src, """        if (!isPlayerAvailable()) return;
+        player.previewVideoSetting(original);""", """        // Clear a held comparison on the original player during ordinary
+        // close, but do not cancel a replacement player's own comparison.
+        if (!isPlayerAvailable() || eventSource != player.getVideoSettingEventSource()) return;
+        player.previewVideoSetting(original);""")
+
+
+def tv_audio_output_active_view(src):
+    src = one(src, """    private boolean ownsPanel() {
+        return !released && eventSource == player.getPlayer();
+    }""", """    private boolean ownsPanel() {
+        return !released && eventSource != null && !player.isReleased() && eventSource == player.getPlayer();
+    }""")
+    return one(src, """    private void onAudioPassThroughChanged(CompoundButton button, boolean enabled) {
+        if (!ownsPanel()) return;
+        button.setEnabled(false);""", """    private void onAudioPassThroughChanged(CompoundButton button, boolean enabled) {
+        if (!ownsPanel() || button != binding.audioPassThrough || !button.isAttachedToWindow()
+                || !button.isShown() || !button.isEnabled() || isAudioPassThroughChanging()) return;
+        button.setEnabled(false);""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -3118,11 +3359,11 @@ def stage(dest):
                app / "playback/vod/VodHistoryPolicy.java": lambda s: tv_history_write_ownership(tv_incognito_history_order(s)),
                app / "playback/vod/VodPlaybackController.java": lambda s: tv_history_replace_owner(vod_detail_preload_owner(vod_automatic_fallback_player(s))),
                app / "playback/vod/VodPlaybackHost.java": vod_catalogue_host,
-               app / "api/config/LiveConfig.java": lambda s: tv_live_station_owner(tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s)))),
+               app / "api/config/LiveConfig.java": lambda s: tv_live_favorite_resume(tv_live_station_owner(tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s))))),
                app / "api/parser/LiveParser.java": tv_live_child_http_status,
                app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),
                app / "bean/Epg.java": lambda s: live_guide_single_airing(live_empty_guide_retry_data(live_guide_gap_times(s))),
-               app / "playback/live/LivePlaybackController.java": live_guide_click_airing,
+               app / "playback/live/LivePlaybackController.java": lambda src: tv_live_navigation_and_bookmarks(live_guide_click_airing(src)),
                app / "model/LiveViewModel.java": live_guide_view_owner,
                app / "api/config/WallConfig.java": wall_config,
                app / "ui/custom/CustomWallView.java": tv_wallpaper_view,
@@ -3138,7 +3379,8 @@ def stage(dest):
                app / "ui/custom/LiveSubtitleOverlay.java": overlay,
                app / "setting/PlayerSetting.java": mpv_selector,
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
-               app / "ui/dialog/AudioSettingPanel.java": panel,
+               app / "ui/dialog/AudioSettingPanel.java": lambda src: tv_audio_output_active_view(panel(src)),
+               app / "ui/dialog/VideoSettingPanel.java": tv_video_output_panel_owner,
                app / "ui/dialog/SubtitleOffsetPanel.java": subtitle_offset_panel,
                app / "ui/adapter/TranslationServiceAdapter.java": tv_translation_row_owner,
                app / "ui/dialog/SubtitleSearchDialog.java": tv_subtitle_search_owner,

@@ -37,7 +37,7 @@ class AudioProjection {
  static class BandsView{void removeAllViews(){}void addView(Object o){}Object getContext(){return this;}}
  static class Compare{boolean selected;void setSelected(boolean b){selected=b;}}
  static class Tabs{void clearOnButtonCheckedListeners(){}}
- static class CompoundButton{void setEnabled(boolean b){}void setOnCheckedChangeListener(Object o){}}
+ static class CompoundButton{boolean enabled=true,shown=true,attached=true;void setEnabled(boolean b){enabled=b;}boolean isEnabled(){return enabled;}boolean isShown(){return shown;}boolean isAttachedToWindow(){return attached;}void setOnCheckedChangeListener(Object o){}}
  static class ChipGroup{}
  static class Binding{BandsView bands=new BandsView();Compare compare=new Compare();Tabs tabGroup=new Tabs();
   ViewSettingSliderBinding offset=new ViewSettingSliderBinding();CompoundButton audioPassThrough=new CompoundButton();}
@@ -53,7 +53,7 @@ class AudioProjection {
  interface ListenableFuture<V>{}
  static class MoreExecutors {static Executor directExecutor(){return Runnable::run;}}
  static class Manager{
-  Player current=new Player();boolean released;int previewCalls;boolean preview;int offset,offsetWrites,passes;
+  Player current=new Player();boolean released,pending;int previewCalls;boolean preview;int offset,offsetWrites,passes;
   Player getPlayer(){return current;}
   boolean isReleased(){return released;}
   void previewAudioSetting(boolean b){preview=b;previewCalls++;}
@@ -71,7 +71,8 @@ class AudioProjection {
  void bindOffset(){setupOffsetSlider();}void preview(boolean v){previewOriginal(v);}
  void presets(){onPresetChecked(new ChipGroup(),List.of(1));}void channels(){onChannelModeChecked(new ChipGroup(),List.of(1));}
  void loudness(){onLoudnessChanged(new CompoundButton(),true);}void reset(){onReset(new View());}void resetLong(){onResetLong(new View());}
- void passthrough(){onAudioPassThroughChanged(new CompoundButton(),true);}
+ void passthrough(){onAudioPassThroughChanged(binding.audioPassThrough,true);}
+ boolean isAudioPassThroughChanging(){return player.pending;}
  boolean isPlayerAvailable(){return !player.isReleased();}
  boolean canEditAudioOffset(){return ownsAudioOffsetView();}
  void setAudioOffsetMs(int offset){if(canEditAudioOffset()){player.offset=offset;player.offsetWrites++;}}

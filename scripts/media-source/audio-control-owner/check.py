@@ -12,6 +12,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="tv-audio-control-owner-") as tmp:
         work=Path(tmp);candidate=work/"candidate";candidate.mkdir()
         generated=gen["panel"]((MAIN/"ui/dialog/AudioSettingPanel.java").read_text())
+        if "tv_audio_output_active_view" in gen:
+            generated=gen["tv_audio_output_active_view"](generated)
         (candidate/"AudioSettingPanel.generated.java").write_text(generated)
         subprocess.run([sys.executable,"-I","-B",str(HERE/"project.py"),"candidate"],cwd=work,check=True)
         out=work/"classes";out.mkdir()

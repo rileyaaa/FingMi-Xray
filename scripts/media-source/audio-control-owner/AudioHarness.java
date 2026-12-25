@@ -19,6 +19,10 @@ class AudioHarness{
   test("retired pane cannot change preset channel loudness reset passthrough",()->{var p=newPanel();p.player.current=new AudioProjection.Player();p.presets();p.channels();p.loudness();p.reset();p.resetLong();p.passthrough();yes(AudioProjection.AudioSetting.writes==0&&p.presetCalls==0&&p.channelCalls==0&&p.resetCalls==0&&p.player.passes==0,"old controls wrote");});
   test("current pane preserves preset channel loudness reset passthrough",()->{var p=newPanel();p.presets();p.channels();p.loudness();p.reset();p.resetLong();p.passthrough();yes(AudioProjection.AudioSetting.writes==1&&p.presetCalls==1&&p.channelCalls==1&&p.resetCalls==2&&p.player.passes==1,"normal controls lost");});
   test("non-user slider events remain read-only",()->{var p=newPanel();p.changeBands(bands(100));p.bandViews.get(0).slider.queued(40,false).run();yes(AudioProjection.AudioSetting.writes==0,"programmatic write");});
+  test("ordinary pending output change cannot be queued twice",()->{var p=newPanel();p.passthrough();yes(p.player.passes==1,"initial change");p.player.pending=true;p.passthrough();yes(p.player.passes==1,"duplicate output write");});
+  test("hidden or detached output switch cannot save",()->{var p=newPanel();p.binding.audioPassThrough.shown=false;p.passthrough();p.binding.audioPassThrough.shown=true;p.binding.audioPassThrough.attached=false;p.passthrough();yes(p.player.passes==0,"hidden/detached write");});
+  test("pending readback enables no duplicate even if previous button still enabled",()->{var p=newPanel();p.player.pending=true;p.passthrough();yes(p.player.passes==0,"pending output write");});
+  test("released manager rejects still-queued output controls",()->{var p=newPanel();p.player.released=true;p.passthrough();yes(p.player.passes==0,"released player write");});
   System.out.println("TV_AUDIO_CONTROL_OWNER "+pass+"/"+total);if(pass!=total)System.exit(1);
  }
 }
