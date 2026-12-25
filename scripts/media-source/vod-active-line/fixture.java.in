@@ -3,6 +3,9 @@ package com.fongmi.android.tv.playback.vod;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaMetadata;
 import com.fongmi.android.tv.bean.*;
+import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.player.extractor.Source;
 import com.fongmi.android.tv.playback.PlaybackResult;
 import com.fongmi.android.tv.utils.SourceUrl;
 import com.sun.net.httpserver.HttpServer;
@@ -38,7 +41,8 @@ public class ActiveLineProof {
         Flag shown;
         Episode selected;
         long clock;
-        boolean finishing;
+        boolean finishing,playerEmpty,replaceOnStop;
+        int refreshStops,errors,cancellations,replays;
         Fixture(int start, boolean active){
             state.setFlags(List.of(lineA,lineB));
             lineA.setSelected(lineA);lineA.toggle(true,lineA.getEpisodes().get(start));shown=lineA;selected=lineA.getEpisodes().get(start);
@@ -52,6 +56,10 @@ public class ActiveLineProof {
                     case "getVodPlayId","getVodMark"->"";
                     case "hasPlaybackSession","canPreloadNext","isPlayerPlaying"->true;
                     case "isHostFinishing"->finishing;
+                    case "isPlayerEmpty"->playerEmpty;
+                    case "stopPlaybackForRefresh"->{refreshStops++;replaceDuringStop();yield null;}
+                    case "resetPlaybackForError"->{need("missing-episode".equals(args[0]),"wrong ordinary missing message");errors++;yield null;}
+                    case "replay"->{need(((Long)args[0])==0,"wrong ordinary replay start");replays++;yield null;}
                     case "clearPreload"->{prepared=null;yield null;}
                     case "seekToPreloaded"->false;
                     case "preloadPlayback"->{var request=(VodPlayRequest)args[3];body(request);prepared=request;yield true;}
@@ -68,6 +76,7 @@ public class ActiveLineProof {
                 return switch(m.getName()){
                     case "preloadContent"->{preload=(VodPlayRequest)args[0];yield null;}
                     case "cancelPreloadContent"->{preload=null;yield null;}
+                    case "cancelContent"->{cancellations++;yield null;}
                     case "playerContent"->{var request=(VodPlayRequest)args[0];plays.add(request.getFlag()+":"+request.getId());body(request);yield null;}
                     default->throw new AssertionError("unexpected provider call " + m.getName());
                 };
@@ -88,6 +97,11 @@ public class ActiveLineProof {
             var active=state.getActiveRequest();
             controller.selectFlag(lineB);
             need(state.getFlag()==lineB&&shown==lineB&&state.getActiveRequest()==active&&plays.isEmpty(),"unmatched line is browsing only");
+        }
+        void replaceDuringStop(){
+            if(!replaceOnStop)return;
+            replaceOnStop=false;
+            controller.selectEpisode(lineB.getEpisodes().get(1));
         }
         void mature(){clock+=15_001;preloader.onTimeChanged();}
         void resolvePending(){
@@ -148,6 +162,38 @@ public class ActiveLineProof {
             test("ordinary preload still waits then resolves precise next body",()->{var f=new Fixture(1,true);f.preloader.update(f.state.getQuality());need(f.preload==null,"preload did not wait");f.clock=10_000;f.preloader.onTimeChanged();need(f.preload==null,"preload started early");f.clock=15_001;f.preloader.onTimeChanged();need(f.preload!=null&&f.preload.getFlag().equals("main")&&f.preload.getId().equals("a3"),"wrong ordinary next resolver");f.resolvePending();need(f.prepared==f.preload&&f.bodies.equals(List.of("a3")),"wrong prepared result");});
             test("selecting a line with actual matching episode preserves seamless change",()->{var f=new Fixture(1,true);var matching=Flag.create("matched","Episode 2$match2#Episode 3$match3");f.state.setFlags(List.of(f.lineA,f.lineB,matching));f.controller.selectFlag(matching);f.completed("matched","match2");need(f.history.position==12345&&f.history.duration==61000,"matched episode lost seamless position");});
             test("no active request ordinary selected-line next preserved",()->{var f=new Fixture(1,false);f.controller.nextEpisode(true);f.completed("main","a3");});
+            test("ordinary refresh while an earlier episode is still pending follows that request",()->{
+                var f=new Fixture(1,false);var initial=VodPlayRequest.create("site",f.lineA,f.lineA.getEpisodes().get(1));f.state.setPendingRequest(initial);f.browse();
+                f.controller.refresh();f.completed("main","a2");f.savedOld("a2");need(f.refreshStops==1&&f.state.getPendingRequest()!=initial&&f.history.position==12345,"normal retry did not retain old episode or retire request");
+            });
+            test("ordinary resolved active player refresh remains on original episode while browsing",()->{
+                var f=new Fixture(1,true);f.browse();f.controller.refresh();f.completed("main","a2");f.savedOld("a2");need(f.refreshStops==1&&f.history.position==12345,"current restart lost position");
+            });
+            test("ordinary replay while initial request is pending and player empty",()->{
+                var f=new Fixture(1,false);f.state.setPendingRequest(VodPlayRequest.create("site",f.lineA,f.lineA.getEpisodes().get(1)));f.playerEmpty=true;f.browse();
+                f.controller.replay();f.completed("main","a2");need(f.refreshStops==1&&f.history.position==C.TIME_UNSET,"replay did not start the original episode from initial position");
+            });
+            test("ordinary replay after a failed pending provider result",()->{
+                var f=new Fixture(1,false);f.state.setPendingRequest(VodPlayRequest.create("site",f.lineA,f.lineA.getEpisodes().get(1)));var failed=new Result("","main");failed.failed=true;f.state.setQuality(failed);f.browse();
+                f.controller.replay();f.completed("main","a2");need(f.refreshStops==1&&f.history.position==C.TIME_UNSET,"failed request replay lost intended item");
+            });
+            test("ordinary refresh of missing pending item reports missing rather than playing extras",()->{
+                var f=new Fixture(1,false);f.state.setPendingRequest(VodPlayRequest.create("site",f.lineA,f.lineA.getEpisodes().get(1)));f.browse();f.lineA.getEpisodes().remove(1);
+                f.controller.refresh();need(f.plays.isEmpty()&&f.bodies.isEmpty()&&f.errors==1&&f.cancellations==1&&f.state.getActiveRequest()==null,"missing pending item started other row");
+            });
+            test("ordinary refresh of missing playing item reports missing rather than playing extras",()->{
+                var f=new Fixture(1,true);f.browse();f.lineA.getEpisodes().remove(1);f.controller.refresh();
+                need(f.plays.isEmpty()&&f.bodies.isEmpty()&&f.errors==1&&f.cancellations==1&&f.state.getActiveRequest()==null,"missing playing item started other row");
+            });
+            test("new ordinary explicit choice during stop is not superseded by older refresh",()->{
+                var f=new Fixture(1,true);f.browse();f.replaceOnStop=true;f.controller.refresh();f.completed("extras","b2");need(f.refreshStops==1,"duplicate normal refresh");
+            });
+            test("normal refresh without an active request retains selected episode",()->{
+                var f=new Fixture(1,false);f.controller.refresh();f.completed("main","a2");need(f.refreshStops==1&&f.history.position==12345,"initial selection changed");
+            });
+            test("ordinary replay of healthy current player retains original no-reload behavior",()->{
+                var f=new Fixture(1,true);f.controller.replay();need(f.replays==1&&f.plays.isEmpty()&&f.refreshStops==0&&f.history.position==C.TIME_UNSET,"healthy explicit replay was reissued");
+            });
         }finally{server.stop(0);}
         System.out.println("TV_VOD_ACTIVE_LINE "+passed+"/"+total+" (exact normal navigation, localhost synthetic complete body, no Android)");
         if(passed!=total)System.exit(1);

@@ -59,13 +59,15 @@ def method(s, head):
 
 def main():
     baseline = sys.argv[1:] == ["--baseline"]
-    if sys.argv[1:] and not baseline:
-        raise ValueError("Usage: check.py [--baseline]")
+    before_retry = sys.argv[1:] == ["--before-retry"]
+    if sys.argv[1:] and not (baseline or before_retry):
+        raise ValueError("Usage: check.py [--baseline|--before-retry]")
     entry = (REPO / "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java").read_bytes()
     if oid(entry) != ENTRY or any(x not in entry for x in (
         b"mVod.selectFlag(item);", b"mVod.nextEpisode(notify);",
         b"mVod.prevEpisode(true);", b"mVod.playbackEnded();",
-        b"mVod.reverseEpisode(false);", b"mVod.setRevPlay(!mHistory.isRevPlay());"
+        b"mVod.reverseEpisode(false);", b"mVod.setRevPlay(!mHistory.isRevPlay());",
+        b"protected boolean onRefresh()", b"mVod.refresh();", b"mVod.replay();"
     )):
         raise ValueError("Review ordinary TV remote and detail entry")
     gen = runpy.run_path(str(HERE.parent / "tv-source.py"))
@@ -75,6 +77,11 @@ def main():
     if not baseline:
         controller = gen["tv_vod_active_line"](controller)
         preloader = gen["tv_vod_active_line_preload"](preloader)
+        if before_retry:
+            if "tv_vod_ordinary_retry_line" in gen:
+                raise ValueError("Use the exact previous active-line generator for the retry contrast")
+        else:
+            controller = gen["tv_vod_ordinary_retry_line"](controller)
     else:
         if "tv_vod_active_line" in gen:
             raise ValueError("Use the actual previous generator for the baseline")
@@ -86,7 +93,10 @@ def main():
         "private void requestPlayer(", "public void nextEpisode(", "public void prevEpisode(",
         "private void moveEpisode(", "public void playbackEnded(",
         "public void setRevPlay(", "public void reverseEpisode(", "private void reverseEpisodes(",
-        "private boolean restorePlaybackSelection("
+        "private boolean restorePlaybackSelection(", "public void refresh(",
+        "private void reloadPlayback(", "public void replay(", "public long startPositionMs(",
+        "private boolean isResolvedPlayback(", "private boolean isPlaybackResolutionFailed(",
+        "private void showMissingEpisode(", "private void cancelResolvedPlayback("
     )
     fixture = (HERE / "fixture.java.in").read_text().replace(
         "/*CONTROLLER*/", "\n".join(method(controller, head) for head in names))
@@ -124,8 +134,10 @@ def main():
         "com/github/catvod/utils/Trans.java": "package com.github.catvod.utils;public class Trans{public static boolean pass(){return true;}public static String s2t(String s){return s;}}",
         PKG + "impl/Diffable.java": "package com.fongmi.android.tv.impl;public interface Diffable<T>{boolean isSameItem(T a);boolean isSameContent(T a);}",
         PKG + "App.java": "package com.fongmi.android.tv;public class App{public static Codec gson(){return new Codec();}public static class Codec{public String toJson(Object o){throw new AssertionError();}}}",
+        PKG + "R.java": "package com.fongmi.android.tv;public class R{public static class string{public static final int error_episode_missing=1;}}",
+        PKG + "utils/ResUtil.java": "package com.fongmi.android.tv.utils;public class ResUtil{public static String getString(int id){return id==1?\"missing-episode\":\"unexpected\";}}",
         PKG + "utils/SourceUrl.java": "package com.fongmi.android.tv.utils;public class SourceUrl{public static boolean isResolved(String u){return false;}public static boolean same(String a,String b){return a.equals(b);}}",
-        PKG + "player/extractor/Source.java": "package com.fongmi.android.tv.player.extractor;public class Source{public static Source get(){return new Source();}public boolean canPreload(String u){return u!=null&&!u.isEmpty();}}",
+        PKG + "player/extractor/Source.java": "package com.fongmi.android.tv.player.extractor;public class Source{public static Source get(){return new Source();}public boolean canPreload(String u){return u!=null&&!u.isEmpty();}public void exit(){}}",
         PKG + "bean/Site.java": "package com.fongmi.android.tv.bean;public class Site{}",
         PKG + "bean/Vod.java": "package com.fongmi.android.tv.bean;public class Vod{}",
         PKG + "bean/History.java": """package com.fongmi.android.tv.bean;import androidx.media3.common.C;
@@ -135,17 +147,18 @@ def main():
           public String getVodFlag(){return flag;}public void setVodFlag(String s){flag=s;}
           public String getVodRemarks(){return name;}public void setVodRemarks(String s){name=s;}
           public Episode getEpisode(){return Episode.create(name,id);}
+          public long getPosition(){return position;}public Flag getFlag(){return Flag.create(flag);}
           public void setPosition(long n){position=n;}public void setDuration(long n){duration=n;}
         }""",
         PKG + "bean/Result.java": """package com.fongmi.android.tv.bean;import java.util.*;
         public class Result{
-          public final String id,flag;public Result(String id,String f){this.id=id;flag=f;}
+          public final String id,flag;public boolean failed;public Result(String id,String f){this.id=id;flag=f;}
           public static Result empty(){return new Result("","");}
-          public String getFlag(){return flag;}public boolean hasMsg(){return false;}
+          public String getFlag(){return flag;}public boolean hasMsg(){return failed;}
           public boolean needParse(){return false;}public boolean isUseParse(){return false;}
           public String getRealUrl(){return id;}public Url getUrl(){return new Url();}
           public class Url{public List<String> getValues(){return id.isEmpty()?List.of():List.of(id);}
-            public void set(int n){}public String uri(){return id;}public boolean isMulti(){return false;}}
+            public void set(int n){}public String uri(){return id;}public boolean isMulti(){return false;}public boolean isEmpty(){return id.isEmpty();}}
         }""",
     })
     with tempfile.TemporaryDirectory(prefix="tv-active-line-") as tmp:

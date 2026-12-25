@@ -3484,6 +3484,98 @@ def tv_vod_active_line_preload(src):
         History history = state.getHistory();""")
 
 
+def tv_vod_ordinary_retry_line(src):
+    return one(src, """    private void reloadPlayback() {
+        preloader.clear();
+        host.stopPlaybackForRefresh();
+        restorePlaybackSelection(state.getPlayingRequest());
+        requestSelectedEpisode();
+    }""", """    private void reloadPlayback() {
+        boolean ordinary = !isResolvedPlayback();
+        VodPlayRequest active = ordinary ? state.getActiveRequest() : null;
+        preloader.clear();
+        host.stopPlaybackForRefresh();
+        if (ordinary) {
+            // Retry the episode that was actually requested, not a
+            // browsing-only line. Stopping must not supersede a newer request.
+            if (state.getActiveRequest() != active) return;
+            if (!restorePlaybackSelection(active) && active != null) {
+                showMissingEpisode(state.getHistory(), R.string.error_episode_missing);
+                return;
+            }
+        } else restorePlaybackSelection(state.getPlayingRequest());
+        requestSelectedEpisode();
+    }""")
+
+
+def tv_chapter_row_identity(src):
+    src = one(src, "    private final List<MediaChapter> mItems;",
+              "    private final List<MediaChapter> mItems;\n    private long generation;")
+    src = one(src, """    public ChapterAdapter addAll(List<MediaChapter> items) {
+        mItems.clear();""", """    public ChapterAdapter addAll(List<MediaChapter> items) {
+        generation++;
+        mItems.clear();""")
+    src = one(src, """        MediaChapter item = mItems.get(position);
+        holder.binding.text.setSelected(item.selected);
+        holder.binding.text.setText(getText(item));""", """        MediaChapter item = mItems.get(position);
+        long owner = generation;
+        holder.bind(item, position, owner);
+        holder.binding.text.setSelected(item.selected);
+        holder.binding.text.setText(getText(item));
+        holder.itemView.setOnClickListener(view -> {
+            int row = holder.getBindingAdapterPosition();
+            if (view == holder.itemView && holder.getBindingAdapter() == this
+                    && owner == generation && holder.owner == owner && holder.item == item
+                    && holder.position == position && row == position && row >= 0 && row < mItems.size()
+                    && mItems.get(row) == item && view.isAttachedToWindow() && view.isShown() && view.isEnabled())
+                listener.onItemClick(item);
+        });
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.bind(null, RecyclerView.NO_POSITION, generation);
+        holder.itemView.setOnClickListener(null);
+        super.onViewRecycled(holder);""")
+    return one(src, """    public class ViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
+
+        private final AdapterChapterBinding binding;
+
+        public ViewHolder(@NonNull AdapterChapterBinding binding) {
+            super(binding.getRoot());
+            this.binding = binding;
+            itemView.setOnClickListener(this);
+        }
+
+        @Override
+        public void onClick(View view) {
+            listener.onItemClick(mItems.get(getLayoutPosition()));
+        }
+    }""", """    public class ViewHolder extends RecyclerView.ViewHolder {
+
+        private final AdapterChapterBinding binding;
+        private MediaChapter item;
+        private int position = RecyclerView.NO_POSITION;
+        private long owner;
+
+        private void bind(MediaChapter item, int position, long owner) {
+            if (this.item == item && this.position == position && this.owner == owner) return;
+            // A queued confirmation belongs to the displayed chapter, not
+            // a different chapter later rebound at the same recycler slot.
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
+            this.item = item;
+            this.position = position;
+            this.owner = owner;
+        }
+
+        public ViewHolder(@NonNull AdapterChapterBinding binding) {
+            super(binding.getRoot());
+            this.binding = binding;
+        }
+    }""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -3501,7 +3593,7 @@ def stage(dest):
                app / "api/config/VodConfig.java": lambda s: tv_vod_backup_source(tv_direct_vod_option_publication(tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s))))),
                app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
                app / "playback/vod/VodHistoryPolicy.java": lambda s: tv_history_write_ownership(tv_incognito_history_order(s)),
-               app / "playback/vod/VodPlaybackController.java": lambda s: tv_vod_active_line(tv_history_replace_owner(vod_detail_preload_owner(vod_automatic_fallback_player(s)))),
+               app / "playback/vod/VodPlaybackController.java": lambda s: tv_vod_ordinary_retry_line(tv_vod_active_line(tv_history_replace_owner(vod_detail_preload_owner(vod_automatic_fallback_player(s))))),
                app / "playback/vod/VodPreloader.java": tv_vod_active_line_preload,
                app / "playback/vod/VodPlaybackHost.java": vod_catalogue_host,
                app / "api/config/LiveConfig.java": lambda s: tv_live_plain_catalog_shape(tv_live_favorite_resume(tv_live_station_owner(tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s)))))),
@@ -3527,6 +3619,7 @@ def stage(dest):
                app / "ui/dialog/AudioSettingPanel.java": lambda src: tv_audio_output_active_view(panel(src)),
                app / "ui/dialog/VideoSettingPanel.java": tv_video_output_panel_owner,
                app / "ui/dialog/SubtitleOffsetPanel.java": subtitle_offset_panel,
+               app / "ui/adapter/ChapterAdapter.java": tv_chapter_row_identity,
                app / "ui/adapter/TranslationServiceAdapter.java": tv_translation_row_owner,
                app / "ui/dialog/SubtitleSearchDialog.java": tv_subtitle_search_owner,
                app / "ui/dialog/DanmakuSearchDialog.java": tv_danmaku_search_owner,
