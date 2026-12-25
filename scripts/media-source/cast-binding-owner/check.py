@@ -3,9 +3,11 @@ All framework/UPnP/Player/notification/storage are inert host doubles; no LAN or
 from pathlib import Path
 import argparse,hashlib,subprocess,tempfile
 D=Path(__file__).resolve().parent
-p=argparse.ArgumentParser();p.add_argument('project',type=Path);p.add_argument('--expect-baseline-defect',action='store_true');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('project',type=Path);p.add_argument('--expect-baseline-defect',action='store_true');p.add_argument('--expect-launch-defect',action='store_true');a=p.parse_args()
 root=a.project.resolve()/'app/src/leanback/java/com/fongmi/android/tv'
 old=a.expect_baseline_defect
+launch_old=a.expect_launch_defect
+assert not (old and launch_old)
 def source(rel,pin):
  q=root/rel;b=q.read_bytes()
  if old:assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()==pin
@@ -13,6 +15,16 @@ def source(rel,pin):
 av=source('dlna/DLNAAvTransportImpl.java','6b4d81339cdbc740ec3b2cd7f717309d8bf0ebd0')
 svc=source('service/DLNARendererService.java','642fec77805982e26d0eb339b0e750f4f7c2df68')
 cast=source('ui/activity/CastActivity.java','e2bae2a19598f8fe65e002a41eb93da1f353c88f')
+modern='private final TvCastLaunch castLaunch' in av
+rich=modern or launch_old
+if launch_old:
+ for rel,pin in [('dlna/DLNAAvTransportImpl.java','ae197d76f31f0e9d2453a82e6907e863aafbafbf'),
+                 ('service/DLNARendererService.java','e7a412bdce00b93165dbbb9f9622c7a9bd7e6041'),
+                 ('ui/activity/CastActivity.java','190869aa4770167e978b4428461597a709e8de38'),
+                 ('dlna/CastAction.java','e7650a1bd8299192f3a852cb79a10fee39347706')]:
+  raw=(root/rel).read_bytes()
+  assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()==pin,rel
+ assert not modern
 def block(s,label):
  i=s.index(label);j=s.index('{',i);level=1
  while level:
@@ -83,23 +95,85 @@ names={
  public boolean isFinishing(){return false;}public boolean isDestroyed(){return false;}public boolean isChangingConfigurations(){return false;}protected void initView(android.os.Bundle b){}
  }''',
 }
+if rich:
+ names.update({
+ 'android/content/Intent.java':"""package android.content;import java.util.*;public class Intent{
+ public static final int FLAG_ACTIVITY_NEW_TASK=1,FLAG_ACTIVITY_CLEAR_TOP=2,FLAG_ACTIVITY_SINGLE_TOP=4;
+ private final Map<String,Object> extras=new HashMap<>(); public Intent(Context c,Class<?> t){}
+ public Intent setAction(String a){return this;} public Intent addFlags(int f){return this;}
+ public Intent putExtra(String k,Object v){extras.put(k,v);return this;}
+ @SuppressWarnings("unchecked") public <T> T getParcelableExtra(String k){return (T)extras.get(k);}
+ public String getStringExtra(String k){return (String)extras.get(k);}
+ }""",
+ 'android/content/Context.java':"""package android.content;public class Context{
+ public static final int BIND_AUTO_CREATE=1;public boolean accept=true;public int binds,unbinds;public ServiceConnection last;
+ public boolean bindService(Intent i,ServiceConnection c,int f){binds++;last=c;return accept;}
+ public void unbindService(ServiceConnection c){unbinds++;}
+ public void startActivity(Intent i){throw new AssertionError("only synthetic launch recorder may receive");}
+ }""",
+ 'android/content/ActivityNotFoundException.java':'package android.content;public class ActivityNotFoundException extends RuntimeException{}',
+ 'android/os/SystemClock.java':'package android.os;public class SystemClock{public static long now;public static long elapsedRealtime(){return now;}}',
+ 'android/os/Parcelable.java':"""package android.os;public interface Parcelable{void writeToParcel(Parcel p,int flags);int describeContents();
+ interface Creator<T>{T createFromParcel(Parcel p);T[] newArray(int n);}}""",
+ 'android/os/Bundle.java':"""package android.os;import java.util.*;public class Bundle{
+ final Map<String,String> data=new HashMap<>();public void putString(String k,String v){data.put(k,v);}
+ public String getString(String k){return data.get(k);}public Set<String> keySet(){return data.keySet();}
+ }""",
+ 'android/os/Parcel.java':"""package android.os;import java.util.*;public class Parcel{
+ final List<Object> data=new ArrayList<>();int pos;public void writeString(String s){data.add(s);}
+ public String readString(){return (String)data.get(pos++);}public void writeBundle(Bundle b){data.add(b);}
+ public Bundle readBundle(ClassLoader c){return (Bundle)data.get(pos++);}public int count(){return data.size();}
+ }""",
+ m+'bean/Result.java':"""package com.fongmi.android.tv.bean;import java.util.*;
+ public class Result{public void setUrl(String u){}public void setHeader(Map<String,String> h){}}""",
+ 'androidx/lifecycle/ViewModel.java':'package androidx.lifecycle;public class ViewModel{}',
+ m+'R.java':'package com.fongmi.android.tv;public class R{public static class string{public static final int content_empty=1;}}',
+ m+'Constant.java':'package com.fongmi.android.tv;public class Constant{public static final long TIMEOUT_PLAY=1000;}',
+ m+'dlna/ErrorCode.java':'package com.fongmi.android.tv.dlna;public enum ErrorCode{ARGUMENT_VALUE_INVALID}',
+ m+'dlna/AVTransportException.java':'package com.fongmi.android.tv.dlna;public class AVTransportException extends Exception{public AVTransportException(AVTransportErrorCode c){}public AVTransportException(ErrorCode c,String m){}}',
+ m+'dlna/CastAction.java':(root/'dlna/CastAction.java').read_text(),
+ m+'ui/activity/BaseCast.java':"""package com.fongmi.android.tv.ui.activity;import android.content.*;import android.os.*;import com.fongmi.android.tv.player.PlayerManager;import com.fongmi.android.tv.bean.Result;
+ public class BaseCast extends Context{
+ public PlayerManager fakePlayer=new PlayerManager(""); public boolean bindingOwner=true,finishing;
+ public PlayerManager player(){return fakePlayer;}protected Object service(){return fakePlayer;}
+ public boolean isFinishing(){return finishing;}public boolean isDestroyed(){return false;}public boolean isChangingConfigurations(){return false;}
+ protected void initView(Bundle b){} protected void onServiceConnected(){} protected void onNewIntent(Intent i){}
+ private Intent intent;public void setIntent(Intent i){intent=i;}public Intent getIntent(){return intent;}
+ protected boolean isBindingOwner(){return bindingOwner;}protected boolean isNativePlaybackCurrent(){return bindingOwner;}
+ public String getString(int r){return "synthetic unavailable";}
+ public int starts;protected void startPlayer(String k,Result r,boolean parse,long timeout,long pos,Object metadata){starts++;fakePlayer.key=k;}
+ }""",
+ })
+ names[m+'player/PlayerManager.java']=names[m+'player/PlayerManager.java'].replace("public void setRepeatOne(boolean b){}","public void setRepeatOne(boolean b){}public void setSpeed(float v){}public boolean isReleased(){return false;}")
+ if modern:names[m+'dlna/TvCastLaunch.java']=(root/'dlna/TvCastLaunch.java').read_text()
 fields=av[av.index('    private volatile PlayerManager player;'):av.index('    public DLNAAvTransportImpl(')]
 avmethods=['public synchronized void setPlayerManager','public synchronized void setDlnaActive','public synchronized boolean isDlnaActive','public synchronized void reset','public synchronized void updatePositionCache','public synchronized void updateState','public synchronized boolean isCurrentURI','public synchronized boolean ownsPlayer','public synchronized void onPrepared','public synchronized void applyPendingCommands','private void postCommand','public synchronized void setAVTransportURI','public synchronized void setNextAVTransportURI','public boolean hasNext','public synchronized CastAction popNext','public synchronized void stop(','public synchronized void play(','private void onPlay','public synchronized void pause(','public synchronized void seek(','private TransportState toTransportState','private long parseTimeToMs']
 if not old:avmethods.append('public synchronized void playbackServiceDisconnected')
+if rich:avmethods+=['private void validateURI','private void startCastActivity','public synchronized void next(','private boolean canNext']
+if modern:avmethods+=['private boolean cancelUnclaimedLaunch','public synchronized boolean mayStartCast','public synchronized boolean claimCastStart','public synchronized boolean ownsCastRequest','private void startPendingCast']
+
 names[m+'dlna/DLNAAvTransportImpl.java']='''package com.fongmi.android.tv.dlna;
-import com.fongmi.android.tv.App;import com.fongmi.android.tv.player.PlayerManager;import androidx.media3.common.Player;import java.util.*;import java.math.*;
+import com.fongmi.android.tv.App;import com.fongmi.android.tv.player.PlayerManager;import com.fongmi.android.tv.ui.activity.CastActivity;import androidx.media3.common.Player;import java.util.*;import java.math.*;import java.net.URI;import android.content.*;
 public class DLNAAvTransportImpl{'''+fields+'''
 public int launches;public String state(){return currentState.toString();}
-private void validateURI(String s){} // only fixed inert test strings, not a transport implementation
 private Map<String,String> parseHeaders(String s){return Map.of();}
-private void startCastActivity(CastAction a){launches++;}
 public synchronized void fireStateChange(RenderState s){currentState=toTransportState(s);}
 private void fireMediaChange(){}
-'''+methods(av,avmethods).replace('@Override','')+'}'
+'''+('''
+public final List<Intent> intents=new ArrayList<>(); public boolean rejectLaunch;
+private final Context context=new Context(){@Override public void startActivity(Intent i){
+ if(rejectLaunch)throw new ActivityNotFoundException(); launches++;intents.add(i);
+}};
+''' if rich else '''
+private void validateURI(String s){} // only fixed inert test strings
+private void startCastActivity(CastAction a){launches++;}
+''')+methods(av,avmethods).replace('@Override','')+'}'
 fields=svc[svc.index('    private final IBinder binder'):svc.index('    public static boolean start(')]
 servicemethods=['public void onDestroy','private void bindPlaybackService','private void cleanupPlaybackRefs','private void unbindPlaybackService','public void activateDlna','public void deactivateDlna','private void releaseDlna','private void setDlnaActive','public void onPrepared','public CastAction consumeNext','public void notifyError','private void notifyState','private long getDuration']
 if old:servicemethods+=['public void onServiceConnected','public void onServiceDisconnected']
 else:servicemethods+=['private boolean ownsCast','private final class PlaybackBinding']
+if modern:servicemethods+=['public boolean mayStartCast','public boolean claimCastStart','public boolean ownsCastRequest','public void activateDlna(Object owner, String uri, String request)']
+
 names[m+'service/DLNARendererService.java']=('''package com.fongmi.android.tv.service;
 import com.fongmi.android.tv.App; import com.fongmi.android.tv.dlna.*;import com.fongmi.android.tv.player.PlayerManager;import androidx.media3.common.*;import android.os.*;import android.content.*;
 public class DLNARendererService extends BaseService'''+(' implements ServiceConnection' if old else '')+'{'+fields+'''
@@ -112,16 +186,39 @@ public DLNAAvTransportImpl fixtureTransport(){return avTransportImpl;}
 block(svc,'public class LocalBinder')+'}')
 castmethods=['private void bindCastPlayback','private void notifyPrepared','private void releaseRenderer']
 if not old:castmethods.append('private void retireRendererBinding')
+if rich:castmethods+=['protected void onServiceConnected','protected void onNewIntent','private void applyPendingCast','private void applyCastAction','private void restorePlayback','private void startMedia','private void start(long startPositionMs)','private void checkEnded']
+if modern:castmethods+=['private void rendererUnavailable']
+
 names[m+'ui/activity/CastActivity.java']='''package com.fongmi.android.tv.ui.activity;
-import android.os.*;import android.content.*;import com.fongmi.android.tv.service.DLNARendererService;
+import android.os.*;import android.content.*;import com.fongmi.android.tv.service.DLNARendererService;'''+('''
+import com.fongmi.android.tv.dlna.*;import com.fongmi.android.tv.*;import androidx.lifecycle.ViewModel;import androidx.media3.common.*;
+''' if rich else '')+'''
 public class CastActivity extends BaseCast{
  private final Object mDlnaOwner=new Object();
  private boolean bound,castBindingsStarted;
  private String mPlaybackKey;private DLNARendererService mRenderer;
  public void key(String k){mPlaybackKey=k;}public void enter(){bindCastPlayback(null);}
-'''+methods(cast,castmethods)+'\n'+block(cast,'private final ServiceConnection mRendererConnection')+';}'
+'''+(block(cast,'public static final class CastState')+'\n'+'''
+ private CastState mCastState=new CastState();private CastAction mAction;
+ private boolean playbackReady,castPending;
+ static class Text{void setText(String s){}void setSelected(boolean b){}}
+ static class Widget{Text title=new Text();}static class Progress{Object getRoot(){return new Object();}}
+ static class Binding{Widget widget=new Widget();Progress progress=new Progress();}
+ private final Binding mBinding=new Binding();
+ public int errors;public void deliver(Intent i){onNewIntent(i);}public void ready(){onServiceConnected();}
+ public void end(){checkEnded();}
+ private String getName(){return mAction.getCurrentURI();}
+ private void cancelCastControls(){}private void hideError(){}private void hideControl(){}
+ private void showError(String e){errors++;}
+ private Object buildMetadata(){return null;}
+ private void setPlaybackMode(){}private void setTrackVisible(){}
+ private void startTrafficUpdates(){}private boolean isVisible(Object o){return false;}private void hideProgress(){}
+ private boolean ownsCastPlayback(){return playbackReady&&!castPending&&mAction!=null&&isNativePlaybackCurrent()&&mPlaybackKey!=null;}
+''' + ('private String mAppliedTransportRequest;private RendererConnection mRendererConnection;' if modern else '') if rich else '')+methods(cast,castmethods)+'\n'+(block(cast,'private final class RendererConnection') if modern else block(cast,'private final ServiceConnection mRendererConnection')+';')+'}'
 q=(D/'Case.java.in').read_text().replace('@PREPARE@','svc.onPrepared(uri);' if old else 'svc.onPrepared(o,uri);').replace('@NEXT@','svc.consumeNext()' if old else 'svc.consumeNext(o,u)').replace('@ERROR@','svc.notifyError();' if old else 'svc.notifyError(o,u);')
 names['Case.java']=q
+if rich:names['LaunchControls.java']=(D/'LaunchControls.java.in').read_text()
+
 with tempfile.TemporaryDirectory(prefix='cast-binding-owner-') as tmp:
  d=Path(tmp)
  for path,content in names.items():
@@ -132,3 +229,11 @@ with tempfile.TemporaryDirectory(prefix='cast-binding-owner-') as tmp:
  failed={v.split()[0] for v in out.splitlines() if v.endswith(' FAIL')}
  baseline={'TEMPORARY_DISCONNECT_RETAINS_MEDIA','SAME_PLAYER_PENDING_CONTROLS','NEW_PLAYER_NEEDS_ACTUAL_CAST_OWNER','DUPLICATE_CALLBACK_NOT_REGISTERED_TWICE','DEAD_BINDING_REPLACED_ONCE_STALE_IGNORED','REPEATED_BINDING_DEATH_STOPS','FALSE_BIND_RELEASES_TRACKING','NULL_BINDING_TERMINAL','INCOMING_REPLACEMENT_NOT_RESET','STALE_CAST_CANNOT_CONSUME_NEXT','STALE_CAST_CANNOT_PUBLISH_ERROR','WRONG_LOCAL_BINDER_STOPS','CAST_BIND_FALSE_RELEASES_TRACKING','CAST_WRONG_MEDIA_NOT_PREPARED','CAST_NULL_RELEASES'}
  assert failed==(baseline if old else set()),failed
+ if rich:
+  out=subprocess.check_output(['java','-cp',tmp,'LaunchControls'],text=True,timeout=15)
+  print(out,end='')
+  failed={v.split()[0] for v in out.splitlines() if v.endswith(' FAIL')}
+  if launch_old:
+   assert failed=={'STOP_DISCARDS_PENDING_SEEK', 'A_TO_B_BEFORE_OLD_BINDING', 'RENDERER_PLAYBACK_BIND_REFUSAL_NEVER_STARTS', 'DUPLICATE_ORDINARY_INTENT_NO_SECOND_START', 'STOP_AFTER_DISPATCH_BEFORE_BOTH_BINDINGS', 'STOP_CANCELS_QUEUED_NEXT_THEN_PLAY', 'PAUSE_THEN_EXPLICIT_PLAY_ONCE', 'EXPLICIT_UNCLAIMED_RETRY_ONLY_AFTER_BOUNDED_WAIT', 'SAME_URI_OLD_INTENT_CANNOT_REPLACE_NEW', 'INTERNAL_ORDINARY_REQUEST_IS_SEPARATE', 'PLAYBACK_FIRST_WAITS_RENDERER', 'CONSUMED_REQUEST_CANNOT_RESTART_LOST_ITEM', 'EXPLICIT_PLAY_REBINDS_AFTER_RENDERER_REFUSAL', 'PAUSE_AFTER_DISPATCH_BEFORE_BOTH_BINDINGS', 'CLEAR_DOES_NOT_STOP_UNRELATED_SAME_URI', 'STOP_RENDERER_FIRST_BEFORE_PLAYER_READY', 'PLATFORM_REFUSAL_REMAINS_RETRYABLE', 'STOP_BEFORE_UI_LAUNCH'},failed
+  else:
+   assert not failed,failed

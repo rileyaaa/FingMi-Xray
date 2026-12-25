@@ -49,10 +49,12 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     public static final class CastState extends ViewModel {
         private CastAction action;
+        private String transportRequest;
         private boolean startPending;
 
-        private void replace(CastAction action) {
+        private void replace(CastAction action, String transportRequest) {
             this.action = action;
+            this.transportRequest = transportRequest;
             startPending = true;
         }
     }
@@ -61,10 +63,12 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     private CastState mCastState;
     private ActivityCastBinding mBinding;
     private DLNARendererService mRenderer;
+    private RendererConnection mRendererConnection;
     private VodInput mInput;
     private SpeedPressOwner mSpeedPressOwner;
     private String mPlaybackKey;
     private CastAction mAction;
+    private String mAppliedTransportRequest;
     private Runnable mR1;
     private Runnable mR2;
     private Clock mClock;
@@ -151,9 +155,12 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         super.onNewIntent(intent);
         CastAction action = intent.getParcelableExtra(CastAction.KEY_EXTRA);
         if (action == null || isFinishing() || isDestroyed()) return;
+        String request = intent.getStringExtra(CastAction.KEY_TRANSPORT_REQUEST);
+        // A delayed internal intent cannot retire an already valid replacement.
+        if (request != null && mRenderer != null && !mRenderer.mayStartCast(request, action.getCurrentURI())) return;
         cancelCastControls();
         setIntent(intent);
-        mCastState.replace(action);
+        mCastState.replace(action, request);
         castPending = true;
         bindCastPlayback(null);
         applyPendingCast();
@@ -163,6 +170,23 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         // A second cast can arrive before the first service bind or while another screen owns playback.
         if (!castPending || !playbackReady || service() == null || !isBindingOwner()
                 || isFinishing() || isDestroyed()) return;
+        CastAction action = mCastState.action;
+        String request = mCastState.transportRequest;
+        if (action == null) return;
+        if (request != null) {
+            // Internal renderer launches wait until both ordinary services
+            // are bound. Stop/Pause or a newer selection may have cancelled
+            // this request while Android was delivering its Activity.
+            if (mRenderer == null) return;
+            boolean valid = mCastState.startPending
+                    ? mRenderer.claimCastStart(mDlnaOwner, request, action.getCurrentURI())
+                    : mRenderer.ownsCastRequest(request, action.getCurrentURI());
+            if (!valid) {
+                castPending = false;
+                if (mAction == null) showError(getString(R.string.content_empty));
+                return;
+            }
+        }
         castPending = false;
         applyCastAction();
     }
@@ -172,7 +196,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         mCastState = new ViewModelProvider(this).get(CastState.class);
         if (savedInstanceState == null && mCastState.action == null) {
             CastAction action = getIntent().getParcelableExtra(CastAction.KEY_EXTRA);
-            if (action != null) mCastState.replace(action);
+            if (action != null) mCastState.replace(action, getIntent().getStringExtra(CastAction.KEY_TRANSPORT_REQUEST));
         }
         if (mCastState.action != null) bindCastPlayback(savedInstanceState);
         mClock = Clock.create(mBinding.widget.clock);
@@ -181,7 +205,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         mR1 = this::hideControl;
         mR2 = this::setTraffic;
         setVideoView();
-        if (!castBindingsStarted) {
+        if (!castBindingsStarted || (mCastState.transportRequest != null && !bound)) {
             // A saved Activity may have lost its in-memory queue. Do not replay its original
             // Intent or claim another screen's player; wait for a fresh cast.
             hideControl();
@@ -190,11 +214,17 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void bindCastPlayback(Bundle savedInstanceState) {
-        if (castBindingsStarted) return;
-        castBindingsStarted = true;
-        super.initView(savedInstanceState);
+        if (!castBindingsStarted) {
+            castBindingsStarted = true;
+            super.initView(savedInstanceState);
+        }
+        // A later explicit ordinary cast may recover a terminal renderer
+        // binding failure. Never duplicate a still-tracked binding.
+        if (bound || mRendererConnection != null) return;
+        RendererConnection connection = new RendererConnection();
+        mRendererConnection = connection;
         try {
-            bound = bindService(new Intent(this, DLNARendererService.class), mRendererConnection, Context.BIND_AUTO_CREATE);
+            bound = bindService(new Intent(this, DLNARendererService.class), connection, Context.BIND_AUTO_CREATE);
         } catch (SecurityException | IllegalStateException unavailable) {
             bound = false;
         }
@@ -237,17 +267,24 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         cancelCastControls();
         mAction = mCastState.action;
         if (mAction == null) return;
+        mAppliedTransportRequest = mCastState.transportRequest;
         mBinding.widget.title.setText(getName());
         mBinding.widget.title.setSelected(true);
         boolean restart = mCastState.startPending;
         mCastState.startPending = false;
         if (!restart && mAction.getCurrentURI().equals(player().getKey()) && !player().isEmpty()) restorePlayback();
-        else startMedia();
+        else if (restart || mAppliedTransportRequest == null) startMedia();
+        else {
+            // An already-consumed renderer request is not authorization to
+            // restart a stopped/lost item on Activity or service recreation.
+            // A fresh ordinary remote Play creates a new owned request.
+            showError(getString(R.string.content_empty));
+        }
     }
 
     private void restorePlayback() {
         mPlaybackKey = mAction.getCurrentURI();
-        if (mRenderer != null) mRenderer.activateDlna(mDlnaOwner, mPlaybackKey);
+        if (mRenderer != null) mRenderer.activateDlna(mDlnaOwner, mPlaybackKey, mAppliedTransportRequest);
         setPlaybackMode();
         setTrackVisible();
         notifyPrepared();
@@ -264,7 +301,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     private void start(long startPositionMs) {
         cancelCastControls();
         mPlaybackKey = mAction.getCurrentURI();
-        if (mRenderer != null) mRenderer.activateDlna(mDlnaOwner, mPlaybackKey);
+        if (mRenderer != null) mRenderer.activateDlna(mDlnaOwner, mPlaybackKey, mAppliedTransportRequest);
         startPlayer(mPlaybackKey, mAction.result(), false, Constant.TIMEOUT_PLAY, startPositionMs, buildMetadata());
     }
 
@@ -442,32 +479,37 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         mRenderer.onPrepared(mDlnaOwner, mPlaybackKey);
     }
 
-    private final ServiceConnection mRendererConnection = new ServiceConnection() {
+    private final class RendererConnection implements ServiceConnection {
+        private boolean current() {
+            return bound && mRendererConnection == this && !isFinishing() && !isDestroyed();
+        }
+
         @Override
         public void onServiceConnected(ComponentName name, IBinder binder) {
-            if (!bound || isFinishing() || isDestroyed()) return;
+            if (!current()) return;
             if (!(binder instanceof DLNARendererService.LocalBinder local) || local.getService() == null) {
-                retireRendererBinding();
+                rendererUnavailable();
                 return;
             }
             mRenderer = local.getService();
-            mRenderer.activateDlna(mDlnaOwner, mPlaybackKey);
+            applyPendingCast();
+            mRenderer.activateDlna(mDlnaOwner, mPlaybackKey, mAppliedTransportRequest);
             notifyPrepared();
         }
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
-            mRenderer = null;
+            if (current()) mRenderer = null;
         }
 
         @Override public void onBindingDied(ComponentName name) {
-            if (bound) retireRendererBinding();
+            if (current()) rendererUnavailable();
         }
 
         @Override public void onNullBinding(ComponentName name) {
-            if (bound) retireRendererBinding();
+            if (current()) rendererUnavailable();
         }
-    };
+    }
 
     private final PlaybackService.NavigationCallback mNavigationCallback = new PlaybackService.NavigationCallback() {
         @Override
@@ -531,8 +573,9 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         if (isVisible(mBinding.progress.getRoot())) hideProgress();
         CastAction next = mRenderer != null ? mRenderer.consumeNext(mDlnaOwner, mPlaybackKey) : null;
         if (next == null) return;
-        mCastState.replace(next);
-        applyCastAction();
+        mCastState.replace(next, next.getTransportRequest());
+        castPending = true;
+        applyPendingCast();
     }
 
     @Override
@@ -677,13 +720,23 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         else mRenderer = null;
     }
 
+    private void rendererUnavailable() {
+        retireRendererBinding();
+        if (castPending && mCastState.transportRequest != null && mAction == null && !isFinishing() && !isDestroyed())
+            showError(getString(R.string.content_empty));
+    }
+
     private void retireRendererBinding() {
+        RendererConnection connection = mRendererConnection;
+        mRendererConnection = null;
         bound = false;
         mRenderer = null;
         // Android requires releasing its tracking even after bindService
-        // returns false. Never revive the LAN renderer from this failure.
-        try { unbindService(mRendererConnection); }
-        catch (IllegalArgumentException ignored) { }
+        // returns false. A later explicit command creates a new connection.
+        if (connection != null) {
+            try { unbindService(connection); }
+            catch (IllegalArgumentException ignored) { }
+        }
     }
 
     @Override

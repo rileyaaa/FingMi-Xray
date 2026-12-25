@@ -349,6 +349,13 @@ class NormalDelivery(unittest.TestCase):
         subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-browse-menu-owner.py")],
                        check=True, timeout=45)
 
+    def test_ordinary_cast_transport_complete(self):
+        # Actual ordinary cast launch and binding methods, with synthetic
+        # framework and player doubles. No LAN, native or Android operation.
+        subprocess.run([sys.executable, "-I", "-B",
+                        str(SCRIPTS / "cast-binding-owner/check.py"), str(SCRIPTS.parents[1])],
+                       check=True, timeout=45)
+
     def test_ordinary_forwarded_ingress_owner(self):
         subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-forwarded-ingress-owner.py")],
                        check=True, timeout=45)

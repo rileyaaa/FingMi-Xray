@@ -1,0 +1,119 @@
+import android.content.*;
+import android.os.*;
+import androidx.media3.common.Player;
+import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.dlna.*;
+import com.fongmi.android.tv.player.PlayerManager;
+import com.fongmi.android.tv.service.*;
+import com.fongmi.android.tv.ui.activity.CastActivity;
+import java.util.Map;
+
+// The ordinary controller's inputs are finite synthetic media labels. Actual
+// transport and Activity methods run above the fake framework/media boundary.
+public class LaunchControls {
+    static final String A="https://synthetic.invalid/alpha", B="https://synthetic.invalid/beta";
+    static final String REQUEST="tv_cast_transport_request";
+    static int passed,total;
+    static DLNARendererService svc;
+    static DLNAAvTransportImpl av;
+    static void init(){App.reset();SystemClock.now=1000L;svc=new DLNARendererService();av=svc.fixtureTransport();}
+    static void check(String name, boolean valid){total++;if(valid)passed++;System.out.println(name+" "+(valid?"PASS":"FAIL"));}
+    static void set(String uri)throws Exception{av.setAVTransportURI(null,uri,"");}
+    static void play()throws Exception{av.play(null,"1");App.flush();}
+    static Intent last(){return av.intents.get(av.intents.size()-1);}
+    static CastActivity receive(Intent intent, boolean rendererFirst) {
+        CastActivity page=new CastActivity();
+        page.deliver(intent);
+        ServiceConnection conn=page.last;
+        if(rendererFirst){conn.onServiceConnected(new ComponentName(),svc.new LocalBinder());page.ready();}
+        else{page.ready();conn.onServiceConnected(new ComponentName(),svc.new LocalBinder());}
+        if(svc.last!=null) {
+            PlaybackService service=new PlaybackService(page.fakePlayer);
+            svc.last.onServiceConnected(new ComponentName(),service.new LocalBinder());
+        }
+        App.flush();
+        return page;
+    }
+    static CastActivity active()throws Exception{init();set(A);App.flush();return receive(last(),false);}
+    public static void main(String[] args)throws Exception{
+        init();set(A);av.stop(null);App.flush();
+        check("STOP_BEFORE_UI_LAUNCH",av.launches==0&&av.isCurrentURI(A)&&av.state().equals("STOPPED"));
+        init();set(A);av.pause(null);App.flush();boolean held=av.launches==0;play();
+        check("PAUSE_THEN_EXPLICIT_PLAY_ONCE",held&&av.launches==1&&av.isCurrentURI(A));
+        init();set(A);av.stop(null);av.play(null,"1");av.play(null,"1");App.flush();
+        check("STOP_PLAY_MULTIPLE_QUEUED_ONLY_ONE",av.launches==1);
+        init();set(A);App.flush();Intent first=last();av.stop(null);App.flush();
+        CastActivity page=receive(first,false);
+        check("STOP_AFTER_DISPATCH_BEFORE_BOTH_BINDINGS",page.starts==0);
+        init();set(A);App.flush();first=last();av.pause(null);App.flush();page=receive(first,true);
+        check("PAUSE_AFTER_DISPATCH_BEFORE_BOTH_BINDINGS",page.starts==0);
+        init();set(A);App.flush();first=last();page=new CastActivity();page.deliver(first);page.ready();
+        boolean waited=page.starts==0;page.last.onServiceConnected(new ComponentName(),svc.new LocalBinder());
+        check("PLAYBACK_FIRST_WAITS_RENDERER",waited&&page.starts==1);
+        init();set(A);App.flush();page=new CastActivity();page.deliver(last());page.last.onServiceConnected(new ComponentName(),svc.new LocalBinder());
+        waited=page.starts==0;page.ready();check("RENDERER_FIRST_WAITS_PLAYBACK",waited&&page.starts==1);
+        init();set(A);App.flush();first=last();page=receive(first,false);set(A);App.flush();Intent newer=last();
+        page.deliver(newer);int count=page.starts;page.deliver(first);
+        check("SAME_URI_OLD_INTENT_CANNOT_REPLACE_NEW",count==2&&page.starts==count);
+        init();set(A);App.flush();first=last();page=receive(first,false);
+        page.deliver(first);check("DUPLICATE_ORDINARY_INTENT_NO_SECOND_START",page.starts==1);
+        init();set(A);App.flush();first=last();set(B);App.flush();newer=last();
+        page=receive(first,false);int oldStarts=page.starts;page.deliver(newer);
+        check("A_TO_B_BEFORE_OLD_BINDING",oldStarts==0&&page.starts==1&&B.equals(page.fakePlayer.getKey()));
+        page=active();count=page.starts;page.ready();
+        check("CURRENT_CONSUMED_REQUEST_RESTORES_SAME_PLAYER",count==1&&page.starts==count);
+        page.fakePlayer.key="";page.ready();
+        check("CONSUMED_REQUEST_CANNOT_RESTART_LOST_ITEM",page.starts==count);
+        page=active();page.fakePlayer.state=Player.STATE_BUFFERING;av.seek(null,"REL_TIME","00:00:08");App.flush();
+        av.stop(null);App.flush();page.fakePlayer.state=Player.STATE_READY;page.ready();
+        check("STOP_DISCARDS_PENDING_SEEK",page.fakePlayer.seeks==0);
+        page=active();int launches=av.launches;av.pause(null);App.flush();av.seek(null,"REL_TIME","00:00:07");App.flush();play();
+        check("NORMAL_ACTIVE_PAUSE_SEEK_PLAY_WITHOUT_NEW_UI",av.launches==launches&&page.starts==1&&page.fakePlayer.pauses==1&&page.fakePlayer.position==7000&&page.fakePlayer.playing);
+        init();set(A);App.flush();first=last();page=new CastActivity();page.deliver(first);page.ready();
+        page.last.onServiceConnected(new ComponentName(),svc.new LocalBinder());
+        av.stop(null);App.flush();PlaybackService late=new PlaybackService(page.fakePlayer);
+        svc.last.onServiceConnected(new ComponentName(),late.new LocalBinder());App.flush();
+        check("STOP_AFTER_CLAIM_APPLIES_AT_ACTUAL_LOCAL_PREPARE",page.starts==1&&page.fakePlayer.stops==1);
+        page=active();int prior=av.launches;av.stop(null);App.flush();play();play();
+        check("STOP_THEN_PLAY_RELAUNCH_ONCE",av.launches==prior+1);
+        page=active();prior=av.launches;av.setNextAVTransportURI(null,B,"");av.next(null);av.stop(null);App.flush();
+        boolean nextCancelled=av.launches==prior&&av.isCurrentURI(B);play();
+        check("STOP_CANCELS_QUEUED_NEXT_THEN_PLAY",nextCancelled&&av.launches==prior+1&&av.isCurrentURI(B));
+        page=active();prior=av.launches;av.setNextAVTransportURI(null,B,"");page.fakePlayer.state=Player.STATE_ENDED;page.end();
+        check("NATURAL_NEXT_STILL_STARTS_SAME_WINDOW",page.starts==2&&B.equals(page.fakePlayer.getKey())&&av.launches==prior);
+        init();set(A);App.flush();PlayerManager unrelated=new PlayerManager(A);av.setPlayerManager(unrelated);set("");App.flush();
+        check("CLEAR_DOES_NOT_STOP_UNRELATED_SAME_URI",unrelated.stops==0);
+        page=active();set("");App.flush();check("CLEAR_STOPS_ACTUAL_OWNED_PLAYER",page.fakePlayer.stops==1);
+        init();av.rejectLaunch=true;set(A);boolean refused=false;
+        try{App.flush();}catch(ActivityNotFoundException failure){refused=true;}
+        av.rejectLaunch=false;play();
+        check("PLATFORM_REFUSAL_REMAINS_RETRYABLE",!refused&&av.launches==1&&av.isCurrentURI(A));
+        init();set(A);App.flush();first=last();SystemClock.now+=29_999L;play();
+        boolean noEarlyRetry=av.launches==1;SystemClock.now++;play();int retried=av.launches;play();
+        page=receive(first,false);int staleStarts=page.starts;page.deliver(last());
+        check("EXPLICIT_UNCLAIMED_RETRY_ONLY_AFTER_BOUNDED_WAIT",noEarlyRetry&&retried==2&&av.launches==2&&staleStarts==0&&page.starts==1);
+        init();set(A);App.flush();first=last();page=new CastActivity();page.deliver(first);page.ready();
+        ServiceConnection dead=page.last;dead.onNullBinding(new ComponentName());int lostStarts=page.starts;
+        SystemClock.now+=30_000L;play();page.deliver(last());
+        ServiceConnection replacement=page.last;boolean rebound=page.binds==2&&replacement!=dead;
+        dead.onBindingDied(new ComponentName());dead.onServiceDisconnected(new ComponentName());
+        replacement.onServiceConnected(new ComponentName(),svc.new LocalBinder());
+        check("EXPLICIT_PLAY_REBINDS_AFTER_RENDERER_REFUSAL",lostStarts==0&&rebound&&page.starts==1&&page.unbinds==1);
+        init();set(A);App.flush();first=last();svc.accept=false;page=receive(first,false);
+        check("RENDERER_PLAYBACK_BIND_REFUSAL_NEVER_STARTS",page.starts==0);
+        init();set(A);App.flush();first=last();page=new CastActivity();page.deliver(first);
+        page.last.onServiceConnected(new ComponentName(),svc.new LocalBinder());av.stop(null);App.flush();page.ready();
+        check("STOP_RENDERER_FIRST_BEFORE_PLAYER_READY",page.starts==0);
+        init();set(A);App.flush();first=last();String request=first.getStringExtra(REQUEST);
+        CastAction action=first.getParcelableExtra(CastAction.KEY_EXTRA);
+        Parcel parcel=new Parcel();action.writeToParcel(parcel,0);CastAction copy=CastAction.CREATOR.createFromParcel(parcel);
+        check("UNCHANGED_LEGACY_PARCEL_SHAPE",parcel.count()==3&&A.equals(copy.getCurrentURI())&&copy.getHeaders().isEmpty());
+        Intent restored=new Intent(null,CastActivity.class).putExtra(CastAction.KEY_EXTRA,copy).putExtra(REQUEST,request);
+        page=receive(restored,false);check("PARCEL_RECONSTRUCTION_KEEPS_SEPARATE_REQUEST",page.starts==1);
+        Intent legacy=new Intent(null,CastActivity.class).putExtra(CastAction.KEY_EXTRA,new CastAction(A,"",Map.of()));
+        page=receive(legacy,false);
+        check("LEGACY_DIRECT_CAST_ENTRY_REMAINS_NORMAL",page.starts==1);
+        check("INTERNAL_ORDINARY_REQUEST_IS_SEPARATE",request!=null&&!request.isBlank()&&action.getHeaders().isEmpty());
+        System.out.println("CAST_LAUNCH_CONTROLS "+passed+"/"+total);
+    }
+}

@@ -74,6 +74,7 @@ public class DLNARendererService extends AndroidUpnpServiceImpl {
     private Player currentListenerPlayer;
     private Object dlnaOwner;
     private String dlnaUri;
+    private String dlnaRequest;
     private PlaybackBinding playbackBinding;
     private boolean rebindAvailable;
     private boolean destroying;
@@ -224,11 +225,33 @@ public class DLNARendererService extends AndroidUpnpServiceImpl {
         }
     }
 
+    public boolean mayStartCast(String request, String uri) {
+        return !destroying && avTransportImpl != null && avTransportImpl.mayStartCast(request, uri);
+    }
+
+    public boolean claimCastStart(Object owner, String request, String uri) {
+        if (destroying || owner == null || avTransportImpl == null || !avTransportImpl.claimCastStart(request, uri)) return false;
+        activateDlna(owner, uri, request);
+        // A synchronous local service bind refusal retires this request.
+        // Do not start the ordinary player after that refusal.
+        return ownsCast(owner, uri);
+    }
+
+    public boolean ownsCastRequest(String request, String uri) {
+        return !destroying && avTransportImpl != null && avTransportImpl.ownsCastRequest(request, uri);
+    }
+
     public void activateDlna(Object owner, String uri) {
-        if (destroying || owner == null || avTransportImpl == null || !avTransportImpl.isCurrentURI(uri)) return;
+        activateDlna(owner, uri, null);
+    }
+
+    public void activateDlna(Object owner, String uri, String request) {
+        if (destroying || owner == null || avTransportImpl == null || !avTransportImpl.isCurrentURI(uri)
+                || (request != null && !ownsCastRequest(request, uri))) return;
         if (dlnaOwner != owner || !avTransportImpl.isDlnaActive()) rebindAvailable = true;
         dlnaOwner = owner;
         dlnaUri = uri;
+        dlnaRequest = request;
         setDlnaActive(true);
         bindPlaybackService();
     }
@@ -246,6 +269,7 @@ public class DLNARendererService extends AndroidUpnpServiceImpl {
                 avTransportImpl.isCurrentURI(dlnaUri);
         dlnaOwner = null;
         dlnaUri = null;
+        dlnaRequest = null;
         rebindAvailable = false;
         isDlnaActive = false;
         if (reset) setDlnaActive(false);
@@ -260,7 +284,8 @@ public class DLNARendererService extends AndroidUpnpServiceImpl {
     private boolean ownsCast(Object owner, String uri) {
         return !destroying && owner != null && dlnaOwner == owner && avTransportImpl != null &&
                 java.util.Objects.equals(dlnaUri, uri) && avTransportImpl.isDlnaActive() &&
-                avTransportImpl.isCurrentURI(uri);
+                avTransportImpl.isCurrentURI(uri)
+                && (dlnaRequest == null || avTransportImpl.ownsCastRequest(dlnaRequest, uri));
     }
 
     public void onPrepared(Object owner, String uri) {

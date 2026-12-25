@@ -63,6 +63,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     private boolean launching;
     private boolean playerPrepared;
     private long generation;
+    private final TvCastLaunch castLaunch = new TvCastLaunch();
     // Disconnection of the local PlaybackService is not a new remote URI.
     // Keep only a weak reference to the exact formerly prepared player.
     private record Suspended(java.lang.ref.WeakReference<PlayerManager> player, long generation) {}
@@ -103,6 +104,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         if (!active) {
             generation++;
             suspended = null;
+            castLaunch.clear();
         }
     }
 
@@ -113,6 +115,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     public synchronized void reset() {
         generation++;
         suspended = null;
+        castLaunch.clear();
         dlnaActive = false;
         launching = false;
         playerPrepared = false;
@@ -190,14 +193,16 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     public synchronized void setAVTransportURI(UnsignedIntegerFourBytes instanceId, String currentURI, String currentURIMetaData) throws AVTransportException {
         validateURI(currentURI);
         String previousURI = this.currentURI;
+        PlayerManager previousOwner = ownsPlayer() ? player : null;
         generation++;
         suspended = null;
+        castLaunch.clear();
         this.nextURI = "";
         this.nextMetaData = "";
         this.dlnaActive = false;
         this.pendingSeekMs = -1;
         this.pendingState = TransportState.PLAYING;
-        this.launching = true;
+        this.launching = currentURI != null && !currentURI.isEmpty();
         this.playerPrepared = false;
         this.cachedPosition = -1;
         this.cachedDuration = -1;
@@ -207,10 +212,11 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         fireStateChange(this.currentURI.isEmpty() ? RenderState.IDLE : RenderState.PREPARING);
         if (this.currentURI.isEmpty()) {
             postCommand(() -> {
-                if (!previousURI.isEmpty() && player != null && previousURI.equals(player.getKey())) player.stop();
+                if (previousOwner != null && player == previousOwner && previousURI.equals(previousOwner.getKey())) previousOwner.stop();
             });
         } else {
-            postCommand(() -> startCastActivity(new CastAction(this.currentURI, this.currentMetaData, parseHeaders(this.currentMetaData))));
+            String request = castLaunch.replace();
+            postCommand(() -> startPendingCast(request));
         }
     }
 
@@ -268,8 +274,34 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     @Override
     public synchronized void stop(UnsignedIntegerFourBytes instanceId) {
         pendingState = TransportState.STOPPED;
+        pendingSeekMs = -1;
+        cancelUnclaimedLaunch();
         fireStateChange(RenderState.STOPPED);
         postCommand(this::applyPendingCommands);
+    }
+
+    private boolean cancelUnclaimedLaunch() {
+        if (!launching || playerPrepared || !castLaunch.cancelBeforeClaim()) return false;
+        launching = false;
+        return true;
+    }
+
+    public synchronized boolean mayStartCast(String request, String uri) {
+        return launching && pendingState == TransportState.PLAYING
+                && isCurrentURI(uri) && castLaunch.mayClaim(request);
+    }
+
+    public synchronized boolean claimCastStart(String request, String uri) {
+        return mayStartCast(request, uri) && castLaunch.claim(request);
+    }
+
+    public synchronized boolean ownsCastRequest(String request, String uri) {
+        return isCurrentURI(uri) && castLaunch.owns(request);
+    }
+
+    private void startPendingCast(String request) {
+        if (!mayStartCast(request, currentURI)) return;
+        startCastActivity(new CastAction(currentURI, currentMetaData, parseHeaders(currentMetaData), request));
     }
 
     @Override
@@ -284,18 +316,22 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
             applyPendingCommands();
             return;
         }
+        if (launching && castLaunch.canRetryUnclaimed(android.os.SystemClock.elapsedRealtime())) cancelUnclaimedLaunch();
         if (ownsPlayer() && player.getPlaybackState() != Player.STATE_ENDED && player.getPlaybackState() != Player.STATE_IDLE) {
             applyPendingCommands();
         } else if (!launching && (suspended == null || suspended.generation() != generation)) {
             launching = true;
             fireStateChange(RenderState.PREPARING);
-            startCastActivity(new CastAction(currentURI, currentMetaData, parseHeaders(currentMetaData)));
+            startPendingCast(castLaunch.replace());
         }
     }
 
     @Override
     public synchronized void pause(UnsignedIntegerFourBytes instanceId) {
         pendingState = TransportState.PAUSED_PLAYBACK;
+        // Hold a selected but not yet claimed cast. A later explicit Play
+        // starts it once; it must not briefly auto-play a cancelled launch.
+        if (cancelUnclaimedLaunch()) fireStateChange(RenderState.PAUSED);
         postCommand(this::applyPendingCommands);
     }
 
@@ -359,10 +395,23 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     }
 
     private void startCastActivity(CastAction action) {
+        String request = action.getTransportRequest();
+        if (!mayStartCast(request, action.getCurrentURI())
+                || !castLaunch.markDispatched(request, android.os.SystemClock.elapsedRealtime())) return;
         Intent intent = new Intent(context, CastActivity.class);
         intent.putExtra(CastAction.KEY_EXTRA, action);
+        intent.putExtra(CastAction.KEY_TRANSPORT_REQUEST, request);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        context.startActivity(intent);
+        try {
+            context.startActivity(intent);
+        } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+            // A normal platform refusal must not leave this transport
+            // permanently "launching". A new explicit Play may try again.
+            cancelUnclaimedLaunch();
+            pendingState = TransportState.STOPPED;
+            pendingSeekMs = -1;
+            fireStateChange(RenderState.STOPPED);
+        }
     }
 
     public boolean hasNext() {
@@ -386,7 +435,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         launching = true;
         cachedSpeed = "1";
         fireMediaChange();
-        return new CastAction(currentURI, currentMetaData, parseHeaders(currentMetaData));
+        return new CastAction(currentURI, currentMetaData, parseHeaders(currentMetaData), castLaunch.replace());
     }
 
     public synchronized void fireStateChange(RenderState state) {

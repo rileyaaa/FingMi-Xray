@@ -12,18 +12,28 @@ import java.util.Map;
 public class CastAction implements Parcelable {
 
     public static final String KEY_EXTRA = "cast_action";
+    // Local request identity is carried separately from the unchanged
+    // Parcelable payload. Legacy ordinary callers retain the original API.
+    public static final String KEY_TRANSPORT_REQUEST = "tv_cast_transport_request";
 
     private final String currentURI;
     private final String currentURIMetaData;
     private final Map<String, String> headers;
+    private final String transportRequest;
 
     public CastAction(String currentURI, String currentURIMetaData, Map<String, String> headers) {
+        this(currentURI, currentURIMetaData, headers, null);
+    }
+
+    CastAction(String currentURI, String currentURIMetaData, Map<String, String> headers, String transportRequest) {
+        this.transportRequest = transportRequest;
         this.currentURI = currentURI != null ? currentURI : "";
         this.currentURIMetaData = currentURIMetaData != null ? currentURIMetaData : "";
         this.headers = headers != null ? headers : new HashMap<>();
     }
 
     protected CastAction(Parcel in) {
+        transportRequest = null;
         currentURI = in.readString();
         currentURIMetaData = in.readString();
         Bundle bundle = in.readBundle(getClass().getClassLoader());
@@ -33,6 +43,10 @@ public class CastAction implements Parcelable {
                 headers.put(key, bundle.getString(key));
             }
         }
+    }
+
+    public String getTransportRequest() {
+        return transportRequest;
     }
 
     public String getCurrentURI() {
