@@ -1,0 +1,90 @@
+import java.util.*;
+import java.util.function.*;
+public class ForwardedIngress {
+  @interface NonNull{}
+  static class Bundle{Map<String,Boolean> b=new HashMap<>();boolean getBoolean(String k){return b.getOrDefault(k,false);}void putBoolean(String k,boolean v){b.put(k,v);}}
+  static class Intent {
+    static final String ACTION_SEND="send",ACTION_VIEW="view",ACTION_SEARCH="search";
+    final String action,label;Map<String,Object> values=new HashMap<>();
+    Intent(String action,String label){this.action=action;this.label=label;}
+    String getAction(){return action;}boolean getBooleanExtra(String k,boolean d){Object v=values.get(k);return v instanceof Boolean?(boolean)v:d;}
+    String getStringExtra(String k){Object v=values.get(k);return v instanceof String?(String)v:null;}
+    Intent forward(boolean b){values.put(ExternalPlayback.FORWARD_RESULT,b);return this;}
+  }
+  static class Activity{
+    Intent intent;boolean finishing,destroyed,failLaunch;int resultWrites,resultCode;Intent forwardedData;
+    final List<Intent> children=new ArrayList<>(),ordinary=new ArrayList<>();final List<Integer> codes=new ArrayList<>();
+    Activity(Intent i){intent=i;}Intent getIntent(){return intent;}void setIntent(Intent i){intent=i;}
+    boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+    void setResult(int code,Intent data){resultWrites++;resultCode=code;forwardedData=data;}
+    void finish(){finishing=true;}
+    public void startActivityForResult(Intent i,int code){if(failLaunch){failLaunch=false;throw new IllegalStateException("synthetic start refusal");}children.add(i);codes.add(code);}
+    void startActivity(Intent i){ordinary.add(i);}
+  }
+  static class FragmentActivity extends Activity{FragmentActivity(Intent i){super(i);}}
+  static abstract class Base extends FragmentActivity{
+    Base(Intent i){super(i);}protected void onNewIntent(Intent i){}protected void onActivityResult(int code,int value,Intent data){}protected void onSaveInstanceState(Bundle b){}
+  }
+  static class KeyOwner{void retire(){}}
+  static class TextUtils{static boolean isEmpty(String s){return s==null||s.isEmpty();}}
+  static class SearchManager{static final String QUERY="query";}
+  static class SearchActivity{static void start(Activity a,String k){a.startActivity(new Intent("ordinary-search",k));}}
+  static class Util{static boolean isLeanback(){return true;}}
+  static class ExternalPlayback{
+    @@EXTERNAL@@
+    static void open(FragmentActivity a,Intent source,Consumer<String> onLive){
+      // No parser, URI, permission or real app. Exercise the exact ordinary
+      // launch routine with the already authorized source identity.
+      if(!ownsRequest(a,source))return;
+      launch(a,new Intent("synthetic-child",source.label),source.getBooleanExtra(FORWARD_RESULT,false));
+    }
+  }
+  @@OWNER@@
+  static class Home extends Base{
+    private static final String STATE_ACTION_HANDLED="action_handled";
+    private Intent pendingAction;
+    boolean actionReady=true;
+    final KeyOwner menuInput=new KeyOwner();
+    @@FIELDS@@
+    Home(Intent i){super(i);pendingAction=i;}
+    void initial(){consumeAction();}
+    void loadLive(Intent source,String unused){throw new AssertionError("no actual media");}
+    @@METHODS@@
+    void restore(Bundle savedInstanceState){@@RESTORE@@}
+  }
+  static Intent f(String label){return new Intent(Intent.ACTION_VIEW,label).forward(true);}
+  static Intent plain(String label){return new Intent(Intent.ACTION_VIEW,label).forward(false);}
+  static Intent data(String label){return new Intent("return",label);}
+  static final int CODE=ExternalPlayback.REQUEST_CODE,OK=-1,CANCEL=0;
+  static class Journey{
+    Home h;
+    Journey(Intent initial){h=new Home(initial);h.initial();}
+    void newer(Intent i){h.onNewIntent(i);}
+    void answer(int result,Intent data){h.onActivityResult(CODE,result,data);}
+    void recreate(){Bundle b=new Bundle();h.onSaveInstanceState(b);Intent i=h.getIntent();h.destroyed=true;h=new Home(i);h.restore(b);h.initial();}
+  }
+  interface Check{boolean run();}
+  static int pass,total;static List<String> failures=new ArrayList<>();
+  static void verify(String n,Check c){total++;try{if(c.run()){pass++;return;}}catch(RuntimeException e){}failures.add(n);}
+  public static void main(String[] args){
+    verify("original_forwarded_result",()->{Journey j=new Journey(f("A"));Intent r=data("valid");j.answer(OK,r);return j.h.resultWrites==1&&j.h.forwardedData==r&&j.h.resultCode==OK&&j.h.finishing;});
+    verify("original_forwarded_cancel",()->{Journey j=new Journey(f("A"));j.answer(CANCEL,null);return j.h.resultWrites==1&&j.h.resultCode==CANCEL&&j.h.finishing;});
+    verify("unrelated_result_code",()->{Journey j=new Journey(f("A"));j.h.onActivityResult(333,OK,data("other"));j.answer(OK,data("mine"));return j.h.resultWrites==1&&j.h.finishing;});
+    verify("ordinary_nonforward_entry",()->{Journey j=new Journey(plain("A"));return j.h.children.isEmpty()&&j.h.ordinary.size()==1&&!j.h.finishing;});
+    verify("old_result_without_forwarded_child",()->{Journey j=new Journey(plain("A"));j.answer(OK,data("old"));return j.h.resultWrites==0&&!j.h.finishing;});
+    verify("new_plain_intent_survives_old_return",()->{Journey j=new Journey(f("A"));j.newer(plain("B"));j.answer(OK,data("old-A"));return j.h.ordinary.size()==1&&j.h.ordinary.get(0).label.equals("B")&&!j.h.finishing&&j.h.resultWrites==0;});
+    verify("new_search_survives_old_return",()->{Journey j=new Journey(f("A"));Intent s=new Intent(Intent.ACTION_SEARCH,"B");s.values.put(SearchManager.QUERY,"Synthetic");j.newer(s);j.answer(OK,data("old-A"));return j.h.ordinary.size()==1&&j.h.ordinary.get(0).label.equals("Synthetic")&&!j.h.finishing&&j.h.resultWrites==0;});
+    verify("serialize_new_forwarded_child",()->{Journey j=new Journey(f("A"));j.newer(f("B"));if(j.h.children.size()!=1)return false;j.answer(OK,data("old-A"));if(j.h.finishing||j.h.resultWrites!=0||j.h.children.size()!=2||!j.h.children.get(1).label.equals("B"))return false;Intent b=data("B-result");j.answer(OK,b);return j.h.finishing&&j.h.resultWrites==1&&j.h.forwardedData==b;});
+    verify("latest_forwarded_supersedes_waiting",()->{Journey j=new Journey(f("A"));j.newer(f("B"));j.newer(f("C"));if(j.h.children.size()!=1)return false;j.answer(CANCEL,null);return j.h.children.size()==2&&j.h.children.get(1).label.equals("C")&&!j.h.finishing;});
+    verify("new_plain_supersedes_waiting_forward",()->{Journey j=new Journey(f("A"));j.newer(f("B"));j.newer(plain("C"));j.answer(OK,data("old-A"));return j.h.children.size()==1&&j.h.ordinary.size()==1&&j.h.ordinary.get(0).label.equals("C")&&!j.h.finishing&&j.h.resultWrites==0;});
+    verify("same_forwarded_child_after_recreate",()->{Journey j=new Journey(f("A"));j.recreate();Intent r=data("valid");j.answer(OK,r);return j.h.resultWrites==1&&j.h.forwardedData==r&&j.h.finishing&&j.h.children.isEmpty();});
+    verify("retired_child_after_recreate",()->{Journey j=new Journey(f("A"));j.newer(plain("B"));j.recreate();j.answer(OK,data("old"));return !j.h.finishing&&j.h.resultWrites==0;});
+    verify("queued_new_forward_after_recreate",()->{Journey j=new Journey(f("A"));j.newer(f("B"));j.recreate();if(!j.h.children.isEmpty())return false;j.answer(CANCEL,null);return j.h.children.size()==1&&j.h.children.get(0).label.equals("B")&&!j.h.finishing;});
+    verify("failed_start_clears_owner",()->{Home h=new Home(f("A"));h.failLaunch=true;try{h.initial();return false;}catch(IllegalStateException ok){}h.onNewIntent(f("B"));return h.children.size()==1&&h.children.get(0).label.equals("B");});
+    verify("retired_home_does_not_forward",()->{Journey j=new Journey(f("A"));j.h.finishing=true;j.answer(OK,data("old"));return j.h.resultWrites==0;});
+    verify("other_start_request_unchanged",()->{Home h=new Home(plain("A"));h.startActivityForResult(new Intent("ordinary","other"),333);return h.codes.equals(List.of(333));});
+    verify("unrelated_result_does_not_release_waiting",()->{Journey j=new Journey(f("A"));j.newer(f("B"));j.h.onActivityResult(333,OK,data("other"));if(j.h.children.size()!=1)return false;j.answer(CANCEL,null);return j.h.children.size()==2&&j.h.children.get(1).label.equals("B")&&!j.h.finishing;});
+    verify("current_caller_data_unchanged",()->{Journey j=new Journey(f("A"));Intent data=data("unchanged");j.answer(OK,data);return j.h.resultWrites==1&&j.h.forwardedData==data;});
+    System.out.println("TV_FORWARDED_INGRESS "+pass+"/"+total+" FAILURES "+String.join(",",failures));if(pass!=total)System.exit(2);
+  }
+}

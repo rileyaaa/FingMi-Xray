@@ -2,7 +2,8 @@
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
-import runpy,subprocess,tempfile,time,unittest
+from unittest.mock import patch
+import math,runpy,subprocess,tempfile,time,unittest
 HERE=Path(__file__).resolve().parent
 A=runpy.run_path(str(HERE.parent/"test-tv-ci-acceptance.py"))
 C,WHO,APK=A["CI"],A["WHO"],A["APK"]
@@ -82,6 +83,53 @@ class SourceProfile(unittest.TestCase):
                 cut=P["source_deadline"](10.,10.+left)
                 self.assertEqual(cut is not None,ok)
                 if ok:self.assertGreaterEqual(10.+left-cut,675.)
+
+    def test_fractional_monotonic_exact_caps_and_one_ulp_over(self):
+        for now in (82.04379562043796,132.04379562043795,928.051094890511):
+            for span in (1055.,1100.,1120.):
+                with self.subTest(now=now,span=span):
+                    end=now+span
+                    cut=P["source_deadline"](now,end)
+                    self.assertIsNotNone(cut)
+                    self.assertGreaterEqual(cut,now+P["SOURCE_MIN"])
+                    self.assertLessEqual(cut,now+P["SOURCE_MAX"])
+                    self.assertLessEqual(cut,end-P["STORAGE_RESERVE"])
+            self.assertIsNone(P["source_deadline"](now,math.nextafter(now+1120.,math.inf)))
+            self.assertIsNone(P["source_deadline"](now,now+1054.))
+        for now,end in ((math.nan,1120.),(0.,math.inf),(0.,0.),(-1.,-2.),(0,1120.)):
+            self.assertIsNone(P["source_deadline"](now,end))
+
+    def test_current_followup_marker_selects_source_profile_not_historic_followup(self):
+        # A historical v17 batch rehearsal is not proof of the active selector.
+        # Preserve the real current scope, without assigning a new lane.
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            marker=root/".ac/fingmi593-tv-test"
+            marker.parent.mkdir()
+            marker.write_bytes(b"mode=full\nscope=tv-followup\nrun=20261225t005807z-01\n")
+            resolve=A["RUNNER"]["regression_version"]
+            with patch.dict(resolve.__globals__,{"__file__":str(root/"scripts/media-source/tv-emulator-test.py")}):
+                self.assertEqual(resolve("full"),self.V)
+            self.assertEqual(C["case_order"](self.V),self.CASES)
+            self.assertNotEqual(self.V,C["FOLLOWUP_VERSION"])
+
+    def test_absolute_admission_uses_same_cap_without_touching_guest_on_refusal(self):
+        now=82.04379562043796
+        deadline=now+P["SOURCE_MAX"]
+        class ReachedSyntheticBoundary(Exception):pass
+        calls=[]
+        def fake_shell(*args,**kwargs):
+            calls.append((args,kwargs))
+            raise ReachedSyntheticBoundary()
+        start=P["run_source"]
+        args=({"shell":fake_shell},"arm64-v8a",APK,HERE.parent,None,None)
+        with patch.dict(start.__globals__,{"time":SimpleNamespace(monotonic=lambda:now)}):
+            with self.assertRaises(ReachedSyntheticBoundary):start(*args,deadline=deadline)
+            self.assertEqual(len(calls),1)
+            for denied in (math.nextafter(deadline,math.inf),now,float("inf"),float("nan")):
+                with self.subTest(denied=denied),self.assertRaises(ValueError):
+                    start(*args,deadline=denied)
+            self.assertEqual(len(calls),1)
 
     def test_finishing_only_after_reverse_and_apk_readback(self):
         for mode in ("complete","closed","wrong-pin","foreign-route","residual","wrong-enum","absent-final","changed-api"):

@@ -71,10 +71,10 @@ class Acceptance(unittest.TestCase):
             failed=r.export(root/"failed-export","failure")
             self.assertEqual(failed["final"],"INCOMPLETE")
 
-    def rehearse(self, *, fails="", budget=900, profile=V, guide_skips=False, number_skips=False, elapsed=None, backup_error=None, capture=None):
+    def rehearse(self, *, fails="", budget=900, profile=V, guide_skips=False, number_skips=False, elapsed=None, backup_error=None, capture=None, clock_start=1000.0):
         # Keep real run logic; substitute only the monotonic clock and
         # external synthetic operation durations when rehearsing elapsed time.
-        tick=[1000.0]
+        tick=[clock_start]
         def now():return tick[0] if elapsed is not None else time.monotonic()
         start_time=now()
         g=RUNNER["batch"].__globals__
@@ -108,7 +108,8 @@ class Acceptance(unittest.TestCase):
                 assert profile in (CI["SOURCE_PROFILE_VERSION"],CI["NORMAL_DELIVERY_VERSION"])
                 def source(tv,abi,pin,folder,report,observe,*,deadline):
                     assert (abi,pin)==("arm64-v8a",APK)
-                    assert 0<deadline-now()<=430
+                    current=now()
+                    assert current<deadline<=current+430
                     operation("VOD_SOURCE_SWITCH")()
                     for fact in CI["SOURCE_PROFILE_STEPS"]["VOD_SOURCE_SWITCH"][:2]:report(fact)
                     observe(CI["SOURCE_PROFILE_OUTCOMES"][2])
@@ -348,6 +349,10 @@ class NormalDelivery(unittest.TestCase):
         subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-browse-menu-owner.py")],
                        check=True, timeout=45)
 
+    def test_ordinary_forwarded_ingress_owner(self):
+        subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-forwarded-ingress-owner.py")],
+                       check=True, timeout=45)
+
     def test_ordinary_external_result_owner(self):
         subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-external-return-owner.py")],
                        check=True, timeout=45)
@@ -418,6 +423,22 @@ class NormalDelivery(unittest.TestCase):
         self.assertEqual(body["final"],"INCOMPLETE")
         self.assertEqual(body["tests"]["arm64-v8a"]["cases"]["A05_SOURCE_BACKUP"],"VERIFIED")
         self.assertEqual(trace[-1],"UNINSTALL")
+
+    def test_fractional_clock_preserves_source_partition_and_failure(self):
+        # Linux runner uptime can straddle a floating-point exponent boundary:
+        # the exact capped end is now+1120, but subtracting now rounds above.
+        # Run the actual scheduler and verify the original incomplete receipt.
+        for now in (928.051094890511,82.04379562043796):
+            with self.subTest(now=now):
+                failed,body,trace=self.run_cohort(budget=2500,fails="X14_OFF",
+                                                elapsed={},clock_start=now)
+                self.assertEqual(failed,["X14_OFF"])
+                self.assertEqual(body["final"],"INCOMPLETE")
+                row=body["tests"]["arm64-v8a"]["cases"]
+                self.assertEqual(row["X14_OFF"],"ASSERTION_NOT_MET")
+                self.assertEqual(row["VOD_SOURCE_SWITCH"],"VERIFIED")
+                self.assertEqual(row["A05_SOURCE_BACKUP"],"VERIFIED")
+                self.assertEqual(trace[-1],"UNINSTALL")
 
     def test_backup_partial_retains_only_evidence_and_fixed_safe_reason(self):
         for cause,finite in (("ADB_SHELL_TIMEOUT","STORAGE_A05_ADB_SHELL_TIMEOUT"),

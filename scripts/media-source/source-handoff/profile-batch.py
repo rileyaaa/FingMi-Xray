@@ -17,14 +17,18 @@ SOURCE_MAX=430
 STORAGE_RESERVE=675
 
 def source_deadline(now,end):
-    if not all(type(x) is float and math.isfinite(x) for x in (now,end)) or not 0<end-now<=1120:
+    # The caller constructs an absolute capped deadline. Compare it against
+    # the same absolute bound: subtracting at a fractional monotonic uptime
+    # may round a legal 1120-second partition one ulp above its cap.
+    if not all(type(x) is float and math.isfinite(x) for x in (now,end)) or not now<end<=now+1120.:
         return None
     cut=min(end-STORAGE_RESERVE,now+SOURCE_MAX)
-    return cut if cut-now>=SOURCE_MIN else None
+    return cut if cut>=now+SOURCE_MIN else None
 
 def run_source(tv,abi,pin,folder,report,observe,*,deadline):
+    now=time.monotonic()
     need(folder.resolve(strict=True)==HOME.parent and abi=="arm64-v8a" and H["SHA"].fullmatch(pin)
-        and type(deadline) is float and 0<deadline-time.monotonic()<=SOURCE_MAX,
+        and type(deadline) is float and now<deadline<=now+SOURCE_MAX,
         "PROFILE_STOCK_BINDING")
     pid=tv["shell"]("pidof",PKG,timeout=4)
     need(isinstance(pid,str) and H["PID"].fullmatch(pid),"PROFILE_STOCK_PID")

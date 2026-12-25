@@ -45,6 +45,10 @@ def run(baseline):
         hook="\n        menuInput.retire();"
         assert after.count(hook)==1 and after.startswith(anchor+" {"+hook)
         after=after.replace(hook,"",1)
+        if n=="HomeActivity" and token=="NEW":
+          forward_hook="\n        forwardedPlayback.retire();"
+          assert after.count(forward_hook)==1 and after.startswith(anchor+" {"+forward_hook)
+          after=after.replace(forward_hook,"",1)
       assert hashlib.sha256(after.encode()).hexdigest()==LIFETIME_SHA[n][token]
       code=code.replace("@@"+tag+"_"+token+"@@","" if baseline else "menuInput.retire();")
   assert "@@" not in code

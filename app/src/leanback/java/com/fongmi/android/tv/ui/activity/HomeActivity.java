@@ -87,6 +87,9 @@ import java.util.function.BooleanSupplier;
 public class HomeActivity extends BaseActivity implements CustomTitleView.Listener, VodPresenter.OnClickListener, FuncPresenter.OnClickListener, HistoryPresenter.OnClickListener {
 
     private static final String STATE_ACTION_HANDLED = "action_handled";
+    private static final String STATE_EXTERNAL_CHILD_PENDING = "tv_external_child_pending";
+    private static final String STATE_EXTERNAL_CHILD_OWNED = "tv_external_child_owned";
+    private final TvForwardedPlaybackOwner forwardedPlayback = new TvForwardedPlaybackOwner();
     private static volatile int instanceCount;
     private static boolean homeReleased;
 
@@ -129,6 +132,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     protected void onNewIntent(Intent intent) {
         menuInput.retire();
+        forwardedPlayback.retire();
         super.onNewIntent(intent);
         setIntent(intent);
         pendingAction = intent;
@@ -136,9 +140,36 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     @Override
+    public void startActivityForResult(Intent intent, int requestCode) {
+        if (requestCode != ExternalPlayback.REQUEST_CODE) {
+            super.startActivityForResult(intent, requestCode);
+            return;
+        }
+        Intent source = getIntent();
+        if (!ExternalPlayback.ownsRequest(this, source)
+                || !source.getBooleanExtra(ExternalPlayback.FORWARD_RESULT, false)
+                || !forwardedPlayback.begin(source)) return;
+        try {
+            super.startActivityForResult(intent, requestCode);
+        } catch (RuntimeException failure) {
+            forwardedPlayback.clear();
+            throw failure;
+        }
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != ExternalPlayback.REQUEST_CODE) return;
+        boolean pending = forwardedPlayback.awaiting();
+        boolean owned = forwardedPlayback.consume(getIntent());
+        if (isFinishing() || isDestroyed()) return;
+        if (!owned) {
+            // A newer normal intent may have reached this same singleTop Home.
+            // Only release the old fixed request code, never close its newer UI.
+            if (pending) consumeAction();
+            return;
+        }
         setResult(resultCode, data);
         finish();
     }
@@ -152,6 +183,12 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     protected void initView(Bundle savedInstanceState) {
+        if (savedInstanceState != null) {
+            forwardedPlayback.restore(savedInstanceState.getBoolean(STATE_EXTERNAL_CHILD_PENDING),
+                    savedInstanceState.getBoolean(STATE_EXTERNAL_CHILD_OWNED)
+                            && getIntent().getBooleanExtra(ExternalPlayback.FORWARD_RESULT, false),
+                    getIntent());
+        }
         if (savedInstanceState == null || !savedInstanceState.getBoolean(STATE_ACTION_HANDLED)) pendingAction = getIntent();
         mResult = Result.empty();
         mClock = Clock.create(mBinding.clock);
@@ -177,6 +214,11 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     private void checkAction(Intent intent) {
         if (Intent.ACTION_SEND.equals(intent.getAction()) || Intent.ACTION_VIEW.equals(intent.getAction())) {
+            if (intent.getBooleanExtra(ExternalPlayback.FORWARD_RESULT, false) && forwardedPlayback.awaiting()) {
+                // Do not reuse REQUEST_CODE for a second child while the first can still return.
+                pendingAction = intent;
+                return;
+            }
             ExternalPlayback.open(this, intent, url -> loadLive(intent, url));
         } else if (Intent.ACTION_SEARCH.equals(intent.getAction())) {
             String keyword = intent.getStringExtra(SearchManager.QUERY);
@@ -316,6 +358,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         outState.putBoolean(STATE_ACTION_HANDLED, pendingAction == null);
+        outState.putBoolean(STATE_EXTERNAL_CHILD_PENDING, forwardedPlayback.awaiting());
+        outState.putBoolean(STATE_EXTERNAL_CHILD_OWNED, forwardedPlayback.owns(getIntent()));
         super.onSaveInstanceState(outState);
     }
 
