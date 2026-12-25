@@ -173,6 +173,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void cancelLiveInput() {
+        if (isScrubbing()) rememberControlFocus();
+        cancelControlScrub();
         if (mInput == null) return;
         mInput.cancelPendingInput();
         mBinding.widget.digital.setVisibility(View.GONE);
@@ -865,7 +867,14 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void setR1Callback() {
+        if (isScrubbing()) return;
         App.post(mR1, Constant.INTERVAL_HIDE);
+    }
+
+    @Override
+    protected void onScrubbingChanged(boolean scrubbing) {
+        if (scrubbing) App.removeCallbacks(mR1);
+        else if (isVisible(mBinding.control.getRoot())) setR1Callback();
     }
 
     private void setR3Callback() {
@@ -1337,6 +1346,10 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void renderChannelSelection(Channel channel) {
+        if (channel != mChannel && isScrubbing()) {
+            rememberControlFocus();
+            cancelControlScrub();
+        }
         if (mInput != null) {
             boolean changed = channel != mChannel;
             mInput.onChannelSelection(changed);

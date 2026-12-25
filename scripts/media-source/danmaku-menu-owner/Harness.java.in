@@ -1,0 +1,121 @@
+import android.os.Bundle;
+import android.net.Uri;
+import android.view.*;
+import androidx.media3.common.Player;
+import com.fongmi.android.tv.bean.Danmaku;
+import com.fongmi.android.tv.databinding.DialogDanmakuBinding;
+import com.fongmi.android.tv.player.PlayerManager;
+import com.fongmi.android.tv.setting.DanmakuSetting;
+import com.fongmi.android.tv.ui.activity.PlaybackActivity;
+import com.fongmi.android.tv.ui.adapter.DanmakuAdapter;
+import com.fongmi.android.tv.utils.FileChooser;
+
+import java.util.*;
+import java.util.function.Consumer;
+
+public class Harness {
+ static final Set<String> failed=new TreeSet<>(),expectedOld=new TreeSet<>();
+ static int passed,total;
+ static final String[] name={"search","content","setting","choose"};
+ static class Fixture {
+   PlaybackActivity activity=new PlaybackActivity();
+   PlayerManager p=new PlayerManager();
+   DanmakuDialog dlg=DanmakuDialog.create();
+   DialogDanmakuBinding ui;
+   Fixture(){this(true);}
+   Fixture(boolean searchVisible){
+     FileChooser.opens=0;DanmakuSetting.api=searchVisible?"synthetic":"";
+     activity.state.setValue(p);ui=(DialogDanmakuBinding)dlg.open(activity);
+   }
+   View button(int n){return new View[]{ui.search,ui.content,ui.setting,ui.choose}[n];}
+   int effects(){return activity.search+activity.content+activity.settings+FileChooser.opens;}
+   boolean one(int n){
+     return effects()==1&&switch(n){case 0->activity.search==1;case 1->activity.content==1;case 2->activity.settings==1;default->FileChooser.opens==1&&p.pauses==1;};
+   }
+   void rebind(PlayerManager current){activity.state.setValue(current);}
+   void recreate(){ui=(DialogDanmakuBinding)dlg.recreate();}
+   DanmakuAdapter.ViewHolder holder(int position){
+     DanmakuAdapter a=(DanmakuAdapter)ui.recycler.getAdapter();
+     DanmakuAdapter.ViewHolder h=a.onCreateViewHolder(new ViewGroup(),0);
+     a.onBindViewHolder(h,position);h.testPosition(position);return h;
+   }
+ }
+ static void check(String label,boolean ok){
+   total++;if(ok)passed++;else failed.add(label);
+   System.out.println((ok?"PASS ":"FAIL ")+label);
+ }
+ static void bad(String label,boolean ok){expectedOld.add(label);check(label,ok);}
+ static void changed(String reason,Consumer<Fixture> mutate){
+   for(int i=0;i<name.length;i++){
+     Fixture f=new Fixture();View old=f.button(i);View.OnClickListener queued=old.click;mutate.accept(f);
+     queued.onClick(old);
+     bad(reason+" "+name[i],f.effects()==0);
+   }
+ }
+ public static void main(String[] args){
+   for(int i=0;i<name.length;i++){
+     Fixture f=new Fixture();f.button(i).fire();
+     check("normal "+name[i]+" action reaches its original entry",f.one(i));
+   }
+   Fixture f=new Fixture();DanmakuAdapter.ViewHolder holder=f.holder(0);Danmaku first=f.p.items.get(0);
+   holder.itemView.fire();check("current actual adapter row still toggles the same item",f.p.toggles==1&&f.p.selected==first);
+
+   changed("old button after same manager replaced document",q->{q.p.document="different-document";q.p.playback="different-playback";q.p.attempt++;});
+   changed("old button after newer attempt with same document",q->q.p.attempt++);
+   changed("old button after new engine with same document",q->q.p.engine=new Player(){});
+   changed("old button after new manager published",q->q.rebind(new PlayerManager()));
+   changed("old button when published manager no longer owns native view",q->q.activity.nativeOwner=false);
+
+   f=new Fixture(false);f.ui.search.fire();
+   bad("hidden search cannot open a stale action",f.effects()==0);
+   f=new Fixture();f.ui.setting.setEnabled(false);f.ui.setting.fire();
+   bad("disabled control cannot open stale setting",f.effects()==0);
+   f=new Fixture();f.ui.content.attached=false;f.ui.content.fire();
+   bad("detached control cannot open stale content menu",f.effects()==0);
+   f=new Fixture();View.OnClickListener wrong=f.ui.search.click;wrong.onClick(f.ui.choose);
+   bad("wrong view cannot activate pending search",f.effects()==0);
+
+   f=new Fixture();View old=f.ui.setting;View.OnClickListener queued=old.click;f.recreate();queued.onClick(old);
+   bad("destroyed old binding callback cannot use recreated dialog",f.effects()==0);
+   int previous=f.activity.settings;f.ui.setting.fire();check("newly recreated dialog remains ordinarily actionable",f.activity.settings==previous+1);
+
+   f=new Fixture();holder=f.holder(0);f.rebind(f.p);holder.itemView.fire();
+   bad("retired adapter callback in same document cannot toggle after rebind",f.p.toggles==0);
+   int previousToggles=f.p.toggles;f.holder(0).itemView.fire();
+   check("new actual row after same-document rebind remains usable",f.p.toggles==previousToggles+1);
+   f=new Fixture();f.rebind(f.p);f.ui.search.fire();
+   check("same current menu owner survives ordinary rebind",f.activity.search==1);
+   f=new Fixture();holder=f.holder(0);first=f.p.items.get(0);f.p.items.remove(0);f.p.items.add(new Danmaku(first.name));holder.itemView.fire();
+   bad("old removed source item cannot be toggled back into current list",f.p.toggles==0);
+   f=new Fixture();holder=f.holder(0);f.p.attempt++;holder.itemView.fire();
+   bad("old row cannot toggle newer playback attempt",f.p.toggles==0);
+   f=new Fixture();holder=f.holder(0);f.p.engine=new Player(){};holder.itemView.fire();
+   bad("old row cannot toggle on new engine",f.p.toggles==0);
+   f=new Fixture();holder=f.holder(0);f.p.document="other";holder.itemView.fire();
+   check("old document row still rejected by existing DocumentTarget",f.p.toggles==0);
+
+   // The DocumentTarget is intentionally distinct from the menu's transient
+   // owner. Ordinary selection completion for the SAME document remains valid.
+   f=new Fixture();f.ui.choose.fire();f.p.attempt++;f.p.engine=new Player(){};f.rebind(f.p);
+   f.dlg.deliverDocument(new Uri("fixture-document"));
+   check("normal file-picker result still applies after same-document engine/attempt change",f.p.picks==1&&f.p.pauses==1&&FileChooser.opens==1);
+   f=new Fixture();f.ui.choose.fire();PlayerManager sameDocument=new PlayerManager();f.rebind(sameDocument);f.dlg.deliverDocument(new Uri("fixture-rebound"));
+   check("same document chooser survives normal manager rebind",sameDocument.picks==1&&f.p.picks==0);
+   f=new Fixture();f.ui.choose.fire();f.p.document="wrong";f.rebind(f.p);f.dlg.deliverDocument(new Uri("fixture-other"));
+   check("different document picker result remains rejected",f.p.picks==0);
+   f=new Fixture();f.ui.choose.fire();f.dlg.deliverDocument(null);check("normal cancel has no upload or selection",f.p.picks==0);
+   f.ui.choose.fire();f.dlg.deliverDocument(new Uri("fixture-retry"));
+   check("ordinary chooser can be used again after cancel",f.p.picks==1&&FileChooser.opens==2);
+   f=new Fixture();f.ui.choose.fire();Bundle saved=new Bundle();f.dlg.onSaveInstanceState(saved);f.dlg.onDestroyView();
+   DanmakuDialog next=DanmakuDialog.create();next.onCreate(saved);next.open(f.activity);next.deliverDocument(new Uri("fixture-restored"));
+   check("same document picker restored through ordinary fragment data",f.p.picks==1);
+   f=new Fixture();f.p.document=null;f.recreate();f.ui.search.fire();
+   bad("menu with no actual playback document does not open search",f.effects()==0);
+
+   System.out.printf("TV_DANMAKU_MENU_OWNER %d/%d%n",passed,total);
+   boolean baseline=args.length==1&&args[0].equals("baseline");
+   if(baseline?!failed.equals(expectedOld):!failed.isEmpty()){
+     System.err.println("Unexpected result "+failed);System.exit(1);
+   }
+ }
+}

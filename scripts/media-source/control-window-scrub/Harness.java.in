@@ -1,0 +1,202 @@
+import java.util.function.*;
+import java.util.*;
+import android.content.Context;
+import android.content.Intent;
+import android.view.*;
+import androidx.media3.common.*;
+import androidx.annotation.NonNull;
+
+public abstract class Harness {
+ static final Context C=new Context();
+ static int pass,test;
+ static final Set<String> failures=new TreeSet<>();
+ boolean scrubbing,playbackReplaced,owns=true,web,windowFocused=true,finishing,destroyed,dropFocusAfterSeek;
+ LongConsumer scrubCommit;
+ int webSeeks,resume,nativeSeeks,fallbackBack;
+ boolean remembered;
+ public final BrowserWebView webView=new BrowserWebView();
+ boolean isWebPlaybackActive(){return web;}
+ boolean isBindingOwner(){return owns;}
+ boolean isNativePlaybackCurrent(){return owns&&!web&&!playbackReplaced;}
+ boolean hasWindowFocus(){return windowFocused;}
+ boolean isFinishing(){return finishing;}
+ boolean isDestroyed(){return destroyed;}
+
+ class BrowserWebView { LongConsumer captureSeekTarget(){return p->webSeeks++;} }
+ static class App {
+   static final Set<Runnable> pending=new HashSet<>();
+   static void removeCallbacks(Runnable... callbacks){pending.removeAll(Arrays.asList(callbacks));}
+   static void post(Runnable r,long delay){pending.add(r);}
+ }
+ static class Constant { static final int INTERVAL_HIDE=5000; }
+ static class TvNetworkRecovery {
+   static void lostVideoFocus(Harness h){}
+   static void ordinaryBack(Harness h){}
+   static void paused(Harness h){}
+ }
+ static class HomeActivity {}
+ static class Channel {}
+ Channel mChannel=new Channel();
+ public void renderChannelSelection(Channel channel){}
+ static class Inputs {
+   boolean hasPendingSeek(){return false;}
+   int cancels;
+   void cancelSeek(){cancels++;}
+   void cancelMenuPress(){}
+   void cancelControls(){cancels++;}
+   void cancelPendingInput(){cancels++;}
+   void onChannelSelection(boolean changed){}
+ }
+ static class Model { void stopSearch(){} }
+ final Map<Object,Object> mMediaSeekPresses=new HashMap<>();
+ final Inputs mInput=new Inputs();
+ final Model mViewModel=new Model();
+ boolean isVisible(View v){return v.visibility==View.VISIBLE;}
+ boolean isFullscreen(){return false;}
+ boolean isTaskRoot(){return false;}
+ void startActivity(Intent i){}
+ boolean handleWebViewNavigation(){return false;}
+ boolean handleDiscMenuBack(){return false;}
+ void hideCenter(){} void hideInfo(){} void hideUI(){} void exitFullscreen(){}
+ void setArtwork(){} void showInfo(){}
+ boolean rememberControlFocus(){if(!bar.isFocused())return false;remembered=true;return true;}
+ final Runnable mWebControlFocus=()->{},mControlFocus=()->{},mR0=()->{};
+ protected void onBackInvoked(){fallbackBack++;}
+ protected void onPause(){}
+ public void onWindowFocusChanged(boolean hasFocus){windowFocused=hasFocus;}
+ void loseWindow(){windowFocused=false;onWindowFocusChanged(false);}
+ void regainWindow(){windowFocused=true;onWindowFocusChanged(true);}
+ final Runnable mR1=()->hide();
+
+ static final class Layer {
+   final View root=new View(C),top=new View(C),center=new View(C),digital=new View(C),bottom=new View(C);
+   Layer(){center.visibility=View.GONE;digital.visibility=View.GONE;bottom.visibility=View.GONE;}
+   PlayerSeekView seek;
+   View getRoot(){return root;}
+ }
+ final class Binding { final Layer control=new Layer(),widget=new Layer(); final View recycler=new View(C); }
+ final Binding mBinding=new Binding();
+ final PlayerSeekView seek=new PlayerSeekView(C);
+ final DefaultTimeBar bar=(DefaultTimeBar)seek.getTimeBar();
+ PlayerSeekView getSeekView(){return seek;}
+
+ class MediaController implements Player {
+   public void addListener(Player.Listener l){} public void removeListener(Player.Listener l){}
+   public boolean isCommandAvailable(int c){return owns;}
+   public long getDuration(){return 40000;}
+   public boolean isCurrentMediaItemSeekable(){return owns;}
+   public boolean isPlayingAd(){return false;}
+   public long getContentPosition(){return 5000;}
+   public long getContentBufferedPosition(){return 12000;}
+   public boolean isPlaying(){return false;}
+   public int getPlaybackState(){return 0;}
+   public void seekTo(long p){nativeSeeks++; if(dropFocusAfterSeek)windowFocused=false;}
+   public void setPlayWhenReady(boolean b){if(b)resume++;}
+ }
+ MediaController mController=new MediaController();
+ class PlayerManager {
+   Player engine=new MediaController();
+   String id="synthetic-item";
+   long attempt=1;
+   Player getPlayer(){return engine;}
+   String getPlaybackId(){return id;}
+   long getPlaybackAttempt(){return attempt;}
+ }
+ final PlayerManager playerOwner=new PlayerManager();
+ PlayerManager player(){return playerOwner;}
+ Harness(){
+   App.pending.clear();
+   mBinding.control.seek=seek;
+   mBinding.control.root.parentHide=bar::loseFocus;
+   // This listener is added after PlayerSeekView's own listener as in the product.
+   addSeekListener();
+ }
+ void bind(boolean w){
+   web=w;
+   if(!w){seek.setPlayer(mController);seek.setNativeScrubPolicy(this::captureNativeScrub,this::resumeNativeScrub);}
+   else {seek.setPlayer(null);bar.setDuration(40000);bar.setPosition(5000);}
+ }
+ protected void onScrubbingChanged(boolean s){}
+ abstract void hide();
+ abstract void arm();
+ abstract void retire();
+ //%APP_METHODS%
+ //%TYPES%
+
+ void start(){bar.requestFocus();bar.key(KeyEvent.KEYCODE_DPAD_RIGHT);}
+ void confirm(){bar.key(KeyEvent.KEYCODE_DPAD_CENTER);bar.fire();}
+ boolean zero(){return nativeSeeks==0&&resume==0&&webSeeks==0;}
+ boolean one(){return web?webSeeks==1&&nativeSeeks==0&&resume==0:nativeSeeks==1&&resume==1&&webSeeks==0;}
+ boolean noPending(){return !bar.hasPendingCommit()&&!bar.active()&&!scrubbing;}
+ static Harness fresh(Supplier<Harness> type,boolean web){Harness h=type.get();h.bind(web);return h;}
+ static void check(String label,boolean ok){
+   test++;if(ok)pass++;else failures.add(label);
+   System.out.println((ok?"PASS ":"FAIL ")+label);
+ }
+ static final Set<String> EXPECTED_OLD=new TreeSet<>();
+ static void oldDefect(String label,boolean ok){EXPECTED_OLD.add(label);check(label,ok);}
+
+ static void exercise(Supplier<Harness> type,boolean web){
+  Harness c=fresh(type,web);String n=c.getClass().getSimpleName()+"/"+(web?"web":"native");
+  c.arm();c.start();
+  check(n+" stock right creates preview and pending commit",c.bar.active()&&c.bar.hasPendingCommit()&&c.scrubbing);
+  if(c instanceof Video)check(n+" ordinary VOD hides no timer during scrub",!App.pending.contains(c.mR1));
+  else oldDefect(n+" scrub suspends control auto-hide timer",!App.pending.contains(c.mR1));
+  c.confirm();
+  check(n+" current focused Center commits once and rearms control timer",c.one()&&c.noPending()&&App.pending.contains(c.mR1));
+
+  c=fresh(type,web);c.start();c.loseWindow();c.bar.fire();
+  oldDefect(n+" window loss drops pending preview",c.zero()&&c.noPending());
+  c.regainWindow();c.start();c.confirm();
+  oldDefect(n+" after refocus only a new confirmed gesture commits",c.one()&&c.noPending());
+
+  // Android can dispatch a child focus-loss before the Activity callback:
+  // model the actual stock onFocusChanged(false) with the window already not focused.
+  c=fresh(type,web);c.start();c.windowFocused=false;c.bar.loseFocus();c.bar.fire();
+  oldDefect(n+" pre-callback child focus loss does not write stale seek",c.zero()&&c.noPending());
+
+  c=fresh(type,web);c.windowFocused=false;c.start();c.confirm();
+  oldDefect(n+" cannot commit a preview started without window focus",c.zero()&&c.noPending());
+
+  c=fresh(type,web);c.start();c.onPause();c.bar.fire();
+  oldDefect(n+" ordinary activity pause retires input before delayed commit",c.zero()&&c.noPending());
+
+  c=fresh(type,web);c.start();c.retire();c.bar.fire();
+  oldDefect(n+" controller input retirement drops unconfirmed bar",c.zero()&&c.noPending());
+
+  c=fresh(type,web);c.start();c.onBackInvoked();c.bar.fire();
+  check(n+" original explicit Back cancels pending scrub",c.zero()&&c.noPending()&&c.mBinding.control.root.visibility==View.GONE);
+  if(c instanceof Live||c instanceof Video)check(n+" Back saves control focus before view disappears",c.remembered);
+
+  c=fresh(type,web);c.start();c.bar.fire();
+  check(n+" stock focused timeout keeps original seek behavior",c.one()&&c.noPending());
+  c=fresh(type,web);c.start();c.owns=false;c.confirm();
+  check(n+" ownership lost before commit remains refused",c.zero()&&c.noPending());
+  c=fresh(type,web);int flags=c.bar.enabledChanges;c.retire();
+  check(n+" inactive cancellation does not toggle the time bar",c.bar.enabledChanges==flags&&c.zero());
+  if(!web){
+    c=fresh(type,false);c.start();c.playerOwner.attempt++;c.confirm();
+    check(n+" old playback attempt stays refused",c.zero()&&c.noPending());
+    c=fresh(type,false);c.start();c.dropFocusAfterSeek=true;c.confirm();
+    oldDefect(n+" valid seek followed by focus loss does not start playback",c.nativeSeeks==1&&c.resume==0&&c.noPending());
+  }
+ }
+ public static void main(String... args){
+  exercise(Video::new,false);exercise(Video::new,true);
+  exercise(Live::new,false);exercise(Live::new,true);
+  exercise(Cast::new,false);
+  Live line=(Live)fresh(Live::new,false);line.start();line.renderChannelSelection(new Channel());line.bar.fire();
+  oldDefect("Live channel replacement drops old unconfirmed seek before publishing",line.zero()&&line.noPending());
+  line=(Live)fresh(Live::new,false);line.start();line.renderChannelSelection(line.mChannel);line.confirm();
+  check("Live unchanged selected channel preserves ordinary pending seek",line.one());
+  // In the case where no window-focus callback has yet run, the guard also
+  // protects against a posted stock timeout, not just loss of child focus.
+  Harness v=fresh(Video::new,false);v.start();v.windowFocused=false;v.bar.fire();
+  oldDefect("Video delayed stock timeout cannot seek while window not focused",v.zero()&&v.noPending());
+  System.out.printf("TV_CONTROL_WINDOW_SCRUB %d/%d%n",pass,test);
+  boolean baseline=args.length==1&&args[0].equals("baseline");
+  if(baseline ? !failures.equals(EXPECTED_OLD) : !failures.isEmpty()){
+    System.err.println("Unexpected result "+failures);System.exit(1);
+  }
+ }
+}

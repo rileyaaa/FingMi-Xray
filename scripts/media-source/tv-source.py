@@ -919,12 +919,37 @@ def secondary_caption_canvas(src):
 
 
 def subtitle_offset_panel(src):
-    return one(src, """    private Runnable observeSubtitleOffsets() {
+    src = one(src, """    private Runnable observeSubtitleOffsets() {
         return null;
     }""", """    private Runnable observeSubtitleOffsets() {
         return observedSource instanceof androidx.media3.mpvplayer.MpvPlayer mpv
                 ? mpv.observeSubtitleOffsets(this::onSubtitleOffsetsSettled) : null;
     }""")
+    src = one(src, "    private boolean released;", "    private boolean released;\n    private long sliderBinding;")
+    src = one(src, """    void bind() {
+        if (released) return;
+""", """    void bind() {
+        if (released) return;
+        sliderBinding++;
+""")
+    src = one(src, """        item.slider.addOnChangeListener((slider, value, fromUser) -> {
+            if (fromUser) setOffset(Math.round(value), primary);
+        });""", """        long owner = sliderBinding;
+        item.slider.addOnChangeListener((slider, value, fromUser) -> {
+            // A TV slider callback can arrive after changing tabs or rebinding
+            // an otherwise identical subtitle track. Never move a hidden control.
+            if (fromUser && !released && owner == sliderBinding && slider == item.slider
+                    && slider.isAttachedToWindow() && slider.isShown() && slider.isEnabled())
+                setOffset(Math.round(value), primary);
+        });""")
+    return one(src, """    void release() {
+        released = true;
+""", """    void release() {
+        released = true;
+        sliderBinding++;
+        binding.timeOffset.slider.clearOnChangeListeners();
+        binding.secondaryOffset.slider.clearOnChangeListeners();
+""")
 
 
 def local_strm(src):
@@ -2958,6 +2983,122 @@ def tv_local_picker_urls(src):
         return "file://" + (path.startsWith(root + File.separator) ? path.substring(root.length() + 1) : path);""")
 
 
+def tv_scrub_window_owner(src):
+    # The stock time bar can finish a delayed preview as its window loses
+    # focus. Only the TV projection needs this remote-control ownership.
+    src = one(src,
+              "        if (controller == null || !isNativePlaybackCurrent()) return () -> false;",
+              "        if (controller == null || !hasWindowFocus() || !isNativePlaybackCurrent()) return () -> false;")
+    src = one(src,
+              "        return () -> id != null && engine != null && mController == controller && isNativePlaybackCurrent()",
+              "        return () -> hasWindowFocus() && id != null && engine != null && mController == controller && isNativePlaybackCurrent()")
+    return one(src, """            if (seek != null && !playbackReplaced && isBindingOwner()) scrubCommit = position -> {
+                if (webView == view && !playbackReplaced && isBindingOwner()) seek.accept(position);
+            };""",
+                    """            if (seek != null && hasWindowFocus() && !playbackReplaced && isBindingOwner()) scrubCommit = position -> {
+                if (hasWindowFocus() && webView == view && !playbackReplaced && isBindingOwner()) seek.accept(position);
+            };""")
+
+
+def tv_danmaku_menu_owner(src):
+    src = one(src, "    private PlayerManager player;", """    private PlayerManager player;
+    private DanmakuMenu menuOwner;
+    private Object rowsOwner;
+
+    private record DanmakuMenu(PlayerManager manager, androidx.media3.common.Player engine,
+                               String document, String playback, long attempt) {
+        boolean matches(PlayerManager current) {
+            return current != null && manager == current && engine == current.getPlayer()
+                    && document.equals(current.getDocumentId()) && playback.equals(current.getPlaybackId())
+                    && attempt == current.getPlaybackAttempt();
+        }
+    }""")
+    src = one(src, """        this.player = player;
+        if (player == null) return;
+        var displayed = new PlaybackDialog.DocumentTarget();
+        displayed.begin(this, player);
+        DanmakuAdapter adapter = new DanmakuAdapter(item -> {
+            if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
+            if (displayed.consume(player)) onItemClick(item);
+            else bindPlayer(player);
+        });""", """        this.player = player;
+        rowsOwner = null;
+        DialogDanmakuBinding render = binding;
+        if (render == null || player == null) return;
+        if (menuOwner == null && PlaybackDialog.isCurrentPlayer(this, player)) {
+            var engine = player.getPlayer();
+            String document = player.getDocumentId(), playback = player.getPlaybackId();
+            if (engine != null && document != null && playback != null) {
+                menuOwner = new DanmakuMenu(player, engine, document, playback, player.getPlaybackAttempt());
+                for (View button : menuButtons(render)) {
+                    button.cancelPendingInputEvents();
+                    button.setPressed(false);
+                }
+            }
+        }
+        boolean matching = menuOwner != null && menuOwner.matches(player);
+        for (View button : menuButtons(render)) {
+            if (button.isEnabled() != matching) {
+                button.cancelPendingInputEvents();
+                button.setPressed(false);
+                button.setEnabled(matching);
+            }
+        }
+        if (!matching) {
+            render.recycler.setVisibility(View.GONE);
+            // A picker return already has its own document target; keep its
+            // ordinary same-document return/recreation behavior unchanged.
+            applyPendingDanmaku();
+            return;
+        }
+        Object rowOwner = new Object();
+        rowsOwner = rowOwner;
+        var displayed = new PlaybackDialog.DocumentTarget();
+        displayed.begin(this, player);
+        DanmakuAdapter adapter = new DanmakuAdapter(item -> {
+            if (rowsOwner != rowOwner || !ownsDanmakuMenu(render, player)) return;
+            if (displayed.consume(player)) onItemClick(item);
+            else bindPlayer(player);
+        });""")
+    src = one(src, """        binding.search.setOnClickListener(this::onSearch);
+        binding.choose.setOnClickListener(this::onChoose);
+        binding.setting.setOnClickListener(this::onSetting);
+        binding.content.setOnClickListener(this::onContent);
+    }""", """        bindMenuAction(binding.search, this::onSearch);
+        bindMenuAction(binding.choose, this::onChoose);
+        bindMenuAction(binding.setting, this::onSetting);
+        bindMenuAction(binding.content, this::onContent);
+    }
+
+    private View[] menuButtons(DialogDanmakuBinding render) {
+        return new View[] {render.search, render.choose, render.setting, render.content};
+    }
+
+    private void bindMenuAction(View button, View.OnClickListener action) {
+        DialogDanmakuBinding render = binding;
+        button.setOnClickListener(view -> {
+            if (view == button && view.isAttachedToWindow() && view.isShown() && view.isEnabled()
+                    && ownsDanmakuMenu(render, player)) action.onClick(view);
+        });
+    }
+
+    private boolean ownsDanmakuMenu(DialogDanmakuBinding render, PlayerManager current) {
+        return render != null && binding == render && player == current && menuOwner != null
+                && menuOwner.matches(current) && PlaybackDialog.ownsSearchPlayback(this, current);
+    }""")
+    src = one(src, """        if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
+        player.toggleDanmaku(item);""", """        if (item == null || !ownsDanmakuMenu(binding, player)
+                || player.getDanmakus().stream().noneMatch(current -> current == item)) return;
+        player.toggleDanmaku(item);""")
+    return one(src, """        binding = null;
+        player = null;
+        super.onDestroyView();""", """        rowsOwner = null;
+        menuOwner = null;
+        binding = null;
+        player = null;
+        super.onDestroyView();""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -2992,7 +3133,7 @@ def stage(dest):
                EXO.parent / "media/MediaItemFactory.java": media_item,
                EXO / "ExoCommand.java": command,
                EXO / "ExoSubtitleController.java": secondary_caption_canvas,
-               app / "ui/activity/PlaybackActivity.java": lambda s: tv_catalog_playback_lifecycle(tv_direct_resume_content_owner(tv_background_explicit_pause_activity(comments(s)))),
+               app / "ui/activity/PlaybackActivity.java": lambda s: tv_scrub_window_owner(tv_catalog_playback_lifecycle(tv_direct_resume_content_owner(tv_background_explicit_pause_activity(comments(s))))),
                app / "service/PlaybackService.java": lambda s: tv_playback_control_session(tv_background_explicit_pause_service(s)),
                app / "ui/custom/LiveSubtitleOverlay.java": overlay,
                app / "setting/PlayerSetting.java": mpv_selector,
@@ -3002,6 +3143,7 @@ def stage(dest):
                app / "ui/adapter/TranslationServiceAdapter.java": tv_translation_row_owner,
                app / "ui/dialog/SubtitleSearchDialog.java": tv_subtitle_search_owner,
                app / "ui/dialog/DanmakuSearchDialog.java": tv_danmaku_search_owner,
+               app / "ui/dialog/DanmakuDialog.java": tv_danmaku_menu_owner,
                app / "ui/dialog/DanmakuSettingPanel.java": lambda s: tv_danmaku_setting_control_owner(tv_danmaku_offset_owner(s)),
                app / "ui/dialog/ExternalFontSelector.java": tv_external_font_picker_owner,
                app / "setting/SubtitleServiceSetting.java": tv_subtitle_service_owner,

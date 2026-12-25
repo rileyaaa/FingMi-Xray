@@ -1,0 +1,86 @@
+import android.view.View;
+import com.fongmi.android.tv.databinding.ViewSubtitleOffsetBinding;
+import com.fongmi.android.tv.player.PlayerManager;
+import com.fongmi.android.tv.utils.Notify;
+import androidx.media3.common.text.SubtitleOffsets;
+import com.google.android.material.slider.Slider;
+import java.util.*;
+
+public class Harness {
+ static final Set<String> failed=new TreeSet<>(),oldExpected=new TreeSet<>();
+ static int total,passed;
+ static class Fixture {
+   final ViewSubtitleOffsetBinding b=new ViewSubtitleOffsetBinding();
+   final PlayerManager p=new PlayerManager();
+   boolean current=true,show=true;
+   final SubtitleOffsetPanel panel=new SubtitleOffsetPanel(b,p,()->current,()->show,true);
+   Fixture(){Notify.notices=0;panel.bind();}
+   Slider main(){return b.timeOffset.slider;}
+   Slider sub(){return b.secondaryOffset.slider;}
+   boolean value(long main,long secondary,int writes){return p.offsets.primaryMs==main&&p.offsets.secondaryMs==secondary&&p.writes==writes;}
+ }
+ static void check(String label,boolean good){total++;if(good)passed++;else failed.add(label);System.out.println((good?"PASS ":"FAIL ")+label);}
+ static void bad(String label,boolean good){oldExpected.add(label);check(label,good);}
+ public static void main(String[] args){
+   Fixture f=new Fixture();f.main().user(100);
+   check("normal 100ms primary step",f.value(100,0,1));
+   f.sub().user(-200);
+   check("normal independent secondary step",f.value(100,-200,2));
+   f.b.linkOffsets.setChecked(true);f.main().user(300);
+   check("normal linked same delta on both tracks",f.value(300,0,3));
+
+   f=new Fixture();f.main().setValue(100);
+   check("programmatic slider updates never write",f.value(0,0,0));
+
+   f=new Fixture();Slider.OnChangeListener old=f.main().latest();f.b.root.setVisibility(View.GONE);
+   old.onValueChange(f.main(),100,true);
+   bad("queued primary callback after changing away from offset tab",f.value(0,0,0));
+
+   f=new Fixture();old=f.sub().latest();f.b.root.setVisibility(View.GONE);
+   old.onValueChange(f.sub(),200,true);
+   bad("queued secondary callback after changing away from offset tab",f.value(0,0,0));
+
+   f=new Fixture();old=f.main().latest();f.b.root.setVisibility(View.GONE);
+   // The actual TV showTab(2) calls panel.bind() BEFORE showing the root.
+   f.panel.bind();f.b.root.setVisibility(View.VISIBLE);old.onValueChange(f.main(),300,true);
+   bad("old captured listener after leaving and reopening the same offset tab",f.value(0,0,0));
+   int beforeWrites=f.p.writes;f.main().user(400);
+   check("new visible listener after re-opening remains actionable",f.p.offsets.primaryMs==400&&f.p.writes==beforeWrites+1);
+
+   f=new Fixture();old=f.main().latest();f.panel.bind();old.onValueChange(f.main(),500,true);
+   bad("late callback after same-document track control rebind",f.value(0,0,0));
+
+   f=new Fixture();old=f.main().latest();f.main().setEnabled(false);old.onValueChange(f.main(),100,true);
+   bad("disabled visible slider cannot fire an outstanding callback",f.value(0,0,0));
+   f=new Fixture();old=f.main().latest();f.main().attached=false;old.onValueChange(f.main(),100,true);
+   bad("detached slider cannot fire outstanding callback",f.value(0,0,0));
+   f=new Fixture();old=f.main().latest();old.onValueChange(f.sub(),100,true);
+   bad("wrong slider identity cannot apply primary offset",f.value(0,0,0));
+
+   f=new Fixture();old=f.main().latest();f.panel.release();old.onValueChange(f.main(),100,true);
+   // The real parent also retires its mutation supplier on release; this
+   // local permissive supplier independently checks the panel's own boundary.
+   bad("released panel rejects captured callback even before parent changes",f.value(0,0,0));
+   bad("released panel removes both slider listeners",f.main().count()==0&&f.sub().count()==0);
+
+   f=new Fixture();old=f.sub().latest();f.p.secondary=false;f.panel.bind();
+   old.onValueChange(f.sub(),100,true);
+   check("disappeared secondary stays refused",f.value(0,0,0)&&!f.sub().isEnabled()&&!f.b.linkOffsets.isChecked());
+
+   f=new Fixture();old=f.main().latest();f.current=false;old.onValueChange(f.main(),100,true);
+   check("existing retired playback owner guard is unchanged",f.value(0,0,0));
+   f=new Fixture();f.p.supported=false;f.main().user(100);
+   check("unsupported offsets remain refused",f.value(0,0,0));
+   f=new Fixture();f.p.offsets=new SubtitleOffsets(299900,300000);f.b.linkOffsets.setChecked(true);f.main().user(300000);
+   check("linked limit preserves both values and normal limit notice",f.value(299900,300000,0)&&Notify.notices==1);
+
+   f=new Fixture();f.p.offsets=new SubtitleOffsets(100,200);f.p.secondary=false;f.panel.reset();
+   check("ordinary primary reset leaves secondary value unchanged",f.value(0,200,1));
+   f.panel.resetAll();check("ordinary full reset clears both",f.value(0,0,2));
+   f=new Fixture();f.p.offsets=new SubtitleOffsets(30100,-30100);f.panel.bind();
+   check("existing exact visible labels and no programmatic write",f.value(30100,-30100,0)&&String.valueOf(f.b.timeOffset.value.getText()).contains("30.100")&&String.valueOf(f.b.secondaryOffset.value.getText()).contains("-30.100"));
+   System.out.printf("TV_SUBTITLE_OFFSET_SLIDER_OWNER %d/%d%n",passed,total);
+   boolean baseline=args.length==1&&args[0].equals("baseline");
+   if(baseline?!failed.equals(oldExpected):!failed.isEmpty()){System.err.println("Unexpected result "+failed);System.exit(1);}
+ }
+}

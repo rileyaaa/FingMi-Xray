@@ -139,6 +139,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void cancelCastControls() {
+        cancelControlScrub();
         if (mInput != null) mInput.cancelControls();
     }
 
@@ -446,7 +447,14 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void setR1Callback() {
+        if (isScrubbing()) return;
         App.post(mR1, Constant.INTERVAL_HIDE);
+    }
+
+    @Override
+    protected void onScrubbingChanged(boolean scrubbing) {
+        if (scrubbing) App.removeCallbacks(mR1);
+        else if (isVisible(mBinding.control.getRoot())) setR1Callback();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)

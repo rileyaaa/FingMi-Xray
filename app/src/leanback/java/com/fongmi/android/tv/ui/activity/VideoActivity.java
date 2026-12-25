@@ -1953,6 +1953,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void cancelInputForPlaybackChange() {
+        // The visible time bar owns a separate, delayed gesture.
+        if (isScrubbing()) rememberControlFocus();
+        cancelControlScrub();
         mMediaSeekPresses.clear();
         if (mInput != null) mInput.cancelControls();
     }
