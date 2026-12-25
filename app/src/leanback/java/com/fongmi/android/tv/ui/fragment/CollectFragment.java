@@ -24,6 +24,7 @@ import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.FragmentTypeBinding;
 import com.fongmi.android.tv.model.SiteViewModel;
 import com.fongmi.android.tv.ui.activity.VideoActivity;
+import com.fongmi.android.tv.ui.activity.CollectActivity;
 import com.fongmi.android.tv.ui.activity.VodActivity;
 import com.fongmi.android.tv.ui.activity.WebActivity;
 import com.fongmi.android.tv.ui.base.BaseFragment;
@@ -48,14 +49,17 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
     private CustomScroller mScroller;
     private SiteViewModel mViewModel;
     private Collect mCollect;
+    private Object mSearchOwner;
+    private boolean mAwaitingAction;
     private String mKeyword;
     private int mKnownPageCount;
 
-    public static CollectFragment newInstance(String keyword, Collect collect, int firstPageCount) {
+    public static CollectFragment newInstance(String keyword, Collect collect, int firstPageCount, Object owner) {
         Bundle args = new Bundle();
         args.putString("keyword", keyword);
         args.putInt(FIRST_PAGE_COUNT, firstPageCount);
         CollectFragment fragment = new CollectFragment().setCollect(collect);
+        fragment.mSearchOwner = owner;
         fragment.setArguments(args);
         return fragment;
     }
@@ -67,6 +71,21 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
     private CollectFragment setCollect(Collect collect) {
         this.mCollect = collect;
         return this;
+    }
+
+    private boolean ownsSearch() {
+        return getActivity() instanceof CollectActivity activity && activity.ownsSearch(mSearchOwner);
+    }
+
+    private boolean ownsChoice(Vod item) {
+        if (item == null || !ownsSearch() || getView() == null || !getUserVisibleHint() || mAdapter == null
+                || !(getActivity() instanceof CollectActivity activity) || !activity.hasWindowFocus()
+                || !activity.ownsSearchSite(mSearchOwner, item.getSite())) return false;
+        for (int i = 0; i < mAdapter.size(); i++) {
+            if (!(mAdapter.get(i) instanceof ListRow row)) continue;
+            for (int j = 0; j < row.getAdapter().size(); j++) if (row.getAdapter().get(j) == item) return true;
+        }
+        return false;
     }
 
     @Override
@@ -103,7 +122,7 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
         if (event.getKeyCode() != KeyEvent.KEYCODE_DPAD_DOWN || event.getAction() != KeyEvent.ACTION_DOWN
                 || event.getRepeatCount() != 0 || event.isCanceled() || !event.hasNoModifiers()) return;
         Activity activity = getActivity();
-        if (recycler != mBinding.recycler || getView() == null || !getUserVisibleHint()
+        if (!ownsSearch() || recycler != mBinding.recycler || getView() == null || !getUserVisibleHint()
                 || activity == null || activity.isFinishing() || activity.isDestroyed()
                 || !recycler.isShown() || !recycler.hasWindowFocus()) return;
         View focused = recycler.findFocus();
@@ -117,9 +136,21 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
 
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
-        mViewModel.getAction().observe(getViewLifecycleOwner(), result -> WebActivity.handleAction(requireActivity(), result));
-        mViewModel.getResult().observe(this, result -> {
+        mViewModel.clearCategoryContent();
+        mAwaitingAction = false;
+        mViewModel.getAction().observe(getViewLifecycleOwner(), result -> {
+            if (!mAwaitingAction || result == null) return;
+            mAwaitingAction = false;
+            if (ownsSearch() && getView() != null && getUserVisibleHint())
+                WebActivity.handleAction(requireActivity(), result);
+        });
+        mViewModel.getResult().observe(getViewLifecycleOwner(), result -> {
+            if (result == null || !ownsSearch() || getView() == null
+                    || !(getActivity() instanceof CollectActivity activity) || mCollect == null
+                    || !activity.ownsSearchSite(mSearchOwner, mCollect.getSite())
+                    || result.getList().stream().anyMatch(item -> item.getSite() != mCollect.getSite())) return;
             boolean loadingPage = mScroller.isLoading();
+            if (!loadingPage) return;
             mScroller.endLoading(result);
             if (loadingPage && !result.hasMsg() && !result.getList().isEmpty()) {
                 int declared = result.getPageCount();
@@ -146,7 +177,7 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
     }
 
     public void addVideo(List<Vod> items) {
-        if (getView() == null || mAdapter == null || getActivity() == null || getActivity().isFinishing() || checkLastSize(items)) return;
+        if (!ownsSearch() || getView() == null || mAdapter == null || getActivity() == null || getActivity().isFinishing() || checkLastSize(items)) return;
         List<ListRow> rows = new ArrayList<>();
         VodPresenter presenter = new VodPresenter(this);
         for (List<Vod> part : Lists.partition(items, Product.getColumn())) rows.add(createVideoRow(part, presenter));
@@ -161,7 +192,9 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
 
     @Override
     public void onItemClick(Vod item) {
+        if (!ownsChoice(item)) return;
         if (item.isAction()) {
+            mAwaitingAction = true;
             mViewModel.action(item.getSiteKey(), item.getAction());
             return;
         }
@@ -177,9 +210,18 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
 
     @Override
     public boolean onLoadMore(String page) {
-        if (mCollect == null || "all".equals(mCollect.getSite().getKey())) return false;
+        if (!ownsSearch() || getView() == null || !getUserVisibleHint() || mCollect == null
+                || !(getActivity() instanceof CollectActivity activity)
+                || "all".equals(mCollect.getSite().getKey()) || !activity.ownsSearchSite(mSearchOwner, mCollect.getSite())) return false;
         mViewModel.searchContent(mCollect.getSite(), getKeyword(), false, page);
         return true;
+    }
+
+    @Override
+    public void onDestroyView() {
+        mAwaitingAction = false;
+        if (mViewModel != null) mViewModel.clearCategoryContent();
+        super.onDestroyView();
     }
 
     @Override

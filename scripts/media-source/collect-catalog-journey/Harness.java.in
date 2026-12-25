@@ -1,0 +1,249 @@
+import java.util.*;
+import java.util.function.Consumer;
+
+public class SearchJourney {
+    @interface NonNull {}
+    @interface Nullable {}
+    @interface Subscribe { ThreadMode threadMode(); }
+    enum ThreadMode { MAIN }
+    interface Parcelable {}
+    static class Bundle {
+        final Map<String,Object> values=new HashMap<>();
+        void putString(String k,String v){values.put(k,v);} String getString(String k){return (String)values.get(k);}
+        void putInt(String k,int v){values.put(k,v);}
+    }
+    static class Intent {
+        String keyword; Intent(String k){keyword=k;}
+        void putExtras(Intent source){keyword=source.keyword;}
+    }
+    record Config(int id) {}
+    record Site(String getKey,boolean isSearchable) {}
+    static class Vod {
+        final Site site; final String id; final boolean folder,action;
+        Vod(Site s,String id){this(s,id,false,false);}
+        Vod(Site s,String id,boolean folder,boolean action){site=s;this.id=id;this.folder=folder;this.action=action;}
+        Site getSite(){return site;} String getSiteKey(){return site.getKey();}
+        boolean isFolder(){return folder;} boolean isAction(){return action;} String getAction(){return "normal";}
+    }
+    record Result(List<Vod> getList,int getPageCount,boolean hasMsg) {
+        static Result folder(Vod row){return new Result(List.of(row),1,false);}
+    }
+    static class Collect {
+        final Site site; final List<Vod> items;
+        Collect(Site s,List<Vod> list){site=s;items=new ArrayList<>(list);}
+        static Collect all(){return new Collect(new Site("all",false),List.of());}
+        static Collect create(List<Vod> list){return new Collect(list.get(0).getSite(),list);}
+        Site getSite(){return site;} List<Vod> getList(){return items;}
+    }
+    static class VodConfig {
+        static final VodConfig C=new VodConfig();
+        Config profile; List<Site> sites=List.of();
+        static VodConfig get(){return C;}
+        Config getSelectedConfig(){return profile;}
+        List<Site> getSites(){return sites;}
+        Site getSite(String key){return sites.stream().filter(x->x.getKey().equals(key)).findFirst().orElse(new Site("",false));}
+    }
+    static class App {
+        static final Queue<Runnable> work=new ArrayDeque<>();
+        static void removeCallbacks(Runnable r){work.removeIf(x->x==r);}
+        static void post(Runnable r){work.add(r);}static void post(Runnable r,int delay){work.add(r);}
+        static void drain(){while(!work.isEmpty())work.remove().run();}
+    }
+    static class Lifecycle {
+        enum State {CREATED,RESUMED;boolean isAtLeast(State state){return ordinal()>=state.ordinal();}}
+        State state=State.RESUMED;
+        State getCurrentState(){return state;}
+    }
+    record ConfigEvent(boolean isVod){}
+    static class View { boolean selected; void setSelected(boolean x){selected=x;} }
+    static class ViewGroup extends View {}
+    static class Recycler { int index; int getSelectedPosition(){return index;} }
+    static class RecyclerView {static class ViewHolder {final View itemView;ViewHolder(View item){itemView=item;}} }
+    static class R {static class string {static int collect_result=1;}}
+    static class Text {void setText(String s){}}
+    static class Pager {FragmentStatePagerAdapter adapter;int selections,last;void setAdapter(FragmentStatePagerAdapter p){adapter=p;}int getId(){return 1;}void setCurrentItem(int index){last=index;selections++;}}
+    static class Binding {final Pager pager=new Pager();final Recycler recycler=new Recycler();final Text result=new Text();}
+    static class Fragment {int getId(){return 1;}}
+    static class FragmentManager {
+        boolean saved; List<Fragment> pages=new ArrayList<>();
+        boolean isStateSaved(){return saved;}
+        List<Fragment> getFragments(){return pages;}
+        FragmentTransaction beginTransaction(){return new FragmentTransaction(this);}
+    }
+    static class FragmentTransaction{
+        final FragmentManager manager; final List<Fragment> drop=new ArrayList<>();
+        FragmentTransaction(FragmentManager m){manager=m;}
+        void remove(Fragment page){drop.add(page);}boolean isEmpty(){return drop.isEmpty();}
+        void commitNow(){if(manager.saved)throw new IllegalStateException("state saved");manager.pages.removeAll(drop);}
+    }
+    abstract static class FragmentStatePagerAdapter {
+        FragmentStatePagerAdapter(FragmentManager m){}
+        abstract Fragment getItem(int pos); abstract int getCount();
+        void destroyItem(ViewGroup view,int pos,Object object){}
+        Parcelable saveState(){return null;}void restoreState(Parcelable p,ClassLoader l){}
+        void notifyDataSetChanged(){}
+    }
+    static class Activity {
+        static final int RESULT_OK=-1; boolean finishing,destroyed,windowFocus=true;
+        final FragmentManager manager=new FragmentManager();final Lifecycle lifecycle=new Lifecycle();
+        int opened,folders,actions,result; Intent intent=new Intent("one");
+        boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}boolean hasWindowFocus(){return windowFocus;}
+        FragmentManager getSupportFragmentManager(){return manager;}Lifecycle getLifecycle(){return lifecycle;}
+        Intent getIntent(){return intent;} void setResult(int v){result=v;}
+        void onNewIntent(Intent i){} void onPostResume(){} void onBackInvoked(){finishing=true;}
+        void onDestroy(){destroyed=true;} String getString(int id,String k){return k;}
+    }
+    static class BaseFragment extends Fragment {
+        Activity activity; Bundle args; View view=new View();boolean visible=true;
+        Object viewOwner = new Object();void setArguments(Bundle b){args=b;}Bundle getArguments(){return args;}
+        Activity getActivity(){return activity;}Activity requireActivity(){return activity;}
+        View getView(){return view;}boolean getUserVisibleHint(){return visible;}
+        Object getViewLifecycleOwner(){return viewOwner;}
+        void onDestroyView(){view=null;}
+    }
+    static class Adapter {
+        final List<Collect> items=new ArrayList<>();
+        int getItemCount(){return items.size();}void add(Collect c){items.add(c);}
+        Collect get(int p){return items.get(p);}void clear(){items.clear();}
+    }
+    static class ArrayObjectAdapter {
+        final List<Object> items=new ArrayList<>();ArrayObjectAdapter(Object ignored){}
+        int size(){return items.size();}Object get(int p){return items.get(p);}
+        void addAll(int pos,Collection<?> rows){items.addAll(pos,rows);}
+    }
+    record ListRow(ArrayObjectAdapter getAdapter){}
+    static class VodPresenter {interface OnClickListener{void onItemClick(Vod item);boolean onLongClick(Vod item);}VodPresenter(Object fragment){}}
+    static class Product {static int getColumn(){return 4;}}
+    static class Lists {
+        static <T>List<List<T>> partition(List<T> rows,int n){List<List<T>> out=new ArrayList<>();for(int i=0;i<rows.size();i+=n)out.add(rows.subList(i,Math.min(i+n,rows.size())));return out;}
+    }
+    static class CustomScroller {
+        interface Callback{boolean onLoadMore(String page);}
+        boolean loading;int ended;
+        boolean isLoading(){return loading;}
+        void endLoading(Result r){loading=false;ended++;}
+        void setEnable(int n){}
+    }
+    static class Live {
+        Result retained;
+        final LinkedHashMap<Object,Consumer<Result>> observers=new LinkedHashMap<>();
+        void observe(Object owner,Consumer<Result> c){observers.put(owner,c);if(retained!=null)c.accept(retained);}
+        void clear(){retained=null;observers.values().forEach(c->c.accept(null));}
+        void send(Result r){retained=r;for(var c:List.copyOf(observers.values()))c.accept(r);}
+    }
+    static class SiteViewModel {
+        final Live result=new Live(),action=new Live();int paged,searches,stops,clears,acts;
+        List<Site> currentSites=List.of();
+        Live getResult(){return result;}Live getAction(){return action;}
+        void clearCategoryContent(){clears++;result.clear();}
+        void searchGrouped(List<Site> sites,String q){searches++;currentSites=List.copyOf(sites);}
+        void searchContent(Site site,String key,boolean quick,String page){paged++;}
+        void stopSearch(){stops++;}
+        void action(String key,String a){acts++;}
+    }
+    static class ViewModelProvider {
+        final CollectFragment owner;ViewModelProvider(CollectFragment f){owner=f;}
+        SiteViewModel get(Class<SiteViewModel> type){return owner.vm;}
+    }
+    static class VideoActivity {static void collect(Activity a,String site,Vod item){a.opened++;}}
+    static class VodActivity {static void start(Activity a,String site,Result r){a.folders++;}}
+    static class WebActivity {static void handleAction(Activity a,Result result){if(result!=null)a.actions++;}}
+    static class CollectActivity extends Activity {
+        final Adapter mAdapter=new Adapter();final Binding mBinding=new Binding();final SiteViewModel mViewModel=new SiteViewModel();
+        List<Site> mSites;Config mSearchProfile;Object mSearchOwner;boolean mRestartSearch,mRecordPendingKeyword;int mDeliveredGroups,records;
+        PageAdapter mPages;View mOldView;
+        @@NAV@@
+        @@REFRESH@@
+        String getKeyword(){return intent.keyword;}
+        void saveKeyword(){records++;}
+        void resumeOwner(){onPostResume();}
+        void platformConfigEvent(){}
+        void init(){setSites();setPager();search();}
+        void emit(Result... rows){publishGroups(List.of(rows));}
+        @@ACTIVITY@@
+        @@PAGER@@
+    }
+    static class CollectFragment extends BaseFragment implements VodPresenter.OnClickListener,CustomScroller.Callback {
+        static final String FIRST_PAGE_COUNT="first_page_count";
+        Collect mCollect;Object mSearchOwner;boolean mAwaitingAction;String mKeyword;int mKnownPageCount;
+        ArrayObjectAdapter mAdapter=new ArrayObjectAdapter(null),mLast;
+        CustomScroller mScroller=new CustomScroller();
+        SiteViewModel mViewModel;final SiteViewModel vm=new SiteViewModel();
+        void init(Activity host){activity=host;setViewModel();addVideo(mCollect);}
+        int count(){int n=0;for(Object item:mAdapter.items)n+=((ListRow)item).getAdapter().size();return n;}
+        @@FRAGMENT@@
+    }
+    static int total,good;
+    static void check(boolean value,String name){total++;if(value)good++;else System.out.println("FAIL "+name);}
+    static Result batch(Vod... rows){return new Result(List.of(rows),2,false);}
+    static Site A=new Site("same",true), B=new Site("other",true), A2=new Site("same",true);
+    static Config P=new Config(10), P2=new Config(11);
+    static void catalog(Config owner,Site... sites){VodConfig.C.profile=owner;VodConfig.C.sites=List.of(sites);}
+    static CollectActivity open(){App.work.clear();catalog(P,A,B);var h=new CollectActivity();h.init();return h;}
+    static CollectFragment page(CollectActivity h,int n){CollectFragment f=(CollectFragment)h.mPages.getItem(n);h.manager.pages.add(f);f.init(h);return f;}
+    static void event(CollectActivity h){h.onConfigEvent(new ConfigEvent(true));}
+    public static void main(String[] args){
+        var h=open();Vod x=new Vod(A,"alpha"), y=new Vod(B,"beta");
+        h.emit(batch(x),batch(y));var all=page(h,0);var a=page(h,1);
+        check(h.mAdapter.getItemCount()==3&&all.count()==2&&a.count()==1,"two normal provider groups and merged results");
+        all.onItemClick(y);a.onItemClick(x);
+        check(h.opened==2&&h.result==Activity.RESULT_OK,"ordinary exact all and provider selection");
+        int initial=h.opened;a.onItemClick(new Vod(A,"alpha"));check(h.opened==initial,"old equal-id object not present in current rows");
+        initial=h.opened;a.visible=false;a.onItemClick(x);check(h.opened==initial,"hidden group cannot receive late confirmation");a.visible=true;
+        initial=h.opened;h.windowFocus=false;a.onItemClick(x);check(h.opened==initial,"unfocused activity cannot open stale normal card");h.windowFocus=true;
+        check(a.onLoadMore("2")&&a.vm.paged==1,"normal next-page request");
+        a.mScroller.loading=true;var next=new Vod(A,"page2");a.vm.result.send(batch(next));check(a.count()==2,"normal page yields another item");
+        initial=h.opened;a.onItemClick(next);check(h.opened==initial+1,"new page item has normal detail entry");
+        initial=a.count();a.vm.result.send(batch(next));check(a.count()==initial,"duplicate publication not appended after completion");
+        initial=a.count();a.mScroller.loading=true;a.vm.result.send(batch(new Vod(B,"different-provider")));check(a.count()==initial,"wrong provider page not attached");
+        catalog(P2,A2,B);int before=h.opened;a.onItemClick(x);check(h.opened==before,"old group cannot open same-id item in another profile");
+        check(!a.onLoadMore("3")&&a.vm.paged==1,"old group cannot fetch another profile page");
+        initial=h.mAdapter.getItemCount();h.emit(batch(x),batch(y),batch(new Vod(A2,"new")));check(h.mAdapter.getItemCount()==initial,"late grouped snapshot cannot add card after owner changed");
+        event(h);App.drain();check(h.mAdapter.getItemCount()==1&&h.mViewModel.searches==2,"profile change reissues ordinary query only after replacing old tabs");
+        check(h.records==0,"passive source refresh does not rewrite user search history");
+        var fresh=new Vod(A2,"alpha");h.emit(batch(fresh));var newPage=page(h,h.mAdapter.getItemCount()-1);initial=h.opened;newPage.onItemClick(fresh);check(h.opened==initial+1,"new profile normal result opens");
+        initial=h.opened;a.onItemClick(x);check(h.opened==initial,"old fragment remains retired after requery");
+        h=open();x=new Vod(A,"one");h.emit(batch(x));a=page(h,1);var previous=a;
+        h.onNewIntent(new Intent("two"));var replacement=new Vod(A,"two");h.emit(batch(replacement));newPage=page(h,1);
+        previous.onItemClick(x);check(h.opened==0&&!previous.onLoadMore("2"),"old same-profile query fragment cannot activate or page");
+        initial=h.opened;newPage.onItemClick(replacement);check(h.opened==initial+1,"ordinary replacement query remains usable");
+        check(h.records==1,"explicit new search retains one normal history write");
+        h=open();var z=new Vod(A,"action",false,true);h.emit(batch(z));a=page(h,1);
+        a.vm.action.send(batch(z));check(h.actions==0,"retained action cannot open without current normal confirmation");
+        initial=h.actions;a.onItemClick(z);a.vm.action.send(batch(z));check(a.vm.acts==1&&h.actions==initial+1,"current explicit action receives its response");
+        initial=h.actions;a.vm.action.send(batch(z));check(h.actions==initial,"same response not opened twice");
+        initial=h.actions;a.onItemClick(z);catalog(P2,A2,B);a.vm.action.send(batch(z));check(h.actions==initial,"retired pending action does not open new catalog");
+        h=open();x=new Vod(A,"old");h.emit(batch(x));a=page(h,1);
+        catalog(P,A2,B);a.onItemClick(x);check(h.opened==0,"same config object but replaced site refuses old card");
+        check(!a.onLoadMore("2"),"same-id replaced site refuses old pagination");
+        h.manager.saved=true;h.lifecycle.state=Lifecycle.State.CREATED;event(h);App.drain();
+        check(h.mViewModel.searches==1,"no pager mutation/search while Fragment state saved");
+        h.manager.saved=false;h.lifecycle.state=Lifecycle.State.RESUMED;h.onPostResume();
+        check(h.mViewModel.searches==2&&h.mAdapter.getItemCount()==1,"retired saved state restarts on safe resume");
+        h=open();var folder=new Vod(B,"folder",true,false);h.emit(batch(folder));a=page(h,1);a.onItemClick(folder);
+        check(h.folders==1,"ordinary folder choice remains functional");
+        initial=h.folders;a.onDestroyView();a.onItemClick(folder);check(h.folders==initial,"destroyed page does not launch");
+        h=open();h.emit(batch(new Vod(A,"A"),new Vod(B,"B")));check(h.mAdapter.getItemCount()==1,"mixed-site group cannot impersonate first provider");
+        h=open();h.emit(batch(new Vod(new Site("same",true),"old")));check(h.mAdapter.getItemCount()==1,"different same-key provider object is not a current search result");
+        h=open();x=new Vod(A,"one");h.emit(batch(x));a=page(h,1);a.vm.result.retained=batch(next);
+        Object oldViewOwner=a.viewOwner;
+        a.onDestroyView();a.vm.result.observers.remove(oldViewOwner);a.vm.action.observers.remove(oldViewOwner);
+        a.view=new View();a.viewOwner=new Object();a.mAdapter=new ArrayObjectAdapter(null);a.mLast=null;a.mScroller=new CustomScroller();a.init(h);
+        check(a.count()==1,"recreated search view begins at its own first-page data, not stale retained later page");
+        a.mScroller.loading=true;a.vm.result.send(batch(next));check(a.count()==2,"recreated page receives one current publication");
+        h=open();x=new Vod(A,"old");h.emit(batch(x));a=page(h,1);h.manager.saved=true;boolean savedSafe=true;try{h.onNewIntent(new Intent("pending"));}catch(IllegalStateException e){savedSafe=false;}
+        check(savedSafe&&h.mViewModel.searches==1,"new query while state saved cannot replace fragments immediately");
+        a.onItemClick(x);check(h.opened==0,"pending query retires visible old card immediately");
+        h.manager.saved=false;h.onPostResume();check(h.mViewModel.searches==2&&h.mAdapter.getItemCount()==1,"pending query resumes through ordinary entry");
+        h=open();x=new Vod(A,"old");h.emit(batch(x));a=page(h,1);event(h);App.drain();check(h.mViewModel.searches==1,"unchanged catalog event neither reloads nor drops current search");
+        h=open();h.emit(batch(new Vod(A,"a")),batch(new Vod(B,"b")));
+        View first=new View(), second=new View();h.mBinding.recycler.index=1;h.onChildSelected(new RecyclerView.ViewHolder(first));
+        h.mBinding.recycler.index=2;h.onChildSelected(new RecyclerView.ViewHolder(second));App.drain();
+        check(!first.selected&&second.selected&&h.mBinding.pager.last==2,"normal rapid tab focus settles on latest selected provider");
+        check(h.mBinding.pager.selections==1,"rapid normal tab focus schedules only one page transition");
+        h.mBinding.recycler.index=1;h.onChildSelected(new RecyclerView.ViewHolder(first));catalog(P2,A2,B);initial=h.mBinding.pager.selections;App.drain();
+        check(h.mBinding.pager.selections==initial,"retired delayed header callback cannot navigate another catalog");
+        System.out.printf("TV_COLLECT_CATALOG_JOURNEY %d/%d%n",good,total);
+        if(good!=total)System.exit(2);
+    }
+}
