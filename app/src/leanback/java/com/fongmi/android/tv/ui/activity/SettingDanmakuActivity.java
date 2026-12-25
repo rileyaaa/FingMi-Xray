@@ -36,6 +36,16 @@ public class SettingDanmakuActivity extends BaseActivity implements DanmakuListe
     @Override
     protected void initView(Bundle savedInstanceState) {
         mBinding.danmakuLoad.requestFocus();
+        refresh();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mBinding != null) refresh();
+    }
+
+    private void refresh() {
         mBinding.danmakuApiText.setText(getApiStatus());
         mBinding.danmakuAutoText.setText(Setting.getSwitch(DanmakuSetting.isAuto()));
         mBinding.danmakuLoadText.setText(Setting.getSwitch(DanmakuSetting.isLoad()));

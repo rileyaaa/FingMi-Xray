@@ -330,8 +330,11 @@ class NormalDelivery(unittest.TestCase):
                        check=True, timeout=45)
 
     def test_ordinary_preference_dialog_lifetime(self):
-        subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-preference-lifetime.py")],
-                       check=True, timeout=45)
+        for name in ("test-tv-preference-lifetime.py", "test-tv-preload-lifetime.py",
+                     "test-tv-advanced-settings-resume.py"):
+            with self.subTest(name=name):
+                subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / name)],
+                               check=True, timeout=45)
 
     def test_ordinary_translation_initial_focus(self):
         subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-translation-initial-focus.py")],

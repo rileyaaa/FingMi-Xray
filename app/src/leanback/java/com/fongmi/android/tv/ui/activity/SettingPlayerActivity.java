@@ -42,11 +42,8 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
     protected void initView(Bundle savedInstanceState) {
         returnToBackground = savedInstanceState != null && savedInstanceState.getBoolean(STATE_BACKGROUND_COLUMN);
         setVisible();
-        updateEngine();
+        refresh();
         mBinding.engine.requestFocus();
-        mBinding.adblockText.setText(Setting.getSwitch(Setting.isAdblock()));
-        mBinding.bufferText.setText(String.valueOf(PlayerSetting.getBuffer()));
-        mBinding.backgroundText.setText(Setting.getSwitch(PlayerSetting.isBackgroundOn()));
     }
 
     @Override
@@ -64,6 +61,13 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         mBinding.subtitleServices.setOnClickListener(this::onSubtitleServices);
         mBinding.translationService.setOnClickListener(this::onTranslationService);
         mBinding.ua.setOnClickListener(this::onUa);
+    }
+
+    private void refresh() {
+        updateEngine();
+        mBinding.adblockText.setText(Setting.getSwitch(Setting.isAdblock()));
+        mBinding.bufferText.setText(String.valueOf(PlayerSetting.getBuffer()));
+        mBinding.backgroundText.setText(Setting.getSwitch(PlayerSetting.isBackgroundOn()));
     }
 
     private void setVisible() {
@@ -167,8 +171,8 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
     protected void onResume() {
         super.onResume();
         if (mBinding != null) {
-            updateEngine();
             setVisible();
+            refresh();
         }
     }
 }

@@ -53,6 +53,15 @@ public class SettingOutputActivity extends BaseActivity {
         mBinding.aac.setOnClickListener(this::setAAC);
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mBinding != null) {
+            setVisible();
+            refresh();
+        }
+    }
+
     private void setVisible() {
         boolean exo = PlayerSetting.isExo();
         boolean vulkan = !exo && MpvUtil.isVulkanSupported();

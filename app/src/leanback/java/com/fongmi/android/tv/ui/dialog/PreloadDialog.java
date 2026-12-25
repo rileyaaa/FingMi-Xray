@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.os.Bundle;
+import android.content.DialogInterface;
 
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
@@ -21,6 +22,7 @@ public class PreloadDialog extends BaseAlertDialog {
     public static final int TIME = 2;
 
     private DialogSpeedBinding binding;
+    private final TvPreferenceDialogOwner owner = new TvPreferenceDialogOwner();
     private int type;
 
     public static void show(FragmentActivity activity, int type) {
@@ -53,12 +55,19 @@ public class PreloadDialog extends BaseAlertDialog {
 
     @Override
     protected void initEvent() {
-        binding.slider.addOnChangeListener((slider, value, fromUser) -> {
-            if (fromUser) ((SettingPreloadActivity) requireActivity()).setPreload(type, Math.round(SliderUtil.snap(slider, value)));
+        DialogSpeedBinding displayed = binding;
+        int option = type;
+        displayed.slider.addOnChangeListener((slider, value, fromUser) -> {
+            if (fromUser && binding == displayed && slider == displayed.slider && owner.current(this)
+                    && slider.isShown() && slider.isEnabled() && getActivity() instanceof SettingPreloadActivity activity)
+                activity.setPreload(option, Math.round(SliderUtil.snap(slider, value)));
         });
-        binding.slider.setOnKeyListener((view, keyCode, event) -> {
+        displayed.slider.setOnKeyListener((view, keyCode, event) -> {
             boolean enter = KeyUtil.isEnterKey(event);
-            if (enter) dismiss();
+            if (enter && binding == displayed && view == displayed.slider && owner.current(this)) {
+                owner.retire();
+                dismiss();
+            }
             return enter;
         });
     }
@@ -66,7 +75,27 @@ public class PreloadDialog extends BaseAlertDialog {
     @Override
     public void onStart() {
         super.onStart();
+        owner.begin(this);
         getDialog().getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+    }
+
+    @Override
+    public void onStop() {
+        owner.retire();
+        if (binding != null) TvPreferenceDialogOwner.cancelInput(binding.slider);
+        super.onStop();
+    }
+
+    @Override
+    public void onCancel(DialogInterface dialog) {
+        owner.retire(dialog);
+        super.onCancel(dialog);
+    }
+
+    @Override
+    public void onDismiss(DialogInterface dialog) {
+        owner.retire(dialog);
+        super.onDismiss(dialog);
     }
 
     private int getMin() {

@@ -45,6 +45,12 @@ public class SettingPreloadActivity extends BaseActivity {
         mBinding.preloadThread.setOnClickListener(view -> PreloadDialog.show(this, PreloadDialog.THREADS));
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mBinding != null) refresh();
+    }
+
     private void refresh() {
         mBinding.preloadText.setText(Setting.getSwitch(PreloadSetting.isEnabled()));
         mBinding.preloadNextText.setText(Setting.getSwitch(PreloadSetting.isNextEpisodeEnabled()));
