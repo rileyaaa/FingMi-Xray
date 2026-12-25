@@ -2712,6 +2712,86 @@ def tv_subtitle_search_owner(src):
         "Notify.show(e instanceof java.net.SocketTimeoutException ? R.string.error_play_timeout : R.string.error_subtitle_add);")
 
 
+
+def tv_translation_row_owner(src):
+    # Only the generated TV adapter. A RecyclerView row can be rebound or
+    # retired while a normal remote click/hold is pending. STATUS-only refresh
+    # of the same service must not recreate the input or reset its focus.
+    src = one(src, '''        if (sort != null && moving == null && canReorder()) {
+            originalPosition = indexOf(service);''', '''        int position = indexOf(service);
+        if (sort != null && moving == null && position >= 0 && canReorder()) {
+            originalPosition = position;''')
+    src = one(src, '''        T service = services.get(position);
+        ItemTranslationServiceBinding binding = holder.binding;
+        binding.serviceName.setText(label.applyAsInt(service));
+        bindStatus(binding, service);
+        binding.getRoot().setOnClickListener(view -> {
+            if (moving == null) open.accept(service);
+        });
+        if (sort != null) binding.getRoot().setOnLongClickListener(view -> startMove(service));''', '''        T service = services.get(position);
+        ItemTranslationServiceBinding binding = holder.binding;
+        holder.retireInput();
+        Object owner = new Object();
+        holder.owner = owner;
+        holder.service = service;
+        binding.serviceName.setText(label.applyAsInt(service));
+        bindStatus(binding, service);
+        binding.getRoot().setOnClickListener(view -> {
+            if (moving == null && ownsRow(holder, view, owner, service)) open.accept(service);
+        });
+        if (sort != null) binding.getRoot().setOnLongClickListener(view -> {
+            if (ownsRow(holder, view, owner, service)) startMove(service);
+            return true;
+        });''')
+    src = one(src, '''        if (payloads.contains(STATUS)) bindStatus(holder.binding, services.get(position));
+        else onBindViewHolder(holder, position);
+    }
+
+    private void bindStatus''', '''        if (payloads.contains(STATUS) && holder.owner != null && holder.service == services.get(position))
+            bindStatus(holder.binding, services.get(position));
+        else onBindViewHolder(holder, position);
+    }
+
+    private boolean ownsRow(ViewHolder holder, View view, Object owner, T service) {
+        int position = holder.getBindingAdapterPosition();
+        return holder.owner == owner && holder.service == service && holder.getBindingAdapter() == this
+                && view == holder.itemView && view.isAttachedToWindow() && view.isShown() && view.isEnabled()
+                && position >= 0 && position < services.size() && services.get(position) == service;
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.retireInput();
+        super.onViewRecycled(holder);
+    }
+
+    @Override
+    public void onViewDetachedFromWindow(@NonNull ViewHolder holder) {
+        holder.cancelInput();
+        super.onViewDetachedFromWindow(holder);
+    }
+
+    private void bindStatus''')
+    return one(src, '''        private final ItemTranslationServiceBinding binding;
+
+        ViewHolder''', '''        private final ItemTranslationServiceBinding binding;
+        private Object owner;
+        private Enum<?> service;
+
+        private void cancelInput() {
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
+        }
+
+        private void retireInput() {
+            owner = null;
+            service = null;
+            cancelInput();
+        }
+
+        ViewHolder''')
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -2752,6 +2832,7 @@ def stage(dest):
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
                app / "ui/dialog/AudioSettingPanel.java": panel,
                app / "ui/dialog/SubtitleOffsetPanel.java": subtitle_offset_panel,
+               app / "ui/adapter/TranslationServiceAdapter.java": tv_translation_row_owner,
                app / "ui/dialog/SubtitleSearchDialog.java": tv_subtitle_search_owner,
                app / "ui/dialog/DanmakuSearchDialog.java": tv_danmaku_search_owner,
                app / "ui/dialog/DanmakuSettingPanel.java": lambda s: tv_danmaku_setting_control_owner(tv_danmaku_offset_owner(s)),

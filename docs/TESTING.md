@@ -1396,3 +1396,25 @@ TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為
 - Java17 真當前顯示方法、真 Doh bean getters/equals、synthetic catalog/Setting API：原 7/10 → **10/10**，舊／新 stdout SHA-256 `f069ea6f4ebb82afea9ee73b3a81bafd6452db3ad5c7277f407b09b5e590ab47` / `42a6673563601dea09aecc55c3ca9bd2b8f5c6e668f6b2d69643a366d5735c54`。完整普通 TV host **26/26**，`38e47052436cafcf4957f2b17be8ad7d68bf0a7a4af790de124fc29795d82ac6`。五檔 reversible patch `40797991c4c6810382c82b4a2de8f15e3d5f93238d7c9d89f6f84ab2452cc2c6`（2產品＋3 QA、+120/-2）。只驗顯示契約，不充真 DNS/Android 流程。
 
 這一完整產品維護塊累積普通遙控當前視窗、選擇列/對話框以及有效 resolver 顯示共 7 個 Leanback 檔（不重複計兩次變更的 DohAdapter），合計新真 Java 路徑 72/72，完整普通 host 26/26。下一次只按原明確批准的 stock TV 整合 scope 做本版的一次完整 Android11 驗收；P03 普通 MENU、D07 直播、VOD、來源還原及 MKV 等正常入口合批，不增加幀擷取或診斷，不單獨重跑 X14／L06，也不因當前本機證據更改其原判據。正式69仍32通過／6未達／31待驗。
+
+
+### 2026-12-25 00:27 UTC：凍結普通 TV 遙控與選擇功能塊後 Android11 真整批
+
+[#51687277471](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51687277471)，job 159776795527、attempt 1，唯一提交 `cec22318da37cbb8499f9404e08c99660c167818`，原正常 stock v126、Android11 API30／x86_64 KVM ARM64 轉譯。這是新產品功能塊的同一試包整合，而非單獨重跑相同未達項。
+
+- Hosted 普通 TV host **26/26**，實際輸出 remote 33/33、choice dialog 29/29、resolver display 10/10；完整 TV Javac 743 units／0 diagnostics，reportSHA256 `3d7a48ddcd8d8757670e32ae69ac2540c6b75f3611945574ac9e9ad25dc84ccb`。雙 ABI 一次性試簽成功；ARM64 114,921,673 B，簽件及真實裝 `c23a3a49140f8b2e8c881b39becff27c2296ced5368ea2bbfbf01d5acc353052` 完全相同。
+- **19/21 通過、2未達、0未跑**（此 21 項，不是 69）：A02、A03-A07、A05_SOURCE_BACKUP、D07、D08、MEDIA_DASH、MEDIA_HLS、MKV_TRANSPORT、MKV_VISUAL、N01_EXTERNAL、N01_HOME、N01_PLAYER、P03_ENGINE、P13、V06_HISTORY、V06_KEEP、VOD_DETAIL、VOD_SOURCE_SWITCH、X14_ON。普通新 MENU 遙控後的 P03 真 11/11，兩核心同集選擇、MPV 暫停、切回 EXO 保持停位、明確續播與 Back 釋放；D07 正常切台新片段、台名及前進後退出。這些不代替孤兒 release 的全部真機反例或 DoH 實際選取。
+- 一般來源切換 3/3，確切 settlement `A_TRANSPORT_CLOSED_BEFORE_B_ACCEPTED`，不是完整晚回。在同 APK 上 A05 5/5（兩站冷讀、真正備份、好檔正常復原冷讀、壞檔保持復原站）及 `STORAGE_PERMISSION_UI_OFF` 00:27:19 成立。
+- X14 OFF 只 3/7，`BG_OFF_RETURN_PUBLICATION_GAP`，觀察確有中間 publication，但未證第一次普通返回在原判據內且手動返回 owner 未證，不能據此斷定畫面實際停/跳；L06 基礎4項（完整XML和今/下一節、同台標內容而非像素、正常Back持台與清理）仍過，重疊節目 readback `GUIDE_OVERLAP_READ_UNWITNESSED`。不更動判據、不試被拒的診斷或等效方式，不將失證當作已證產品壞。
+- 00:27:22 日誌 `TV_TEST_PAIR_REMOVED`，正式 Step25/26 成功；[唯一832 B 工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51687277471/artifacts/17812580319) ZIP SHA `572628a464df94bbacb905fff655a09edc2b6d8dac8539104ae3b6883ecdf6d9`，實際取得同次單一1382 B JSON SHA `4113ee9744edd82f4510273e886a1787c03b951181edd0715f930eb400193a2e`，checkpoint canonical `3129343c886f7be68eb26070eec35ab391931951aad997564a9593a424c3aa08` 自帶 digest 已重算一致，run／attempt／job／提交／實裝以及19+2與同次日誌核對，`ANDROID_READY / INCOMPLETE / INCOMPLETE_BATCH`。不含 APK、真來源、聲音或圖像。
+
+正式總表仍 **32通過／6未達／31待驗（69，46.4%）**。不因整批再次驗到19項而增加原有條目，Android 11 原 X14／L06 硬門檻仍未通過；Android 9／Freestyle／海信皆未執行。
+
+### 2026-12-25 00:32 UTC：普通播放器設定／字幕及音訊翻譯服務選擇完整維護塊（本機，非 Android）
+
+同一實裝提交凍結運行期間，在獨立本機精確來源完成這一批，未改正在跑的 APK。限正常 TV UI，不變實際 DNS、UA、彈幕/翻譯 provider 授權與通訊，不做真手機傳送或原生診斷。
+
+- 真整類 Java：普通 Buffer 即時調整、UA/彈幕 API 普通確認與取消、活動退休／Dialog 重綁、同窗合法父 Fragment 的選擇；舊退役 callback 仍可寫值或異常，且舊正/負操作、IME完成及重啟待處理輸入可碰新綁定。新增 TV 專屬小 owner 只接受目前 Dialog/host/父 Fragment、原綁定與有效生命期，正常儲存語意、真按下時 slider 即時回調、合法既有 local event 不變，取消後不再派送。Java 舊12/32→新 **32/32**，stdout `56a5f2a3007eedab51de05584d54fe683e961bbc0c6d11bd942cbd42dad9ae92` / `fbd41916a6fb909f6eaafe2166a66ef0512e4c1334056142bee39729578700b6`。只有合成 UI/生命週期/事件設定替身，沒有網路、實際設定寫入或裝機。
+- 翻譯設定頁正常 D-pad、tab 變更、普通 Back/離開或服務排序／開啟後，舊首次 layout callback 可搶走剛取得的正確焦點，乃真 Leanback Activity 方法重現。以原頁/現行可見 holder 所屬 adapter、position 和單次初始化狀態約束，真正正常首次進入字幕/音訊頁仍按原設計聚焦。真類 Java 舊3/17→新 **17/17**，`51759ff7930ea127ed13e6ff2960ea29e181da4844b33ca40d3897ecccc53ce9` / `6542875d41bd8c6f7b70b48d1a56113d756f9cb309d91b43181aacfa9550d1b0`。
+- 同一頁及字幕服務清單的普通 click/long press：共用正式來源 `ecb5c4c4d1dc5ef75dd2b6dfa4ee291a49d7067c` **不更動**；只在 TV 生成目錄替換 adapter 綁定。舊重新綁定/移動/選項移除後仍可能開錯服務或開始已不存在的排序；替換後在正確 item/adapter/holder/當前列及可見有效生命期才接受，detach/recycle 取消自家等待輸入，原同一服務 STATUS-only 更新仍保留合法普通操作。真原始類／生成類舊7/18→新 **18/18**，`958bbd1a5c7f99f4a919d6bff95f8ff81a93caef6a5e381c293e3235a364881c` / `befe909925b2bc596980c6b0d385b87b7e50a3bc6b79181f80e90d76ff213826`。實際 generator AST 51→52，只新增一普通 TV adapter route，原51條逐項一致。普通 source-handoff 精確 generator identity 隨目前 bytes 更新至 `497825e1df5d72cf6a05a27b5ecd43c51323cc3c`，舊門檻、source session／證書／資料處理與回執均原樣。
+- 完整 local 67/67 正反目標控制；既有真當前源及合成普通 TV host **29/29**，stdout `2f051255bf0bdb72cdabba85ce74ba17a7a046bd1b5193a80051a0f1215ff986`。合計14檔 +701/-29（5 Leanback 類、1 TV generator、8 QA），reversible patch `d405d6e82894f7d38709ea4347ff31ded6e30912e509895137257cf4692b9785`，dry clean apply／reverse／所有檔 bytes一樣。此批未跑 Android 或實際服務，沒有新增簽章 scope，不借原來不相干的 P08/光學／native 測具來當一般設定上機通過，不改正式分數。前一實際 APK 仍如上一節，不把本機維護塊說成最終可交付版。

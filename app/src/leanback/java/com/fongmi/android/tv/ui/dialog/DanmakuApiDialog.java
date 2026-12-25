@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.content.DialogInterface;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -22,6 +23,7 @@ import org.greenrobot.eventbus.ThreadMode;
 public class DanmakuApiDialog extends BaseAlertDialog {
 
     private DialogSingleInputBinding binding;
+    private final TvPreferenceDialogOwner owner = new TvPreferenceDialogOwner();
 
     public static void show(FragmentActivity activity) {
         new DanmakuApiDialog().show(activity.getSupportFragmentManager(), null);
@@ -51,33 +53,43 @@ public class DanmakuApiDialog extends BaseAlertDialog {
 
     @Override
     protected void initEvent() {
-        binding.phone.setOnClickListener(view -> LocalConnectDialog.show(requireActivity(), "settings"));
-        binding.positive.setOnClickListener(this::onPositive);
-        binding.negative.setOnClickListener(this::onNegative);
-        binding.text.setOnEditorActionListener((textView, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_DONE) binding.positive.performClick();
+        DialogSingleInputBinding displayed = binding;
+        displayed.phone.setOnClickListener(view -> {
+            if (binding == displayed && view == displayed.phone && owner.current(this)) LocalConnectDialog.show(requireActivity(), "settings");
+        });
+        displayed.positive.setOnClickListener(this::onPositive);
+        displayed.negative.setOnClickListener(this::onNegative);
+        displayed.text.setOnEditorActionListener((textView, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE && binding == displayed && textView == displayed.text && owner.current(this)) displayed.positive.performClick();
             return true;
         });
     }
 
     private void onPositive(View view) {
-        getListener().setDanmakuApi(binding.text.getText().toString().trim());
+        if (!owner.current(this) || binding == null || view != binding.positive || !view.isShown() || !view.isEnabled()) return;
+        DanmakuListener listener = getListener();
+        if (listener == null) return;
+        String value = binding.text.getText().toString().trim();
+        owner.retire();
+        listener.setDanmakuApi(value);
         dismiss();
     }
 
     private DanmakuListener getListener() {
         Fragment parent = getParentFragment();
-        if (parent instanceof DanmakuListener) return (DanmakuListener) parent;
-        return (DanmakuListener) requireActivity();
+        if (parent instanceof DanmakuListener listener) return listener;
+        return getActivity() instanceof DanmakuListener listener ? listener : null;
     }
 
     private void onNegative(View view) {
+        if (!owner.current(this) || binding == null || view != binding.negative) return;
+        owner.retire();
         dismiss();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onServerEvent(ServerEvent event) {
-        if (event.type() != ServerEvent.Type.SETTING) return;
+        if (event.type() != ServerEvent.Type.SETTING || !owner.current(this) || binding == null) return;
         binding.text.setText(event.text());
         binding.positive.performClick();
     }
@@ -85,13 +97,28 @@ public class DanmakuApiDialog extends BaseAlertDialog {
     @Override
     public void onStart() {
         super.onStart();
+        owner.begin(this);
         setWidth(0.55f);
         EventBus.getDefault().register(this);
     }
 
     @Override
     public void onStop() {
+        owner.retire();
+        if (binding != null) TvPreferenceDialogOwner.cancelInput(binding.positive, binding.negative, binding.phone, binding.text);
         super.onStop();
         EventBus.getDefault().unregister(this);
+    }
+
+    @Override
+    public void onCancel(DialogInterface dialog) {
+        owner.retire(dialog);
+        super.onCancel(dialog);
+    }
+
+    @Override
+    public void onDismiss(DialogInterface dialog) {
+        owner.retire(dialog);
+        super.onDismiss(dialog);
     }
 }

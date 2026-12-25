@@ -1,0 +1,98 @@
+import java.util.*;
+import java.util.function.*;
+public class TranslationFocus {
+  @interface Nullable{} @interface NonNull{} @interface Subscribe{ThreadMode threadMode();} enum ThreadMode{MAIN}
+  static class R {static class id{static final int autoSort=17;}static class dimen{static final int settings_list_inset=18;}}
+  static class Resources {int getDimensionPixelSize(int ignored){return 1;}}
+  static class Bundle {Map<String,Boolean> b=new HashMap<>();boolean getBoolean(String k){return b.getOrDefault(k,false);}void putBoolean(String k,boolean v){b.put(k,v);}}
+  static class Intent {boolean audio;Intent(Activity a,Class<?> c){}Intent putExtra(String n,boolean v){audio=v;return this;}boolean getBooleanExtra(String n,boolean d){return audio;}}
+  static class KeyEvent {
+    static final int ACTION_DOWN=0,ACTION_UP=1;
+    static final int KEYCODE_DPAD_UP=19,KEYCODE_DPAD_DOWN=20,KEYCODE_DPAD_LEFT=21,KEYCODE_DPAD_RIGHT=22,KEYCODE_DPAD_CENTER=23,KEYCODE_ENTER=66,KEYCODE_NUMPAD_ENTER=160,KEYCODE_BUTTON_A=96,KEYCODE_TAB=61,KEYCODE_SPACE=62,KEYCODE_BACK=4;
+    final int action,key;final boolean canceled;KeyEvent(int action,int key){this(action,key,false);} KeyEvent(int a,int k,boolean c){action=a;key=k;canceled=c;}
+    int getAction(){return action;}int getKeyCode(){return key;}int getDeviceId(){return 1;}long getDownTime(){return 100;}int getRepeatCount(){return 0;}boolean isCanceled(){return canceled;}
+  }
+  static View focused;
+  static class View {
+    static final int LAYOUT_DIRECTION_RTL=1;boolean attached=true,shown=true;int requests;
+    final List<Runnable> preDraw=new ArrayList<>();
+    boolean isAttachedToWindow(){return attached;}boolean isShown(){return shown;}
+    boolean requestFocusFromTouch(){requests++;focused=this;return true;}boolean requestFocus(){requests++;focused=this;return true;}
+    void setFitsSystemWindows(boolean ignored){}int getLayoutDirection(){return 0;}int getId(){return 10;}void setNextFocusDownId(int i){}
+  }
+  static class MaterialToolbar extends View {final View sort=new View();int getPaddingStart(){return 0;}int getPaddingTop(){return 0;}int getPaddingBottom(){return 0;}void setPaddingRelative(int a,int b,int c,int d){}View findViewById(int id){return sort;}}
+  static class LinearLayoutManager {int first=0;int findFirstVisibleItemPosition(){return first;}}
+  static class RecyclerView extends View {
+    static final int NO_POSITION=-1;Object manager=new LinearLayoutManager(), adapter;ViewHolder first;
+    RecyclerView(Object a){adapter=a;first=new ViewHolder(a,0);}
+    Object getLayoutManager(){return manager;}Object getAdapter(){return adapter;}
+    ViewHolder findViewHolderForAdapterPosition(int p){return p==0?first:null;}
+    ViewHolder findContainingViewHolder(View v){return first!=null&&first.itemView==v?first:null;}
+    void scrollToPosition(int p){}
+    static class ViewHolder {Object adapter;int position;final View itemView=new View();ViewHolder(Object a,int p){adapter=a;position=p;}Object getBindingAdapter(){return adapter;}int getBindingAdapterPosition(){return position;}}
+  }
+  interface ViewBinding {View getRoot();}
+  static class ViewTranslationServicesBinding implements ViewBinding {
+    final View root=new View(),pager=new View(),serviceTabs=new View();final MaterialToolbar toolbar=new MaterialToolbar();
+    public View getRoot(){return root;}static ViewTranslationServicesBinding inflate(Object ignored){return new ViewTranslationServicesBinding();}
+  }
+  static class OneShotPreDrawListener {static void add(View v,Runnable r){v.preDraw.add(r);}static void fire(View v){var old=List.copyOf(v.preDraw);v.preDraw.clear();for(var r:old)r.run();}}
+  enum Service{TEST}enum AudioTranslationService{TEST}
+  static class TranslationServiceAdapter<T> {
+    static TranslationServiceAdapter<Service> subtitles(Consumer<Service> click,Consumer<TranslationServiceAdapter<?>> sort){return new TranslationServiceAdapter<>();}
+    static TranslationServiceAdapter<AudioTranslationService> audio(Consumer<AudioTranslationService> click,Consumer<TranslationServiceAdapter<?>> sort){return new TranslationServiceAdapter<>();}
+    int moveSelection(int delta){return 0;}void finishMove(boolean commit){}
+  }
+  static class TranslationServiceTabs {
+    final RecyclerView subtitle,audio;final Consumer<Boolean> callback;boolean isAudio,assigned;
+    TranslationServiceTabs(ViewTranslationServicesBinding b,TranslationServiceAdapter<?> s,TranslationServiceAdapter<?> a,Consumer<Boolean> c){subtitle=new RecyclerView(s);audio=new RecyclerView(a);callback=c;}
+    void disableTabFocus(){}RecyclerView currentList(){return isAudio?audio:subtitle;}boolean isAudio(){return isAudio;}
+    void show(boolean a){show(a,false);}void show(boolean a,boolean smooth){if(!assigned||a!=isAudio){assigned=true;isAudio=a;callback.accept(a);}}
+    void refresh(){}void release(){}
+  }
+  static class TranslationServiceAutoSort {TranslationServiceAutoSort(Object b,Object s,Object a,Supplier<RecyclerView> l){}void cancel(){}void refreshAvailability(){}void setEnabled(boolean b){}}
+  static class TranslationServiceDialog {static final String RESULT="";static void show(Object f,Service s){}static void show(Object f,AudioTranslationService a){}}
+  static class ConfigEvent {boolean isVod(){return true;}}
+  static class FragmentManager {void setFragmentResultListener(String k,Object owner,BiConsumer<String,Object> c){}}
+  static class Activity {
+    boolean finishing,destroyed;boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+    void startActivity(Intent ignored){}
+  }
+  static abstract class BaseActivity extends Activity {
+    final Intent intent=new Intent(this,BaseActivity.class);Intent getIntent(){return intent;}Resources getResources(){return new Resources();}
+    Object getLayoutInflater(){return null;}FragmentManager getSupportFragmentManager(){return new FragmentManager();}
+    View getCurrentFocus(){return focused;}
+    protected abstract ViewBinding getBinding();protected abstract void initView(Bundle b);protected abstract void initEvent();
+    protected void onResume(){}protected void onPause(){}protected void onStop(){}protected void onDestroy(){}
+    protected void onSaveInstanceState(Bundle b){} public void onWindowFocusChanged(boolean b){}
+    public boolean dispatchKeyEvent(KeyEvent e){return false;}protected void onBackInvoked(){}
+  }
+  @@ACTIVITY@@
+  static TranslationServicesActivity fresh(boolean audio){focused=null;TranslationServicesActivity a=new TranslationServicesActivity();a.intent.audio=audio;a.getBinding();a.initView(null);return a;}
+  static int requests(TranslationServicesActivity a){return a.tabs.subtitle.first.itemView.requests+a.tabs.audio.first.itemView.requests;}
+  static void draw(TranslationServicesActivity a){OneShotPreDrawListener.fire(a.binding.pager);}
+  static void key(TranslationServicesActivity a,int k){a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,k));}
+  interface Check{boolean run();}
+  static int total,passed;static List<String> failures=new ArrayList<>();
+  static void verify(String n,Check c){total++;try{if(c.run()){passed++;return;}}catch(RuntimeException e){}failures.add(n);}
+  public static void main(String[] args){
+    verify("ordinary_initial_subtitle",()->{var a=fresh(false);draw(a);return requests(a)==1&&focused==a.tabs.subtitle.first.itemView;});
+    verify("ordinary_initial_audio",()->{var a=fresh(true);draw(a);return requests(a)==1&&focused==a.tabs.audio.first.itemView;});
+    verify("user_switch_tab_before_layout",()->{var a=fresh(false);key(a,KeyEvent.KEYCODE_DPAD_RIGHT);draw(a);return a.tabs.isAudio()&&requests(a)==0;});
+    verify("user_focus_toolbar",()->{var a=fresh(false);focused=a.tabs.subtitle.first.itemView;key(a,KeyEvent.KEYCODE_DPAD_UP);draw(a);return requests(a)==0&&focused==a.binding.toolbar.sort;});
+    verify("page_replaced_before_layout",()->{var a=fresh(false);a.tabs.show(true);draw(a);return requests(a)==0;});
+    verify("pause_before_layout",()->{var a=fresh(false);a.onPause();draw(a);return requests(a)==0;});
+    verify("finishing_before_layout",()->{var a=fresh(false);a.finishing=true;draw(a);return requests(a)==0;});
+    verify("stale_adapter_holder",()->{var a=fresh(false);a.tabs.subtitle.first.adapter=new Object();draw(a);return requests(a)==0;});
+    verify("stale_position_holder",()->{var a=fresh(false);a.tabs.subtitle.first.position=1;draw(a);return requests(a)==0;});
+    verify("hidden_child",()->{var a=fresh(false);a.tabs.subtitle.first.itemView.shown=false;draw(a);return requests(a)==0;});
+    verify("detached_list",()->{var a=fresh(false);a.tabs.subtitle.attached=false;draw(a);return requests(a)==0;});
+    verify("stop_before_layout",()->{var a=fresh(false);a.onStop();draw(a);return requests(a)==0;});
+    verify("config_changed_before_layout",()->{var a=fresh(false);a.onConfigEvent(new ConfigEvent());draw(a);return requests(a)==0;});
+    verify("back_before_layout",()->{var a=fresh(false);a.onBackInvoked();draw(a);return requests(a)==0;});
+    verify("manual_sort_before_layout",()->{var a=fresh(false);a.startSorting((TranslationServiceAdapter<?>)a.tabs.subtitle.adapter);draw(a);return requests(a)==0&&a.moving!=null;});
+    verify("open_service_before_layout",()->{var a=fresh(false);a.openService(Service.TEST);draw(a);return requests(a)==0;});
+    verify("canceled_key_not_new_selection",()->{var a=fresh(false);a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_CENTER,true));draw(a);return requests(a)==1;});
+    System.out.println("TV_TRANSLATION_FOCUS_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));if(passed!=total)System.exit(2);
+  }
+}

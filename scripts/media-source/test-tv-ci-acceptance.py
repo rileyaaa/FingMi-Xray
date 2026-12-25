@@ -328,6 +328,18 @@ class NormalDelivery(unittest.TestCase):
         subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-choice-dialog-owner.py")],
                        check=True, timeout=45)
 
+    def test_ordinary_preference_dialog_lifetime(self):
+        subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-preference-lifetime.py")],
+                       check=True, timeout=45)
+
+    def test_ordinary_translation_initial_focus(self):
+        subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-translation-initial-focus.py")],
+                       check=True, timeout=45)
+
+    def test_ordinary_translation_service_row_owner(self):
+        subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-translation-row-owner.py")],
+                       check=True, timeout=45)
+
     def test_ordinary_resolver_effective_selection(self):
         subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "test-tv-doh-choice-display.py")],
                        check=True, timeout=45)

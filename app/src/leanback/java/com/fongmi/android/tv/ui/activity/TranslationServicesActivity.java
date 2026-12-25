@@ -45,6 +45,7 @@ public final class TranslationServicesActivity extends BaseActivity {
     @Nullable private TranslationServiceAdapter<?> moving;
     private final Set<SortPress> interceptedConfirms = new LinkedHashSet<>();
     @Nullable private SortPress confirmation;
+    @Nullable private RecyclerView initialFocusOwner;
 
     public static void start(Activity activity) {
         start(activity, false);
@@ -71,10 +72,12 @@ public final class TranslationServicesActivity extends BaseActivity {
         tabs.disableTabFocus();
         autoSort = new TranslationServiceAutoSort(binding, subtitles, audio, tabs::currentList);
         tabs.show(savedInstanceState == null ? getIntent().getBooleanExtra(AUDIO, false) : savedInstanceState.getBoolean(AUDIO));
-        OneShotPreDrawListener.add(binding.pager, this::focusFirstService);
+        RecyclerView shown = initialFocusOwner = tabs.currentList();
+        OneShotPreDrawListener.add(binding.pager, () -> focusFirstService(shown));
     }
 
     private void onTabChanged() {
+        clearInitialFocus();
         autoSort.cancel();
         if (moving != null) finishSorting(false);
         autoSort.refreshAvailability();
@@ -86,11 +89,20 @@ public final class TranslationServicesActivity extends BaseActivity {
         if (action != null) action.setNextFocusDownId(tabs.currentList().getId());
     }
 
-    private void focusFirstService() {
-        RecyclerView list = tabs.currentList();
-        LinearLayoutManager layout = (LinearLayoutManager) list.getLayoutManager();
-        RecyclerView.ViewHolder first = list.findViewHolderForAdapterPosition(layout.findFirstVisibleItemPosition());
-        if (first != null) first.itemView.requestFocusFromTouch();
+    private void focusFirstService(RecyclerView list) {
+        if (initialFocusOwner != list) return;
+        clearInitialFocus();
+        if (isFinishing() || isDestroyed() || tabs.currentList() != list || !list.isAttachedToWindow() || !list.isShown()
+                || !(list.getLayoutManager() instanceof LinearLayoutManager layout)) return;
+        int position = layout.findFirstVisibleItemPosition();
+        RecyclerView.ViewHolder first = list.findViewHolderForAdapterPosition(position);
+        if (first != null && first.getBindingAdapter() == list.getAdapter()
+                && first.getBindingAdapterPosition() == position && first.itemView.isAttachedToWindow() && first.itemView.isShown())
+            first.itemView.requestFocusFromTouch();
+    }
+
+    private void clearInitialFocus() {
+        initialFocusOwner = null;
     }
 
     @Override
@@ -109,6 +121,7 @@ public final class TranslationServicesActivity extends BaseActivity {
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onConfigEvent(ConfigEvent event) {
         if (!event.isVod() || tabs == null) return;
+        clearInitialFocus();
         autoSort.cancel();
         if (moving != null) finishSorting(false);
         tabs.refresh();
@@ -123,12 +136,14 @@ public final class TranslationServicesActivity extends BaseActivity {
 
     @Override
     protected void onPause() {
+        clearInitialFocus();
         retireConfirmation();
         super.onPause();
     }
 
     @Override
     protected void onStop() {
+        clearInitialFocus();
         if (moving != null) finishSorting(false);
         autoSort.cancel();
         super.onStop();
@@ -141,11 +156,13 @@ public final class TranslationServicesActivity extends BaseActivity {
     }
 
     private void openService(Service service) {
+        clearInitialFocus();
         autoSort.cancel();
         TranslationServiceDialog.show(getSupportFragmentManager(), service);
     }
 
     private void openAudioService(AudioTranslationService service) {
+        clearInitialFocus();
         autoSort.cancel();
         TranslationServiceDialog.show(getSupportFragmentManager(), service);
     }
@@ -157,6 +174,7 @@ public final class TranslationServicesActivity extends BaseActivity {
     }
 
     private void startSorting(TranslationServiceAdapter<?> adapter) {
+        clearInitialFocus();
         autoSort.cancel();
         moving = adapter;
         autoSort.setEnabled(false);
@@ -197,6 +215,15 @@ public final class TranslationServicesActivity extends BaseActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int key = event.getKeyCode();
+        if (initialFocusOwner != null && event.getAction() == KeyEvent.ACTION_DOWN && !event.isCanceled()) {
+            switch (key) {
+                case KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_ENTER,
+                     KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_BUTTON_A,
+                     KeyEvent.KEYCODE_BACK -> clearInitialFocus();
+            }
+        }
         SortPress press = sortPress(event);
         if (press != null && interceptedConfirms.contains(press)) {
             if (event.getAction() == KeyEvent.ACTION_UP && press.equals(confirmation)) {
@@ -262,6 +289,7 @@ public final class TranslationServicesActivity extends BaseActivity {
 
     @Override
     protected void onBackInvoked() {
+        clearInitialFocus();
         if (moving != null) finishSorting(false);
         else super.onBackInvoked();
     }

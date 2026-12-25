@@ -1,0 +1,142 @@
+import java.util.*;
+public class PreferenceLifetime {
+  @interface NonNull{} @interface Nullable{}
+  @interface Subscribe {ThreadMode threadMode();}
+  enum ThreadMode {MAIN}
+  enum R {;static class string {static final int danmaku_api=1;}}
+  static class android {static class R {static class color {static final int transparent=0;}}}
+  interface DialogInterface {}
+  static class Dialog implements DialogInterface {boolean showing;boolean isShowing(){return showing;}Window getWindow(){return new Window();}}
+  static class Window {void setBackgroundDrawableResource(int x){}}
+  static class Bundle {final Map<String,Boolean> values=new HashMap<>();boolean getBoolean(String k){return values.getOrDefault(k,false);}boolean getBoolean(String k,boolean d){return values.getOrDefault(k,d);}void putBoolean(String k,boolean b){values.put(k,b);}}
+  static class Fragment {
+    boolean added=true,removing,detached;boolean isAdded(){return added;}boolean isRemoving(){return removing;}boolean isDetached(){return detached;}
+    Object getChildFragmentManager(){return this;}
+  }
+  static class FragmentActivity extends Fragment {
+    boolean finishing,destroyed;boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}Object getSupportFragmentManager(){return this;}
+  }
+  static class LayoutInflater {}
+  static class MaterialAlertDialogBuilder {MaterialAlertDialogBuilder setView(View v){return this;}}
+  interface ViewBinding {View getRoot();}
+  interface Click {void onClick(View v);}
+  interface Key {boolean onKey(View v,int key,Event e);}
+  interface Change {void onChange(Slider v,float x,boolean fromUser);}
+  interface Editor {boolean onAction(Text v,int action,Event e);}
+  static class Event {boolean enter;Event(boolean e){enter=e;}}
+  static class View {
+    Click click;Key key;boolean shown=true,enabled=true,pressed;ArrayDeque<Runnable> pending=new ArrayDeque<>();
+    boolean isShown(){return shown;}boolean isEnabled(){return enabled;}
+    void setPressed(boolean b){pressed=b;}
+    void cancelPendingInputEvents(){pending.clear();}
+    void setOnClickListener(Click c){click=c;}void setOnKeyListener(Key k){key=k;}
+    boolean performClick(){if(click!=null){click.onClick(this);return true;}return false;}
+    void postClick(){pending.add(this::performClick);}
+    void flush(){while(!pending.isEmpty())pending.remove().run();}
+  }
+  static class Slider extends View {
+    Change change;float value;
+    void addOnChangeListener(Change c){change=c;}
+    void submit(float x,boolean user){value=x;if(change!=null)change.onChange(this,x,user);}
+    void postChange(float x){pending.add(()->submit(x,true));}
+  }
+  static abstract class CustomTextListener {public void onTextChanged(CharSequence s,int st,int before,int count){}}
+  static class Text extends View {
+    String text="";CustomTextListener watcher;Editor editor;
+    void setText(CharSequence s){String old=text;text=s.toString();if(watcher!=null)watcher.onTextChanged(text,0,old.length(),text.length());}
+    String getText(){return text;}void setHint(int i){}void setSelection(int i){}
+    void addTextChangedListener(CustomTextListener c){watcher=c;}
+    void setOnEditorActionListener(Editor e){editor=e;}
+  }
+  static class DialogBufferBinding implements ViewBinding {
+    final Slider slider=new Slider();public View getRoot(){return slider;}
+    static DialogBufferBinding inflate(LayoutInflater ignored){return new DialogBufferBinding();}
+  }
+  static class DialogSingleInputBinding implements ViewBinding {
+    final Text text=new Text();final View phone=new View(),positive=new View(),negative=new View();
+    public View getRoot(){return text;}static DialogSingleInputBinding inflate(LayoutInflater ignored){return new DialogSingleInputBinding();}
+  }
+  static class TextUtils{static boolean isEmpty(CharSequence s){return s==null||s.length()==0;}}
+  static class EditorInfo{static final int IME_ACTION_DONE=6;}
+  static class Setting{static String getUa(){return "Initial UA";}}
+  static class DanmakuSetting{static String getEffectiveApiUrl(){return "https://existing.invalid";}}
+  static class PlayerSetting{static int getBuffer(){return 24;}}
+  static class SliderUtil{static void setValue(Slider s,float n){s.submit(n,false);}static float snap(Slider s,float value){return value;}}
+  static class KeyUtil{static boolean isEnterKey(Event e){return e.enter;}}
+  static class Util{static final String CHROME="synthetic Chrome",OKHTTP="synthetic OkHttp";}
+  static class LocalConnectDialog{static void show(FragmentActivity activity,String scope){throw new AssertionError("no phone or network test");}}
+  static class ServerEvent{enum Type{SETTING,OTHER}final Type type;final String text;ServerEvent(Type t,String s){type=t;text=s;}Type type(){return type;}String text(){return text;}}
+  static class EventBus{static EventBus getDefault(){return new EventBus();}void register(Object o){}void unregister(Object o){}}
+  interface BufferListener{void setBuffer(int i);}
+  interface UaListener{void setUa(String s);}
+  interface DanmakuListener{void setDanmakuApi(String s);}
+  static abstract class BaseAlertDialog extends Fragment {
+    FragmentActivity activity;Fragment parent;Dialog dialog;boolean saved;
+    FragmentActivity getActivity(){return activity;}FragmentActivity requireActivity(){if(activity==null)throw new IllegalStateException("no activity");return activity;}
+    Fragment getParentFragment(){return parent;}boolean isStateSaved(){return saved;}
+    Dialog getDialog(){return dialog;}
+    Dialog onCreateDialog(Bundle state){dialog=new Dialog();getBuilder();initView();initEvent();return dialog;}
+    void onSaveInstanceState(Bundle ignored){}
+    void onStart(){dialog.showing=true;}void onStop(){dialog.showing=false;}
+    void onCancel(DialogInterface d){}
+    void onDismiss(DialogInterface d){if(dialog==d)dialog.showing=false;}
+    void dismiss(){dialog.showing=false;onDismiss(dialog);}
+    void show(Object manager,Object tag){}
+    LayoutInflater getLayoutInflater(){return new LayoutInflater();}
+    MaterialAlertDialogBuilder builder(){return new MaterialAlertDialogBuilder();}
+    abstract ViewBinding getBinding();abstract MaterialAlertDialogBuilder getBuilder();
+    protected void initView(){}protected void initEvent(){}void setWidth(float ignored){}
+  }
+  @@OWNER@@
+  @@BUFFER@@
+  @@UA@@
+  @@DANMAKU@@
+  static class Host extends FragmentActivity implements BufferListener,UaListener,DanmakuListener {
+    int bufferCalls,uaCalls,danCalls,buffer;String ua,dan;
+    public void setBuffer(int v){bufferCalls++;buffer=v;}
+    public void setUa(String s){uaCalls++;ua=s;}
+    public void setDanmakuApi(String s){danCalls++;dan=s;}
+  }
+  static class Parent extends Fragment implements DanmakuListener {int calls;String value;public void setDanmakuApi(String s){calls++;value=s;}}
+  static <T extends BaseAlertDialog> T attach(T dialog,Host host){dialog.activity=host;dialog.onCreateDialog(null);dialog.onStart();return dialog;}
+  static void rebuild(BaseAlertDialog d){d.onCreateDialog(null);d.onStart();}
+  static int passed,total;static final List<String> failures=new ArrayList<>();
+  interface Check{boolean run();}
+  static void verify(String n,Check c){total++;try{if(c.run()){passed++;return;}}catch(RuntimeException x){}failures.add(n);}
+  public static void main(String[] args){
+    verify("buffer_normal_live",()->{Host h=new Host();BufferDialog d=attach(new BufferDialog(),h);d.binding.slider.submit(24,false);d.binding.slider.submit(32,true);return h.bufferCalls==1&&h.buffer==32;});
+    verify("buffer_closed_old_change",()->{Host h=new Host();BufferDialog d=attach(new BufferDialog(),h);Slider old=d.binding.slider;d.dismiss();old.submit(32,true);return h.bufferCalls==0;});
+    verify("buffer_rebind_old_slider",()->{Host h=new Host();BufferDialog d=attach(new BufferDialog(),h);Slider old=d.binding.slider;rebuild(d);old.submit(32,true);return h.bufferCalls==0;});
+    verify("buffer_stop_resume_pending",()->{Host h=new Host();BufferDialog d=attach(new BufferDialog(),h);d.binding.slider.postChange(32);d.onStop();d.onStart();d.binding.slider.flush();return h.bufferCalls==0;});
+    verify("buffer_detached",()->{Host h=new Host();BufferDialog d=attach(new BufferDialog(),h);d.activity=null;d.binding.slider.submit(10,true);return h.bufferCalls==0;});
+    verify("buffer_cancel",()->{Host h=new Host();BufferDialog d=attach(new BufferDialog(),h);d.onCancel(d.dialog);d.binding.slider.submit(10,true);return h.bufferCalls==0;});
+    verify("buffer_fresh_reopen",()->{Host h=new Host();BufferDialog d=attach(new BufferDialog(),h);d.onStop();rebuild(d);d.binding.slider.submit(26,true);return h.bufferCalls==1&&h.buffer==26;});
+    verify("buffer_enter_closes",()->{Host h=new Host();BufferDialog d=attach(new BufferDialog(),h);return d.binding.slider.key.onKey(d.binding.slider,0,new Event(true))&&!d.dialog.showing&&h.bufferCalls==0;});
+    verify("ua_confirm_trim",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);d.binding.text.setText(" Atlas-UA ");d.binding.positive.performClick();return h.uaCalls==1&&h.ua.equals("Atlas-UA");});
+    verify("ua_clear_and_shortcut",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);d.binding.text.setText("");d.binding.text.setText("c");d.binding.positive.performClick();return h.uaCalls==1&&h.ua.equals(Util.CHROME);});
+    verify("ua_cancel_then_old_confirm",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);d.binding.text.setText("Atlas-UA");View old=d.binding.positive;d.binding.negative.performClick();old.performClick();return h.uaCalls==0;});
+    verify("ua_rebind_old_confirm",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);View old=d.binding.positive;rebuild(d);d.binding.text.setText("New");old.performClick();return h.uaCalls==0&&d.dialog.showing;});
+    verify("ua_rebind_old_editor",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);Text old=d.binding.text;rebuild(d);old.editor.onAction(old,EditorInfo.IME_ACTION_DONE,new Event(false));return h.uaCalls==0;});
+    verify("ua_duplicate_confirm",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);View b=d.binding.positive;b.performClick();b.performClick();return h.uaCalls==1;});
+    verify("ua_state_saved",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);d.saved=true;d.binding.positive.performClick();return h.uaCalls==0;});
+    verify("ua_stop_resume_pending",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);d.binding.positive.postClick();d.onStop();d.onStart();d.binding.positive.flush();return h.uaCalls==0;});
+    verify("ua_fresh_editor",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);d.binding.text.setText("New");d.binding.text.editor.onAction(d.binding.text,EditorInfo.IME_ACTION_DONE,new Event(false));return h.uaCalls==1&&h.ua.equals("New");});
+    verify("ua_stale_view_after_host_destroy",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);h.destroyed=true;d.binding.positive.performClick();return h.uaCalls==0;});
+    verify("danmaku_host_confirm",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);d.binding.text.setText(" https://synthetic.invalid ");d.binding.positive.performClick();return h.danCalls==1&&h.dan.equals("https://synthetic.invalid");});
+    verify("danmaku_parent_confirm",()->{Host h=new Host();DanmakuApiDialog d=new DanmakuApiDialog();Parent p=new Parent();d.parent=p;attach(d,h);d.binding.positive.performClick();return p.calls==1&&h.danCalls==0;});
+    verify("danmaku_parent_retired",()->{Host h=new Host();DanmakuApiDialog d=new DanmakuApiDialog();Parent p=new Parent();d.parent=p;attach(d,h);p.removing=true;d.binding.positive.performClick();return p.calls==0&&h.danCalls==0;});
+    verify("danmaku_rebind_old_confirm",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);View old=d.binding.positive;rebuild(d);old.performClick();return h.danCalls==0;});
+    verify("danmaku_cancel_then_old_confirm",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);View old=d.binding.positive;d.binding.negative.performClick();old.performClick();return h.danCalls==0;});
+    verify("danmaku_duplicate",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);View b=d.binding.positive;b.performClick();b.performClick();return h.danCalls==1;});
+    verify("danmaku_fresh_editor",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);d.binding.text.editor.onAction(d.binding.text,EditorInfo.IME_ACTION_DONE,new Event(false));return h.danCalls==1;});
+    verify("danmaku_stop_resume",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);d.binding.positive.postClick();d.onStop();d.onStart();d.binding.positive.flush();return h.danCalls==0;});
+    verify("danmaku_cancel_callback",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);d.onCancel(d.dialog);d.binding.positive.performClick();return h.danCalls==0;});
+    verify("ua_current_local_event",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);d.onServerEvent(new ServerEvent(ServerEvent.Type.SETTING,"Local synthetic UA"));return h.uaCalls==1&&h.ua.equals("Local synthetic UA");});
+    verify("ua_retired_local_event",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);d.binding.negative.performClick();d.onServerEvent(new ServerEvent(ServerEvent.Type.SETTING,"Local synthetic UA"));return h.uaCalls==0;});
+    verify("danmaku_current_local_event",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);d.onServerEvent(new ServerEvent(ServerEvent.Type.SETTING,"https://local.invalid"));return h.danCalls==1&&h.dan.equals("https://local.invalid");});
+    verify("danmaku_retired_local_event",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);d.binding.negative.performClick();d.onServerEvent(new ServerEvent(ServerEvent.Type.SETTING,"https://local.invalid"));return h.danCalls==0;});
+    verify("ua_previous_dialog_dismiss_owner",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);Dialog old=d.dialog;rebuild(d);d.onDismiss(old);d.binding.text.setText("Current");d.binding.positive.performClick();return h.uaCalls==1&&h.ua.equals("Current");});
+    System.out.println("TV_PREFERENCE_LIFETIME "+passed+"/"+total+" FAILURES "+String.join(",",failures));
+    if(passed!=total)System.exit(2);
+  }
+}

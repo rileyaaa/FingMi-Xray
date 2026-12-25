@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.app.Dialog;
+import android.content.DialogInterface;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
@@ -29,6 +30,7 @@ public class UaDialog extends BaseAlertDialog {
     private static final String STATE_EDITED = "ua_edited";
 
     private DialogSingleInputBinding binding;
+    private final TvPreferenceDialogOwner owner = new TvPreferenceDialogOwner();
     private boolean allowShortcut = true;
     private boolean edited;
     private boolean trackingEdits;
@@ -40,6 +42,7 @@ public class UaDialog extends BaseAlertDialog {
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        owner.retire();
         trackingEdits = false;
         allowShortcut = savedInstanceState == null || savedInstanceState.getBoolean(STATE_ALLOW_SHORTCUT, true);
         edited = savedInstanceState != null && savedInstanceState.getBoolean(STATE_EDITED);
@@ -72,26 +75,31 @@ public class UaDialog extends BaseAlertDialog {
 
     @Override
     protected void initEvent() {
-        binding.phone.setOnClickListener(view -> LocalConnectDialog.show(requireActivity(), "settings"));
-        binding.positive.setOnClickListener(this::onPositive);
-        binding.negative.setOnClickListener(this::onNegative);
-        binding.text.addTextChangedListener(new CustomTextListener() {
+        DialogSingleInputBinding displayed = binding;
+        displayed.phone.setOnClickListener(view -> {
+            if (binding == displayed && view == displayed.phone && owner.current(this)) LocalConnectDialog.show(requireActivity(), "settings");
+        });
+        displayed.positive.setOnClickListener(this::onPositive);
+        displayed.negative.setOnClickListener(this::onNegative);
+        displayed.text.addTextChangedListener(new CustomTextListener() {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 // Restoring the EditText from its view state is not a new edit.
-                if (!trackingEdits) return;
+                if (!trackingEdits || binding != displayed || !owner.current(UaDialog.this)) return;
                 edited = true;
                 if (s.length() == 0) allowShortcut = true;
                 else if (s.length() > 1 || count == 0) allowShortcut = false;
             }
         });
-        binding.text.setOnEditorActionListener((textView, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_DONE) binding.positive.performClick();
+        displayed.text.setOnEditorActionListener((textView, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE && binding == displayed && textView == displayed.text && owner.current(this)) displayed.positive.performClick();
             return true;
         });
     }
 
     private void onPositive(View view) {
+        if (!owner.current(this) || binding == null || view != binding.positive || !view.isShown() || !view.isEnabled()
+                || !(getActivity() instanceof UaListener listener)) return;
         String text = binding.text.getText().toString();
         String ua = text.trim();
         // A shortcut is not a template until the user finishes the edit.
@@ -99,17 +107,20 @@ public class UaDialog extends BaseAlertDialog {
             if ("c".equalsIgnoreCase(text)) ua = Util.CHROME;
             else if ("o".equalsIgnoreCase(text)) ua = Util.OKHTTP;
         }
-        ((UaListener) requireActivity()).setUa(ua);
+        owner.retire();
+        listener.setUa(ua);
         dismiss();
     }
 
     private void onNegative(View view) {
+        if (!owner.current(this) || binding == null || view != binding.negative) return;
+        owner.retire();
         dismiss();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onServerEvent(ServerEvent event) {
-        if (event.type() != ServerEvent.Type.SETTING) return;
+        if (event.type() != ServerEvent.Type.SETTING || !owner.current(this) || binding == null) return;
         binding.text.setText(event.text());
         binding.positive.performClick();
     }
@@ -117,6 +128,7 @@ public class UaDialog extends BaseAlertDialog {
     @Override
     public void onStart() {
         super.onStart();
+        owner.begin(this);
         trackingEdits = true;
         setWidth(0.55f);
         EventBus.getDefault().register(this);
@@ -124,8 +136,22 @@ public class UaDialog extends BaseAlertDialog {
 
     @Override
     public void onStop() {
+        owner.retire();
+        if (binding != null) TvPreferenceDialogOwner.cancelInput(binding.positive, binding.negative, binding.phone, binding.text);
         trackingEdits = false;
         super.onStop();
         EventBus.getDefault().unregister(this);
+    }
+
+    @Override
+    public void onCancel(DialogInterface dialog) {
+        owner.retire(dialog);
+        super.onCancel(dialog);
+    }
+
+    @Override
+    public void onDismiss(DialogInterface dialog) {
+        owner.retire(dialog);
+        super.onDismiss(dialog);
     }
 }
