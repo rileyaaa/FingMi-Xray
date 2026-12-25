@@ -95,6 +95,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private ActivityHomeBinding mBinding;
+    private final TvScreenMenuInput menuInput = new TvScreenMenuInput();
     private ArrayObjectAdapter mHistoryAdapter;
     private ArrayObjectAdapter mFuncAdapter;
     private ArrayObjectAdapter mAdapter;
@@ -127,6 +128,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     protected void onNewIntent(Intent intent) {
+        menuInput.retire();
         super.onNewIntent(intent);
         setIntent(intent);
         pendingAction = intent;
@@ -630,7 +632,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (KeyUtil.isMenuKey(event) && !event.isCanceled()) showDialog();
+        if (menuInput.handle(event, hasWindowFocus() && !isFinishing() && !isDestroyed(), this::showDialog)) return true;
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) menuInput.retire();
         if (KeyUtil.isActionDown(event) && KeyUtil.isDownKey(event) && getCurrentFocus() == mBinding.title) {
             View row = mBinding.recycler.getChildAt(0);
             if (row != null && row.requestFocus()) return true;
@@ -664,6 +667,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     protected void onPause() {
+        menuInput.retire();
         returnedHomeLoad = null;
         TvNetworkRecovery.paused(this);
         super.onPause();
@@ -671,7 +675,14 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) menuInput.retire();
+    }
+
+    @Override
     protected void onBackInvoked() {
+        menuInput.retire();
         if (mBinding.progressLayout.isProgress()) {
             showContent();
         } else if (mPresenter.isDelete()) {
@@ -689,6 +700,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     protected void onDestroy() {
+        menuInput.retire();
         if (--instanceCount == 0 && !isChangingConfigurations()) {
             BackupManager.backup();
             releaseResources();

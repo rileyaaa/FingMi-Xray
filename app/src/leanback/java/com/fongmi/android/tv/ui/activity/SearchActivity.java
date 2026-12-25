@@ -50,6 +50,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     private static long sHotSaved;
 
     private ActivitySearchBinding mBinding;
+    private final TvScreenMenuInput menuInput = new TvScreenMenuInput();
     private RecordAdapter mRecordAdapter;
     private WordAdapter mWordAdapter;
     private Call mWordCall;
@@ -257,7 +258,8 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (KeyUtil.isMenuKey(event)) showDialog();
+        if (menuInput.handle(event, hasWindowFocus() && !isFinishing() && !isDestroyed(), this::showDialog)) return true;
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) menuInput.retire();
         if (KeyUtil.isActionDown(event) && findFocus(event)) return true;
         return super.dispatchKeyEvent(event);
     }
@@ -369,7 +371,20 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) menuInput.retire();
+    }
+
+    @Override
+    protected void onBackInvoked() {
+        menuInput.retire();
+        super.onBackInvoked();
+    }
+
+    @Override
     protected void onPause() {
+        menuInput.retire();
         super.onPause();
         mBinding.mic.setFocusable(false);
     }
@@ -384,6 +399,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
 
     @Override
     protected void onDestroy() {
+        menuInput.retire();
         mWordRevision++;
         mWordSelectionReady = false;
         cancelWordCall();

@@ -1,0 +1,81 @@
+import java.util.*;
+public class BrowseMenuOwner {
+  static class KeyEvent {
+    static final int ACTION_DOWN=0,ACTION_UP=1,ACTION_MULTIPLE=2;
+    static final int KEYCODE_MENU=82,KEYCODE_BACK=4,KEYCODE_DPAD_DOWN=20,KEYCODE_CHANNEL_DOWN=167,KEYCODE_PAGE_DOWN=93,KEYCODE_MEDIA_NEXT=87,KEYCODE_DPAD_RIGHT=22;
+    final int key,action,device,repeat;final long time;final boolean canceled;
+    KeyEvent(int k,int a,int d,long t,int r,boolean c){key=k;action=a;device=d;time=t;repeat=r;canceled=c;}
+    int getKeyCode(){return key;}int getAction(){return action;}int getDeviceId(){return device;}long getDownTime(){return time;}int getRepeatCount(){return repeat;}boolean isCanceled(){return canceled;}
+  }
+  static class KeyUtil {@@KEYUTIL@@}
+  @@OWNER@@
+  static class View {int focus;boolean requestFocus(){focus++;return true;}}
+  static class Recycler {final View row=new View();View getChildAt(int i){return i==0?row:null;}}
+  static class ActivityHomeBinding{final View title=new View();final Recycler recycler=new Recycler();}
+  static class Base {
+    int dialogs,superDispatch,back;boolean focused=true,finishing,destroyed;View current;
+    boolean hasWindowFocus(){return focused;}boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+    View getCurrentFocus(){return current;}void showDialog(){dialogs++;}
+    public boolean dispatchKeyEvent(KeyEvent event){superDispatch++;return false;}
+    public void onWindowFocusChanged(boolean f){focused=f;}
+    protected void onBackInvoked(){back++;}
+    void simulatePause(){}
+    void simulateDestroy(){destroyed=true;}
+    void simulateNewIntent(){}
+    void simulateOrdinaryBack(){onBackInvoked();}
+  }
+  static class Home extends Base {
+    ActivityHomeBinding mBinding=new ActivityHomeBinding();
+    Home(){current=mBinding.title;}
+    @@HOME_FIELDS@@
+    @@HOME_DISPATCH@@
+    @@HOME_FOCUS@@
+    void simulatePause(){@@HOME_PAUSE@@}
+    void simulateDestroy(){@@HOME_DESTROY@@ super.simulateDestroy();}
+    void simulateNewIntent(){@@HOME_NEW@@}
+    void simulateOrdinaryBack(){@@HOME_BACK@@ super.onBackInvoked();}
+  }
+  static class Search extends Base {
+    boolean handledNavigation=true;int focusCalls;
+    boolean findFocus(KeyEvent e){focusCalls++;return handledNavigation;}
+    @@SEARCH_FIELDS@@
+    @@SEARCH_DISPATCH@@
+    @@SEARCH_FOCUS@@
+    @@SEARCH_BACK@@
+    void simulatePause(){@@SEARCH_PAUSE@@}
+    void simulateDestroy(){@@SEARCH_DESTROY@@ super.simulateDestroy();}
+  }
+  static KeyEvent key(int key,int action,int device,long time,int repeat,boolean cancel){return new KeyEvent(key,action,device,time,repeat,cancel);}
+  static KeyEvent down(){return key(82,0,1,100,0,false);}static KeyEvent up(){return key(82,1,1,100,0,false);}
+  static void normal(Base b){b.dispatchKeyEvent(down());b.dispatchKeyEvent(up());}
+  interface Check{boolean run();}
+  static int pass,total;static List<String> failures=new ArrayList<>();
+  static void check(String name,Check c){total++;try{if(c.run()){pass++;return;}}catch(RuntimeException e){}failures.add(name);}
+  static Base make(boolean home){return home?new Home():new Search();}
+  public static void main(String[] args){
+    for(boolean home:new boolean[]{true,false}){
+      String prefix=home?"home_":"search_";
+      check(prefix+"ordinary_menu",()->{Base b=make(home);normal(b);return b.dialogs==1;});
+      check(prefix+"orphan_release",()->{Base b=make(home);b.dispatchKeyEvent(up());return b.dialogs==0;});
+      check(prefix+"canceled_release",()->{Base b=make(home);b.dispatchKeyEvent(down());b.dispatchKeyEvent(key(82,1,1,100,0,true));return b.dialogs==0;});
+      check(prefix+"canceled_start",()->{Base b=make(home);b.dispatchKeyEvent(key(82,0,1,100,0,true));b.dispatchKeyEvent(up());return b.dialogs==0;});
+      check(prefix+"mismatched_device",()->{Base b=make(home);b.dispatchKeyEvent(down());b.dispatchKeyEvent(key(82,1,2,100,0,false));return b.dialogs==0;});
+      check(prefix+"mismatched_press_time",()->{Base b=make(home);b.dispatchKeyEvent(down());b.dispatchKeyEvent(key(82,1,1,101,0,false));return b.dialogs==0;});
+      check(prefix+"held_and_duplicate_up",()->{Base b=make(home);b.dispatchKeyEvent(down());b.dispatchKeyEvent(key(82,0,1,100,1,false));b.dispatchKeyEvent(key(82,0,1,100,2,false));b.dispatchKeyEvent(up());b.dispatchKeyEvent(up());return b.dialogs==1;});
+      check(prefix+"focus_changed",()->{Base b=make(home);b.dispatchKeyEvent(down());b.onWindowFocusChanged(false);b.onWindowFocusChanged(true);b.dispatchKeyEvent(up());return b.dialogs==0;});
+      check(prefix+"paused_then_returned",()->{Base b=make(home);b.dispatchKeyEvent(down());b.simulatePause();b.dispatchKeyEvent(up());return b.dialogs==0;});
+      check(prefix+"back_key_retires",()->{Base b=make(home);b.dispatchKeyEvent(down());b.dispatchKeyEvent(key(4,0,1,101,0,false));b.dispatchKeyEvent(up());return b.dialogs==0;});
+      check(prefix+"ordinary_back_retires",()->{Base b=make(home);b.dispatchKeyEvent(down());b.simulateOrdinaryBack();b.dispatchKeyEvent(up());return b.dialogs==0&&b.back==1;});
+      check(prefix+"inactive_window",()->{Base b=make(home);b.focused=false;normal(b);return b.dialogs==0;});
+      check(prefix+"destroyed_window",()->{Base b=make(home);b.dispatchKeyEvent(down());b.simulateDestroy();b.dispatchKeyEvent(up());return b.dialogs==0;});
+      check(prefix+"both_events_consumed",()->{Base b=make(home);boolean a=b.dispatchKeyEvent(down()),c=b.dispatchKeyEvent(up());return a&&c&&b.superDispatch==0&&b.dialogs==1;});
+      check(prefix+"fresh_after_retired",()->{Base b=make(home);b.dispatchKeyEvent(down());b.onWindowFocusChanged(false);b.onWindowFocusChanged(true);b.dispatchKeyEvent(key(82,0,1,200,0,false));b.dispatchKeyEvent(key(82,1,1,200,0,false));return b.dialogs==1;});
+    }
+    check("home_new_intent_retires",()->{Home b=new Home();b.dispatchKeyEvent(down());b.simulateNewIntent();b.dispatchKeyEvent(up());return b.dialogs==0;});
+    check("home_down_still_focuses_row",()->{Home b=new Home();return b.dispatchKeyEvent(key(20,0,1,100,0,false))&&b.mBinding.recycler.row.focus==1&&b.dialogs==0;});
+    check("home_channel_down_alias_still_focuses_row",()->{Home b=new Home();return b.dispatchKeyEvent(key(167,0,1,100,0,false))&&b.mBinding.recycler.row.focus==1;});
+    check("search_ordinary_navigation_unchanged",()->{Search b=new Search();return b.dispatchKeyEvent(key(22,0,1,100,0,false))&&b.focusCalls==1&&b.dialogs==0&&b.superDispatch==0;});
+    check("non_menu_not_intercepted",()->{Home b=new Home();return !b.dispatchKeyEvent(key(22,0,1,100,0,false))&&b.superDispatch==1;});
+    System.out.println("TV_BROWSE_MENU_OWNER "+pass+"/"+total+" FAILURES "+String.join(",",failures));if(pass!=total)System.exit(2);
+  }
+}

@@ -17,8 +17,8 @@ def method(s,anchor,optional=False):
     while depth:
         j+=1;depth+=(s[j]=="{")-(s[j]=="}")
     return s[i:j+1]
-def run(baseline):
-    raw=((ROOT/"exact-baseline" if baseline else ROOT)/V).read_bytes()
+def run(baseline, baseline_root=None):
+    raw=(((baseline_root or ROOT/"exact-baseline") if baseline else ROOT)/V).read_bytes()
     if baseline:assert digest(raw)=="bcb29f5747558e3f98ce1d898fb9cb772787da17"
     s=raw.decode()
     p=(ROOT/P).read_bytes();assert digest(p)=="4b982136dbfe545aa842a409e936a098bd1b3482"
@@ -43,14 +43,16 @@ def run(baseline):
     methods+="\n"+method(s,"protected void onPlaybackEnded()")+"\n"+method(s,"public void finish()")
     # Exercise only the actual added ordinary return hook, never the existing
     # foreground network recovery implementation. It must otherwise be exact.
-    old=(ROOT/"exact-baseline"/V).read_text()
-    old_resume=method(old,"protected void onResume()")
     actual_resume=method(s,"protected void onResume()")
     assert s.count("protected void onResume()")==1
-    if baseline:assert actual_resume==old_resume
+    hook="\n        applyExternalReturn();"
+    if baseline:
+        preserved=actual_resume
     else:
-        assert actual_resume==old_resume[:-5]+"        applyExternalReturn();\n    }"
+        assert actual_resume.count(hook)==1 and actual_resume.endswith(hook+"\n    }")
+        preserved=actual_resume.replace(hook,"",1)
         methods+="\nprotected void onResume(){ super.onResume(); applyExternalReturn(); }"
+    assert hashlib.sha256(preserved.encode()).hexdigest()=="fd95b6937e5a83aad3e60bea51f5f62fd048d23dad5886ab598945eed3874ccd"
     code=(HERE/"external-return-owner/Harness.java.in").read_text().replace("@@PARSER@@",parser).replace("@@OUTBOUND@@",outbound).replace("@@OWNER@@",helper).replace("@@FIELDS@@",fields).replace("@@METHODS@@",methods).replace("@@RESTORE@@",restore).replace("@@RETIRE@@",retire)
     assert "@@" not in code
     with TemporaryDirectory(prefix="tv593-ordinary-external-return-") as scratch:
@@ -63,5 +65,5 @@ def run(baseline):
         if baseline:return 0 if r.returncode==2 and r.stdout.strip()=="TV_EXTERNAL_RETURN_OWNER 24/34 FAILURES prior_completion_retired_after_new_cancel,prior_completion_retired_after_new_seek,same_document_restored_activity,restored_activity_waits_binding,restored_completion_waits_binding,outbound_unknown_time_omitted,outbound_retired_owner_omitted,outbound_unknown_completed_duration,outbound_first_finish_owns_result,unknown_outbound_does_not_rewind_caller" else 3
         return 0 if r.returncode==0 and "TV_EXTERNAL_RETURN_OWNER 34/34 FAILURES " in r.stdout else 4
 if __name__=="__main__":
-    assert len(sys.argv)==1 or sys.argv==[sys.argv[0],"baseline"]
-    raise SystemExit(run(len(sys.argv)==2))
+    assert len(sys.argv)==1 or len(sys.argv) in (2,3) and sys.argv[1]=="baseline"
+    raise SystemExit(run(len(sys.argv)>1,Path(sys.argv[2]) if len(sys.argv)==3 else None))
