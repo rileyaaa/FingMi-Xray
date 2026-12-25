@@ -356,32 +356,52 @@ public class DLNARendererService extends AndroidUpnpServiceImpl {
     }
 
     private void notifyState() {
-        if (avTransportImpl == null || player == null || !isDlnaActive || !avTransportImpl.ownsPlayer()) return;
-        int state = player.getPlaybackState();
+        PlayerManager current = player;
+        if (avTransportImpl == null || current == null || !isDlnaActive) return;
+        long observation = avTransportImpl.playerObservation(current);
+        if (observation < 0) return;
+        int state = current.getPlaybackState();
         RenderState renderState = switch (state) {
             case Player.STATE_IDLE -> RenderState.STOPPED;
             case Player.STATE_BUFFERING -> RenderState.PREPARING;
-            case Player.STATE_READY -> player.isPlaying() ? RenderState.PLAYING : RenderState.PAUSED;
+            case Player.STATE_READY -> current.isPlaying() ? RenderState.PLAYING : RenderState.PAUSED;
             case Player.STATE_ENDED -> avTransportImpl.hasNext() ? RenderState.PREPARING : RenderState.STOPPED;
             default -> null;
         };
-        avTransportImpl.updateState(player.getKey(), player.getPosition(), getDuration(), player.getSpeed(), renderState);
+        avTransportImpl.updateState(current, observation, current.getKey(), current.getPosition(),
+                getDuration(current), current.getSpeed(), renderState);
+    }
+
+    private boolean publishPosition() {
+        PlayerManager current = player;
+        if (current == null || avTransportImpl == null || !isDlnaActive) return false;
+        long observation = avTransportImpl.playerObservation(current);
+        if (observation < 0) return false;
+        // Remote GetPositionInfo reflects the real current player, including a
+        // seek of a paused item; a requested target alone is not evidence.
+        return avTransportImpl.updatePositionCache(current, observation, current.getKey(),
+                current.getPosition(), getDuration(current));
     }
 
     private final Runnable positionUpdater = new Runnable() {
         @Override
         public void run() {
-            if (player != null && avTransportImpl != null && avTransportImpl.ownsPlayer() && player.isPlaying()) avTransportImpl.updatePositionCache(player.getKey(), player.getPosition(), getDuration());
+            if (publishPosition() && renderingControlImpl != null) renderingControlImpl.refreshActualState();
             if (player != null) App.post(this, 1000);
         }
     };
 
-    private long getDuration() {
-        long duration = player.getDuration();
+    private long getDuration(PlayerManager current) {
+        long duration = current.getDuration();
         return duration == C.TIME_UNSET || duration <= 0 ? -1 : duration;
     }
 
     private final Player.Listener listener = new Player.Listener() {
+        @Override
+        public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+            publishPosition();
+        }
+
         @Override
         public void onPlaybackStateChanged(int playbackState) {
             if (playbackState == Player.STATE_READY) avTransportImpl.applyPendingCommands();

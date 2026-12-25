@@ -1,0 +1,100 @@
+import android.media.AudioManager;
+import androidx.media3.common.Player;
+import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.dlna.*;
+import com.fongmi.android.tv.ui.activity.CastActivity;
+import org.jupnp.model.types.UnsignedIntegerTwoBytes;
+import org.jupnp.support.renderingcontrol.lastchange.RenderingControlVariable.*;
+import java.util.Arrays;
+
+// The existing normal cast path starts with exact owner/URI checks and reaches
+// a synthetic local PlayerManager. The tested RPC methods and service callback
+// bodies are the real ordinary product methods, not simulated accept receipts.
+public class StatusControls extends LaunchControls {
+    static boolean hasAction(TransportAction a){return Arrays.asList(av.fixtureActions()).contains(a);}
+    static String position(){return av.getPositionInfo(null).time;}
+    static void playerPause(CastActivity page){
+        av.pause(null);App.flush();page.fakePlayer.player.firePlaying(false);
+    }
+    static Integer volume(DLNARenderingControlImpl control){
+        var values=control.events.values;
+        for(int i=values.size()-1;i>=0;i--)if(values.get(i) instanceof Volume v)return v.value().volume();
+        return null;
+    }
+    static Boolean mute(DLNARenderingControlImpl control){
+        var values=control.events.values;
+        for(int i=values.size()-1;i>=0;i--)if(values.get(i) instanceof Mute v)return v.value().muted();
+        return null;
+    }
+    public static void main(String[] args)throws Exception {
+        init();av.pause(null);av.stop(null);av.previous(null);App.flush();
+        check("EMPTY_TRANSPORT_STAYS_NO_MEDIA",av.state().equals("NO_MEDIA_PRESENT")&&av.fixtureActions().length==0&&av.launches==0);
+        boolean refused=false;try{av.seek(null,"REL_TIME","00:00:07");}catch(AVTransportException expected){refused=true;}
+        check("EMPTY_TRANSPORT_SEEK_REFUSED",refused);
+        set(A);check("SELECTED_PREPARING_ADVERTISES_REAL_CONTROLS",av.state().equals("TRANSITIONING")&&hasAction(TransportAction.Play)&&hasAction(TransportAction.Pause)&&hasAction(TransportAction.Stop)&&hasAction(TransportAction.Seek));
+        App.flush();
+        CastActivity page=active();
+        playerPause(page);
+        av.seek(null,"REL_TIME","00:00:07");App.flush();
+        check("PAUSED_REMOTE_SEEK_ACTUAL_POSITION_REPORTED",position().equals("00:00:07")&&!page.fakePlayer.playing);
+        page.fakePlayer.position=13000;App.tick();
+        check("PAUSED_LOCAL_POSITION_POLL_READS_REAL_VALUE",position().equals("00:00:13")&&!page.fakePlayer.playing);
+
+        page=active();page.fakePlayer.state=Player.STATE_BUFFERING;
+        av.seek(null,"ABS_TIME","00:00:12");App.flush();App.tick();
+        boolean pending=page.fakePlayer.seeks==0&&!position().equals("00:00:12");
+        page.fakePlayer.state=Player.STATE_READY;page.fakePlayer.player.fireState(Player.STATE_READY);
+        check("BUFFERING_SEEK_NOT_REPORTED_UNTIL_APPLIED",pending&&page.fakePlayer.position==12000&&position().equals("00:00:12"));
+
+        page=active();page.fakePlayer.position=11000;App.tick();
+        av.setNextAVTransportURI(null,B,"");av.next(null);
+        check("NEXT_NEW_SELECTION_TRANSITION_NOT_OLD_PLAYING",av.isCurrentURI(B)&&av.state().equals("TRANSITIONING")
+                &&!position().equals("00:00:11")&&hasAction(TransportAction.Stop)&&hasAction(TransportAction.Pause));
+        page.fakePlayer.position=52000;page.fakePlayer.player.firePosition();App.tick();
+        check("OLD_PLAYER_EVENT_CANNOT_PUBLISH_NEW_URI_POSITION",!position().equals("00:00:52"));
+
+        // Model the actual worker's SetURI arriving during the owner's main-
+        // thread sample. New request has the same text URI, not the same owner.
+        page=active();page.fakePlayer.position=31000;
+        page.fakePlayer.beforePosition=()->{
+            try{av.setAVTransportURI(null,A,"replacement");}catch(AVTransportException ex){throw new AssertionError(ex);}
+        };
+        App.tick();
+        check("SAME_URI_REPLACEMENT_REFUSES_OLD_POLL",av.isCurrentURI(A)&&av.state().equals("TRANSITIONING")&&!position().equals("00:00:31")&&!av.ownsPlayer());
+        page=active();page.fakePlayer.position=42000;
+        page.fakePlayer.beforePosition=()->{
+            try{av.setAVTransportURI(null,A,"replacement");}catch(AVTransportException ex){throw new AssertionError(ex);}
+        };
+        page.fakePlayer.player.firePlaying(true);
+        check("SAME_URI_REPLACEMENT_REFUSES_OLD_STATE",av.isCurrentURI(A)&&av.state().equals("TRANSITIONING")&&!position().equals("00:00:42")&&!av.ownsPlayer());
+
+        page=active();DLNARenderingControlImpl control=svc.fixtureRendering();AudioManager audio=svc.audio;
+        check("DIRECT_GETTER_RETURNS_CURRENT_SYSTEM_VOLUME",control.getVolume(null,"Master").getValue()==50&&!control.getMute(null,"Master"));
+        App.tick();
+        check("ACTIVE_CAST_INITIAL_ACTUAL_VOLUME_AND_MUTE_PUBLISHED",Integer.valueOf(50).equals(volume(control))&&Boolean.FALSE.equals(mute(control)));
+        int n=control.events.values.size(), events=svc.fixtureRenderingEvents;
+        App.tick();
+        check("UNCHANGED_ACTUAL_CONTROLS_NOT_PERIODIC_EVENT_SPAM",control.events.values.size()==n&&svc.fixtureRenderingEvents==events);
+
+        audio.volume=7;audio.mute=true;App.tick();
+        check("PHYSICAL_TV_CHANGE_PUBLISHED_TO_CONTROLLER",Integer.valueOf(70).equals(volume(control))&&Boolean.TRUE.equals(mute(control)));
+        audio.unmuteOnVolume=true;
+        control.setVolume(null,"Master",new UnsignedIntegerTwoBytes(80));
+        check("SET_VOLUME_PUBLISHES_ACTUAL_CORRESPONDING_MUTE",audio.volume==8&&!audio.mute&&Integer.valueOf(80).equals(volume(control))&&Boolean.FALSE.equals(mute(control)));
+        audio.muteChangesIndex=true;
+        control.setMute(null,"Master",true);
+        check("SET_MUTE_PUBLISHES_ACTUAL_CORRESPONDING_VOLUME",audio.mute&&audio.volume==0&&Boolean.TRUE.equals(mute(control))&&Integer.valueOf(0).equals(volume(control)));
+        control.setMute(null,"Master",false);
+        check("UNMUTE_READBACK_REFLECTS_ACTUAL_RESTORED_INDEX",!audio.mute&&audio.volume==4&&Boolean.FALSE.equals(mute(control))&&Integer.valueOf(40).equals(volume(control)));
+
+        // This is a standard local service disconnect, not an external source.
+        // Its old timer must not publish a volume/position for a successor.
+        n=control.events.values.size();svc.last.onServiceDisconnected(new android.content.ComponentName());
+        audio.volume=9;App.tick();
+        check("STALE_DISCONNECTED_BINDING_NOT_OBSERVED",control.events.values.size()==n);
+        page=active();control=svc.fixtureRendering();App.tick();n=control.events.values.size();
+        svc.audio=null;page.fakePlayer.position=16000;App.tick();
+        check("ABSENT_AUDIO_SERVICE_DOES_NOT_STOP_POSITION_POLL",position().equals("00:00:16")&&control.events.values.size()==n);
+        System.out.println("CAST_STATUS_CONTROLS "+passed+"/"+total);
+    }
+}

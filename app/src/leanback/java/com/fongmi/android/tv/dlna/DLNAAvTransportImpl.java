@@ -132,15 +132,24 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         fireStateChange(RenderState.IDLE);
     }
 
-    public synchronized void updatePositionCache(String uri, long position, long duration) {
-        if (!isCurrentURI(uri)) return;
-        cachedPosition = position;
-        cachedDuration = duration;
+    /** The renderer samples controls on the main thread; a remote URI
+     * selection can replace this transport even while that sample is read. */
+    public synchronized long playerObservation(PlayerManager expected) {
+        return expected != null && player == expected && ownsPlayer() ? generation : -1;
     }
 
-    public synchronized void updateState(String uri, long position, long duration, float speed, RenderState state) {
-        if (!isCurrentURI(uri)) return;
-        updatePositionCache(uri, position, duration);
+    public synchronized boolean updatePositionCache(PlayerManager expected, long observedGeneration,
+                                                    String uri, long position, long duration) {
+        if (observedGeneration < 0 || observedGeneration != generation || player != expected
+                || !ownsPlayer() || !isCurrentURI(uri)) return false;
+        cachedPosition = position;
+        cachedDuration = duration;
+        return true;
+    }
+
+    public synchronized void updateState(PlayerManager expected, long observedGeneration,
+                                         String uri, long position, long duration, float speed, RenderState state) {
+        if (!updatePositionCache(expected, observedGeneration, uri, position, duration)) return;
         BigDecimal value = new BigDecimal(Float.toString(speed)).stripTrailingZeros();
         cachedSpeed = value.scale() <= 0 ? value.toPlainString() : value.unscaledValue() + "/" + BigInteger.TEN.pow(value.scale());
         if (state != null) fireStateChange(state);
@@ -273,6 +282,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     @Override
     public synchronized void stop(UnsignedIntegerFourBytes instanceId) {
+        if (currentURI.isEmpty()) return;
         pendingState = TransportState.STOPPED;
         pendingSeekMs = -1;
         cancelUnclaimedLaunch();
@@ -328,6 +338,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     @Override
     public synchronized void pause(UnsignedIntegerFourBytes instanceId) {
+        if (currentURI.isEmpty()) return;
         pendingState = TransportState.PAUSED_PLAYBACK;
         // Hold a selected but not yet claimed cast. A later explicit Play
         // starts it once; it must not briefly auto-play a cancelled launch.
@@ -342,6 +353,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     @Override
     public synchronized void seek(UnsignedIntegerFourBytes instanceId, String unit, String target) throws AVTransportException {
+        if (currentURI.isEmpty()) throw new AVTransportException(AVTransportErrorCode.TRANSITION_NOT_AVAILABLE);
         if (!SeekMode.REL_TIME.toString().equals(unit) && !SeekMode.ABS_TIME.toString().equals(unit)) throw new AVTransportException(AVTransportErrorCode.SEEKMODE_NOT_SUPPORTED);
         pendingSeekMs = parseTimeToMs(target);
         postCommand(this::applyPendingCommands);
@@ -356,6 +368,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     @Override
     public synchronized void previous(UnsignedIntegerFourBytes instanceId) {
+        if (currentURI.isEmpty()) return;
         pendingSeekMs = 0;
         postCommand(this::applyPendingCommands);
     }
@@ -374,11 +387,13 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     }
 
     @Override
-    protected TransportAction[] getCurrentTransportActions(UnsignedIntegerFourBytes instanceId) {
+    protected synchronized TransportAction[] getCurrentTransportActions(UnsignedIntegerFourBytes instanceId) {
         if (currentURI.isEmpty()) return new TransportAction[0];
         return switch (currentState) {
             case PLAYING -> withNext(TransportAction.Pause, TransportAction.Stop, TransportAction.Seek);
             case PAUSED_PLAYBACK -> withNext(TransportAction.Play, TransportAction.Stop, TransportAction.Seek);
+            // These commands already apply to the selected, not-yet-prepared item.
+            case TRANSITIONING -> withNext(TransportAction.Play, TransportAction.Pause, TransportAction.Stop, TransportAction.Seek);
             default -> withNext(TransportAction.Play);
         };
     }
@@ -434,7 +449,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         playerPrepared = false;
         launching = true;
         cachedSpeed = "1";
-        fireMediaChange();
+        fireStateChange(RenderState.PREPARING);
         return new CastAction(currentURI, currentMetaData, parseHeaders(currentMetaData), castLaunch.replace());
     }
 

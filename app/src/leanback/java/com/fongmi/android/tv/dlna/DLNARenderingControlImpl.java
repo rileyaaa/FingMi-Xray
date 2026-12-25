@@ -15,6 +15,8 @@ public class DLNARenderingControlImpl extends AbstractAudioRenderingControl {
 
     private final Context context;
     private final Runnable onChange;
+    private Integer publishedVolume;
+    private Boolean publishedMute;
 
     public DLNARenderingControlImpl(Context context, Runnable onChange) {
         this.context = context;
@@ -36,28 +38,55 @@ public class DLNARenderingControlImpl extends AbstractAudioRenderingControl {
     }
 
     @Override
-    public void setMute(UnsignedIntegerFourBytes instanceId, String channelName, boolean desiredMute) {
-        getAudioManager().adjustStreamVolume(AudioManager.STREAM_MUSIC, desiredMute ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0);
-        getLastChange().setEventedValue(instanceId, new RenderingControlVariable.Mute(new ChannelMute(Channel.Master, getMute(instanceId, channelName))));
-        onChange.run();
+    public synchronized void setMute(UnsignedIntegerFourBytes instanceId, String channelName, boolean desiredMute) {
+        AudioManager manager = getAudioManager();
+        manager.adjustStreamVolume(AudioManager.STREAM_MUSIC, desiredMute ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0);
+        publishActualState(instanceId, manager);
     }
 
     @Override
     public UnsignedIntegerTwoBytes getVolume(UnsignedIntegerFourBytes instanceId, String channelName) {
-        AudioManager am = getAudioManager();
-        int current = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        return new UnsignedIntegerTwoBytes(max > 0 ? Math.round(current * 100.0 / max) : 100);
+        return new UnsignedIntegerTwoBytes(reportedVolume(getAudioManager()));
+    }
+
+    private int reportedVolume(AudioManager manager) {
+        int current = manager.getStreamVolume(AudioManager.STREAM_MUSIC);
+        int max = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        return max > 0 ? (int) Math.round(current * 100.0 / max) : 100;
     }
 
     @Override
-    public void setVolume(UnsignedIntegerFourBytes instanceId, String channelName, UnsignedIntegerTwoBytes desiredVolume) {
+    public synchronized void setVolume(UnsignedIntegerFourBytes instanceId, String channelName, UnsignedIntegerTwoBytes desiredVolume) {
         AudioManager manager = getAudioManager();
         int max = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
         int volume = (int) Math.round(desiredVolume.getValue() * max / 100.0);
         manager.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0);
-        getLastChange().setEventedValue(instanceId, new RenderingControlVariable.Volume(new ChannelVolume(Channel.Master, getVolume(instanceId, channelName).getValue().intValue())));
-        onChange.run();
+        publishActualState(instanceId, manager);
+    }
+
+    /** Called by the existing active-cast timer for ordinary TV remote changes. */
+    public synchronized void refreshActualState() {
+        AudioManager manager = getAudioManager();
+        if (manager != null) publishActualState(getDefaultInstanceID(), manager);
+    }
+
+    private void publishActualState(UnsignedIntegerFourBytes instanceId, AudioManager manager) {
+        int volume = reportedVolume(manager);
+        boolean mute = manager.isStreamMute(AudioManager.STREAM_MUSIC);
+        boolean changed = false;
+        if (publishedVolume == null || publishedVolume != volume) {
+            getLastChange().setEventedValue(instanceId,
+                    new RenderingControlVariable.Volume(new ChannelVolume(Channel.Master, volume)));
+            publishedVolume = volume;
+            changed = true;
+        }
+        if (publishedMute == null || publishedMute != mute) {
+            getLastChange().setEventedValue(instanceId,
+                    new RenderingControlVariable.Mute(new ChannelMute(Channel.Master, mute)));
+            publishedMute = mute;
+            changed = true;
+        }
+        if (changed) onChange.run();
     }
 
     @Override

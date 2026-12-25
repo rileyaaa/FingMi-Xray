@@ -1,13 +1,13 @@
 """Exact normal TV cast control, local ServiceConnection and actual CastActivity methods.
 All framework/UPnP/Player/notification/storage are inert host doubles; no LAN or device."""
 from pathlib import Path
-import argparse,hashlib,subprocess,tempfile
+import argparse,hashlib,runpy,subprocess,tempfile
 D=Path(__file__).resolve().parent
-p=argparse.ArgumentParser();p.add_argument('project',type=Path);p.add_argument('--expect-baseline-defect',action='store_true');p.add_argument('--expect-launch-defect',action='store_true');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('project',type=Path);p.add_argument('--expect-baseline-defect',action='store_true');p.add_argument('--expect-launch-defect',action='store_true');p.add_argument('--expect-status-defect',action='store_true');a=p.parse_args()
 root=a.project.resolve()/'app/src/leanback/java/com/fongmi/android/tv'
 old=a.expect_baseline_defect
 launch_old=a.expect_launch_defect
-assert not (old and launch_old)
+assert sum((old,launch_old,a.expect_status_defect))<=1
 def source(rel,pin):
  q=root/rel;b=q.read_bytes()
  if old:assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()==pin
@@ -17,6 +17,14 @@ svc=source('service/DLNARendererService.java','642fec77805982e26d0eb339b0e750f4f
 cast=source('ui/activity/CastActivity.java','e2bae2a19598f8fe65e002a41eb93da1f353c88f')
 modern='private final TvCastLaunch castLaunch' in av
 rich=modern or launch_old
+status=modern
+if a.expect_status_defect:
+ assert status
+ for rel,pin in [('dlna/DLNAAvTransportImpl.java','bb8ca66dae598af25c2f9b5c7242b3d1180c2efd'),
+                 ('service/DLNARendererService.java','fa33b3bb95c524fb1ff835c28464a742b3d1d3a1'),
+                 ('dlna/DLNARenderingControlImpl.java','d29cdc0fd82ec8de139f6489ab5cd75b72499c5d')]:
+  raw=(root/rel).read_bytes();assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()==pin,rel
+
 if launch_old:
  for rel,pin in [('dlna/DLNAAvTransportImpl.java','ae197d76f31f0e9d2453a82e6907e863aafbafbf'),
                  ('service/DLNARendererService.java','e7a412bdce00b93165dbbb9f9622c7a9bd7e6041'),
@@ -146,11 +154,36 @@ if rich:
  })
  names[m+'player/PlayerManager.java']=names[m+'player/PlayerManager.java'].replace("public void setRepeatOne(boolean b){}","public void setRepeatOne(boolean b){}public void setSpeed(float v){}public boolean isReleased(){return false;}")
  if modern:names[m+'dlna/TvCastLaunch.java']=(root/'dlna/TvCastLaunch.java').read_text()
+if status:
+ names.update(runpy.run_path(str(D/'RenderingDoubles.py'))['NAMES'])
+ names[m+'dlna/DLNARenderingControlImpl.java']=(root/'dlna/DLNARenderingControlImpl.java').read_text()
+ names['android/content/Context.java']=names['android/content/Context.java'].replace(
+  'public static final int BIND_AUTO_CREATE=1;',
+  'public static final String AUDIO_SERVICE="audio";public android.media.AudioManager audio=new android.media.AudioManager();public Object getSystemService(String name){return audio;}public static final int BIND_AUTO_CREATE=1;')
+ names['androidx/media3/common/Player.java']=names['androidx/media3/common/Player.java'].replace('public interface Listener{','''public static class PositionInfo{}
+ public void firePosition(){for(Listener l:java.util.List.copyOf(listeners))l.onPositionDiscontinuity(new PositionInfo(),new PositionInfo(),1);}
+ public void firePlaying(boolean b){for(Listener l:java.util.List.copyOf(listeners))l.onIsPlayingChanged(b);}
+ public void fireState(int state){for(Listener l:java.util.List.copyOf(listeners))l.onPlaybackStateChanged(state);}
+ public interface Listener{default void onPositionDiscontinuity(PositionInfo old,PositionInfo next,int reason){}
+ ''')
+ names[m+'App.java']=names[m+'App.java'].replace('public static void reset(){','public static void tick(){var copy=new ArrayList<>(delayed);delayed.clear();for(Runnable r:copy)r.run();}public static void reset(){')
+ names[m+'player/PlayerManager.java']=names[m+'player/PlayerManager.java'].replace('seeks++;position=v;','seeks++;position=v;player.firePosition();')
+ names[m+'player/PlayerManager.java']=names[m+'player/PlayerManager.java'].replace('public long getPosition(){return position;}',
+ 'public Runnable beforePosition;public long getPosition(){Runnable r=beforePosition;beforePosition=null;if(r!=null)r.run();return position;}')
+ names[m+'dlna/PositionInfo.java']='''package com.fongmi.android.tv.dlna;public class PositionInfo{
+ public final String uri,time;public PositionInfo(int track,String meta,String uri){this.uri=uri;time="";}
+ public PositionInfo(int track,String dur,String meta,String uri,String rel,String abs,int relCount,int absCount){this.uri=uri;time=rel;}
+ }'''
+ names[m+'dlna/TransportAction.java']='package com.fongmi.android.tv.dlna;public enum TransportAction{Play,Pause,Stop,Seek,Next}'
+
 fields=av[av.index('    private volatile PlayerManager player;'):av.index('    public DLNAAvTransportImpl(')]
-avmethods=['public synchronized void setPlayerManager','public synchronized void setDlnaActive','public synchronized boolean isDlnaActive','public synchronized void reset','public synchronized void updatePositionCache','public synchronized void updateState','public synchronized boolean isCurrentURI','public synchronized boolean ownsPlayer','public synchronized void onPrepared','public synchronized void applyPendingCommands','private void postCommand','public synchronized void setAVTransportURI','public synchronized void setNextAVTransportURI','public boolean hasNext','public synchronized CastAction popNext','public synchronized void stop(','public synchronized void play(','private void onPlay','public synchronized void pause(','public synchronized void seek(','private TransportState toTransportState','private long parseTimeToMs']
+avmethods=['public synchronized void setPlayerManager','public synchronized void setDlnaActive','public synchronized boolean isDlnaActive','public synchronized void reset',('public synchronized boolean updatePositionCache' if 'public synchronized boolean updatePositionCache' in av else 'public synchronized void updatePositionCache'),'public synchronized void updateState','public synchronized boolean isCurrentURI','public synchronized boolean ownsPlayer','public synchronized void onPrepared','public synchronized void applyPendingCommands','private void postCommand','public synchronized void setAVTransportURI','public synchronized void setNextAVTransportURI','public boolean hasNext','public synchronized CastAction popNext','public synchronized void stop(','public synchronized void play(','private void onPlay','public synchronized void pause(','public synchronized void seek(','private TransportState toTransportState','private long parseTimeToMs']
 if not old:avmethods.append('public synchronized void playbackServiceDisconnected')
 if rich:avmethods+=['private void validateURI','private void startCastActivity','public synchronized void next(','private boolean canNext']
 if modern:avmethods+=['private boolean cancelUnclaimedLaunch','public synchronized boolean mayStartCast','public synchronized boolean claimCastStart','public synchronized boolean ownsCastRequest','private void startPendingCast']
+if status and 'public synchronized long playerObservation' in av:avmethods+=['public synchronized long playerObservation']
+if status:avmethods+=['public synchronized PositionInfo getPositionInfo','private String formatMs','public synchronized void previous(',('protected synchronized TransportAction[] getCurrentTransportActions' if 'protected synchronized TransportAction[] getCurrentTransportActions' in av else 'protected TransportAction[] getCurrentTransportActions'),'private TransportAction[] withNext']
+
 
 names[m+'dlna/DLNAAvTransportImpl.java']='''package com.fongmi.android.tv.dlna;
 import com.fongmi.android.tv.App;import com.fongmi.android.tv.player.PlayerManager;import com.fongmi.android.tv.ui.activity.CastActivity;import androidx.media3.common.Player;import java.util.*;import java.math.*;import java.net.URI;import android.content.*;
@@ -167,20 +200,25 @@ private final Context context=new Context(){@Override public void startActivity(
 ''' if rich else '''
 private void validateURI(String s){} // only fixed inert test strings
 private void startCastActivity(CastAction a){launches++;}
-''')+methods(av,avmethods).replace('@Override','')+'}'
+''')+methods(av,avmethods).replace('@Override','')+('public TransportAction[] fixtureActions(){return getCurrentTransportActions(null);}' if status else '')+'}'
 fields=svc[svc.index('    private final IBinder binder'):svc.index('    public static boolean start(')]
 servicemethods=['public void onDestroy','private void bindPlaybackService','private void cleanupPlaybackRefs','private void unbindPlaybackService','public void activateDlna','public void deactivateDlna','private void releaseDlna','private void setDlnaActive','public void onPrepared','public CastAction consumeNext','public void notifyError','private void notifyState','private long getDuration']
 if old:servicemethods+=['public void onServiceConnected','public void onServiceDisconnected']
 else:servicemethods+=['private boolean ownsCast','private final class PlaybackBinding']
 if modern:servicemethods+=['public boolean mayStartCast','public boolean claimCastStart','public boolean ownsCastRequest','public void activateDlna(Object owner, String uri, String request)']
+if status and 'private boolean publishPosition()' in svc:servicemethods+=['private boolean publishPosition']
+
 
 names[m+'service/DLNARendererService.java']=('''package com.fongmi.android.tv.service;
 import com.fongmi.android.tv.App; import com.fongmi.android.tv.dlna.*;import com.fongmi.android.tv.player.PlayerManager;import androidx.media3.common.*;import android.os.*;import android.content.*;
 public class DLNARendererService extends BaseService'''+(' implements ServiceConnection' if old else '')+'{'+fields+'''
-static class DLNARenderingControlImpl{}
 static class EventManager<T>{void close(){}}
+'''+('''public int fixtureRenderingEvents;
+public DLNARendererService(){avTransportImpl=new DLNAAvTransportImpl();avTransportEvents=new EventManager<>();renderingControlEvents=new EventManager<>();renderingControlImpl=new DLNARenderingControlImpl(this,()->fixtureRenderingEvents++);}
+public DLNARenderingControlImpl fixtureRendering(){return renderingControlImpl;}
+''' if status else '''static class DLNARenderingControlImpl{}
 public DLNARendererService(){avTransportImpl=new DLNAAvTransportImpl();avTransportEvents=new EventManager<>();renderingControlEvents=new EventManager<>();}
-public DLNAAvTransportImpl fixtureTransport(){return avTransportImpl;}
+''')+'''public DLNAAvTransportImpl fixtureTransport(){return avTransportImpl;}
 '''+methods(svc,servicemethods)+'\n'+
 '\n'.join(block(svc,k)+';' for k in ['private final Runnable positionUpdater','private final Player.Listener listener','private final PlaybackService.PlayerCallback playerCallback'])+
 block(svc,'public class LocalBinder')+'}')
@@ -218,6 +256,8 @@ public class CastActivity extends BaseCast{
 q=(D/'Case.java.in').read_text().replace('@PREPARE@','svc.onPrepared(uri);' if old else 'svc.onPrepared(o,uri);').replace('@NEXT@','svc.consumeNext()' if old else 'svc.consumeNext(o,u)').replace('@ERROR@','svc.notifyError();' if old else 'svc.notifyError(o,u);')
 names['Case.java']=q
 if rich:names['LaunchControls.java']=(D/'LaunchControls.java.in').read_text()
+if status:names['StatusControls.java']=(D/'StatusControls.java.in').read_text()
+
 
 with tempfile.TemporaryDirectory(prefix='cast-binding-owner-') as tmp:
  d=Path(tmp)
@@ -237,3 +277,15 @@ with tempfile.TemporaryDirectory(prefix='cast-binding-owner-') as tmp:
    assert failed=={'STOP_DISCARDS_PENDING_SEEK', 'A_TO_B_BEFORE_OLD_BINDING', 'RENDERER_PLAYBACK_BIND_REFUSAL_NEVER_STARTS', 'DUPLICATE_ORDINARY_INTENT_NO_SECOND_START', 'STOP_AFTER_DISPATCH_BEFORE_BOTH_BINDINGS', 'STOP_CANCELS_QUEUED_NEXT_THEN_PLAY', 'PAUSE_THEN_EXPLICIT_PLAY_ONCE', 'EXPLICIT_UNCLAIMED_RETRY_ONLY_AFTER_BOUNDED_WAIT', 'SAME_URI_OLD_INTENT_CANNOT_REPLACE_NEW', 'INTERNAL_ORDINARY_REQUEST_IS_SEPARATE', 'PLAYBACK_FIRST_WAITS_RENDERER', 'CONSUMED_REQUEST_CANNOT_RESTART_LOST_ITEM', 'EXPLICIT_PLAY_REBINDS_AFTER_RENDERER_REFUSAL', 'PAUSE_AFTER_DISPATCH_BEFORE_BOTH_BINDINGS', 'CLEAR_DOES_NOT_STOP_UNRELATED_SAME_URI', 'STOP_RENDERER_FIRST_BEFORE_PLAYER_READY', 'PLATFORM_REFUSAL_REMAINS_RETRYABLE', 'STOP_BEFORE_UI_LAUNCH'},failed
   else:
    assert not failed,failed
+
+ if status:
+  out=subprocess.check_output(['java','-cp',tmp,'StatusControls'],text=True,timeout=15)
+  print(out,end='')
+  failed={v.split()[0] for v in out.splitlines() if v.endswith(' FAIL')}
+  baseline_status={'EMPTY_TRANSPORT_STAYS_NO_MEDIA','EMPTY_TRANSPORT_SEEK_REFUSED',
+      'SELECTED_PREPARING_ADVERTISES_REAL_CONTROLS','PAUSED_REMOTE_SEEK_ACTUAL_POSITION_REPORTED',
+      'PAUSED_LOCAL_POSITION_POLL_READS_REAL_VALUE','NEXT_NEW_SELECTION_TRANSITION_NOT_OLD_PLAYING',
+      'ACTIVE_CAST_INITIAL_ACTUAL_VOLUME_AND_MUTE_PUBLISHED','PHYSICAL_TV_CHANGE_PUBLISHED_TO_CONTROLLER',
+      'SET_VOLUME_PUBLISHES_ACTUAL_CORRESPONDING_MUTE','SET_MUTE_PUBLISHES_ACTUAL_CORRESPONDING_VOLUME',
+      'UNMUTE_READBACK_REFLECTS_ACTUAL_RESTORED_INDEX','SAME_URI_REPLACEMENT_REFUSES_OLD_POLL','SAME_URI_REPLACEMENT_REFUSES_OLD_STATE'}
+  assert failed==(baseline_status if a.expect_status_defect else set()),failed
