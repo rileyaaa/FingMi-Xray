@@ -12,12 +12,15 @@ import com.fongmi.android.tv.databinding.AdapterFileBinding;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class FileAdapter extends RecyclerView.Adapter<FileAdapter.ViewHolder> {
 
     private final OnClickListener mListener;
     private final List<File> mItems;
     private long generation;
+    private Map<File, String> labels = Map.of();
 
     public FileAdapter(OnClickListener listener) {
         mListener = listener;
@@ -25,7 +28,12 @@ public class FileAdapter extends RecyclerView.Adapter<FileAdapter.ViewHolder> {
     }
 
     public void addAll(List<File> items) {
+        addAll(items, Map.of());
+    }
+
+    public void addAll(List<File> items, Map<File, String> labels) {
         generation++;
+        this.labels = new LinkedHashMap<>(labels);
         mItems.clear();
         mItems.addAll(items);
         notifyDataSetChanged();
@@ -48,7 +56,7 @@ public class FileAdapter extends RecyclerView.Adapter<FileAdapter.ViewHolder> {
         long owner = generation;
         holder.bind(file, owner);
         boolean directory = file.isDirectory();
-        holder.binding.name.setText(file.getName());
+        holder.binding.name.setText(labels.getOrDefault(file, file.getName()));
         holder.binding.image.setImageResource(directory ? R.drawable.ic_folder : R.drawable.ic_file);
         holder.binding.getRoot().setOnClickListener(v -> {
             int row = holder.getBindingAdapterPosition();
