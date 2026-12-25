@@ -531,3 +531,55 @@ WALL = {'android/graphics/Bitmap.java': 'package android.graphics;import java.aw
  'okhttp3/Callback.java': 'package okhttp3; public interface Callback {void onFailure(Call c,java.io.IOException '
                           'e);void onResponse(Call c,Response r)throws java.io.IOException;}',
  'okhttp3/Response.java': 'package okhttp3; public class Response {}'}
+
+
+# Detached Room-row semantics for ordinary WALL only; all paths and keys are synthetic.
+WALL["com/fongmi/android/tv/bean/Config.java"] = """package com.fongmi.android.tv.bean;
+import java.util.*;import com.github.catvod.utils.Prefers;
+public class Config {
+ public static final Map<Integer,Config> rows=new LinkedHashMap<>();public static int serial,totalWrites;public static long clock;
+ public static boolean failWrite,failDelete;
+ public String key,name="";public int id,writes;public long time;
+ public Config(String key){this.key=key;}
+ public static Config create(int type){return new Config("");}
+ public Config url(String url){key=url;return this;}public Config name(String text){name=text;return this;}
+ public String getUrl(){return key;}public int getType(){return 2;}public int getId(){return id;}public void setId(int value){id=value;}
+ public String getName(){return name;}public String getDesc(){return name.isEmpty()?key:name;}public boolean isEmpty(){return key==null||key.isEmpty();}
+ public String getNotice(){return null;}
+ private Config copy(){Config c=new Config(key);c.id=id;c.name=name;c.time=time;return c;}
+ public static List<Config> getAll(int type){return rows.values().stream().map(Config::copy).toList();}
+ public static Config wall(){return rows.values().stream().max(Comparator.comparingLong(c->c.time)).map(Config::copy).orElse(new Config(""));}
+ public static boolean has(String url){return rows.values().stream().anyMatch(c->Objects.equals(c.key,url));}
+ public static int idOf(String url){return rows.values().stream().filter(c->Objects.equals(c.key,url)).findFirst().map(c->c.id).orElse(0);}
+ public static void seed(String url,int id){Config c=new Config(url);c.id=id;c.time=++clock;serial=Math.max(serial,id);rows.put(id,c);}
+ public static void reset(){rows.clear();clock=0;serial=0;totalWrites=0;failWrite=failDelete=false;Prefers.values.clear();}
+ public static void delete(String url,int type){if(failDelete)throw new IllegalStateException("synthetic delete refusal");rows.values().removeIf(c->Objects.equals(c.key,url));}
+ public Config insert(){if(isEmpty())return this;if(has(key)){id=-1;return this;}id=++serial;rows.put(id,copy());return this;}
+ public static void transaction(Runnable work){Map<Integer,Config> snapshot=new LinkedHashMap<>();rows.forEach((k,v)->snapshot.put(k,v.copy()));
+   int oldSerial=serial,oldWrites=totalWrites;long oldClock=clock;
+   try{work.run();}catch(RuntimeException error){rows.clear();rows.putAll(snapshot);serial=oldSerial;totalWrites=oldWrites;clock=oldClock;throw error;}
+ }
+ public void update(){if(isEmpty())return;writes++;Prefers.put("config_2",key);
+   if(failWrite)throw new IllegalStateException("synthetic save refusal");
+   time=++clock;Config saved=copy();if(saved.id==0)saved.id=++serial;rows.put(saved.id,saved);totalWrites++;
+ }
+ @Override public boolean equals(Object other){return other instanceof Config c&&id==c.id;}
+ @Override public int hashCode(){return id;}
+}"""
+WALL["com/github/catvod/utils/Prefers.java"] = """package com.github.catvod.utils;
+import java.util.*;
+public class Prefers {
+ public static final Map<String,String> values=new HashMap<>();
+ public static class Store{public boolean contains(String k){return values.containsKey(k);}}
+ public static Store getPrefers(){return new Store();}
+ public static String getString(String k){return values.getOrDefault(k,"");}
+ public static void put(String k,Object v){values.put(k,String.valueOf(v));}
+ public static void remove(String k){values.remove(k);}
+}"""
+WALL["com/fongmi/android/tv/utils/ResUtil.java"] = WALL["com/fongmi/android/tv/utils/ResUtil.java"].replace("public static int getScreenWidth()", 'public static String getString(int id){return "fixture error";}public static int getScreenWidth()')
+
+WALL["com/fongmi/android/tv/db/AppDatabase.java"] = """package com.fongmi.android.tv.db;
+import com.fongmi.android.tv.bean.Config;
+public class AppDatabase {private static final AppDatabase INSTANCE=new AppDatabase();
+ public static AppDatabase get(){return INSTANCE;}public void runInTransaction(Runnable task){Config.transaction(task);}
+}"""

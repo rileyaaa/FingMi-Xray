@@ -1166,14 +1166,21 @@ def wall_config(src):
     src = one(src, 'import java.io.FileOutputStream;', """import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.util.function.BooleanSupplier;""")
+import java.util.function.BooleanSupplier;
+import com.github.catvod.utils.Prefers;
+import com.fongmi.android.tv.db.AppDatabase;""")
     src = one(src, "    public static WallConfig get() {", """    private boolean manualSelection;
+    private volatile Config acceptedWallpaper;
 
     public static WallConfig get() {""")
     src = one(src, 'get().config(config).load(callback);', 'get().config(config).loadOwned(config, callback);')
     src = one(src, "    public WallConfig init() {", """    /** A user-selected custom wallpaper becomes visible only after its file is accepted. */
     public static void selectCustom(Config selected, Callback callback) {
         WallConfig wall = get();
+        if (selected.isEmpty()) {
+            wall.clearCustom(callback);
+            return;
+        }
         wall.changeLoadSelection(() -> {
             wall.config(selected);
             wall.manualSelection = true;
@@ -1189,13 +1196,77 @@ import java.util.function.BooleanSupplier;""")
     public void selectBuiltIn() {
         changeLoadSelection(() -> {
             cancel();
+            restoreAcceptedWallpaper();
             Setting.putWall(Setting.getWall() == 4 ? 1 : Setting.getWall() + 1);
             Setting.putWallType(0);
         });
         ConfigEvent.wall();
     }
 
+    private void clearCustom(Callback callback) {
+        callback.start();
+        try {
+            changeLoadSelection(() -> {
+                cancel();
+                Config prior = getConfig();
+                int mode = Setting.getWall(), type = Setting.getWallType();
+                boolean had = Prefers.getPrefers().contains("config_2");
+                String pref = Prefers.getString("config_2");
+                try {
+                    if (mode == 0) Setting.putWall(1);
+                    Setting.putWallType(0);
+                    AppDatabase.get().runInTransaction(() -> {
+                        if (!prior.isEmpty()) Config.delete(prior.getUrl(), WALL);
+                        Prefers.put("config_2", "");
+                    });
+                    acceptedWallpaper = Config.create(WALL).url("");
+                    restoreAcceptedWallpaper();
+                } catch (RuntimeException failure) {
+                    try {
+                        Setting.putWall(mode);
+                        Setting.putWallType(type);
+                        if (had) Prefers.put("config_2", pref);
+                        else Prefers.remove("config_2");
+                        restoreAcceptedWallpaper();
+                    } catch (RuntimeException rollback) { failure.addSuppressed(rollback); }
+                    throw failure;
+                }
+            });
+            ConfigEvent.wall();
+            callback.success();
+        } catch (RuntimeException failure) {
+            callback.error(ResUtil.getString(com.fongmi.android.tv.R.string.error_config_get));
+        }
+    }
+
+    @Override
+    public Config getConfig() {
+        Config accepted = acceptedWallpaper;
+        return accepted == null ? defaultConfig() : accepted;
+    }
+
+    private void restoreAcceptedWallpaper() {
+        this.config = getConfig();
+        this.sync = !config.isEmpty() && config.getUrl().equals(VodConfig.get().getWall());
+    }
+
+    @Override
+    protected boolean persistCompletedSelection() {
+        return false; // Published with the validated wallpaper pair.
+    }
+
     public WallConfig init() {""")
+    src = one(src, "        return config(Config.wall());", """        Config saved = defaultConfig();
+        changeLoadSelection(() -> {
+            acceptedWallpaper = saved;
+            restoreAcceptedWallpaper();
+        });
+        return this;""")
+    src = one(src, "        return Config.wall();", """        // An explicit ordinary clear wins over other unselected history on
+        // cold start. Existing installations without that preference keep
+        // the latest saved wallpaper selection.
+        return Prefers.getPrefers().contains("config_2") && Prefers.getString("config_2").isEmpty()
+                ? Config.create(WALL).url("") : Config.wall();""")
     src = one(src, """        this.config = config;
         if (config.isEmpty()) return this;
         this.sync = config.getUrl().equals(VodConfig.get().getWall());
@@ -1212,24 +1283,25 @@ import java.util.function.BooleanSupplier;""")
         setSnapshot(file);
     }""", """    @Override
     protected void load(Config config) throws Throwable {
-        prepareWallpaper(config, loadOwner(), false);
+        prepareWallpaper(config, loadOwner(), false, false);
     }
 
     @Override
     protected void loadSynchronously(Config config, BooleanSupplier current) throws Throwable {
-        prepareWallpaper(config, current, false);
+        prepareWallpaper(config, current, false, false);
     }
 
     @Override
     protected NoticeLoad noticeLoad() {
         boolean activateCustom = manualSelection;
         return (config, current) -> {
-            prepareWallpaper(config, current, activateCustom);
+            prepareWallpaper(config, current, activateCustom, true);
             return null;
         };
     }
 
-    private void prepareWallpaper(Config config, BooleanSupplier current, boolean activateCustom) throws Throwable {
+    private void prepareWallpaper(Config config, BooleanSupplier current, boolean activateCustom, boolean persist) throws Throwable {
+        if (config.isEmpty()) return; // no custom source is an ordinary built-in selection
         File parent = Path.wall(0).getAbsoluteFile().getParentFile();
         if (parent == null || !parent.equals(Path.wallCache().getAbsoluteFile().getParentFile()))
             throw new IOException("Invalid wallpaper destination");
@@ -1244,49 +1316,105 @@ import java.util.function.BooleanSupplier;""")
             File acceptedPreview = preview;
             publishLoad(current, () -> {
                 try {
-                    replaceWallpaper(acceptedSource, acceptedPreview, type, activateCustom);
+                    replaceWallpaper(acceptedSource, acceptedPreview, type, activateCustom, config, persist);
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }
                 return null;
             });
+        } catch (Throwable failure) {
+            if (current.getAsBoolean() && !Thread.currentThread().isInterrupted()) {
+                publishLoad(current, () -> {
+                    restoreAcceptedWallpaper();
+                    return null;
+                });
+            }
+            throw failure;
         } finally {
             if (preview != null) preview.delete();
             if (source != null) source.delete();
         }
     }
 
-    private void replaceWallpaper(File source, File preview, int type, boolean activateCustom) throws IOException {
-        File image = Path.wallCache();
-        File backup = null;
-        boolean retainBackup = false;
+    private void replaceWallpaper(File source, File preview, int type, boolean activateCustom, Config selected, boolean persist) throws IOException {
+        File image = Path.wallCache(), media = Path.wall(0);
+        File oldImage = null, oldMedia = null;
+        boolean imageAttempted = false, mediaAttempted = false;
+        boolean keepImageBackup = false, keepMediaBackup = false;
+        int oldMode = Setting.getWall(), oldType = Setting.getWallType();
+        boolean hadPref = Prefers.getPrefers().contains("config_2");
+        String oldPref = Prefers.getString("config_2");
         try {
-            if (image.exists()) {
-                if (!image.isFile()) throw new IOException("Invalid wallpaper preview destination");
-                backup = File.createTempFile("tv-wall-previous-", ".tmp", image.getAbsoluteFile().getParentFile());
-                Path.writeAtomically(backup, image);
-            }
+            oldImage = backupWallpaperFile(image);
+            oldMedia = backupWallpaperFile(media);
+            imageAttempted = true;
             Path.move(preview, image);
-            try {
-                Path.move(source, Path.wall(0));
-            } catch (IOException failed) {
-                try {
-                    if (backup == null) Path.deleteIfExists(image);
-                    else Path.move(backup, image);
-                } catch (IOException restore) {
-                    // A second storage error must not destroy the only copy of the previous preview.
-                    retainBackup = true;
-                    failed.addSuppressed(restore);
-                }
-                throw failed;
-            }
-            // Automatic source refresh may prepare a custom wallpaper cache,
-            // but must never override the explicitly selected built-in image.
-            if (activateCustom || Setting.getWall() == 0) Setting.putWallType(type);
+            mediaAttempted = true;
+            Path.move(source, media);
+            // Automatic source refresh may prepare a custom cache but must
+            // never replace the explicitly selected built-in image.
+            if (activateCustom || oldMode == 0) Setting.putWallType(type);
             if (activateCustom) Setting.putWall(0);
+            if (persist) persistWallpaperSelection(selected);
+            acceptedWallpaper = selected;
+        } catch (IOException | RuntimeException failed) {
+            if (mediaAttempted) {
+                try { restoreWallpaperFile(media, oldMedia); }
+                catch (IOException | RuntimeException restore) { keepMediaBackup = true; failed.addSuppressed(restore); }
+            }
+            if (imageAttempted) {
+                try { restoreWallpaperFile(image, oldImage); }
+                catch (IOException | RuntimeException restore) { keepImageBackup = true; failed.addSuppressed(restore); }
+            }
+            try {
+                Setting.putWall(oldMode);
+                Setting.putWallType(oldType);
+                if (persist) {
+                    if (hadPref) Prefers.put("config_2", oldPref);
+                    else Prefers.remove("config_2");
+                }
+            } catch (RuntimeException restore) { failed.addSuppressed(restore); }
+            throw failed;
         } finally {
-            if (backup != null && !retainBackup) backup.delete();
+            if (oldImage != null && !keepImageBackup) oldImage.delete();
+            if (oldMedia != null && !keepMediaBackup) oldMedia.delete();
         }
+    }
+
+    private void persistWallpaperSelection(Config selected) {
+        // Keep a real row ID for active history protection, including a newly
+        // validated source. Never insert the provisional row before decode.
+        AppDatabase.get().runInTransaction(() -> {
+            if (selected.getId() == 0) {
+                for (Config row : Config.getAll(WALL)) {
+                    if (!selected.getUrl().equals(row.getUrl())) continue;
+                    selected.setId(row.getId());
+                    if (selected.getName() == null || selected.getName().isEmpty()) selected.name(row.getName());
+                    break;
+                }
+                if (selected.getId() == 0) selected.insert();
+                if (selected.getId() <= 0) throw new IllegalStateException("Wallpaper row not saved");
+            }
+            selected.update();
+        });
+    }
+
+    private File backupWallpaperFile(File file) throws IOException {
+        if (!file.exists()) return null;
+        if (!file.isFile()) throw new IOException("Invalid wallpaper destination");
+        File backup = File.createTempFile("tv-wall-previous-", ".tmp", file.getAbsoluteFile().getParentFile());
+        try {
+            Path.writeAtomically(backup, file);
+            return backup;
+        } catch (IOException | RuntimeException failure) {
+            backup.delete();
+            throw failure;
+        }
+    }
+
+    private void restoreWallpaperFile(File target, File backup) throws IOException {
+        if (backup == null) Path.deleteIfExists(target);
+        else Path.move(backup, target);
     }""")
     src = one(src, """    private void setWallType(File file) {
         Setting.putWallType(0);
@@ -2151,6 +2279,16 @@ def tv_backup_source_base(src):
             }
         }
         String notice = showNotice""")
+    if src.count("if (config.equals(this.config)) config.update();") != 2:
+        raise ValueError("Expected both ordinary TV durable selection branches")
+    src = src.replace("if (config.equals(this.config)) config.update();",
+                      "if (persistCompletedSelection() && config.equals(this.config)) config.update();")
+    src = one(src, "    private void markLoadCompleted(int id, Object selection) {", """    /** Wallpaper publishes its validated file pair and durable selection together. */
+    protected boolean persistCompletedSelection() {
+        return true;
+    }
+
+    private void markLoadCompleted(int id, Object selection) {""")
     return one(src, """    /** Retire readiness when a source selection is reset or replaced outside the task queue. */""", """    protected static void restoreSelections(Runnable restore) {
         BaseConfig vod = VodConfig.get(), live = LiveConfig.get(), wall = WallConfig.get();
         synchronized (vod.loadLock) {

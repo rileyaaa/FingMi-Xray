@@ -277,14 +277,22 @@ public class ConfigDialog extends BaseAlertDialog {
     }
 
     private void commit(String currentUrl, String name, String text) {
-        if (edit && (type == 0 || type == 1) && !text.isEmpty() && !TextUtils.equals(currentUrl, text)) {
-            // A changed VOD/live URL becomes the restart default only after a
-            // successful load. Edit a detached row, preserving its ID for a
-            // new URL without overwriting any existing target row.
+        if (type == 2 && text.isEmpty()) {
+            // An explicit clear is a normal wallpaper operation. Let its
+            // owner retire pending work and select the built-in appearance.
+            ((ConfigListener) requireActivity()).setConfig(Config.create(type).url(""));
+            dismiss();
+            return;
+        }
+        if (!text.isEmpty() && (type == 2 || edit && (type == 0 || type == 1) && !TextUtils.equals(currentUrl, text))) {
+            // A changed VOD/live URL or custom wallpaper becomes the restart
+            // default only after a successful load. Work with detached rows;
+            // preserve the edited ID or the exact existing target, never
+            // insert or rewrite an unvalidated wallpaper history row.
             Config previous = null;
             Config target = null;
             for (Config item : Config.getAll(type)) {
-                if (TextUtils.equals(item.getUrl(), currentUrl)) previous = item;
+                if (edit && TextUtils.equals(item.getUrl(), currentUrl)) previous = item;
                 if (TextUtils.equals(item.getUrl(), text)) target = item;
             }
             Config input = target != null ? target : previous;
@@ -355,7 +363,7 @@ public class ConfigDialog extends BaseAlertDialog {
                 fileChoiceVersion++;
                 String selected = UrlUtil.toLocalUrl(uri);
                 String currentUrl = getUrl();
-                if (edit && (type == 0 || type == 1) && !selected.isEmpty() && !TextUtils.equals(currentUrl, selected)) {
+                if (!selected.isEmpty() && (type == 2 || edit && (type == 0 || type == 1) && !TextUtils.equals(currentUrl, selected))) {
                     // The ordinary edit path keeps a previous source row detached until load succeeds.
                     commit(currentUrl, owner.name.getText().toString().trim(), selected);
                 } else {

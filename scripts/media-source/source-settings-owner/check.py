@@ -106,6 +106,7 @@ def main():
         life=work/"lifecycle";life.mkdir()
         (life/"Playback.java").write_text(project_lifecycle(wall))
         run(life,[life/"Playback.java"],"LifecycleHarness")
+    subprocess.run(["python3","-I","-B",str(HERE/"wall-row-check.py")],check=True,timeout=15)
     print("TV_SOURCE_SETTINGS_OWNER_HOST_COMPLETE")
 if __name__=="__main__":
     main()
