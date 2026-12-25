@@ -1,0 +1,115 @@
+    static class View {
+        static final int GONE=8,VISIBLE=0; int visibility=GONE,focuses;float alpha=1;
+        boolean isShown(){return visibility==VISIBLE;}void setVisibility(int v){visibility=v;}
+        boolean requestFocus(){focuses++;return true;}void setAlpha(float v){alpha=v;}
+        void setText(String value){}void setImageResource(int v){}Object getTag(){return "1";}
+    }
+    static class Rail {
+        final View root=new View();final Action action=new Action();View getRoot(){return root;}
+        static class Action{final View reset=new View();}
+    }
+    static class Widget {
+        final View center=new View(),top=new View(),duration=new View(),position=new View(),statusIcon=new View(),message=new View();
+    }
+    static class CastBinding {final Rail control=new Rail(),progress=new Rail(); final Widget widget=new Widget();}
+    static class ComponentName {}
+    static class R {static class drawable {static final int ic_widget_play=1,ic_widget_forward=2,ic_widget_rewind=3;}static class array{static final int select_scale=1;}}
+    static class ResUtil {static String[] getStringArray(int id){return new String[]{"one","two","three"};}}
+    static class Clock {int stops;void stop(){stops++;}}
+    static class PlayerSetting {static boolean isBackgroundOff(){return true;}}
+    static class Player {static final int STATE_IDLE=1,STATE_BUFFERING=2,STATE_READY=3,STATE_ENDED=4,COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM=5;}
+    static class PlayerState {
+        int pauses,plays,seeks,prepares,speedStarts,speedEnds;long position=30_000;
+        int state=Player.STATE_READY;boolean empty,seekable=true,playing=true;
+        boolean isEmpty(){return empty;}boolean isPlaying(){return playing;}
+        int getPlaybackState(){return state;}boolean getPlayWhenReady(){return playing;}
+        boolean isCommandAvailable(int command){return seekable;}
+        void pause(){pauses++;playing=false;}void play(){plays++;playing=true;}
+        void prepare(){prepares++;}void seekTo(long target){position=target;seeks++;}
+        String getDurationTime(){return "120";}String getPositionTime(long delta){return Long.toString(position+delta);}
+    }
+    static class PlaybackService {final PlayerState player=new PlayerState();}
+    static class PlaybackAction {
+        static boolean startSpeedPress(PlayerState p,View hint){p.speedStarts++;return true;}
+        static void endSpeedPress(PlayerState p,View hint){p.speedEnds++;}
+        static void hideSpeedHint(View hint){}
+    }
+    static class SpeedSettingDialog {static SpeedSettingDialog create(){return new SpeedSettingDialog();}void show(CastScreen page){page.dialogs++;}}
+    static class PlayerEngineDialog {static void show(CastScreen page){page.dialogs++;}}
+    static class DecoderSettingDialog {static DecoderSettingDialog create(){return new DecoderSettingDialog();}void show(CastScreen page){page.dialogs++;}}
+    static class TrackDialog {static TrackDialog create(){return new TrackDialog();} TrackDialog type(int t){return this;} void show(CastScreen page){page.dialogs++;}}
+    static class ActivityBase {
+        int delegated,backs;void onStop(){}void onPause(){}
+        public boolean dispatchKeyEvent(KeyEvent event){delegated++;return false;}
+        public void onWindowFocusChanged(boolean focus){} protected void onBackInvoked(){backs++;}
+        public void onServiceDisconnected(ComponentName c){}protected void onPlaybackBindingReplaced(){}
+    }
+    static class CastScreen extends ActivityBase implements VodInput.Listener {
+        final CastBinding mBinding=new CastBinding();final Clock mClock=new Clock();
+        final VodInput mInput=VodInput.create(new Context(),this);
+        final Runnable mR1=this::hideControl,mR2=()->{};
+        final PlaybackService playback=new PlaybackService();
+        boolean castBindingsStarted=true,playbackReady=true,castPending,owner=true,finishing,destroyed,connected=true;
+        Object mAction=new Object();String mPlaybackKey="local-cast-a";
+        int dialogs,scales,scale;private record SpeedPressOwner(PlaybackService service,String key){}
+        private SpeedPressOwner mSpeedPressOwner;
+        CastScreen(){mInput.setFullscreen(true);}
+        PlaybackService service(){return connected?playback:null;}
+        PlayerState player(){return playback.player;} PlayerState controller(){return connected?playback.player:null;}
+        boolean isNativePlaybackCurrent(){return owner&&connected;}
+        boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+        boolean isVisible(View v){return v.visibility==View.VISIBLE;}boolean isGone(View v){return v.visibility==View.GONE;}
+        boolean isEnded(){return player().state==Player.STATE_ENDED;}boolean isIdle(){return player().state==Player.STATE_IDLE;}
+        void cancelControlScrub(){}void setScale(int x){scales++;}
+        void seekTo(long relative){player().seekTo(player().position+relative);}
+        boolean open(){return isVisible(mBinding.control.root);}
+        // Ordinary Activity source replacement invalidates controls before applying a new cast.
+        // The test changes only local data; no service, resolver or Intent is executed.
+        void replace(){cancelCastControls();mPlaybackKey="local-cast-b";}
+        void key(KeyEvent e){dispatchKeyEvent(e);}
+        void tap(int code,int device,long time){key(down(code,device,time));key(up(code,device,time));}
+        @@CAST_METHODS@@
+    }
+    interface Check{boolean run();}
+    static int passed,total;static final List<String> failures=new ArrayList<>();
+    static void verify(String name,Check test){App.reset();SystemClock.now=1000;total++;if(test.run())passed++;else failures.add(name);}
+    public static void main(String[] args){
+        verify("normal_menu_press_consumed",()->{var p=new CastScreen();boolean d=p.dispatchKeyEvent(down(MENU,1,1000)),u=p.dispatchKeyEvent(up(MENU,1,1000));return d&&u&&p.open()&&p.delegated==0;});
+        verify("normal_toggle_both_directions",()->{var p=new CastScreen();p.tap(MENU,1,1000);if(!p.open())return false;p.tap(MENU,1,1100);return !p.open();});
+        verify("orphan_menu_release",()->{var p=new CastScreen();p.key(up(MENU,1,1000));return !p.open();});
+        verify("canceled_release",()->{var p=new CastScreen();p.key(down(MENU,1,1000));p.key(canceled(MENU,1,1000));return !p.open();});
+        verify("repeat_down_one_toggle",()->{var p=new CastScreen();p.key(down(MENU,1,1000));p.key(repeat(MENU,1,1000));if(p.open())return false;p.key(up(MENU,1,1000));return p.open();});
+        verify("different_remote_release_does_not_consume_owner",()->{var p=new CastScreen();p.key(down(MENU,1,1000));p.key(up(MENU,2,1000));if(p.open())return false;p.key(up(MENU,1,1000));return p.open();});
+        verify("older_same_remote_press_rejected",()->{var p=new CastScreen();p.key(down(MENU,1,1000));p.key(down(MENU,1,1200));p.key(up(MENU,1,1000));if(p.open())return false;p.key(up(MENU,1,1200));return p.open();});
+        verify("back_does_not_reopen_hidden_rail",()->{var p=new CastScreen();p.showControl();p.key(down(MENU,1,1000));p.onBackInvoked();p.key(up(MENU,1,1000));return !p.open();});
+        verify("focus_loss_retires_menu_press",()->{var p=new CastScreen();p.key(down(MENU,1,1000));p.onWindowFocusChanged(false);p.onWindowFocusChanged(true);p.key(up(MENU,1,1000));return !p.open();});
+        verify("pause_retires_menu_press",()->{var p=new CastScreen();p.key(down(MENU,1,1000));p.onPause();p.key(up(MENU,1,1000));return !p.open();});
+        verify("stop_retires_menu_press",()->{var p=new CastScreen();p.key(down(MENU,1,1000));p.onStop();p.key(up(MENU,1,1000));return !p.open();});
+        verify("ordinary_replacement_retires_menu_press",()->{var p=new CastScreen();p.key(down(MENU,1,1000));p.replace();p.key(up(MENU,1,1000));return !p.open();});
+        verify("binding_replacement_retires_menu_press",()->{var p=new CastScreen();p.key(down(MENU,1,1000));p.onPlaybackBindingReplaced();p.key(up(MENU,1,1000));return !p.open();});
+        verify("disconnect_retires_menu_press",()->{var p=new CastScreen();p.key(down(MENU,1,1000));p.onServiceDisconnected(new ComponentName());p.connected=false;p.key(up(MENU,1,1000));return !p.open();});
+        verify("owner_loss_during_menu_press",()->{var p=new CastScreen();p.key(down(MENU,1,1000));p.owner=false;p.key(up(MENU,1,1000));return !p.open();});
+        verify("unowned_menu_down_cannot_be_reused_by_ready_player",()->{var p=new CastScreen();p.playbackReady=false;p.key(down(MENU,1,1000));p.playbackReady=true;p.key(up(MENU,1,1000));return !p.open();});
+        verify("pending_cast_cannot_open_controls",()->{var p=new CastScreen();p.castPending=true;p.tap(MENU,1,1000);return !p.open();});
+        verify("unowned_direction_cannot_open_controls",()->{var p=new CastScreen();p.owner=false;p.tap(DOWN,1,1000);return !p.open();});
+        verify("unowned_direction_down_cannot_press_new_player",()->{var p=new CastScreen();p.owner=false;p.key(down(DOWN,1,1000));p.owner=true;p.key(up(DOWN,1,1000));return !p.open();});
+        verify("unowned_single_tap_cannot_open_controls",()->{var p=new CastScreen();p.owner=false;p.onSingleTap();return !p.open();});
+        verify("unowned_control_clicks_cannot_open_dialog_or_change_scale",()->{var p=new CastScreen();p.owner=false;p.onTrack(new View());p.onPlayer();p.onDecoder();p.onSpeed();p.onScale();return p.dialogs==0&&p.scales==0;});
+        verify("current_control_clicks_remain_usable",()->{var p=new CastScreen();p.onTrack(new View());p.onPlayer();p.onDecoder();p.onSpeed();p.onScale();return p.dialogs==4&&p.scales==1;});
+        verify("normal_direction_opens_controls",()->{var p=new CastScreen();p.tap(DOWN,1,1000);return p.open();});
+        verify("normal_touch_opens_and_closes_controls",()->{var p=new CastScreen();p.onSingleTap();if(!p.open())return false;p.onSingleTap();return !p.open();});
+        verify("normal_center_pauses_resumes_current_media",()->{var p=new CastScreen();p.tap(CENTER,1,1000);if(p.player().pauses!=1||p.player().playing)return false;p.tap(CENTER,1,1100);return p.player().plays==1&&p.player().playing;});
+        verify("normal_seek_commits_once",()->{var p=new CastScreen();p.tap(RIGHT,1,1000);App.fire();App.fire();return p.player().seeks==1&&p.player().position==40_000;});
+        verify("orphan_menu_up_does_not_cancel_current_seek",()->{var p=new CastScreen();p.tap(RIGHT,1,1000);p.key(up(MENU,2,1000));App.fire();return p.player().seeks==1&&!p.open();});
+        verify("canceled_menu_down_does_not_cancel_current_seek",()->{var p=new CastScreen();p.tap(RIGHT,1,1000);p.key(new KeyEvent(0,2,MENU,1100,1100,0,true,false));App.fire();return p.player().seeks==1&&!p.open();});
+        verify("valid_menu_press_cancels_current_seek",()->{var p=new CastScreen();p.tap(RIGHT,1,1000);p.tap(MENU,1,1100);App.fire();return p.player().seeks==0;});
+        verify("focus_loss_retires_delayed_seek",()->{var p=new CastScreen();p.tap(RIGHT,1,1000);p.onWindowFocusChanged(false);App.fire();return p.player().seeks==0;});
+        verify("stale_seek_callback_does_not_seek_other_player",()->{var p=new CastScreen();p.owner=false;p.onSeekEnd(10_000);return p.player().seeks==0;});
+        verify("stale_preview_does_not_show",()->{var p=new CastScreen();p.owner=false;p.onSeeking(10_000);return !p.mBinding.widget.center.isShown();});
+        verify("owned_nonseekable_ignores_direct_seek",()->{var p=new CastScreen();p.player().seekable=false;p.onSeekEnd(10_000);return p.player().seeks==0;});
+        verify("speed_hold_and_focus_release_keep_original_owner",()->{var p=new CastScreen();p.key(down(UP,1,1000));p.key(repeat(UP,1,1000));p.onWindowFocusChanged(false);p.key(up(UP,1,1000));return p.player().speedStarts==1&&p.player().speedEnds==1&&!p.open();});
+        verify("owned_current_empty_item_still_has_controls",()->{var p=new CastScreen();p.player().empty=true;p.tap(MENU,1,1000);return p.open()&&p.player().seeks==0;});
+        verify("uninitialized_cast_delegates",()->{var p=new CastScreen();p.castBindingsStarted=false;p.tap(MENU,1,1000);return p.delegated==2&&!p.open();});
+        System.out.println("TV_CAST_REMOTE_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));if(passed!=total)System.exit(2);
+    }
+}

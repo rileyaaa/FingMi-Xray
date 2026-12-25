@@ -37,7 +37,6 @@ import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.SpeedSettingDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.utils.Clock;
-import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Traffic;
 
@@ -315,11 +314,13 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void onScale() {
+        if (!ownsCastPlayback()) return;
         scale = (scale + 1) % ResUtil.getStringArray(R.array.select_scale).length;
         setScale(scale);
     }
 
     private void onSpeed() {
+        if (!ownsCastPlayback()) return;
         SpeedSettingDialog.create().show(this);
         hideControl();
     }
@@ -349,21 +350,25 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void onPlayer() {
+        if (!ownsCastPlayback()) return;
         PlayerEngineDialog.show(this);
         hideControl();
     }
 
     private void onDecoder() {
+        if (!ownsCastPlayback()) return;
         DecoderSettingDialog.create().show(this);
         hideControl();
     }
 
     private void onTrack(View view) {
+        if (!ownsCastPlayback()) return;
         TrackDialog.create().type(Integer.parseInt(view.getTag().toString())).show(this);
         hideControl();
     }
 
     private void onToggle() {
+        if (!ownsCastPlayback()) return;
         if (isVisible(mBinding.control.getRoot())) hideControl();
         else showControl();
     }
@@ -408,6 +413,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void showControl() {
+        if (!ownsCastPlayback()) return;
         cancelCastControls();
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
         mBinding.control.action.reset.requestFocus();
@@ -592,10 +598,21 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (!castBindingsStarted) return super.dispatchKeyEvent(event);
-        if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && KeyUtil.isActionDown(event)) mInput.cancelSeek();
-        if (KeyUtil.isMenuKey(event)) onToggle();
+        // Cast uses the same ordinary remote press ownership as VOD. A release
+        // from before Back, a different remote, a retired cast or a canceled key
+        // cannot open the control rail or cancel a new player's seek.
+        boolean ownsPlayback = ownsCastPlayback();
+        if (event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
+            mInput.onMenuKey(event, ownsPlayback, this::onToggle);
+            if (ownsPlayback && isVisible(mBinding.control.getRoot())) setR1Callback();
+            return true;
+        }
+        if (!ownsPlayback) {
+            cancelCastControls();
+            return super.dispatchKeyEvent(event);
+        }
         if (isVisible(mBinding.control.getRoot())) setR1Callback();
-        if (isGone(mBinding.control.getRoot()) && service() != null && mInput.onKeyEvent(event)) return true;
+        if (isGone(mBinding.control.getRoot()) && mInput.onKeyEvent(event)) return true;
         return super.dispatchKeyEvent(event);
     }
 
@@ -607,7 +624,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     public void onSeeking(long time) {
-        if (player().isEmpty()) return;
+        if (!canSeek()) return;
         // Cover the loading indicator without changing the underlying buffering state.
         mBinding.progress.getRoot().setAlpha(0f);
         mBinding.widget.center.setVisibility(View.VISIBLE);
@@ -619,7 +636,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     @Override
     public void onSeekEnd(long time) {
         hideCenter();
-        if (!player().isEmpty()) seekTo(time);
+        if (canSeek()) seekTo(time);
     }
 
     @Override
@@ -703,6 +720,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     protected void onBackInvoked() {
+        if (mInput != null) mInput.cancelMenuPress();
         if (isVisible(mBinding.control.getRoot())) {
             hideControl();
         } else if (mInput.hasPendingSeek() || isVisible(mBinding.widget.center)) {
