@@ -580,6 +580,44 @@ class MountedVolumesHarness {
    var ordinary=holder(a,same);var c=(AdapterFileBinding)field.get(ordinary);
    expect("usb".equals(c.name.text),"ordinary folder label was changed");
   });
+  check("A07 resume lists newly added primary file while keeping current focus",()->{
+   var old=data("primary/z.json","old");var a=show(null);highlight(a,old);a.fixturePause();var added=data("primary/a.json","new");a.fixtureResume();
+   expect(rows(a).equals(List.of(added,old)),"new ordinary file not listed");at(a,Path.ROOT,old);
+   click(a,added);gotFile(a,added,"new");
+  });
+  check("A07 resume re-lists nested directory after rename and keeps surviving focus",()->{
+   var sub=dirs("primary/folder");var before=data("primary/folder/a","A");var z=data("primary/folder/z","Z");
+   var a=show(null);click(a,sub);highlight(a,z);a.fixturePause();var moved=Files.move(before.toPath(),sub.toPath().resolve("b")).toFile();a.fixtureResume();
+   expect(rows(a).equals(List.of(moved,z)),"renamed ordinary file not refreshed");at(a,sub,z);
+   click(a,z);gotFile(a,z,"Z");
+  });
+  check("A07 removed selected file returns to ordinary first remaining item on resume",()->{
+   var aFile=data("primary/a","A");var bFile=data("primary/b","B");var a=show(null);highlight(a,bFile);
+   a.fixturePause();Files.delete(bFile.toPath());a.fixtureResume();expect(rows(a).equals(List.of(aFile)),"deleted file retained");at(a,Path.ROOT,aFile);expect(a.result==null,"refresh selected a file implicitly");
+  });
+  check("A07 changed file type at same path rebuilds row before normal confirmation",()->{
+   var f=data("primary/item","old");var a=show(null);var old=holder(a,f);var progress=binding(a).progressLayout;int count=progress.updates;
+   a.fixturePause();Files.delete(f.toPath());Files.createDirectory(f.toPath());a.fixtureResume();
+   expect(progress.updates==count+1,"same-name file-to-folder not republished");expect(rows(a).equals(List.of(f)),"ordinary path changed");
+   old.view().performClick();expect(a.result==null&&Path.ROOT.equals(dir(a)),"old confirmation crossed changed row");
+   click(a,f);at(a,f,null);
+  });
+  check("A07 unchanged directory keeps adapter generation and current focus",()->{
+   data("primary/a","A");var z=data("primary/z","Z");var a=show(null);highlight(a,z);var old=holder(a,z);
+   var progress=binding(a).progressLayout;int updates=progress.updates,choices=binding(a).recycler.choices.size();
+   a.fixturePause();a.fixtureResume();at(a,Path.ROOT,z);expect(progress.updates==updates&&binding(a).recycler.choices.size()==choices,"unchanged directory rebound");
+   old.view().performClick();gotFile(a,z,"Z");
+  });
+  check("A07 ordinary volume callback updates a changed folder even with unchanged mount identity",()->{
+   var v=usb();var sub=dirs("usb/folder");var z=data("usb/folder/z","Z");var a=show(null);click(a,v.root);click(a,sub);var old=holder(a,z);
+   var added=data("usb/folder/a","A");manager().change(v);expect(rows(a).equals(List.of(added,z)),"same mount event did not refresh contents");at(a,sub,z);
+   old.view().performClick();expect(a.result==null&&!a.isFinishing(),"old row acted after directory republish");click(a,added);gotFile(a,added,"A");
+  });
+  check("A07 empty directory gains an ordinary file on return",()->{
+   var sub=dirs("primary/folder");var a=show(null);click(a,sub);at(a,sub,null);a.fixturePause();
+   var f=data("primary/folder/a","A");a.fixtureResume();at(a,sub,f);
+   expect(rows(a).equals(List.of(f))&&binding(a).progressLayout.count==1,"empty directory presentation did not recover");click(a,f);gotFile(a,f,"A");
+  });
   System.out.println("TV_A07_MOUNTED_VOLUMES "+pass+"/"+total);if(fails!=0)System.exit(1);
  }
 }

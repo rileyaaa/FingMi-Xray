@@ -3439,6 +3439,51 @@ def tv_live_direct_group_json(src):
         // A bare CR separates rows too; deleting it splices stations and their URLs.""")
 
 
+def tv_vod_active_line(src):
+    return one(src, """    private void moveEpisode(int offset, boolean notify, boolean reversed) {
+        if (!state.hasEpisode()) return;
+        Episode item = state.getRelativeEpisode(offset);
+        if (!item.isSelected()) selectEpisode(item);
+        else if (notify && offset > 0) host.showNoNext(reversed);
+        else if (notify) host.showNoPrev(reversed);
+    }""", """    private void moveEpisode(int offset, boolean notify, boolean reversed) {
+        VodPlayRequest active = state.getActiveRequest();
+        if (active != null) {
+            // The highlighted line can be browsing-only: an unmatched line
+            // does not replace the currently playing or requested episode.
+            Flag owner = state.findFlag(host.getVodKey(), active);
+            Episode current = state.findEpisode(host.getVodKey(), owner, active);
+            if (current == null) return;
+            List<Episode> episodes = owner.getEpisodes();
+            int next = episodes.indexOf(current) + offset;
+            if (next >= 0 && next < episodes.size()) {
+                if ((owner != state.getFlag() || !current.isSelected()) && !restorePlaybackSelection(active)) return;
+                selectEpisode(episodes.get(next));
+                return;
+            }
+        } else {
+            if (!state.hasEpisode()) return;
+            Episode item = state.getRelativeEpisode(offset);
+            if (!item.isSelected()) {
+                selectEpisode(item);
+                return;
+            }
+        }
+        if (notify && offset > 0) host.showNoNext(reversed);
+        else if (notify) host.showNoPrev(reversed);
+    }""")
+
+
+def tv_vod_active_line_preload(src):
+    return one(src, """        if (!state.hasEpisode() || !host.canPreloadNext()) return null;
+        History history = state.getHistory();""", """        if (!state.hasEpisode() || !host.canPreloadNext()) return null;
+        VodPlayRequest active = state.getPlayingRequest();
+        // Browsing a line with no matching current episode must not queue
+        // media from a different line or an unselected episode.
+        if (active == null || !active.matches(host.getVodKey(), state.getFlag(), state.getEpisode())) return null;
+        History history = state.getHistory();""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -3456,7 +3501,8 @@ def stage(dest):
                app / "api/config/VodConfig.java": lambda s: tv_vod_backup_source(tv_direct_vod_option_publication(tv_vod_live_handoff(tv_vod_ordinary_status(vod_selection(s))))),
                app / "playback/vod/VodFallbackPolicy.java": vod_automatic_fallback_policy,
                app / "playback/vod/VodHistoryPolicy.java": lambda s: tv_history_write_ownership(tv_incognito_history_order(s)),
-               app / "playback/vod/VodPlaybackController.java": lambda s: tv_history_replace_owner(vod_detail_preload_owner(vod_automatic_fallback_player(s))),
+               app / "playback/vod/VodPlaybackController.java": lambda s: tv_vod_active_line(tv_history_replace_owner(vod_detail_preload_owner(vod_automatic_fallback_player(s)))),
+               app / "playback/vod/VodPreloader.java": tv_vod_active_line_preload,
                app / "playback/vod/VodPlaybackHost.java": vod_catalogue_host,
                app / "api/config/LiveConfig.java": lambda s: tv_live_plain_catalog_shape(tv_live_favorite_resume(tv_live_station_owner(tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s)))))),
                app / "api/parser/LiveParser.java": lambda s: tv_live_direct_group_json(tv_live_child_http_status(s)),

@@ -1,0 +1,155 @@
+package com.fongmi.android.tv.playback.vod;
+
+import androidx.media3.common.C;
+import androidx.media3.common.MediaMetadata;
+import com.fongmi.android.tv.bean.*;
+import com.fongmi.android.tv.playback.PlaybackResult;
+import com.fongmi.android.tv.utils.SourceUrl;
+import com.sun.net.httpserver.HttpServer;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+class VodSkipPolicy {
+    static long startPositionMs(History history, Result result, long ignored) { return 0; }
+}
+
+class VodPlaybackMedia {
+    static MediaMetadata metadata(History h, Flag f, Episode e, Result r) { return new MediaMetadata(); }
+}
+
+public class ActiveLineProof {
+    static int total,passed;
+    static String origin;
+    static final Set<String> IDS = Set.of("a1","a2","a3","b1","b2","match2","match3");
+    static final class Fixture {
+        final History history = new History();
+        final VodPlaybackState state = new VodPlaybackState();
+        final VodHistoryPolicy historyPolicy = new VodHistoryPolicy();
+        final Flag lineA = Flag.create("main", "Episode 1$a1#Episode 2$a2#Episode 3$a3");
+        final Flag lineB = Flag.create("extras", "Trailer$b1#Behind Scenes$b2");
+        final VodPlaybackHost host;
+        final VodDataSource dataSource;
+        final VodPreloader preloader;
+        final Controller controller;
+        final List<String> plays = new ArrayList<>(), bodies = new ArrayList<>(), saves = new ArrayList<>();
+        VodPlayRequest preload,prepared;
+        String hint="";
+        Flag shown;
+        Episode selected;
+        long clock;
+        boolean finishing;
+        Fixture(int start, boolean active){
+            state.setFlags(List.of(lineA,lineB));
+            lineA.setSelected(lineA);lineA.toggle(true,lineA.getEpisodes().get(start));shown=lineA;selected=lineA.getEpisodes().get(start);
+            state.setHistory(history);historyPolicy.updateEpisode(history,lineA,selected);
+            history.position=12_345;history.duration=61_000;
+            state.setQuality(new Result(selected.getUrl(),lineA.getFlag()));
+            if(active)state.setPlayingRequest(VodPlayRequest.create("site",lineA,selected));
+            host=(VodPlaybackHost)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class<?>[]{VodPlaybackHost.class},(o,m,args)->{
+                return switch(m.getName()){
+                    case "getVodKey"->"site";
+                    case "getVodPlayId","getVodMark"->"";
+                    case "hasPlaybackSession","canPreloadNext","isPlayerPlaying"->true;
+                    case "isHostFinishing"->finishing;
+                    case "clearPreload"->{prepared=null;yield null;}
+                    case "seekToPreloaded"->false;
+                    case "preloadPlayback"->{var request=(VodPlayRequest)args[3];body(request);prepared=request;yield true;}
+                    case "renderFlagSelection"->{shown=(Flag)args[0];yield null;}
+                    case "renderEpisodeSelection"->{selected=(Episode)args[0];yield null;}
+                    case "renderEpisodes","renderReverseEpisodes","renderQualityVisible",
+                         "onPlaybackRequested","stopPlaybackForEpisodeTransition","clearVodPlayId"->null;
+                    case "showNoNext"->{hint="next:" + args[0];yield null;}
+                    case "showNoPrev"->{hint="prev:" + args[0];yield null;}
+                    default->throw new AssertionError("unexpected host call " + m.getName());
+                };
+            });
+            dataSource=(VodDataSource)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class<?>[]{VodDataSource.class},(o,m,args)->{
+                return switch(m.getName()){
+                    case "preloadContent"->{preload=(VodPlayRequest)args[0];yield null;}
+                    case "cancelPreloadContent"->{preload=null;yield null;}
+                    case "playerContent"->{var request=(VodPlayRequest)args[0];plays.add(request.getFlag()+":"+request.getId());body(request);yield null;}
+                    default->throw new AssertionError("unexpected provider call " + m.getName());
+                };
+            });
+            preloader=new VodPreloader(host,dataSource,state,()->clock);
+            controller=new Controller(this);
+        }
+        void body(VodPlayRequest request)throws Exception{
+            need(IDS.contains(request.getId()),"not a fixture ID");
+            var c=(HttpURLConnection)URI.create(origin+"/item/"+request.getId()).toURL().openConnection();
+            c.setConnectTimeout(2000);c.setReadTimeout(2000);
+            try(var in=c.getInputStream()){
+                need(c.getResponseCode()==200&&new String(in.readAllBytes(),StandardCharsets.UTF_8).equals("body-"+request.getId()),"complete precise synthetic body");
+            }finally{c.disconnect();}
+            bodies.add(request.getId());
+        }
+        void browse(){
+            var active=state.getActiveRequest();
+            controller.selectFlag(lineB);
+            need(state.getFlag()==lineB&&shown==lineB&&state.getActiveRequest()==active&&plays.isEmpty(),"unmatched line is browsing only");
+        }
+        void mature(){clock+=15_001;preloader.onTimeChanged();}
+        void resolvePending(){
+            need(preload!=null,"no prepared resolver request");
+            preloader.onResult(new PlaybackResult<>(preload,new Result(preload.getId(),preload.getFlag())));
+        }
+        void completed(String flag,String id){
+            need(plays.equals(List.of(flag+":"+id))&&bodies.equals(List.of(id)),"wrong ordinary player request/body: "+plays);
+            need(state.getPendingRequest()!=null&&state.getPendingRequest().getFlag().equals(flag)&&state.getPendingRequest().getId().equals(id),"wrong pending owner");
+            need(history.getVodFlag().equals(flag)&&history.getEpisodeUrl().equals(id)&&selected.getUrl().equals(id)&&shown.getFlag().equals(flag),"history/view does not follow selected item");
+        }
+        void savedOld(String id){need(saves.equals(List.of("main:"+id+":12345")),"old episode not saved before transition");}
+    }
+    // Project precisely the production public entry points, line matching,
+    // requests, history selection, and real preloader to ordinary I/O doubles.
+    static class Controller {
+        final Fixture f;final VodPlaybackState state;final VodPlaybackHost host;final VodPreloader preloader;
+        final VodHistoryPolicy historyPolicy;final VodDataSource dataSource;
+        private DeferredCatalogueDetail deferredCatalogueDetail;
+        private record DeferredCatalogueDetail(VodPlayRequest request, VodDetailResult detail) {}
+        Controller(Fixture f){this.f=f;state=f.state;host=f.host;preloader=f.preloader;historyPolicy=f.historyPolicy;dataSource=f.dataSource;}
+        void saveCurrentHistory(){var h=state.getHistory();f.saves.add(h.getVodFlag()+":"+h.getEpisodeUrl()+":"+h.position);}
+        void clearSkipState(){}
+        void publishPlaybackMetadata(Episode item){}
+        void requestSavedEpisode(History history){throw new AssertionError("fixture is ordinary unresolved ID");}
+        void applyPlaybackResult(Result result,VodPlayRequest request){throw new AssertionError("not a prepared-transition fixture");}
+        /*CONTROLLER*/
+    }
+    interface Case {void run()throws Exception;}
+    static void need(boolean x,String why){if(!x)throw new AssertionError(why);}
+    static void test(String name,Case c){total++;try{c.run();passed++;}catch(Throwable e){System.out.println("FAIL "+name+": "+e.getMessage());}}
+    public static void main(String[] args)throws Exception{
+        HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        server.createContext("/",x->{try{
+            var p=x.getRequestURI();String path=p.getRawPath();
+            if(!x.getRequestMethod().equals("GET")||p.getRawQuery()!=null||!path.startsWith("/item/")||!IDS.contains(path.substring(6))){
+                x.sendResponseHeaders(404,-1);return;
+            }
+            byte[] b=("body-"+path.substring(6)).getBytes(StandardCharsets.UTF_8);
+            x.sendResponseHeaders(200,b.length);try(var w=x.getResponseBody()){w.write(b);}
+        }finally{x.close();}});
+        server.start();origin="http://127.0.0.1:"+server.getAddress().getPort();
+        try{
+            test("normal next in active line",()->{var f=new Fixture(1,true);f.controller.nextEpisode(true);f.completed("main","a3");f.savedOld("a2");});
+            test("browse unmatched line keeps current history and playback",()->{var f=new Fixture(1,true);f.browse();need(f.history.getVodFlag().equals("main")&&f.history.getEpisodeUrl().equals("a2")&&f.history.position==12345,"browse changed history");});
+            test("remote Next while browsing unmatched line uses playing line",()->{var f=new Fixture(1,true);f.browse();f.controller.nextEpisode(true);f.completed("main","a3");f.savedOld("a2");});
+            test("remote Previous while browsing unmatched line uses playing line",()->{var f=new Fixture(1,true);f.browse();f.controller.prevEpisode(true);f.completed("main","a1");f.savedOld("a2");});
+            test("normal episode end while browsing unmatched line advances playing line",()->{var f=new Fixture(1,true);f.browse();f.controller.playbackEnded();f.completed("main","a3");f.savedOld("a2");});
+            test("reverse-play selection neither preloads browsing line nor misroutes next",()->{var f=new Fixture(1,true);f.browse();f.controller.setRevPlay(true);f.mature();need(f.preload==null,"browsed extras were resolved for next preload");f.controller.nextEpisode(true);f.completed("main","a1");f.savedOld("a2");});
+            test("reverse sort while browsing unmatched line does not preload its unrelated first row",()->{var f=new Fixture(1,true);f.browse();f.controller.reverseEpisode(false);f.mature();need(f.preload==null,"browsed extras queued after sort");f.controller.nextEpisode(true);f.completed("main","a1");f.savedOld("a2");});
+            test("end of playing line while browsing extras reports boundary and leaves browse",()->{var f=new Fixture(2,true);f.browse();var active=f.state.getPlayingRequest();f.controller.nextEpisode(true);need(f.plays.isEmpty()&&f.bodies.isEmpty()&&f.state.getPlayingRequest()==active&&f.state.getFlag()==f.lineB&&f.hint.equals("next:false"),"end boundary incorrectly opened different line");});
+            test("previous at start of playing line does not open extras",()->{var f=new Fixture(0,true);f.browse();f.controller.prevEpisode(true);need(f.plays.isEmpty()&&f.hint.equals("prev:false"),"start moved to unrelated line");});
+            test("silent boundary remains silent",()->{var f=new Fixture(2,true);f.browse();f.controller.nextEpisode(false);need(f.plays.isEmpty()&&f.hint.isEmpty(),"silent boundary moved or notified");});
+            test("explicit alternate episode still starts that episode",()->{var f=new Fixture(1,true);f.browse();f.controller.selectEpisode(f.lineB.getEpisodes().get(1));f.completed("extras","b2");f.savedOld("a2");});
+            test("pending normal request preserves next owner while browsing",()->{var f=new Fixture(1,false);f.state.setPendingRequest(VodPlayRequest.create("site",f.lineA,f.lineA.getEpisodes().get(1)));f.browse();f.controller.nextEpisode(true);f.completed("main","a3");});
+            test("empty alternate line does not block normal next of playing item",()->{var f=new Fixture(1,true);f.lineB.getEpisodes().clear();f.browse();f.controller.nextEpisode(true);f.completed("main","a3");});
+            test("no current matching active item refuses arbitrary unrelated next",()->{var f=new Fixture(1,true);f.browse();f.lineA.getEpisodes().remove(1);f.controller.nextEpisode(true);need(f.plays.isEmpty()&&f.state.getPlayingRequest()!=null,"previously playing missing item promoted unrelated row");});
+            test("ordinary preload still waits then resolves precise next body",()->{var f=new Fixture(1,true);f.preloader.update(f.state.getQuality());need(f.preload==null,"preload did not wait");f.clock=10_000;f.preloader.onTimeChanged();need(f.preload==null,"preload started early");f.clock=15_001;f.preloader.onTimeChanged();need(f.preload!=null&&f.preload.getFlag().equals("main")&&f.preload.getId().equals("a3"),"wrong ordinary next resolver");f.resolvePending();need(f.prepared==f.preload&&f.bodies.equals(List.of("a3")),"wrong prepared result");});
+            test("selecting a line with actual matching episode preserves seamless change",()->{var f=new Fixture(1,true);var matching=Flag.create("matched","Episode 2$match2#Episode 3$match3");f.state.setFlags(List.of(f.lineA,f.lineB,matching));f.controller.selectFlag(matching);f.completed("matched","match2");need(f.history.position==12345&&f.history.duration==61000,"matched episode lost seamless position");});
+            test("no active request ordinary selected-line next preserved",()->{var f=new Fixture(1,false);f.controller.nextEpisode(true);f.completed("main","a3");});
+        }finally{server.stop(0);}
+        System.out.println("TV_VOD_ACTIVE_LINE "+passed+"/"+total+" (exact normal navigation, localhost synthetic complete body, no Android)");
+        if(passed!=total)System.exit(1);
+    }
+}

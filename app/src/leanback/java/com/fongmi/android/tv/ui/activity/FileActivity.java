@@ -32,6 +32,7 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
     private FileAdapter mAdapter;
     private File dir;
     private List<File> entries = List.of();
+    private DirectoryRows displayedRows;
     private Map<File, TvStorageRoots.Volume> volumes = Map.of();
     private TvStorageRoots.Volume volume;
     private String pendingDirectory;
@@ -134,8 +135,9 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
         return row >= 0 && row < entries.size() ? entries.get(row) : null;
     }
 
-    private void update(File dir, String selection, String selectionPath) {
-        this.dir = dir;
+    private record DirectoryRows(List<File> files, Map<File, String> labels, Map<File, Boolean> directories) {}
+
+    private DirectoryRows readRows(File dir) {
         Map<File, String> labels = new LinkedHashMap<>();
         List<File> files = new ArrayList<>();
         File root = volume == null ? Path.root() : volume.root();
@@ -154,7 +156,33 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
                 // Storage can disappear while the directory is being listed.
             }
         }
-        entries = files;
+        Map<File, Boolean> directories = new LinkedHashMap<>();
+        for (File file : files) {
+            try {
+                directories.put(file, file.isDirectory());
+            } catch (SecurityException ignored) {
+                directories.put(file, false);
+            }
+        }
+        return new DirectoryRows(List.copyOf(files), Map.copyOf(labels), Map.copyOf(directories));
+    }
+
+    private void update(File dir, String selection, String selectionPath) {
+        showRows(dir, readRows(dir), selection, selectionPath);
+    }
+
+    private void refreshDirectory() {
+        DirectoryRows fresh = readRows(dir);
+        if (fresh.equals(displayedRows)) return;
+        File selected = selectedFile();
+        showRows(dir, fresh, null, selected == null ? null : selected.getPath());
+    }
+
+    private void showRows(File dir, DirectoryRows rows, String selection, String selectionPath) {
+        this.dir = dir;
+        displayedRows = rows;
+        entries = rows.files();
+        Map<File, String> labels = rows.labels();
         mAdapter.addAll(entries, labels);
         mBinding.progressLayout.showContent(true, entries.size());
         if (entries.isEmpty()) return;
@@ -203,7 +231,7 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
         if (!resumed || !granted || stopWatching != null || isFinishing() || isDestroyed()) return;
         long epoch = ++watchEpoch;
         stopWatching = TvStorageRoots.observe(this, granted, () -> {
-            if (resumed && watchEpoch == epoch && !isFinishing() && !isDestroyed()) refreshVolumes();
+            if (resumed && watchEpoch == epoch && !isFinishing() && !isDestroyed() && refreshVolumes()) refreshDirectory();
         });
     }
 
@@ -211,7 +239,7 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
     protected void onResume() {
         super.onResume();
         resumed = true;
-        if (dir != null) refreshVolumes();
+        if (dir != null && refreshVolumes()) refreshDirectory();
         watchVolumes();
     }
 
