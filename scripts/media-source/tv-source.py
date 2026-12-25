@@ -3576,6 +3576,86 @@ def tv_chapter_row_identity(src):
     }""")
 
 
+
+def tv_plain_http_catalog_tokens(src):
+    # A direct HTTP fragment is part of the provider URL, not a new backup
+    # line or a playlist format/group marker. Keep non-HTTP and advanced
+    # declaration/inline-option parsing on the exact original path.
+    src = one(src, '    private static final Pattern M3U = Pattern.compile("^(?!.*#genre#).*#EXTM3U.*", Pattern.MULTILINE);',
+                  '    private static final Pattern M3U = Pattern.compile("^[\\t ]*#EXTM3U(?:[\\t ,:].*|$)", Pattern.MULTILINE);\n'
+                  '    private static final Pattern TXT_ALT = Pattern.compile("#(?=[\\t ]*https?://)");\n'
+                  '    private static final Pattern URI_HEAD = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*://");')
+    src = one(src, """    private static void txt(Live live, String text) {""",
+              """    private static boolean plainHttpLine(String value) {
+        String line = value.trim();
+        return line.startsWith("http://") || line.startsWith("https://");
+    }
+
+    private static boolean plainHttpTxt(String value) {
+        if (!plainHttpLine(value) || value.indexOf('|') >= 0) return false;
+        for (String token : value.split("#", -1)) {
+            String part = token.trim();
+            if (URI_HEAD.matcher(part).find() && !plainHttpLine(part)) return false;
+        }
+        return true;
+    }
+
+    private static String[] plainHttpAlternatives(String value) {
+        String[] urls = TXT_ALT.split(value, -1);
+        for (int i = 0; i < urls.length; i++) {
+            String line = urls[i].trim();
+            int hash = line.indexOf('#');
+            // Empty trailing separators were ignored by the existing TXT
+            // format. Keep non-empty fragments exactly as supplied.
+            if (hash >= 0 && line.substring(hash).chars().allMatch(ch -> ch == '#' || Character.isWhitespace(ch)))
+                line = line.substring(0, hash).trim();
+            urls[i] = line;
+        }
+        return urls;
+    }
+
+    private static void txt(Live live, String text) {""")
+    src = one(src, """    private static void txt(Live live, String text) {
+        Setting setting = Setting.create();""", """    private static void txt(Live live, String text) {
+        Setting setting = Setting.create();
+        boolean ordinary = true;""")
+    src = one(src, """            if (setting.txtDirective(split[0])) {
+                setting.check(line);
+                continue;
+            }
+            if (line.contains("#genre#")) setting.clear();
+            if (line.contains("#genre#")) live.getGroups().add(Group.create(split[0], live.isPass()));""", """            if (setting.txtDirective(split[0])) {
+                ordinary = false;
+                setting.check(line);
+                continue;
+            }
+            boolean plain = ordinary && split.length > 1 && plainHttpTxt(split[1]);
+            if (!plain && line.contains("#genre#")) {
+                setting.clear();
+                ordinary = true;
+                live.getGroups().add(Group.create(split[0], live.isPass()));
+            }""")
+    src = one(src, '                for (String url : split[1].split("#")) {',
+                  '                for (String url : plain ? plainHttpAlternatives(split[1]) : split[1].split("#")) {')
+    src = one(src, """        Channel channel = Channel.create("");
+        String pending = null;""", """        Channel channel = Channel.create("");
+        String pending = null;
+        boolean ordinary = true;""")
+    src = one(src, """            if (setting.find(line)) {
+                setting.check(line);""", """            if (setting.find(line)) {
+                ordinary = false;
+                setting.check(line);""")
+    src = one(src, "                if (pending != null) setting.clear();",
+                  "                if (pending != null) {\n                    setting.clear();\n                    ordinary = true;\n                }")
+    src = one(src, """                if (parts.length > 1) setting.headers(parts[1]);
+                channel.getUrls().add(parts[0]);
+                setting.copy(channel).clear();""", """                if (parts.length > 1) setting.headers(parts[1]);
+                channel.getUrls().add(ordinary && parts.length == 1 && plainHttpLine(parts[0]) ? parts[0].trim() : parts[0]);
+                setting.copy(channel).clear();
+                ordinary = true;""")
+    return src
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -3597,7 +3677,7 @@ def stage(dest):
                app / "playback/vod/VodPreloader.java": tv_vod_active_line_preload,
                app / "playback/vod/VodPlaybackHost.java": vod_catalogue_host,
                app / "api/config/LiveConfig.java": lambda s: tv_live_plain_catalog_shape(tv_live_favorite_resume(tv_live_station_owner(tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s)))))),
-               app / "api/parser/LiveParser.java": lambda s: tv_live_direct_group_json(tv_live_child_http_status(s)),
+               app / "api/parser/LiveParser.java": lambda s: tv_plain_http_catalog_tokens(tv_live_direct_group_json(tv_live_child_http_status(s))),
                app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),
                app / "bean/Epg.java": lambda s: live_guide_single_airing(live_empty_guide_retry_data(live_guide_gap_times(s))),
                app / "playback/live/LivePlaybackController.java": lambda src: tv_live_navigation_and_bookmarks(live_guide_click_airing(src)),

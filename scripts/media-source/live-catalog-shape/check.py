@@ -52,7 +52,8 @@ def main():
         "private static boolean endsQuotedValue(", "private static String extractName(", "private static Catchup parseCatchup(",
         "private static void requireActive(", "private static Live pendingRows(", "public static void text(",
         "private static void json(", "private static void apply(", "private static void m3u(", "private static Channel m3uStation(",
-        "private static void txt("))
+        "private static void txt(")) + "\n" + "\n".join(method(parser,n, optional=True) for n in
+        ("private static boolean plainHttpLine(", "private static boolean plainHttpTxt(", "private static String[] plainHttpAlternatives("))
     json_methods="\n".join(method(json,n) for n in ("public static JsonElement parse(","public static boolean isObj(",
         "public static boolean isArray(","public static String safeString(","public static List<JsonElement> safeListElement(",
         "public static List<String> safeListString("))

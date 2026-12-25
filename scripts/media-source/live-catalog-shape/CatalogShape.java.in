@@ -65,11 +65,11 @@ public class CatalogShape {
     // advanced setting, license, media request, or plugin is invoked.
     static class Setting {
         static Setting create(){return new Setting();}
-        boolean find(String line){return false;}
-        boolean txtDirective(String field){return false;}
-        void check(String line){throw new AssertionError("unexpected directive");}
+        boolean find(String line){return line.equals("#EXTVLCOPT:http-user-agent=LocalFixture");}
+        boolean txtDirective(String field){return field.equals("ua=LocalFixture");}
+        void check(String line){if(!find(line)&&!txtDirective(line))throw new AssertionError("unexpected directive");}
         void clear(){}Setting forRow(){return this;}Setting copy(Channel c){return this;}
-        void headers(String line){throw new AssertionError("unexpected inline options");}
+        void headers(String line){if(!line.equals("ua=LocalFixture"))throw new AssertionError("unexpected inline options");}
     }
     static class LiveParser {
     /*PARSER*/
@@ -132,6 +132,36 @@ public class CatalogShape {
         samples.put("200-msg",fail(200,"{\"msg\":\"Synthetic service unavailable\"}","Synthetic service unavailable"));
         samples.put("401-msg",fail(401,"{\"msg\":\"Synthetic service unavailable\"}","Synthetic service unavailable"));
     }
+    record OrdinaryRow(String group,String name,List<String> lines){}
+    static final Map<String,List<OrdinaryRow>> ordinary=new LinkedHashMap<>();
+    static OrdinaryRow row(String g,String n,String...u){return new OrdinaryRow(g,n,List.of(u));}
+    static void shape(String id,String content,OrdinaryRow...rows){
+        samples.put(id,txt(content,rows[0].name()));
+        ordinary.put(id,List.of(rows));
+    }
+    static {
+        shape("txt-url-fragment","First,"+A+"#t=1,2",row("Live","First",A+"#t=1,2"));
+        shape("txt-two-lines-fragments","News,#genre#\nFirst,"+A+"#part#"+B+"#tail\nSecond,"+B,
+                row("News","First",A+"#part",B+"#tail"),row("News","Second",B));
+        shape("txt-http-line-spaces","First,\t "+A+"  # "+B+" \t",row("Live","First",A,B));
+        shape("txt-genre-url-fragment","First,"+A+"#genre#\nSecond,"+B,row("Live","First",A+"#genre#"),row("Live","Second",B));
+        shape("txt-m3u-url-fragment","First,"+A+"#EXTM3U\nSecond,"+B,row("Live","First",A+"#EXTM3U"),row("Live","Second",B));
+        shape("txt-empty-alternatives","First,"+A+"##"+B+"#",row("Live","First",A,B));
+        shape("txt-original-two-lines","News,#genre#\nFirst,"+A+"#"+B,row("News","First",A,B));
+        shape("txt-distinct-groups","News,#genre#\nFirst,"+A+"\nSports,#genre#\nSecond,"+B,row("News","First",A),row("Sports","Second",B));
+        shape("m3u-http-line-spaces","#EXTM3U\n#EXTINF:-1 group-title=\"News\",First\n\t "+A+" \t",row("News","First",A));
+        shape("m3u-indented-header","  #EXTM3U\n\t#EXTINF:-1 group-title=\"News\",First\n"+A,row("News","First",A));
+        shape("m3u-header-label-hash","#EXTM3U name=\"News #genre#\"\n#EXTINF:-1 group-title=\"News\",First\n"+A,row("News","First",A));
+        shape("m3u-direct-url-fragment","#EXTM3U\n#EXTINF:-1 group-title=\"News\",First\n"+A+"#part",row("News","First",A+"#part"));
+        // Legacy declaration and mixed-scheme token shape only. No header is
+        // sent, and no media URL (HTTP or otherwise) is opened by this fixture.
+        shape("legacy-txt-inline-unchanged","First,"+A+" |ua=LocalFixture#"+B,row("Live","First",A+" ",B));
+        shape("legacy-txt-directive-unchanged","ua=LocalFixture\nFirst, "+A+" #part",row("Live","First"," "+A+" ","part"));
+        shape("legacy-txt-non-http-alternate-unchanged","First,"+A+"#file://fixture/clip.mp4",row("Live","First",A,"file://fixture/clip.mp4"));
+        shape("legacy-m3u-directive-unchanged","#EXTM3U\n#EXTINF:-1 group-title=\"News\",First\n#EXTVLCOPT:http-user-agent=LocalFixture\n "+A+" ",row("News","First"," "+A+" "));
+        shape("txt-genre-resets-ordinary","ua=LocalFixture\nNews,#genre#\nFirst,"+A+"#part",row("News","First",A+"#part"));
+
+    }
     static Decoder.Content fetch(String local,String id,int expected)throws Exception {
         URI uri=URI.create(local+"/"+id);
         if(!"127.0.0.1".equals(uri.getHost())||!"http".equals(uri.getScheme()))throw new AssertionError("local only");
@@ -159,7 +189,12 @@ public class CatalogShape {
                 check(c.home!=original&&c.publications==1&&c.commits==1,"valid input not published");
                 check(Objects.equals(c.home.getName(),f.expectedHome()),"wrong current source");
                 check(Objects.equals(first(c.home),f.expectedFirst()),"wrong parsed station");
-                if(f.expectedFirst()!=null)check(c.home.getGroups().get(0).getChannel().get(0).getUrls().get(0).equals(A),"wrong ordinary media line");
+                if(ordinary.containsKey(id)) {
+                    List<OrdinaryRow> actual=new ArrayList<>();
+                    for(Group group:c.home.getGroups())for(Channel channel:group.getChannel())
+                        actual.add(new OrdinaryRow(group.getName(),channel.getName(),List.copyOf(channel.getUrls())));
+                    check(actual.equals(ordinary.get(id)),"ordinary catalog shape != expected: "+actual);
+                } else if(f.expectedFirst()!=null)check(c.home.getGroups().get(0).getChannel().get(0).getUrls().get(0).equals(A),"wrong ordinary media line");
             }
             passed++;System.out.println("PASS "+id);
         }catch(Throwable e){System.out.println("FAIL "+id+" "+e.getMessage());}
