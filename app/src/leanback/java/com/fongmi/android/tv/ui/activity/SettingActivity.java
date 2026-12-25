@@ -6,7 +6,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.view.View;
+import android.view.WindowManager;
 
+import androidx.appcompat.app.AlertDialog;
+import androidx.lifecycle.Lifecycle;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.BuildConfig;
@@ -18,6 +21,7 @@ import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.databinding.ActivitySettingBinding;
+import com.fongmi.android.tv.databinding.ViewProgressBinding;
 import com.fongmi.android.tv.db.BackupManager;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
@@ -42,6 +46,7 @@ import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.bean.Doh;
 import com.github.catvod.net.OkHttp;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
@@ -56,6 +61,10 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     private String[] size;
     private long cacheSizeRevision;
     private final Object[] fileConfigOwner = new Object[3];
+    private Object sourceUiOwner;
+    private int sourceUiType = -1;
+    private AlertDialog sourceProgress;
+    private boolean sourceCacheRefreshPending;
 
     private Runnable cancelXrayMeasurement;
 
@@ -63,6 +72,21 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     protected void onPause() {
         if (cancelXrayMeasurement != null) cancelXrayMeasurement.run();
         super.onPause();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (sourceCacheRefreshPending) {
+            sourceCacheRefreshPending = false;
+            setCacheText();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        retireSourceProgress();
+        super.onStop();
     }
 
     public static void start(Activity activity) {
@@ -165,33 +189,78 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     private void load(Config config) {
         switch (config.getType()) {
             case 0:
-                VodConfig.load(config, getCallback());
+                VodConfig.load(config, getCallback(0));
                 break;
             case 1:
-                LiveConfig.load(config, getCallback());
+                LiveConfig.load(config, getCallback(1));
                 break;
             case 2:
-                WallConfig.selectCustom(config, getCallback());
+                WallConfig.selectCustom(config, getCallback(2));
                 break;
         }
     }
 
-    private Callback getCallback() {
+    private boolean sourceUiVisible() {
+        return !isFinishing() && !isDestroyed()
+                && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED);
+    }
+
+    private boolean ownsSourceProgress(Object owner) {
+        return sourceUiOwner == owner && sourceUiVisible();
+    }
+
+    private void retireSourceProgress() {
+        sourceUiOwner = null;
+        sourceUiType = -1;
+        AlertDialog dialog = sourceProgress;
+        sourceProgress = null;
+        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+    }
+
+    private Callback getCallback(int type) {
+        // Source loads can complete independently. Only their foreground feedback
+        // is exclusive: a retired load cannot dismiss a newer or unrelated dialog.
+        retireSourceProgress();
+        Object owner = new Object();
+        sourceUiOwner = owner;
+        sourceUiType = type;
         return new Callback() {
+            private boolean started;
+            private boolean complete;
+
             @Override
             public void start() {
-                Notify.progress(getActivity());
+                if (started || complete || !ownsSourceProgress(owner)) return;
+                started = true;
+                ViewProgressBinding binding = ViewProgressBinding.inflate(getLayoutInflater());
+                AlertDialog dialog = new MaterialAlertDialogBuilder(SettingActivity.this)
+                        .setView(binding.getRoot()).create();
+                sourceProgress = dialog;
+                try {
+                    if (dialog.getWindow() != null) dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                    dialog.show();
+                } catch (WindowManager.BadTokenException ignored) {
+                    // The Activity's window can go away while a request is starting;
+                    // this does not cancel or change the actual source selection.
+                    retireSourceProgress();
+                }
             }
 
             @Override
             public void success() {
-                Notify.dismiss();
-                setCacheText();
+                if (complete) return;
+                complete = true;
+                if (ownsSourceProgress(owner)) retireSourceProgress();
+                if (sourceUiVisible()) setCacheText();
+                else if (!isFinishing() && !isDestroyed()) sourceCacheRefreshPending = true;
             }
 
             @Override
             public void error(String msg) {
-                Notify.dismiss();
+                if (complete) return;
+                complete = true;
+                if (!ownsSourceProgress(owner)) return;
+                retireSourceProgress();
                 Notify.show(msg);
             }
         };
@@ -256,12 +325,13 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
 
     private void setWallDefault(View view) {
         fileConfigOwner[2] = null;
+        if (sourceUiType == 2) retireSourceProgress();
         WallConfig.get().selectBuiltIn();
     }
 
     private void setWallRefresh(View view) {
         fileConfigOwner[2] = null;
-        WallConfig.selectCustom(WallConfig.get().getConfig(), getCallback());
+        WallConfig.selectCustom(WallConfig.get().getConfig(), getCallback(2));
     }
 
     private boolean onWallHistory(View view) {

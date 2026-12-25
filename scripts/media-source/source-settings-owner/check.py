@@ -38,8 +38,9 @@ import com.fongmi.android.tv.bean.Config;import com.fongmi.android.tv.impl.Callb
 import com.fongmi.android.tv.event.ConfigEvent;import com.fongmi.android.tv.utils.*;
 public class WallSettings {
  private final Object[] fileConfigOwner=new Object[3];
+ private int sourceUiType=-1; private void retireSourceProgress(){sourceUiType=-1;}
  public int ok,errors; public boolean isFinishing(){return false;} public boolean isDestroyed(){return false;}
- private Callback getCallback(){return new Callback(){public void success(){ok++;} public void error(String msg){errors++;}};}
+ private Callback getCallback(int type){return new Callback(){public void success(){ok++;} public void error(String msg){errors++;}};}
  public void normalDefault(){setWallDefault(null);} public void refresh(){setWallRefresh(null);}
  private static final int[] WALL_PAPERS={0,1,2,3,4}; private static final int TYPE_RES=0;
  public boolean builtIn(int mode,int type){return """+call+""";}
@@ -107,6 +108,7 @@ def main():
         (life/"Playback.java").write_text(project_lifecycle(wall))
         run(life,[life/"Playback.java"],"LifecycleHarness")
     subprocess.run(["python3","-I","-B",str(HERE/"wall-row-check.py")],check=True,timeout=15)
+    subprocess.run(["python3","-I","-B",str(HERE/"progress-check.py")],check=True,timeout=15)
     print("TV_SOURCE_SETTINGS_OWNER_HOST_COMPLETE")
 if __name__=="__main__":
     main()
