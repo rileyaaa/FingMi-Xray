@@ -2947,6 +2947,17 @@ def tv_translation_row_owner(src):
         ViewHolder''')
 
 
+def tv_local_picker_urls(src):
+    # Picker results are real file Uris. Preserve the decoded absolute path
+    # outside the primary volume as well as the existing relative primary
+    # spelling: convert() will percent-encode it exactly once for local reads.
+    # Do not change the server's access rules or any non-file URL.
+    return one(src, """        if (!ContentResolver.SCHEME_FILE.equalsIgnoreCase(uri.getScheme()) || TextUtils.isEmpty(path) || !path.startsWith(root + File.separator)) return uri.toString();
+        return "file://" + path.substring(root.length() + 1);""",
+        """        if (!ContentResolver.SCHEME_FILE.equalsIgnoreCase(uri.getScheme()) || TextUtils.isEmpty(path) || !path.startsWith(File.separator)) return uri.toString();
+        return "file://" + (path.startsWith(root + File.separator) ? path.substring(root.length() + 1) : path);""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -2955,6 +2966,7 @@ def stage(dest):
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
                app / "utils/FileChooser.java": tv_imported_source_files,
+               app / "utils/UrlUtil.java": tv_local_picker_urls,
                app / "utils/FileUtil.java": tv_source_cache_ownership,
                app / "api/config/BaseConfig.java": lambda s: tv_live_station_base(tv_backup_source_base(vod_commit_base(s))),
                app / "db/BackupManager.java": lambda s: tv_backup_manager_integrity(tv_backup_manager(s)),

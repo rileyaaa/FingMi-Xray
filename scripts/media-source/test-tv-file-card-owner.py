@@ -36,6 +36,12 @@ if __name__=="__main__":
         print(result.stdout,end="")
         if result.stderr:print(result.stderr,end="",file=sys.stderr)
         required=("FILE_CARD_OWNER 10/10 FAILURES ", "TV_FILE_NAVIGATION 24/24", "TV_A07_MOUNTED_VOLUMES 26/26")
-        raise SystemExit(0 if result.returncode==0 and all(line in result.stdout for line in required) else 4)
+        if result.returncode!=0 or not all(line in result.stdout for line in required):
+            raise SystemExit(4)
+        # The selected original file must remain usable when its normal path
+        # contains a space, Unicode, or percent characters on a removable volume.
+        paths=subprocess.run([sys.executable,"-I","-B",str(HERE/"test-tv-selected-file-url.py")],
+                             check=False,timeout=20)
+        raise SystemExit(paths.returncode)
     assert len(sys.argv)==3 and sys.argv[1]=="baseline"
     raise SystemExit(run("baseline",Path(sys.argv[2])))

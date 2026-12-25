@@ -246,13 +246,22 @@ class FileNavigationHarness {
  static java.nio.file.Path box;
  static void test(String n,Trial work)throws Exception{
   total++;PermissionUtil.reset();Path.last=null;
-  box=Files.createTempDirectory(java.nio.file.Path.of("."),"tv-chooser-fixture-");
-  Path.ROOT=Files.createDirectory(box.resolve("root")).toFile();
+  box=Files.createTempDirectory(java.nio.file.Path.of(".").toAbsolutePath().normalize(),"tv-chooser-fixture-");
+  // Android's public shared-storage root is absolute. Do not let a host
+  // provider's relative-vs-absolute directory-creation return value alter
+  // the exact File equality used to check restored ownership.
+  Path.ROOT=Files.createDirectory(box.resolve("root")).toFile().getCanonicalFile();
+  if(!Path.ROOT.isAbsolute())throw new AssertionError("non-Android fixture root");
   try{work.run();pass++;}catch(Throwable e){System.out.println("FAIL "+n+" | "+e.getMessage());}
   finally{try(var walk=Files.walk(box)){for(var p:walk.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
  }
  static void expect(boolean ok,String why){if(!ok)throw new AssertionError(why);}
- static File folder(String name)throws Exception{return Files.createDirectories(Path.ROOT.toPath().resolve(name)).toFile();}
+ static File folder(String name)throws Exception{
+  var target=Path.ROOT.toPath().resolve(name);
+  boolean missingParent=!Files.isDirectory(target.getParent());
+  var created=Files.createDirectories(target);
+  return (missingParent?created.toAbsolutePath().normalize():created).toFile();
+ }
  static File file(String name)throws Exception{return Files.writeString(Path.ROOT.toPath().resolve(name),"data").toFile();}
  static File dir(FileActivity a){
   try{Field f=FileActivity.class.getDeclaredField("dir");f.setAccessible(true);return (File)f.get(a);}

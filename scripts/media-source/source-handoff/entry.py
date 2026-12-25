@@ -3,7 +3,7 @@ from pathlib import Path
 import re,runpy,socket,time
 W=runpy.run_path(str(Path(__file__).with_name("wire.py")))
 L=W["L"];need=L["need"]
-GENERATOR="f6c549e4e174f0a6339e3e404f76fc8dd0e1a954"
+GENERATOR="41590a411d75224cb369d5bdef003ecf397f5dac"
 FINAL="B_POST_A_SETTLEMENT_CATALOGUE"
 
 def run(tv,profile,vod,clips,g,manifest,report,*,deadline,installed,interfaces=socket.if_nameindex,clock=time.monotonic):
