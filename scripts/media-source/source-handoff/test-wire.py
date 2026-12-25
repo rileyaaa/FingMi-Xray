@@ -19,9 +19,9 @@ def wait(f,why,n):
         if v:=f():return v
         time.sleep(.008)
     raise L["Refused"](why)
-def get(origin,path,header=None):
+def get(origin,path,header=None,*,timeout=2):
     h={} if header is None else {P["HEAD"]:header}
-    with urllib.request.urlopen(urllib.request.Request(origin+path,headers=h),timeout=2) as r:
+    with urllib.request.urlopen(urllib.request.Request(origin+path,headers=h),timeout=timeout) as r:
         return json.loads(r.read())
 class Wire(unittest.TestCase):
     def test_real_receipts(self):

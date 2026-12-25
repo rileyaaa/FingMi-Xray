@@ -1,0 +1,211 @@
+import java.util.*;
+import java.util.function.*;
+@interface NonNull {}
+class Bundle {
+ final Map<String,Object> values=new HashMap<>();
+ boolean containsKey(String k){return values.containsKey(k);}
+ void putBoolean(String k,boolean v){values.put(k,v);}
+ void putInt(String k,int v){values.put(k,v);}
+ void putString(String k,String v){values.put(k,v);}
+ boolean getBoolean(String k){return Boolean.TRUE.equals(values.get(k));}
+ int getInt(String k){return (int)values.getOrDefault(k,0);}
+ String getString(String k){return (String)values.get(k);}
+}
+class Intent {
+ final Bundle extras=new Bundle();
+ Intent(){}
+ Intent(Activity a,Class<?> cls){}
+ Intent putExtra(String k,String v){extras.putString(k,v);return this;}
+ Intent putExtra(String k,int v){extras.putInt(k,v);return this;}
+ boolean hasExtra(String k){return extras.containsKey(k);}
+ String getStringExtra(String k){return extras.getString(k);}
+ int getIntExtra(String k,int d){return extras.containsKey(k)?extras.getInt(k):d;}
+ Intent removeExtra(String k){extras.values.remove(k);return this;}
+}
+class Activity {
+ Intent intent; boolean finishing;
+ final Lifecycle lifecycle=new Lifecycle();
+ Intent getIntent(){return intent;}void setIntent(Intent next){intent=next;}
+ void finish(){finishing=true;}boolean isFinishing(){return finishing;}boolean isDestroyed(){return false;}
+ Lifecycle getLifecycle(){return lifecycle;}
+ protected void onNewIntent(Intent next){}
+ protected void initView(Bundle state){}
+ protected void onStart(){lifecycle.state=Lifecycle.State.STARTED;}
+ protected void onResume(){lifecycle.state=Lifecycle.State.STARTED;}
+ protected void onSaveInstanceState(Bundle state){}
+}
+class Lifecycle {
+ enum State {CREATED,STARTED,RESUMED; boolean isAtLeast(State that){return ordinal()>=that.ordinal();}}
+ State state=State.CREATED;State getCurrentState(){return state;}
+}
+class SiteApi {static final String PUSH="push",LOCAL="local";}
+class VodConfig {static int cid=10;static int getCid(){return cid;}}
+class AppDatabase {static final String SYMBOL=":";}
+class TextUtils {static boolean equals(String a,String b){return Objects.equals(a,b);}static boolean isEmpty(String s){return s==null||s.isEmpty();}}
+class ImgUtil {static String cache(String s){return s;}}
+class Notify {static int messages;static void show(int i){messages++;}}
+class R {static class string {static final int error_config_get=1;}}
+class ExternalPlayback {static void clearOptions(Intent i){}}
+class TvExternalResultOwner {String saveDocument(){return null;}void restoreDocument(String d){}void retireDelivery(){}}
+class View {
+ static final int GONE=8;
+ void setTag(Object o){}void setVisibility(int i){}Object getLayoutParams(){return null;}void scrollTo(int a,int b){}
+}
+class Adapter {void clear(){}}
+class Binding {View video=new View(),part=new View(),scroll=new View();Widget widget=new Widget();static class Widget{View clock=new View();}}
+class Clock {static Clock create(View view){return new Clock();}}
+class VodInput {static VodInput create(Activity a,Object receiver){return new VodInput();}}
+class Vod {
+ final String key;Vod(String key){this.key=key;}
+ String getSiteKey(){return key;}String getId(){return "same-id";}String getPlayId(){return "";}String getPic(){return "";}
+}
+class RowHistory {}
+class Controller {
+ int details,reset,saves,refresh;boolean owns=true;
+ void reset(){reset++;}void saveHistory(boolean exit,long time,long position,long duration){saves++;}
+ void requestDetail(){details++;}
+ void refresh(){refresh++;}
+ boolean ownsHistory(RowHistory h){return owns;}
+}
+class RefreshEvent {
+ enum Type {DETAIL,PLAYER,KEEP,SUBTITLE,DANMAKU}
+ Type getType(){return Type.DETAIL;}String getPath(){return "";}
+}
+class Sub {static Object from(String s){return new Object();}}
+class Danmaku {static Object from(String s){return new Object();}}
+class Player {void setSub(Object o){}void setDanmaku(Object o){}}
+class SeekView {void setDurationSupplier(LongSupplier s){}void setNativeScrubPolicy(BooleanSupplier a,Runnable b){}}
+class PlayerView {void setDiscMenuController(Object d){}}
+class WebView {void onResume(){}}
+class PlaybackActivity extends Activity {
+ int binds,claims,resumePlaybackCalls; Object mService;
+ boolean initialized;
+ WebView webView;
+ void configurePlayerView(){}
+ SeekView getSeekView(){return new SeekView();}
+ long getActivePlaybackDuration(){return 20;}long getActivePlaybackPosition(){return 10;}
+ boolean captureNativeScrub(){return true;}void resumeNativeScrub(){}
+ void bindPlaybackService(){binds++;mService=new Object();}
+ void addSeekListener(){}
+ void claimBinding(){if(mService!=null)claims++;}
+ boolean isRedirect(){return false;}
+ void setRedirect(boolean b){}void updateNavigationKey(){}void dispatchPendingObservers(){}
+ void initService(){initialized=true;}void updatePlaybackPlayerState(){}
+ boolean isWebPlaybackActive(){return false;}void restoreWebPlayback(){}void syncPlaybackState(){}
+ PlayerView getPlayerView(){return new PlayerView();}Object discMenu(){return null;}
+ void resumePlayback(){if(mService!=null)resumePlaybackCalls++;}
+ public String getHistoryKey(){return "";}
+ public boolean isHostFinishing(){return false;}
+ public boolean isPlaybackCurrent(){return mService!=null;}
+ public boolean isNativePlaybackCurrent(){return isPlaybackCurrent();}
+ Player player(){return new Player();}
+ @@BASE@@
+}
+class VideoActivity extends PlaybackActivity {
+ @@FIELDS@@
+ Object mFrameParams;Clock mClock;VodInput mInput;
+ Runnable mR1,mR2,mR3,mR4;
+ final Binding mBinding=new Binding();final Adapter mPartAdapter=new Adapter();
+ final Controller mVod=new Controller();final TvExternalResultOwner externalResult=new TvExternalResultOwner();
+ boolean externalPlaybackCompleted;RowHistory mHistory=new RowHistory();
+ int requestedCatalog,retiredSources;String requestedID;
+ void hideControl(){}void updateFocus(){}void setTraffic(){}void showEmpty(){}
+ void setRecyclerView(){}void setVideoView(){}void setViewModel(){}
+ void renderFallbackName(String s){}void checkCast(){}
+ void checkId(){mVod.details++;requestedCatalog=VodConfig.getCid();requestedID=getId();}
+ void onDetailFallbackCancelled(){}void retireVodSource(){retiredSources++;}
+ void checkKeepImg(){}
+ @@VIDEO@@
+ static Intent entry(String site){return createIntent(new Activity(),site,"same-id","ordinary title","");}
+ static VideoActivity launch(Intent i,Bundle state){VideoActivity v=new VideoActivity();v.setIntent(i);v.initView(state);v.onStart();v.onResume();return v;}
+ Bundle save(){Bundle s=new Bundle();onSaveInstanceState(s);return s;}
+ boolean keep(){return canKeep();}
+ void savePlayback(){saveHistory(true);}
+}
+public class CatalogHarness {
+ static int passed,total;
+ interface Test{void run();}
+ static void expect(boolean value){if(!value)throw new AssertionError();}
+ static void check(String name,Test test){
+   total++;VodConfig.cid=10;Notify.messages=0;
+   try{test.run();passed++;System.out.println("PASS "+name);}
+   catch(RuntimeException|AssertionError failure){System.out.println("FAIL "+name);}
+ }
+ public static void main(String[] args){
+   check("catalog entry starts correct ordinary source",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry("site"),null);
+     expect(a.requestedCatalog==10 && a.getHistoryKey().endsWith(":10") && !a.finishing && a.binds==1 && a.mVod.details==1);
+   });
+   check("same catalog reconstructs and rebinds same detail",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry("site"),null);
+     VideoActivity b=VideoActivity.launch(a.intent,a.save());
+     expect(!b.finishing && b.requestedCatalog==10 && b.mVod.details==1);
+   });
+   check("profile changes before pending Activity started, no wrong request or binding",()->{
+     Intent a=VideoActivity.entry("site");VodConfig.cid=20;
+     VideoActivity b=VideoActivity.launch(a,null);
+     expect(b.finishing && b.binds==0 && b.claims==0 && b.mVod.details==0);
+   });
+   check("normal task restore after profile change does not resolve same ID in new profile",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry("site"),null);Bundle b=a.save();
+     VodConfig.cid=20;VideoActivity old=VideoActivity.launch(a.intent,b);
+     expect(old.finishing && old.binds==0 && old.claims==0 && old.mVod.details==0 && Notify.messages==1);
+   });
+   check("already opened task returning under changed profile keeps old history identity and refuses resume",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry("site"),null);
+     int claims=a.claims,plays=a.resumePlaybackCalls;
+     VodConfig.cid=20;expect(a.getHistoryKey().endsWith(":10"));a.onStart();a.onResume();
+     expect(a.finishing && a.claims==claims && a.resumePlaybackCalls==plays);
+   });
+   check("singleTop same key and ID from another selected catalog is a new detail",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry("site"),null);
+     VodConfig.cid=20;Intent b=VideoActivity.entry("site");a.onNewIntent(b);
+     expect(a.requestedCatalog==20 && a.intent==b && a.mVod.details==2 && a.retiredSources==1 && a.mVod.saves==0);
+   });
+   check("same selected catalog and same ID still idempotent",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry("site"),null);
+     a.onNewIntent(VideoActivity.entry("site"));expect(a.mVod.details==1 && a.retiredSources==0);
+   });
+   check("late old normal launch cannot replace valid current detail",()->{
+     Intent retired=VideoActivity.entry("other-site");VodConfig.cid=20;
+     VideoActivity b=VideoActivity.launch(VideoActivity.entry("site"),null);Intent current=b.intent;b.onNewIntent(retired);
+     expect(b.intent==current && b.retiredSources==0 && b.mVod.details==1 && !b.finishing);
+   });
+   check("ordinary old refresh cannot borrow new catalog",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry("site"),null);VodConfig.cid=20;
+     a.onRefreshEvent(new RefreshEvent());expect(a.finishing && a.mVod.details==1);
+   });
+   check("old profile history and favorite cannot be written under current profile",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry("site"),null);
+     expect(a.keep());a.savePlayback();expect(a.mVod.saves==1);
+     VodConfig.cid=20;a.savePlayback();expect(!a.keep()&&a.mVod.saves==1 && a.isHostFinishing());
+   });
+   check("ordinary fresh direct VIEW local remains independent of catalog",()->{
+     Intent a=VideoActivity.entry(SiteApi.LOCAL);VodConfig.cid=20;
+     VideoActivity b=VideoActivity.launch(a,null);
+     expect(!b.finishing && b.binds==1 && b.mVod.details==1);
+   });
+   check("direct PUSH restored from saved state remains independent",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry(SiteApi.PUSH),null);Bundle b=a.save();
+     VodConfig.cid=20;VideoActivity c=VideoActivity.launch(a.intent,b);
+     expect(!c.finishing && c.binds==1 && c.mVod.details==1);
+   });
+   check("normal catalog item that internally becomes PUSH still owns the previous catalog",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry("site"),null);a.usePushId("synthetic");
+     Bundle b=a.save();VodConfig.cid=20;
+     VideoActivity c=VideoActivity.launch(a.intent,b);
+     expect(c.finishing && c.binds==0 && c.mVod.details==0);
+   });
+   check("direct item explicitly switches to a catalog and owns that catalog",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry(SiteApi.PUSH),null);
+     a.prepareSource(new Vod("site"));Bundle saved=a.save();VodConfig.cid=20;
+     VideoActivity b=VideoActivity.launch(a.intent,saved);expect(b.finishing && b.mVod.details==0);
+   });
+   check("finishing normal screen may not claim player on late resume",()->{
+     VideoActivity a=VideoActivity.launch(VideoActivity.entry("site"),null);
+     a.finishing=true;int claims=a.claims,plays=a.resumePlaybackCalls;a.onResume();
+     expect(a.claims==claims && a.resumePlaybackCalls==plays);
+   });
+   System.out.println("TV_DETAIL_CATALOG_OWNER "+passed+"/"+total);if(passed!=total)System.exit(2);
+ }
+}

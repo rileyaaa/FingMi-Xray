@@ -147,6 +147,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private boolean externalPlaybackCompleted;
     private static final String STATE_EXTERNAL_DOCUMENT = "tv_external_document_owner";
     private final TvExternalResultOwner externalResult = new TvExternalResultOwner();
+    private static final String EXTRA_DETAIL_CATALOG = "tv_detail_catalog_id";
+    private static final String STATE_DETAIL_CATALOG_BOUND = "tv_detail_catalog_bound";
+    private Integer detailCatalogId;
     private boolean useParse;
 
     private record SpeedPressOwner(PlayerManager manager, Player engine, String id, long attempt) {}
@@ -228,6 +231,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         intent.putExtra("name", name);
         intent.putExtra("key", key);
         intent.putExtra("id", id);
+        Integer catalog = catalogForIntent(intent);
+        if (catalog != null) intent.putExtra(EXTRA_DETAIL_CATALOG, catalog.intValue());
         putPic(intent, pic);
         return intent;
     }
@@ -262,15 +267,56 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return Objects.toString(getIntent().getStringExtra("id"), "");
     }
 
+    private static Integer catalogForIntent(Intent intent) {
+        String key = intent.getStringExtra("key");
+        // Direct local/PUSH playback is not a request for a catalog's site ID.
+        if (TextUtils.isEmpty(key) || SiteApi.LOCAL.equals(key) || SiteApi.PUSH.equals(key)) return null;
+        return intent.getIntExtra(EXTRA_DETAIL_CATALOG, VodConfig.getCid());
+    }
+
+    private void restoreDetailCatalog(Bundle state) {
+        if (state != null && state.containsKey(STATE_DETAIL_CATALOG_BOUND)) {
+            detailCatalogId = state.getBoolean(STATE_DETAIL_CATALOG_BOUND)
+                    ? state.getInt(EXTRA_DETAIL_CATALOG) : null;
+        } else detailCatalogId = catalogForIntent(getIntent());
+    }
+
+    private void saveDetailCatalog(Bundle state) {
+        state.putBoolean(STATE_DETAIL_CATALOG_BOUND, detailCatalogId != null);
+        if (detailCatalogId != null) state.putInt(EXTRA_DETAIL_CATALOG, detailCatalogId);
+    }
+
+    private boolean ownsDetailCatalog() {
+        return detailCatalogId == null || detailCatalogId == VodConfig.getCid();
+    }
+
+    private boolean closeIfCatalogRetired() {
+        if (ownsDetailCatalog()) return false;
+        if (!isFinishing() && !isDestroyed()) {
+            // A restored task is not an instruction to change the active profile,
+            // or to resolve the old site's ID in another profile.
+            Notify.show(R.string.error_config_get);
+            finish();
+        }
+        return true;
+    }
+
+    @Override
+    protected boolean mayActivatePlayback() {
+        return ownsDetailCatalog();
+    }
+
     private boolean isSameVideo(Intent intent) {
         String key = Objects.toString(intent.getStringExtra("key"), "");
         String id = Objects.toString(intent.getStringExtra("id"), "");
-        return TextUtils.equals(key, getKey()) && TextUtils.equals(id, getId());
+        return Objects.equals(detailCatalogId, catalogForIntent(intent))
+                && TextUtils.equals(key, getKey()) && TextUtils.equals(id, getId());
     }
 
     @Override
     public String getHistoryKey() {
-        return getKey().concat(AppDatabase.SYMBOL).concat(getId()).concat(AppDatabase.SYMBOL) + VodConfig.getCid();
+        int catalog = detailCatalogId == null ? VodConfig.getCid() : detailCatalogId;
+        return getKey().concat(AppDatabase.SYMBOL).concat(getId()).concat(AppDatabase.SYMBOL) + catalog;
     }
 
     @Override
@@ -322,6 +368,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onServiceConnected() {
+        if (closeIfCatalogRetired() || isFinishing()) return;
         mVod.onPlaybackServiceReady();
         TvNetworkRecovery.ownerReady(this);
         applyExternalReturn();
@@ -350,6 +397,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        Integer catalog = catalogForIntent(intent);
+        if (catalog != null && catalog != VodConfig.getCid()) return;
         if (TextUtils.isEmpty(intent.getStringExtra("id")) || (isSameVideo(intent) && !intent.hasExtra("history") && TextUtils.isEmpty(intent.getStringExtra("playId")))) return;
         externalResult.retireDelivery();
         onDetailFallbackCancelled();
@@ -362,6 +411,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mPartAdapter.clear();
         mBinding.part.setTag(null);
         mBinding.part.setVisibility(View.GONE);
+        detailCatalogId = catalog;
         setIntent(intent);
         renderFallbackName(getName());
         updateNavigationKey();
@@ -370,6 +420,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void initView(Bundle savedInstanceState) {
+        restoreDetailCatalog(savedInstanceState);
+        boolean retired = closeIfCatalogRetired();
         if (savedInstanceState != null) externalResult.restoreDocument(savedInstanceState.getString(STATE_EXTERNAL_DOCUMENT));
         super.initView(savedInstanceState);
         mFrameParams = mBinding.video.getLayoutParams();
@@ -382,6 +434,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         setRecyclerView();
         setVideoView();
         setViewModel();
+        if (retired) return;
         renderFallbackName(getName());
         checkCast();
         checkId();
@@ -496,7 +549,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onDetailObserved(VodDetailResult result) {
-        if (result == null) return;
+        if (result == null || closeIfCatalogRetired() || isFinishing()) return;
         if (result.isRetired(getVodKey(), getVodId())) {
             // End this loading screen without searching a different catalog for the old id.
             if (mBinding.progressLayout.isProgress()) renderEmptyDetail();
@@ -508,14 +561,17 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onPlaybackObserved(PlaybackResult<VodPlayRequest> result) {
+        if (closeIfCatalogRetired() || isFinishing()) return;
         mVod.onPlaybackResult(result);
     }
 
     private void onPreloadObserved(PlaybackResult<VodPlayRequest> result) {
+        if (closeIfCatalogRetired() || isFinishing()) return;
         mVod.onPreloadResult(result);
     }
 
     private void onSearchObserved(Result result) {
+        if (closeIfCatalogRetired() || isFinishing()) return;
         mVod.onSearchResult(result);
     }
 
@@ -580,7 +636,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public boolean isHostFinishing() {
-        return isFinishing() || isDestroyed();
+        return isFinishing() || isDestroyed() || !ownsDetailCatalog();
     }
 
     @Override
@@ -600,7 +656,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public boolean canTrackPlaybackProgress() {
-        return isWebPlaybackActive() ? canTrackActivePlaybackProgress() : isPlaybackCurrent() && player().isVod() && !isIsoNavigationPlayback();
+        return ownsDetailCatalog() && (isWebPlaybackActive() ? canTrackActivePlaybackProgress() : isPlaybackCurrent() && player().isVod() && !isIsoNavigationPlayback());
     }
 
     @Override
@@ -689,6 +745,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         retireVodSource();
         ExternalPlayback.clearOptions(getIntent());
         getIntent().putExtra("key", item.getSiteKey());
+        if (detailCatalogId == null) detailCatalogId = catalogForIntent(getIntent());
         getIntent().putExtra("id", item.getId());
         getIntent().putExtra("playId", item.getPlayId());
         if (!item.getPlayId().isEmpty()) getIntent().removeExtra("mark");
@@ -1215,7 +1272,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private boolean canKeep() {
-        return mVod != null && mVod.ownsHistory(mHistory);
+        return ownsDetailCatalog() && mVod != null && mVod.ownsHistory(mHistory);
     }
 
     private boolean onKeep() {
@@ -1534,7 +1591,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void saveHistory(boolean exit) {
-        if (!isWebPlaybackActive() && !isPlaybackCurrent()) return;
+        if (!ownsDetailCatalog() || (!isWebPlaybackActive() && !isPlaybackCurrent())) return;
         long position = getActivePlaybackPosition();
         long duration = getActivePlaybackDuration();
         if (mVod != null) mVod.saveHistory(exit, System.currentTimeMillis(), position, duration);
@@ -1730,9 +1787,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     public void finish() {
         if (!isFinishing() && ExternalPlayback.returnsResult(getIntent())) {
-            long position = externalPlaybackCompleted ? getActivePlaybackDuration() : getActivePlaybackPosition();
+            boolean catalogCurrent = ownsDetailCatalog();
+            boolean completed = catalogCurrent && externalPlaybackCompleted;
+            long position = !catalogCurrent ? C.TIME_UNSET : completed ? getActivePlaybackDuration() : getActivePlaybackPosition();
             Integer value = TvExternalResultOwner.positionForCaller(position);
-            Intent result = new Intent().putExtra("end_by", externalPlaybackCompleted ? "playback_completion" : "user");
+            Intent result = new Intent().putExtra("end_by", completed ? "playback_completion" : "user");
             if (value != null) result.putExtra("position", value.intValue());
             setResult(RESULT_OK, result);
         }
@@ -1776,7 +1835,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRefreshEvent(RefreshEvent event) {
-        if (isRedirect()) return;
+        if (closeIfCatalogRetired() || isFinishing() || isRedirect()) return;
         if (event.getType() == RefreshEvent.Type.DETAIL) mVod.requestDetail();
         else if (event.getType() == RefreshEvent.Type.PLAYER) mVod.refresh();
         else if (event.getType() == RefreshEvent.Type.KEEP) checkKeepImg();
@@ -2139,7 +2198,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     public void onChoose() {
         // A single request code must never admit concurrent chooser transactions.
-        if (externalResult.awaiting() || isFinishing() || isDestroyed() || !isNativePlaybackCurrent() || !hasPlaybackSource()) return;
+        if (!ownsDetailCatalog() || externalResult.awaiting() || isFinishing() || isDestroyed() || !isNativePlaybackCurrent() || !hasPlaybackSource()) return;
         String documentId = player().getDocumentId();
         if (!TvExternalResultOwner.validDocument(documentId)) return;
         externalResult.retireDelivery();
@@ -2149,13 +2208,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state);
+        saveDetailCatalog(state);
         // Preserve just the opaque in-flight PlaySpec identity, never data, URL or headers.
         String documentId = externalResult.saveDocument();
         if (documentId != null) state.putString(STATE_EXTERNAL_DOCUMENT, documentId);
     }
 
     private boolean ownsExternalResult(String documentId) {
-        return documentId != null && !isFinishing() && !isDestroyed() && isNativePlaybackCurrent()
+        return ownsDetailCatalog() && documentId != null && !isFinishing() && !isDestroyed() && isNativePlaybackCurrent()
                 && documentId.equals(player().getDocumentId());
     }
 
@@ -2164,7 +2224,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != 1001) return;
         TvExternalResultOwner.Request request = externalResult.consume(resultCode == RESULT_OK);
-        if (request == null || isFinishing() || isDestroyed()
+        if (request == null || !ownsDetailCatalog() || isFinishing() || isDestroyed()
                 || (!ownsExternalResult(request.documentId()) && !(request.restored() && !isBindingOwner()))) {
             externalResult.retireDelivery();
             return;
@@ -2175,7 +2235,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void queueExternalReturn(TvExternalResultOwner.Request request, boolean next, long position) {
-        if (isFinishing() || isDestroyed()) {
+        if (!ownsDetailCatalog() || isFinishing() || isDestroyed()) {
             externalResult.retireDelivery();
             return;
         }
@@ -2183,9 +2243,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void applyExternalReturn() {
-        boolean current = !isFinishing() && !isDestroyed() && isNativePlaybackCurrent();
+        boolean catalogCurrent = ownsDetailCatalog();
+        boolean current = catalogCurrent && !isFinishing() && !isDestroyed() && isNativePlaybackCurrent();
         TvExternalResultOwner.Return result = externalResult.take(current,
-                !isFinishing() && !isDestroyed() && !isBindingOwner(),
+                catalogCurrent && !isFinishing() && !isDestroyed() && !isBindingOwner(),
                 current ? player().getDocumentId() : null);
         if (result == null || !ownsExternalResult(result.request().documentId())) return;
         if (result.next()) service().dispatchNext();
@@ -2229,7 +2290,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onResume() {
+        closeIfCatalogRetired();
         super.onResume();
+        if (isFinishing()) return;
         if (trafficRequiresBinding && isBindingOwner() && canUpdateTraffic(mBinding.progress.getRoot())) App.post(mR3, 0);
         TvNetworkRecovery.resumedVideo(this, () -> mVod != null && isBindingOwner(),
                 () -> {
@@ -2265,7 +2328,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onStart() {
+        closeIfCatalogRetired();
         super.onStart();
+        if (isFinishing()) return;
         fingmiPipe.restoreParked(isBindingOwner());
         mClock.stop().start();
         if (isVisible(mBinding.progress.getRoot())) App.post(mR3, 0);

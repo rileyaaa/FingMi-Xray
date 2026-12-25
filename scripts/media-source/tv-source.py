@@ -1897,6 +1897,23 @@ def tv_background_explicit_pause_service(src):
             }""")
 
 
+def tv_catalog_playback_lifecycle(src):
+    # A finishing screen or retired catalog must never claim another TV
+    # screen's playback binding, even when its service becomes ready late.
+    src = one(src, "        bindPlaybackService();", "        if (!isFinishing() && mayActivatePlayback()) bindPlaybackService();")
+    src = one(src, "    private boolean canActivate() {", """    protected boolean mayActivatePlayback() {
+        return true;
+    }
+
+    private boolean canActivate() {""")
+    src = one(src, "return mService != null && !isFinishing() && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED);",
+                     "return mService != null && !isFinishing() && mayActivatePlayback() && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED);")
+    return one(src, """        super.onResume();
+        claimBinding();""", """        super.onResume();
+        if (isFinishing() || !mayActivatePlayback()) return;
+        claimBinding();""")
+
+
 def tv_background_explicit_pause_activity(src):
     src = one(src, """            captured = new PlaybackResume(current, current.getCurrentMediaItem(), player().getScopedPlaybackCalls(), this::onBackgroundPlaybackRestarted);""",
         """            captured = new PlaybackResume(current, current.getCurrentMediaItem(), player().getScopedPlaybackCalls(),
@@ -2963,7 +2980,7 @@ def stage(dest):
                EXO.parent / "media/MediaItemFactory.java": media_item,
                EXO / "ExoCommand.java": command,
                EXO / "ExoSubtitleController.java": secondary_caption_canvas,
-               app / "ui/activity/PlaybackActivity.java": lambda s: tv_direct_resume_content_owner(tv_background_explicit_pause_activity(comments(s))),
+               app / "ui/activity/PlaybackActivity.java": lambda s: tv_catalog_playback_lifecycle(tv_direct_resume_content_owner(tv_background_explicit_pause_activity(comments(s)))),
                app / "service/PlaybackService.java": lambda s: tv_playback_control_session(tv_background_explicit_pause_service(s)),
                app / "ui/custom/LiveSubtitleOverlay.java": overlay,
                app / "setting/PlayerSetting.java": mpv_selector,

@@ -51,9 +51,28 @@ def run(baseline, baseline_root=None):
     else:
         assert actual_resume.count(hook)==1 and actual_resume.endswith(hook+"\n    }")
         preserved=actual_resume.replace(hook,"",1)
-        methods+="\nprotected void onResume(){ super.onResume(); applyExternalReturn(); }"
+        # The separately exercised ordinary catalog ownership check is a no-op
+        # for these existing direct external-return journeys. Preserve every
+        # other foreground recovery statement and its existing hash.
+        closing="\n        closeIfCatalogRetired();"
+        retired="\n        if (isFinishing()) return;"
+        if closing in preserved:
+            assert preserved.count(closing)==1 and preserved.count(retired)==1
+            assert preserved.startswith("protected void onResume() {"+closing+"\n        super.onResume();"+retired)
+            preserved=preserved.replace(closing,"",1).replace(retired,"",1)
+            methods+="\nprotected void onResume(){ closeIfCatalogRetired(); super.onResume(); if (isFinishing()) return; applyExternalReturn(); }"
+        else:
+            methods+="\nprotected void onResume(){ super.onResume(); applyExternalReturn(); }"
     assert hashlib.sha256(preserved.encode()).hexdigest()=="fd95b6937e5a83aad3e60bea51f5f62fd048d23dad5886ab598945eed3874ccd"
-    code=(HERE/"external-return-owner/Harness.java.in").read_text().replace("@@PARSER@@",parser).replace("@@OUTBOUND@@",outbound).replace("@@OWNER@@",helper).replace("@@FIELDS@@",fields).replace("@@METHODS@@",methods).replace("@@RESTORE@@",restore).replace("@@RETIRE@@",retire)
+    catalog_checks = ""
+    if not baseline and "ownsDetailCatalog()" in method(s,"private boolean ownsExternalResult("):
+        catalog_checks = """
+    check("retired_catalog_no_new_chooser",()->{Journey j=new Journey();j.video.catalogOwned=false;j.choose();return j.video.launches==0;});
+    check("retired_catalog_result_not_applied",()->{Journey j=new Journey();j.choose();j.video.catalogOwned=false;j.result(result("user",6200));App.flush();return j.player.seeks==0;});
+    check("retired_catalog_queued_completion_not_applied",()->{Journey j=new Journey();j.choose();j.result(result("playback_completion",null));j.video.catalogOwned=false;App.flush();return j.service.next==0;});
+    check("retired_catalog_outbound_omits_time_and_completion",()->{Journey j=new Journey();j.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);j.video.catalogOwned=false;j.video.onPlaybackEnded();return !j.video.resultData.extras.values.containsKey("position")&&"user".equals(j.video.resultData.extras.get("end_by"));});
+"""
+    code=(HERE/"external-return-owner/Harness.java.in").read_text().replace("@@PARSER@@",parser).replace("@@OUTBOUND@@",outbound).replace("@@OWNER@@",helper).replace("@@FIELDS@@",fields).replace("@@METHODS@@",methods).replace("@@RESTORE@@",restore).replace("@@RETIRE@@",retire).replace("@@CATALOG_CHECKS@@",catalog_checks)
     assert "@@" not in code
     with TemporaryDirectory(prefix="tv593-ordinary-external-return-") as scratch:
         f=Path(scratch)/"ExternalReturnOwner.java";f.write_text(code)
@@ -63,7 +82,8 @@ def run(baseline, baseline_root=None):
         print(r.stdout,end="")
         if r.stderr:print(r.stderr);return 5
         if baseline:return 0 if r.returncode==2 and r.stdout.strip()=="TV_EXTERNAL_RETURN_OWNER 24/34 FAILURES prior_completion_retired_after_new_cancel,prior_completion_retired_after_new_seek,same_document_restored_activity,restored_activity_waits_binding,restored_completion_waits_binding,outbound_unknown_time_omitted,outbound_retired_owner_omitted,outbound_unknown_completed_duration,outbound_first_finish_owns_result,unknown_outbound_does_not_rewind_caller" else 3
-        return 0 if r.returncode==0 and "TV_EXTERNAL_RETURN_OWNER 34/34 FAILURES " in r.stdout else 4
+        expected = "38/38" if catalog_checks else "34/34"
+        return 0 if r.returncode==0 and f"TV_EXTERNAL_RETURN_OWNER {expected} FAILURES " in r.stdout else 4
 if __name__=="__main__":
     assert len(sys.argv)==1 or len(sys.argv) in (2,3) and sys.argv[1]=="baseline"
     raise SystemExit(run(len(sys.argv)>1,Path(sys.argv[2]) if len(sys.argv)==3 else None))

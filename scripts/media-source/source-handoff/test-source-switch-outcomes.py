@@ -37,7 +37,11 @@ class Test(unittest.TestCase):
                         assert b.startswith(b"HTTP/1.0 200")
                     else:
                         def run_a():
-                            try:old_bodies.append(W["get"](origin,path))
+                            # The synthetic old body intentionally remains held
+                            # while the duplicate/wrong B acceptance gate waits
+                            # for its full two seconds. Only the held test client
+                            # must outlive that gate and its bounded cleanup.
+                            try:old_bodies.append(W["get"](origin,path,timeout=8))
                             except OSError as e:old_err.append(type(e).__name__)
                         t=threading.Thread(target=run_a,daemon=True);old_thread.append(t);t.start()
                 class Actual(G):

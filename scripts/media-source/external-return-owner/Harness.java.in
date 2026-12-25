@@ -9,6 +9,7 @@ public class ExternalReturnOwner {
     Intent putExtra(String k,boolean v){if(extras==null)extras=new Bundle();extras.values.put(k,v);return this;}
     boolean getBooleanExtra(String k,boolean d){Object v=extras==null?null:extras.get(k);return v instanceof Boolean?(boolean)v:d;}
   }
+  static class C {static final long TIME_UNSET=Long.MIN_VALUE+1;}
   static class App {static ArrayDeque<Runnable> callbacks=new ArrayDeque<>();static void post(Runnable r){callbacks.add(r);}static void flush(){while(!callbacks.isEmpty())callbacks.remove().run();}}
   static class PlaybackIntent {@@PARSER@@}
   static class ExternalPlayback {@@OUTBOUND@@}
@@ -50,6 +51,11 @@ public class ExternalReturnOwner {
   static class Video extends Base{
     final Vod mVod=new Vod();
     @@FIELDS@@
+    // Direct VIEW/PUSH in this existing handoff test is not catalog-owned.
+    boolean catalogOwned=true;
+    boolean ownsDetailCatalog(){return catalogOwned;}
+    boolean closeIfCatalogRetired(){return !catalogOwned;}
+    void saveDetailCatalog(Bundle state){}
     Video(Player p,Service s){super(p,s);}
     @@METHODS@@
     void restore(Bundle savedInstanceState){@@RESTORE@@}
@@ -106,6 +112,7 @@ public class ExternalReturnOwner {
     check("outbound_not_requested",()->{Journey j=new Journey();j.video.onPlaybackEnded();return j.video.resultWrites==0&&j.video.mVod.ends==1&&!j.video.finishing;});
     check("outbound_legacy_int_range",()->{Journey j=new Journey();j.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);j.player.position=Long.MAX_VALUE;j.video.finish();return j.video.resultData.extras.get("position").equals(Integer.MAX_VALUE);});
     check("unknown_outbound_does_not_rewind_caller",()->{Journey source=new Journey();source.video.intent.putExtra("com.fongmi.android.tv.external.RETURN_RESULT",true);source.player.position=Long.MIN_VALUE+1;source.video.finish();Journey caller=new Journey();caller.choose();caller.result(source.video.resultData);return caller.player.seeks==0&&caller.player.position==8000;});
+    @@CATALOG_CHECKS@@
     System.out.println("TV_EXTERNAL_RETURN_OWNER "+pass+"/"+total+" FAILURES "+String.join(",",failures));if(pass!=total)System.exit(2);
   }
 }

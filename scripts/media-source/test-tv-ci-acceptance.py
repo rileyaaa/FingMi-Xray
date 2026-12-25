@@ -369,6 +369,11 @@ class NormalDelivery(unittest.TestCase):
                         str(SCRIPTS / "test-tv-direct-resume-content-owner.py")],
                        check=True, timeout=45)
 
+    def test_ordinary_restored_detail_catalog_owner(self):
+        subprocess.run([sys.executable, "-I", "-B",
+                        str(SCRIPTS / "detail-catalog-owner/check.py")],
+                       check=True, timeout=45)
+
     def test_ordinary_home_function_dispatch_owner(self):
         subprocess.run([sys.executable, "-I", "-B",
                         str(SCRIPTS / "test-tv-home-function-owner.py")],
