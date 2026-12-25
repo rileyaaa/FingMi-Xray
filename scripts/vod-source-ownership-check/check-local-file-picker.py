@@ -75,7 +75,13 @@ public class View {
  public interface OnClickListener{void onClick(View v);}
  private OnClickListener click;
  public void setOnClickListener(OnClickListener listener){click=listener;}
- public boolean isAttachedToWindow(){return true;}public boolean isShown(){return true;}public boolean isEnabled(){return true;}public void cancelPendingInputEvents(){}public void setPressed(boolean b){}
+ public boolean attached=true,shown=true,enabled=true,pressed;
+ public final java.util.ArrayDeque<Runnable> queue=new java.util.ArrayDeque<>();
+ public boolean isAttachedToWindow(){return attached;}public boolean isShown(){return shown;}public boolean isEnabled(){return enabled;}
+ public void cancelPendingInputEvents(){queue.clear();}public void setPressed(boolean b){pressed=b;}
+ public OnClickListener currentClick(){return click;}
+ public void postClick(){queue.add(this::performClick);}public void flush(){while(!queue.isEmpty())queue.removeFirst().run();}
+ public void keyDown(){pressed=true;}public void keyUp(){if(pressed){pressed=false;performClick();}}
  public void performClick(){if(click!=null)click.onClick(this);}
 }""",
     'android/view/ViewGroup.java': r"""package android.view;public class ViewGroup extends View{public Object getContext(){return this;}}""",
@@ -156,6 +162,71 @@ public class PermissionUtil {
 }
 
 PROBES = {
+    'FileCardOwnerHarness.java': r"""import android.os.Build;
+import android.os.Environment;
+import android.os.storage.StorageManager;
+import android.view.*;
+import com.fongmi.android.tv.databinding.*;
+import com.fongmi.android.tv.ui.activity.FileActivity;
+import com.fongmi.android.tv.ui.adapter.FileAdapter;
+import com.fongmi.android.tv.utils.PermissionUtil;
+import com.github.catvod.utils.Path;
+import java.io.File;
+import java.nio.file.Files;
+import java.util.*;
+import java.lang.reflect.Field;
+
+class FileCardOwnerHarness {
+    static int total, ok;
+    static final List<String> failures=new ArrayList<>();
+    interface Check { boolean run(Case c)throws Exception; }
+    static class Case {
+        final java.nio.file.Path box;
+        final File a,b,folder;
+        final FileActivity picker;
+        final FileAdapter adapter;
+        final FileAdapter.ViewHolder holder;
+        Case()throws Exception {
+            box=Files.createTempDirectory(java.nio.file.Path.of(".").toAbsolutePath(),"tv-file-card-");
+            Path.ROOT=box.toFile(); PermissionUtil.reset(); Environment.allowed=true;Environment.denied.clear();
+            StorageManager.instance=new StorageManager();Build.VERSION.SDK_INT=30;
+            a=Files.writeString(box.resolve("a.txt"),"synthetic-A").toFile();
+            b=Files.writeString(box.resolve("b.txt"),"synthetic-B").toFile();
+            folder=Files.createDirectory(box.resolve("sub")).toFile();
+            picker=new FileActivity();picker.fixtureStart(null);
+            adapter=(FileAdapter)((ActivityFileBinding)picker.view).recycler.adapter;
+            adapter.addAll(List.of(a,b,folder));
+            holder=adapter.onCreateViewHolder(new ViewGroup(),0);holder.row=0;bind();
+        }
+        View v(){return holder.view();}
+        void bind(){adapter.onBindViewHolder(holder,0);}
+        void next(File item){adapter.addAll(List.of(item));bind();}
+        File chosen(){return picker.result==null?null:picker.result.getData().file();}
+        File dir(){try{Field f=FileActivity.class.getDeclaredField("dir");f.setAccessible(true);return(File)f.get(picker);}catch(Exception e){throw new AssertionError(e);}}
+        int updates(){return ((ActivityFileBinding)picker.view).progressLayout.updates;}
+        void clean()throws Exception{try(var walk=Files.walk(box)){for(var p:walk.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
+    }
+    static void test(String name,Check work)throws Exception {
+        total++;Case c=new Case();try{if(work.run(c))ok++;else failures.add(name);}
+        catch(Throwable e){failures.add(name);}
+        finally {c.picker.fixturePause();c.clean();}
+    }
+    public static void main(String[] args)throws Exception {
+        // The original ten tests, now exercising the complete actual Activity too.
+        test("normal_file_pick",c->{c.v().performClick();return c.a.equals(c.chosen())&&c.picker.isFinishing();});
+        test("normal_directory_navigation",c->{int before=c.updates();c.next(c.folder);c.v().performClick();return c.chosen()==null&&c.dir().equals(c.folder)&&c.updates()==before+1;});
+        test("queued_click_rebind_never_selects_new_file",c->{c.v().postClick();c.next(c.b);c.v().flush();if(c.chosen()!=null)return false;c.v().performClick();return c.b.equals(c.chosen());});
+        test("held_ok_rebind_never_selects_new_file",c->{c.v().keyDown();c.next(c.b);c.v().keyUp();return c.chosen()==null;});
+        test("same_cached_row_old_listener_rejected",c->{View.OnClickListener old=c.v().currentClick();c.next(c.a);old.onClick(c.v());return c.chosen()==null;});
+        test("recycled_old_queue_refused",c->{c.v().postClick();c.adapter.onViewRecycled(c.holder);c.next(c.b);c.v().flush();return c.chosen()==null;});
+        test("hidden_or_detached_refused",c->{c.v().shown=false;c.v().performClick();c.v().shown=true;c.v().attached=false;c.v().performClick();return c.chosen()==null;});
+        test("other_directory_existing_guard",c->{c.next(c.folder);c.v().performClick();c.picker.onItemClick(c.a,false);return c.chosen()==null;});
+        test("missing_file_refresh_guard",c->{int before=c.updates();Files.delete(c.a.toPath());c.v().performClick();return c.chosen()==null&&c.updates()==before+1;});
+        test("type_changed_existing_guard",c->{int before=c.updates();Files.delete(c.a.toPath());Files.createDirectory(c.a.toPath());c.v().performClick();return c.chosen()==null&&c.updates()==before+1;});
+        System.out.println("FILE_CARD_OWNER "+ok+"/"+total+" FAILURES "+String.join(",",failures));if(ok!=total)System.exit(2);
+    }
+}
+""",
     'FileNavigationHarness.java': r"""import android.os.Bundle;
 import android.view.*;
 import com.fongmi.android.tv.databinding.*;
@@ -517,7 +588,9 @@ def extract(source, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
-    root = parser.parse_args().root.resolve()
+    parser.add_argument("--card-only", action="store_true")
+    args = parser.parse_args()
+    root = args.root.resolve()
     leanback = root / "app/src/leanback/java/com/fongmi/android/tv/ui"
     path = (root / "catvod/src/main/java/com/github/catvod/utils/Path.java").read_text()
     chooser = (root / "app/src/main/java/com/fongmi/android/tv/utils/FileChooser.java").read_text()
@@ -552,7 +625,7 @@ def main():
             files.append(target)
         subprocess.run(javac + ["-encoding", "UTF-8", "-source", "17", "-target", "17",
                                 "-Xlint:-options", "-d", str(work), *map(str, files)], check=True, cwd=work)
-        codes = [subprocess.run(["java", "-cp", str(work), Path(name).stem], cwd=work).returncode for name in PROBES]
+        codes = [subprocess.run(["java", "-cp", str(work), Path(name).stem], cwd=work).returncode for name in PROBES if not args.card_only or name == "FileCardOwnerHarness.java"]
     return int(any(codes))
 
 

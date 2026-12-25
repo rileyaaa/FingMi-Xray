@@ -4,10 +4,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]/"app/src/leanback/java/com/fongmi/android/tv/ui"
-extract=runpy.run_path(str(HERE/"subtitle-search-owner/check.py"))["extract"]
 def oid(p):
     b=p.read_bytes();return hashlib.sha1(f"blob {len(b)}\0".encode()+b,usedforsecurity=False).hexdigest()
 def run(mode,base=None):
+    extract=runpy.run_path(str(HERE/"subtitle-search-owner/check.py"))["extract"]
     ap=ROOT/"adapter/FileAdapter.java" if base is None else base/"FileAdapter.java"
     fp=ROOT/"activity/FileActivity.java" if base is None else base/"FileActivity.java"
     if mode=="baseline":
@@ -27,6 +27,15 @@ def run(mode,base=None):
             return 0 if r.returncode==2 and "FILE_CARD_OWNER 5/10 FAILURES queued_click_rebind_never_selects_new_file,held_ok_rebind_never_selects_new_file,same_cached_row_old_listener_rejected,recycled_old_queue_refused,hidden_or_detached_refused" in r.stdout else 3
         return 0 if r.returncode==0 and "FILE_CARD_OWNER 10/10 FAILURES " in r.stdout else 4
 if __name__=="__main__":
-    if len(sys.argv)==1:raise SystemExit(run("candidate"))
+    if len(sys.argv)==1:
+        # The replacement picker is compiled as a complete class against the
+        # real adapter. Keep all ten earlier input-owner checks and also run
+        # the full mounted-volume/legacy-selection contract before Android.
+        suite=HERE.parent/"vod-source-ownership-check/check-local-file-picker.py"
+        result=subprocess.run([sys.executable,"-I","-B",str(suite)],capture_output=True,text=True,timeout=40)
+        print(result.stdout,end="")
+        if result.stderr:print(result.stderr,end="",file=sys.stderr)
+        required=("FILE_CARD_OWNER 10/10 FAILURES ", "TV_FILE_NAVIGATION 24/24", "TV_A07_MOUNTED_VOLUMES 26/26")
+        raise SystemExit(0 if result.returncode==0 and all(line in result.stdout for line in required) else 4)
     assert len(sys.argv)==3 and sys.argv[1]=="baseline"
     raise SystemExit(run("baseline",Path(sys.argv[2])))
