@@ -3340,6 +3340,105 @@ def tv_audio_output_active_view(src):
         button.setEnabled(false);""")
 
 
+def tv_live_plain_catalog_shape(src):
+    # An HTTP success alone does not identify a playlist. Retain explicit
+    # empty M3U/TXT/group JSON declarations, but never publish an accidental
+    # empty catalog parsed from an ordinary error page or a truncated entry.
+    src = one(src, """        String json = content.text();
+        if (json.trim().isEmpty())""", """        String json = withoutCatalogBom(content.text());
+        if (json.trim().isEmpty())""")
+    src = one(src, """    private Live parseText(Config config, Decoder.Content content, Read request) {
+        Live live = new Live(UriUtil.getName(config.getUrl()), config.getUrl()).sync();""",
+              """    private Live parseText(Config config, Decoder.Content content, Read request) throws IOException {
+        String text = withoutCatalogBom(content.text());
+        if (isHtmlCatalogResponse(text)) throw new IOException();
+        Live live = new Live(UriUtil.getName(config.getUrl()), config.getUrl()).sync();""")
+    src = one(src, """        LiveParser.text(live, content.text());
+        return publishLoad""", """        LiveParser.text(live, text);
+        boolean hasLines = live.getGroups().stream().flatMap(group -> group.getChannel().stream())
+                .anyMatch(channel -> channel.getUrls().stream().anyMatch(line -> line != null && !line.trim().isEmpty()));
+        if (!hasLines && !isExplicitEmptyCatalog(text)) throw new IOException();
+        return publishLoad""")
+    src = one(src, """        if (isInlineCatalog(object)) {
+            Live live = publishInlineCatalog(config, object, request);""",
+              """        if (isInlineCatalog(object)) {
+            JsonElement declaration = object.get("lives");
+            // Json.safeListElement accepts one object as well as an array.
+            // Preserve both; an unrelated JSON error is not an empty live list.
+            if (declaration == null || (!declaration.isJsonObject() && !declaration.isJsonArray())) throw new IOException();
+            Live live = publishInlineCatalog(config, object, request);""")
+    return one(src, "    private Live checkJson(Config config, JsonObject object, Read request) throws Throwable {",
+              """    private static String withoutCatalogBom(String text) {
+        return text.startsWith("\\uFEFF") ? text.substring(1) : text;
+    }
+
+    private static boolean isHtmlCatalogResponse(String text) {
+        String first = text.trim().toLowerCase(java.util.Locale.ROOT);
+        // Reject an unmistakable HTML document, even if its page text has a
+        // comma and an http link that would look like a TXT row.
+        return htmlTag(first, "<!doctype html") || htmlTag(first, "<html");
+    }
+
+    private static boolean htmlTag(String text, String start) {
+        return text.startsWith(start) && (text.length() == start.length()
+                || text.charAt(start.length()) == '>' || Character.isWhitespace(text.charAt(start.length())));
+    }
+
+    private static boolean isExplicitEmptyCatalog(String text) {
+        if (Json.isArray(text)) {
+            // The same group JSON format accepted by LiveParser.start().
+            for (JsonElement item : Json.parse(text).getAsJsonArray()) {
+                if (!item.isJsonObject()) return false;
+                JsonElement channels = item.getAsJsonObject().get("channel");
+                if (channels == null || !channels.isJsonArray() || channels.getAsJsonArray().size() != 0) return false;
+            }
+            return true;
+        }
+        boolean declared = false;
+        for (String raw : text.replace("\\r\\n", "\\n").replace('\\r', '\\n').split("\\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) continue;
+            if (line.startsWith("#EXTINF")) return false; // an unfinished station is not an explicit clear
+            if (line.startsWith("#EXTM3U") && (line.length() == 7 || Character.isWhitespace(line.charAt(7))
+                    || line.charAt(7) == ':' || line.charAt(7) == ',')) {
+                declared = true;
+                continue;
+            }
+            int comma = line.indexOf(',');
+            if ("#genre#".equals(line) || (comma >= 0 && "#genre#".equals(line.substring(comma + 1).trim()))) {
+                declared = true;
+                continue;
+            }
+            if (line.startsWith("#")) continue;
+            int eq = line.indexOf('=');
+            if (eq >= 0 && switch (line.substring(0, eq)) {
+                case "ua", "parse", "click", "header", "format", "origin", "referer", "forceKey" -> true;
+                default -> false;
+            }) continue;
+            return false;
+        }
+        return declared;
+    }
+
+    private Live checkJson(Config config, JsonObject object, Read request) throws Throwable {""")
+
+
+def tv_live_direct_group_json(src):
+    # Direct group arrays use precisely the existing group parser used by
+    # a child list. Do not feed JSON punctuation through the legacy TXT parser.
+    return one(src, """        if (!live.getGroups().isEmpty()) return;
+        Live rows = pendingRows(live);
+        // A bare CR separates rows too; deleting it splices stations and their URLs.""",
+              """        if (!live.getGroups().isEmpty()) return;
+        if (text.startsWith("\\uFEFF")) text = text.substring(1);
+        if (Json.isArray(text)) {
+            json(live, text);
+            return;
+        }
+        Live rows = pendingRows(live);
+        // A bare CR separates rows too; deleting it splices stations and their URLs.""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -3359,8 +3458,8 @@ def stage(dest):
                app / "playback/vod/VodHistoryPolicy.java": lambda s: tv_history_write_ownership(tv_incognito_history_order(s)),
                app / "playback/vod/VodPlaybackController.java": lambda s: tv_history_replace_owner(vod_detail_preload_owner(vod_automatic_fallback_player(s))),
                app / "playback/vod/VodPlaybackHost.java": vod_catalogue_host,
-               app / "api/config/LiveConfig.java": lambda s: tv_live_favorite_resume(tv_live_station_owner(tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s))))),
-               app / "api/parser/LiveParser.java": tv_live_child_http_status,
+               app / "api/config/LiveConfig.java": lambda s: tv_live_plain_catalog_shape(tv_live_favorite_resume(tv_live_station_owner(tv_live_depot_restore(tv_ordinary_vod_live_sync(live_config(s)))))),
+               app / "api/parser/LiveParser.java": lambda s: tv_live_direct_group_json(tv_live_child_http_status(s)),
                app / "api/LiveApi.java": lambda s: live_empty_guide_retry_api(live_guide_cache_owner(s)),
                app / "bean/Epg.java": lambda s: live_guide_single_airing(live_empty_guide_retry_data(live_guide_gap_times(s))),
                app / "playback/live/LivePlaybackController.java": lambda src: tv_live_navigation_and_bookmarks(live_guide_click_airing(src)),

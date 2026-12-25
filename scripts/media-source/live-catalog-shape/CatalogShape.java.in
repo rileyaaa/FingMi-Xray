@@ -1,0 +1,187 @@
+import java.util.*;
+import java.util.function.*;
+import java.util.regex.*;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import com.google.gson.*;
+import com.google.gson.reflect.TypeToken;
+import java.lang.reflect.Type;
+import java.util.concurrent.CancellationException;
+import java.util.stream.Collectors;
+import com.sun.net.httpserver.HttpServer;
+
+public class CatalogShape {
+    static class App {static final Gson GSON=new Gson();static Gson gson(){return GSON;}}
+    static class TextUtils {static boolean isEmpty(String s){return s==null||s.isEmpty();}}
+    // Android org.json shape API stand-ins, backed by the same real Gson for
+    // these fixed, ordinary JSON objects/arrays (no lenient-syntax assertion).
+    static class JSONObject {JSONObject(String s){JsonParser.parseString(s).getAsJsonObject();}}
+    static class JSONArray {JSONArray(String s){JsonParser.parseString(s).getAsJsonArray();}}
+    static class Json {
+    /*JSON*/
+    }
+    static class Catchup {
+        static Catchup create(){return new Catchup();}
+        void setType(String x){}void setSource(String x){}void setReplace(String x){}
+        static Catchup decide(Catchup a,Catchup b){return a;}
+    }
+    static class Channel {
+        String name,number;List<String> urls=new ArrayList<>();
+        Channel(){} Channel(String name){this.name=name;}
+        static Channel create(String name){return new Channel(name);}
+        String getName(){return name==null?"":name;}
+        List<String> getUrls(){return urls==null?(urls=new ArrayList<>()):urls;}
+        String getNumber(){return number==null?"":number;}
+        void setNumber(int i){number=""+i;}void setNumber(String s){number=s;}
+        Channel trans(){return this;}Channel live(Live live,Live rows){return this;}
+        void setUa(String s){}void setTvgName(String s){}void setLogo(String s){}void setTvgId(String s){}void setCatchup(Catchup value){}
+        public boolean equals(Object obj){return obj instanceof Channel c&&c.getName().equals(getName());}
+        public int hashCode(){return getName().hashCode();}
+    }
+    static class Group {
+        String name;List<Channel> channel;
+        Group(){}Group(String name){this.name=name;}
+        static Group create(){return new Group("Live");}
+        static Group create(String name,boolean pass){return new Group(name);}
+        Group trans(){return this;}
+    /*GROUP*/
+    }
+    static class Live {
+        String name="",url="",epg="";
+        List<Group> groups=new ArrayList<>();
+        boolean pass;
+        Live(){} Live(String n,String u){name=n;url=u;}
+        String getName(){return name==null?"":name;}String getUrl(){return url==null?"":url;}
+        boolean isPass(){return pass;}void setPass(boolean p){pass=p;}
+        String getEpg(){return epg==null?"":epg;}void setEpg(String e){epg=e;}
+        List<Group> getGroups(){if(groups==null)groups=new ArrayList<>();return groups;}
+        Group find(Group item){for(Group g:getGroups())if(g.getName().equals(item.getName()))return g;getGroups().add(item);return item;}
+        Live sync(){return this;}void sync(Live saved){}void setAuth(Object auth){}
+        static List<Live> findAll(){return List.of();}
+        static Live objectFrom(JsonElement data,String unused){return App.gson().fromJson(data,Live.class);}
+    }
+    // Only ordinary textual/header declaration handling is doubled. No
+    // advanced setting, license, media request, or plugin is invoked.
+    static class Setting {
+        static Setting create(){return new Setting();}
+        boolean find(String line){return false;}
+        boolean txtDirective(String field){return false;}
+        void check(String line){throw new AssertionError("unexpected directive");}
+        void clear(){}Setting forRow(){return this;}Setting copy(Channel c){return this;}
+        void headers(String line){throw new AssertionError("unexpected inline options");}
+    }
+    static class LiveParser {
+    /*PARSER*/
+    }
+    static class Auth {static Object capture(String a,Map<?,?> b,String c,String d){return null;}}
+    static class UriUtil {static String getName(String url){return "Input";}}
+    static class Config {final String url;String home="";Config(String u){url=u;}String getUrl(){return url;}String getHome(){return home;}}
+    static class Decoder {record Content(String text,String url,String authorization,boolean successful){}}
+    record Read(BooleanSupplier current,long order){}
+    record TextPublication(Read request,Live live){}
+    static class LiveConfig {
+        Live home=new Live("Original","http://127.0.0.1:1/original");
+        List<Live> lives=new ArrayList<>(List.of(home));
+        TextPublication textPublication;
+        long catalogOrder;
+        int publications,commits;
+        <T>T publishLoad(BooleanSupplier current,Supplier<T> task){if(!current.getAsBoolean())throw new CancellationException();return task.get();}
+        void applyHome(Config config,Live live,boolean save){home=live;config.home=live.getName();publications++;}
+        void maybeBootText(Live live,BooleanSupplier current){}
+        void setRules(List<?> r){}void setAds(List<String> a){}void setLives(List<Live> l){lives=l;}
+        Live parseDepot(Config c,JsonObject object,Read r){throw new AssertionError("not part of ordinary direct cases");}
+        void parseConfig(Config c,JsonObject object){throw new AssertionError("legacy source not part of test");}
+    /*CONFIG*/
+        Live read(Config config,Decoder.Content content,Read request)throws Throwable {
+    /*READ*/
+        }
+    }
+    record Fixture(int status,String content,String expectedFirst,String expectedHome,String error){}
+    static Fixture txt(String content,String first){return new Fixture(200,content,first,"Input",null);}
+    static Fixture inline(String content,String home){return new Fixture(200,content,null,home,null);}
+    static Fixture fail(int status,String content,String error){return new Fixture(status,content,null,"Original",error);}
+    static final String A="http://127.0.0.1:1/a.mp4", B="http://127.0.0.1:1/b.mp4";
+    static final Map<String,Fixture> samples=new LinkedHashMap<>();
+    static {
+        samples.put("txt-group",txt("News,#genre#\nFirst,"+A+"\nSecond,"+B,"First"));
+        samples.put("txt-flat",txt("First,"+A,"First"));
+        samples.put("m3u",txt("#EXTM3U\n#EXTINF:-1 group-title=\"News\",First\n"+A,"First"));
+        samples.put("m3u-empty",txt("#EXTM3U\n# comment",null));
+        samples.put("txt-empty",txt("News,#genre#\nSports,#genre#",null));
+        samples.put("array-empty",txt("[]",null));
+        samples.put("array-groups-empty",txt("[{\"name\":\"News\",\"channel\":[]}]",null));
+        samples.put("array",txt("[{\"name\":\"News\",\"channel\":[{\"name\":\"First\",\"urls\":[\""+A+"\"]}]}]","First"));
+        samples.put("bom-txt",txt("\uFEFFFirst,"+A,"First"));
+        samples.put("cr-m3u",txt("\uFEFF#EXTM3U\r#EXTINF:-1,First\r"+A,"First"));
+        samples.put("bom-array",txt("\uFEFF[{\"name\":\"News\",\"channel\":[{\"name\":\"First\",\"urls\":[\""+A+"\"]}]}]","First"));
+        samples.put("inline-empty",inline("{\"lives\":[]}",""));
+        samples.put("inline-array",inline("{\"lives\":[{\"name\":\"Station source\",\"url\":\""+A+"\"}]}","Station source"));
+        samples.put("inline-single",inline("{\"lives\":{\"name\":\"Station source\",\"url\":\""+A+"\"}}","Station source"));
+        samples.put("bom-inline",inline("\uFEFF{\"lives\":[{\"name\":\"Station source\",\"url\":\""+A+"\"}]}","Station source"));
+        samples.put("html-document",fail(200,"<!doctype html><html><body>Unavailable, "+A+"</body></html>","IO"));
+        samples.put("html-fragment",fail(200,"<title>Temporary unavailable</title>","IO"));
+        samples.put("plain-error",fail(200,"Temporary service unavailable","IO"));
+        samples.put("malformed-txt",fail(200,"News,#genre#\nFirst,no media available","IO"));
+        samples.put("truncated-m3u",fail(200,"#EXTM3U\n#EXTINF:-1,First","IO"));
+        samples.put("unknown-json",fail(200,"{\"error\":\"Temporarily unavailable\"}","IO"));
+        samples.put("malformed-group-array",fail(200,"[{\"name\":\"News\"}]","IO"));
+        samples.put("blank",fail(200," \r\n\t","IO"));
+        samples.put("503-txt",fail(503,"News,#genre#\nFirst,"+A,"IO"));
+        samples.put("404-m3u",fail(404,"#EXTM3U","IO"));
+        samples.put("200-msg",fail(200,"{\"msg\":\"Synthetic service unavailable\"}","Synthetic service unavailable"));
+        samples.put("401-msg",fail(401,"{\"msg\":\"Synthetic service unavailable\"}","Synthetic service unavailable"));
+    }
+    static Decoder.Content fetch(String local,String id,int expected)throws Exception {
+        URI uri=URI.create(local+"/"+id);
+        if(!"127.0.0.1".equals(uri.getHost())||!"http".equals(uri.getScheme()))throw new AssertionError("local only");
+        var c=(HttpURLConnection)uri.toURL().openConnection(Proxy.NO_PROXY);
+        c.setInstanceFollowRedirects(false);c.setConnectTimeout(1500);c.setReadTimeout(1500);
+        try {
+            int code=c.getResponseCode();if(code!=expected)throw new AssertionError("wrong status");
+            boolean ok=code>=200&&code<300;
+            try(var body=ok?c.getInputStream():c.getErrorStream()){return new Decoder.Content(new String(body.readNBytes(16384),StandardCharsets.UTF_8),local,null,ok);}
+        } finally {c.disconnect();}
+    }
+    static int passed,total;
+    static void check(boolean good,String reason){if(!good)throw new AssertionError(reason);}
+    static String first(Live source){for(Group g:source.getGroups())for(Channel ch:g.getChannel())if(!ch.getUrls().isEmpty())return ch.getName();return null;}
+    static void run(String local,String id,Fixture f) {
+        total++;LiveConfig c=new LiveConfig();Live original=c.home;Config next=new Config(local+"/"+id);
+        try{
+            String error=null;
+            try{c.read(next,fetch(local,id,f.status()),new Read(()->true,1));c.commits++;}
+            catch(IOException e){error="IO";}
+            catch(Throwable e){error=e.getMessage();}
+            check(Objects.equals(error,f.error()),"expected "+f.error()+" actual "+error+"; publication "+c.publications);
+            if(f.error()!=null)check(c.home==original&&c.publications==0&&c.commits==0,"invalid input published");
+            else{
+                check(c.home!=original&&c.publications==1&&c.commits==1,"valid input not published");
+                check(Objects.equals(c.home.getName(),f.expectedHome()),"wrong current source");
+                check(Objects.equals(first(c.home),f.expectedFirst()),"wrong parsed station");
+                if(f.expectedFirst()!=null)check(c.home.getGroups().get(0).getChannel().get(0).getUrls().get(0).equals(A),"wrong ordinary media line");
+            }
+            passed++;System.out.println("PASS "+id);
+        }catch(Throwable e){System.out.println("FAIL "+id+" "+e.getMessage());}
+    }
+    public static void main(String[] args)throws Exception{
+        var http=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        http.createContext("/",exchange->{try(exchange){
+            var sample=samples.get(exchange.getRequestURI().getPath().substring(1));
+            if(sample==null||!"GET".equals(exchange.getRequestMethod())){exchange.sendResponseHeaders(404,-1);return;}
+            byte[] bytes=sample.content().getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(sample.status(),bytes.length);exchange.getResponseBody().write(bytes);
+        }});
+        http.start();
+        try {
+            String local="http://127.0.0.1:"+http.getAddress().getPort();
+            for(var entry:samples.entrySet())run(local,entry.getKey(),entry.getValue());
+            total++;var config=new LiveConfig();var original=config.home;
+            try{config.read(new Config(local+"/txt-flat"),fetch(local,"txt-flat",200),new Read(()->false,1));System.out.println("FAIL retired");}
+            catch(CancellationException e){if(config.home==original&&config.publications==0){passed++;System.out.println("PASS retired");}}
+            catch(Throwable err){System.out.println("FAIL retired "+err.getClass().getSimpleName());}
+        }finally{http.stop(0);}
+        System.out.println("TV_LIVE_DIRECT_CATALOG_SHAPE_HOST "+passed+"/"+total);
+        if(passed!=total)System.exit(1);
+    }
+}
