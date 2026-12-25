@@ -1,0 +1,165 @@
+package com.fongmi.android.tv.ui.activity;
+
+import androidx.leanback.widget.ArrayObjectAdapter;
+import androidx.leanback.widget.ListRow;
+import com.fongmi.android.tv.bean.*;
+import java.util.*;
+
+public class Harness {
+    static class Config {}
+    static class VodConfig {
+        static VodConfig source = new VodConfig();
+        Config profile = new Config(); Site home = new Site();
+        static VodConfig get(){return source;}
+        Config getSelectedConfig(){return profile;}
+        Site getHome(){return home;}
+    }
+    static class SiteViewModel {
+        boolean current = true;
+        int loads;
+        boolean hasCurrentHomeResult(){return current;}
+        void homeContent(){loads++;current=false;}
+    }
+    static class R {static class string {static int home_recommend=123;}}
+    static class Product {static int columns=2, revision=0; static int getColumn(Style style){return columns;}}
+    static class VodPresenter {
+        final Style style; final int revision;
+        VodPresenter(Harness a,Style s){style=s;revision=Product.revision;}
+        boolean matches(Style s){return style.equals(s)&&revision==Product.revision;}
+    }
+    static class Lists {
+        static <T> List<List<T>> partition(List<T> list,int n){
+            List<List<T>> result=new ArrayList<>();
+            for(int i=0;i<list.size();i+=n)result.add(list.subList(i,Math.min(i+n,list.size())));
+            return result;
+        }
+    }
+    final Object history=new Object(), functions=new Object();
+    final ArrayObjectAdapter mAdapter = new ArrayObjectAdapter();
+    final SiteViewModel mViewModel=new SiteViewModel();
+    boolean finishing, destroyed;
+    boolean isFinishing(){return finishing;}
+    boolean isDestroyed(){return destroyed;}
+
+    /*HOME_METHODS*/
+
+    Harness(boolean list){
+        Product.columns=2;Product.revision=0;
+        VodConfig.source=new VodConfig();
+        if(list)VodConfig.get().home.style=Style.list();
+        mResult=Result.empty();
+        mAdapter.add(functions);mAdapter.add(history);mAdapter.add(R.string.home_recommend);
+    }
+    static Vod card(String id){return new Vod(id,"fresh");}
+    static Result cards(String... ids){
+        return new Result(Arrays.stream(ids).map(Harness::card).toList());
+    }
+    ArrayObjectAdapter row(int i){return (ArrayObjectAdapter)((ListRow)mAdapter.get(3+i)).getAdapter();}
+    Object first(){return mAdapter.get(3);}
+    void header(){
+        check(mAdapter.size()>=3 && mAdapter.get(0)==functions && mAdapter.get(1)==history
+                && mAdapter.get(2).equals(R.string.home_recommend),"unrelated home headers intact");
+    }
+    static int total=0, passed=0;
+    static final Set<String> failures = new HashSet<>();
+    static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
+    static void test(String name,Runnable t){
+        total++;
+        try {t.run();passed++;System.out.println("PASS "+name);}
+        catch (RuntimeException | AssertionError bad){failures.add(name);System.out.println("FAIL "+name+" "+bad.getMessage());}
+    }
+    static void sameLayout(boolean list) {
+        Harness h=new Harness(list);Result old=cards("a","b","c"), fresh=cards("a","b","c");
+        h.onResult(old);
+        Object first=h.first(), second=h.mAdapter.get(4);
+        int removed=h.mAdapter.removes, inserted=h.mAdapter.inserts;
+        ArrayObjectAdapter firstCards=list?h.mAdapter:h.row(0);
+        int[] changes={0};
+        firstCards.changed=()->{
+            changes[0]++;
+            check(h.recommendationSite(old.getList().get(0))==null,"retired callback");
+            check(h.recommendationSite(fresh.getList().get(0))==VodConfig.get().home,"fresh owner published before notify");
+        };
+        h.onResult(fresh);
+        h.header();
+        check(h.mAdapter.removes==removed && h.mAdapter.inserts==inserted,"passive refresh rebuilt outer list");
+        if(!list) check(h.first()==first && h.mAdapter.get(4)==second && h.row(0)==firstCards,"row identity retired");
+        check((list?h.mAdapter.get(3):h.row(0).get(0))==fresh.getList().get(0),"old card");
+        check((list?h.mAdapter.get(5):h.row(1).get(0))==fresh.getList().get(2),"old last card");
+        check(changes[0]==(list?3:2),"card changes");
+        check(h.recommendationSite(old.getList().get(0))==null && h.recommendationSite(fresh.getList().get(2))==VodConfig.get().home,"owner");
+    }
+    static void identicalReferences(){
+        Harness h=new Harness(false);Result old=cards("a","b","c");
+        h.onResult(old);Object first=h.first(),last=h.mAdapter.get(4);ArrayObjectAdapter cards=h.row(0);
+        h.onResult(new Result(old.getList()));
+        check(h.first()==first && h.mAdapter.get(4)==last && cards.replacements==0,"unchanged refs structurally replaced");
+    }
+    static void rebuild(String why,java.util.function.BiConsumer<Harness,Result> mutate,Result old,Result next) {
+        Harness h=new Harness(false);h.onResult(old);Object first=h.first();
+        mutate.accept(h,next);
+        h.onResult(next);
+        h.header();
+        check(h.mResult==next,"fresh result");
+        check(h.mAdapter.size()==3 || h.first()!=first,why+" must redraw");
+        check(h.recommendationSite(old.getList().get(0))==null,why+" stale card");
+        if(!next.getList().isEmpty())check(h.recommendationSite(next.getList().get(0))==VodConfig.get().home,why+" new card");
+    }
+    static void staleOrManual(){
+        Harness h=new Harness(false);Result old=cards("a","b","c"), next=cards("a","b","c");h.onResult(old);
+        h.mViewModel.current=false;h.onResult(next);
+        check(h.mResult==old,"stale callback");
+        check(h.recommendationSite(old.getList().get(0))==null,"stale source");
+        h.mViewModel.current=true;h.getVideo();h.getVideo();
+        check(h.first().equals("progress") && h.mAdapter.size()==4 && h.mViewModel.loads==2,"explicit reload");
+        h.mViewModel.current=true;h.onResult(next);
+        h.header();
+        check(h.row(0).get(0)==next.getList().get(0),"explicit reload published");
+        check(h.recommendationSite(old.getList().get(0))==null,"retired after reload");
+    }
+    public static void main(String[] args){
+        test("grid passive refresh keeps exact rows and replaces current card owners",()->sameLayout(false));
+        test("list passive refresh changes cards without structural insert/remove",()->sameLayout(true));
+        test("unchanged cached object references do not cause adapter churn",Harness::identicalReferences);
+        test("reordered catalogue",()->rebuild("order",(h,n)->{},cards("a","b"),cards("b","a")));
+        test("changed length",()->rebuild("length",(h,n)->{},cards("a","b"),cards("a")));
+        test("changed catalogue",()->rebuild("identity",(h,n)->{},cards("a","b"),cards("a","c")));
+        test("duplicate card IDs",()->rebuild("duplicate",(h,n)->{},cards("a","a"),cards("a","a")));
+        test("blank card IDs",()->rebuild("blank",(h,n)->{},cards(" ","b"),cards(" ","b")));
+        test("source changes",()->rebuild("source",(h,n)->VodConfig.get().home=new Site(),cards("a","b"),cards("a","b")));
+        test("profile changes",()->rebuild("profile",(h,n)->VodConfig.get().profile=new Config(),cards("a","b"),cards("a","b")));
+        test("action changes",()->rebuild("action",(h,n)->n.getList().get(1).action="changed",cards("a","b"),cards("a","b")));
+        test("folder role changes",()->rebuild("folder",(h,n)->n.getList().get(1).vodTag="folder",cards("a","b"),cards("a","b")));
+        test("card site changes",()->rebuild("card site",(h,n)->n.getList().get(1).site=new Site(),cards("a","b"),cards("a","b")));
+        test("style and aspect changes",()->rebuild("style",(h,n)->n.getList().get(0).style=new Style("rect",1.33f),cards("a","b"),cards("a","b")));
+        test("column count changes",()->rebuild("columns",(h,n)->Product.columns=3,cards("a","b"),cards("a","b")));
+        test("presenter sizing changes",()->rebuild("presenter",(h,n)->Product.revision++,cards("a","b"),cards("a","b")));
+        test("unowned adapter entry in later row",()->{
+            Harness h=new Harness(false);Result old=cards("a","b","c"), next=cards("a","b","c");
+            h.onResult(old);ArrayObjectAdapter first=h.row(0);Object firstRow=h.first();
+            h.row(1).replace(0,card("c"));
+            h.onResult(next);
+            check(first.replacements==0 && h.first()!=firstRow,"partial update before validation");
+            check(h.row(1).get(0)==next.getList().get(2),"replacement wrong");
+        });
+        test("explicit size redraw",()->{
+            Harness h=new Harness(false);Result old=cards("a","b","c");h.onResult(old);Object first=h.first();
+            Product.columns=3;Product.revision++;h.resizeRecommendations();
+            check(h.first()!=first && h.row(0).size()==3 && h.mAdapter.size()==4 && h.mViewModel.loads==0,"resize reloads or keeps stale rows");
+            check(h.recommendationSite(old.getList().get(0))==VodConfig.get().home,"explicit resize lost owner");
+        });
+        test("stale response and manual reload",Harness::staleOrManual);
+        test("empty catalogue replaces old content",()->rebuild("empty",(h,n)->{},cards("a"),cards()));
+        test("error result follows normal rebuild",()->rebuild("error",(h,n)->n.code=1,cards("a"),cards("a")));
+        test("finished owner ignores callback",()->{
+            Harness h=new Harness(false);Result old=cards("a","b"),next=cards("a","b");h.onResult(old);h.finishing=true;h.onResult(next);
+            check(h.mResult==old && h.recommendationSite(old.getList().get(0))==null,"retired owner");
+        });
+        System.out.println("TV_HOME_RECOMMENDATION_REFRESH_HOST "+passed+"/"+total);
+        if(args[0].equals("baseline")) {
+            if(!failures.equals(Set.of("grid passive refresh keeps exact rows and replaces current card owners",
+                    "list passive refresh changes cards without structural insert/remove",
+                    "unchanged cached object references do not cause adapter churn"))) throw new AssertionError("unexpected baseline result");
+        } else if(passed!=total)throw new AssertionError("candidate regressions");
+    }
+}

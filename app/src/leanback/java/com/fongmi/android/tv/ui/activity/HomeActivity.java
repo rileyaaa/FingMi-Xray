@@ -116,6 +116,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private BooleanSupplier returnedHomeLoad;
     private Result mResult;
     private RecommendationSource mRecommendationSource;
+    private Style mRecommendationStyle;
+    private int mRecommendationColumns;
     private Clock mClock;
 
     private record RecommendationSource(Config profile, Site site) {}
@@ -257,10 +259,12 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void onResult(Result result) {
-        if (isFinishing() || isDestroyed() || !mViewModel.hasCurrentHomeResult()) return;
-        clearRecommendations();
+        if (result == null || isFinishing() || isDestroyed() || !mViewModel.hasCurrentHomeResult()) return;
         VodConfig source = VodConfig.get();
-        mRecommendationSource = new RecommendationSource(source.getSelectedConfig(), source.getHome());
+        RecommendationSource owner = new RecommendationSource(source.getSelectedConfig(), source.getHome());
+        if (updateRecommendations(result, owner)) return;
+        clearRecommendations();
+        mRecommendationSource = owner;
         addVideo(mResult = result);
     }
 
@@ -412,21 +416,38 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         addVideo(mResult);
     }
 
+    private boolean updateRecommendations(Result result, RecommendationSource owner) {
+        if (currentRecommendationSource() == null || mRecommendationStyle == null || mResult.getCode() != 0 || result.getCode() != 0) return false;
+        Style style = result.getStyle(owner.site().getStyle());
+        int columns = style.isList() ? 0 : Product.getColumn(style);
+        if (!mRecommendationStyle.equals(style) || mRecommendationColumns != columns
+                || (!style.isList() && (mVodPresenter == null || !mVodPresenter.matches(style)))) return false;
+        return TvRecommendationUpdate.replace(mAdapter, getRecommendIndex(), columns, mResult.getList(), result.getList(), () -> {
+            mResult = result;
+            mRecommendationSource = owner;
+            mRecommendationStyle = style;
+        });
+    }
+
     private void clearRecommendations() {
+        mRecommendationStyle = null;
+        mRecommendationColumns = 0;
         int index = getRecommendIndex();
         if (mAdapter.size() > index) mAdapter.removeItems(index, mAdapter.size() - index);
     }
 
     private void addVideo(Result result) {
         Style style = result.getStyle(getHome().getStyle());
+        mRecommendationStyle = style;
+        mRecommendationColumns = style.isList() ? 0 : Product.getColumn(style);
         if (style.isList()) mAdapter.addAll(mAdapter.size(), result.getList());
-        else addGrid(result.getList(), style);
+        else addGrid(result.getList(), style, mRecommendationColumns);
     }
 
-    private void addGrid(List<Vod> items, Style style) {
+    private void addGrid(List<Vod> items, Style style, int columns) {
         List<ListRow> rows = new ArrayList<>();
         if (mVodPresenter == null || !mVodPresenter.matches(style)) mVodPresenter = new VodPresenter(this, style);
-        for (List<Vod> part : Lists.partition(items, Product.getColumn(style))) rows.add(createVideoRow(part));
+        for (List<Vod> part : Lists.partition(items, columns)) rows.add(createVideoRow(part));
         mAdapter.addAll(mAdapter.size(), rows);
     }
 
