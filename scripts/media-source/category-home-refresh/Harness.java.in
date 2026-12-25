@@ -1,0 +1,231 @@
+import java.util.*;
+
+public class CategoryJourney {
+    @interface NonNull {}
+    @interface Nullable {}
+    @interface Subscribe {ThreadMode threadMode();}
+    enum ThreadMode {MAIN}
+    static class TextUtils {static boolean isEmpty(String s){return s==null||s.isEmpty();}}
+    static class Value {
+        String n,v;boolean selected;
+        Value(String n,String v){this.n=n;this.v=v;}Value(String v){this.v=v;}
+        @@VALUE@@
+    }
+    static class Filter {
+        String key,name,init;List<Value> value;
+        Filter() {}
+        Filter(String k,String n,String d,Value... rows){key=k;name=n;init=d;value=List.of(rows);}
+        @@FILTER@@
+    }
+    static class Class {
+        String typeId,typeName,typeFlag;List<Filter> filters;Integer land,circle;Float ratio;boolean filter,selected;
+        Class(){}
+        Class(String id,String label,Filter... rows){typeId=id;typeName=label;filters=List.of(rows);}
+        @@CLASS@@
+    }
+    record Result(List<Class> getTypes){}
+    record Config(int getId){}
+    record Site(String getKey){}
+    static class VodConfig {
+        static final VodConfig C=new VodConfig();
+        Config profile;Site home;
+        static VodConfig get(){return C;}Config getSelectedConfig(){return profile;}Site getHome(){return home;}
+    }
+    static class Bundle {
+        final Map<String,ArrayList<Filter>> definitions=new HashMap<>();
+        void putParcelableArrayList(String id,ArrayList<Filter> data){definitions.put(id,data);}
+        ArrayList<Filter> getParcelableArrayList(String id){return definitions.get(id);}void setClassLoader(ClassLoader loader){}
+    }
+    static class Intent {
+        final Map<String,Object> extras=new HashMap<>();
+        void putExtra(String k,Object v){extras.put(k,v);}
+        Bundle getBundleExtra(String k){return (Bundle)extras.get(k);}
+        Result getParcelableExtra(String k){return (Result)extras.get(k);}
+        String getStringExtra(String k){return (String)extras.get(k);}
+        boolean getBooleanExtra(String k,boolean b){return extras.get(k) instanceof Boolean value?value:b;}
+        int getIntExtra(String k,int i){return extras.get(k) instanceof Integer value?value:i;}
+        boolean hasExtra(String k){return extras.containsKey(k);}
+    }
+    static class RefreshEvent {
+        enum Type {CATEGORY,OTHER}
+        final Type type;RefreshEvent(Type t){type=t;}Type getType(){return type;}
+        record HomeContentLoaded(Config profile,Site site,Result result){}
+    }
+    static class View {
+        boolean selected;
+        void setSelected(boolean x){selected=x;}
+    }
+    static class Recycler {
+        final Queue<Runnable> posts=new ArrayDeque<>();
+        int pos,focusRequests;boolean focused;
+        int getSelectedPosition(){return pos;}
+        boolean hasFocus(){return focused;}
+        void setSelectedPosition(int x){pos=x;}
+        boolean requestFocus(){focusRequests++;focused=true;return true;}
+        void removeCallbacks(Runnable task){posts.removeIf(r->r==task);}
+        boolean post(Runnable r){posts.add(r);return true;}
+        void drain(){while(!posts.isEmpty())posts.remove().run();}
+    }
+    static class Fragment {int getId(){return 1;}}
+    static class FolderFragment extends Fragment {
+        int depth,refreshes;String actualFilter="";int scroll;
+        void onRefresh(){refreshes++;}
+    }
+    static class FragmentTransaction {
+        final FragmentManager manager;List<Fragment> removed=new ArrayList<>();
+        FragmentTransaction(FragmentManager m){manager=m;}
+        FragmentTransaction remove(Fragment f){removed.add(f);return this;}
+        void commitNowAllowingStateLoss(){manager.transactions++;if(manager.saved)manager.whileSaved++;manager.fragments.removeAll(removed);}
+    }
+    static class FragmentManager{
+        final List<Fragment> fragments=new ArrayList<>();
+        int transactions,whileSaved;boolean saved;
+        List<Fragment> getFragments(){return fragments;}
+        boolean isStateSaved(){return saved;}
+        FragmentTransaction beginTransaction(){return new FragmentTransaction(this);}
+    }
+    static class PageAdapter {
+        final FragmentManager manager;final Map<Integer,FolderFragment> pages=new HashMap<>();
+        PageAdapter(FragmentManager m){manager=m;}
+        @@CLEAR@@
+        Fragment instantiateItem(ViewPager pager,int i){return pages.computeIfAbsent(i,k->{FolderFragment f=new FolderFragment();manager.fragments.add(f);return f;});}
+    }
+    static class ViewPager {
+        int page,builds,actions;
+        PageAdapter adapter;
+        int getId(){return 1;}int getCurrentItem(){return page;}PageAdapter getAdapter(){return adapter;}
+        void setAdapter(PageAdapter p){adapter=p;page=0;if(p!=null)builds++;}
+        void setCurrentItem(int i){page=i;actions++;}
+        void setCurrentItem(int i,boolean animate){page=i;actions++;}
+    }
+    static class Adapter {
+        List<Class> items=new ArrayList<>();
+        int getItemCount(){return items.size();}Class get(int index){return items.get(index);}
+        void addAll(List<Class> values){items=new ArrayList<>(values);}
+    }
+    static class Binding {final ViewPager pager=new ViewPager();final Recycler recycler=new Recycler();}
+    static class Activity {
+        final FragmentManager manager=new FragmentManager();
+        boolean destroyed,finishing;
+        FragmentManager getSupportFragmentManager(){return manager;}
+        boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}
+        void onPostResume(){}void onPause(){}void onDestroy(){destroyed=true;}
+    }
+    static class VodActivity extends Activity {
+        final Intent intent=new Intent();final Adapter mAdapter=new Adapter();final Binding mBinding=new Binding();
+        View mOldView; final Runnable mSelectPage=this::selectPage;
+        final Runnable mApplyHomeUpdate=this::applyPendingHomeContent;
+        RefreshEvent.HomeContentLoaded mPendingHomeContent;Config mHomeProfile;Site mHomeSite;boolean mReadyForHomeUpdate;
+        Intent getIntent(){return intent;}void setRecyclerView(){}void setViewModel(){}
+        void open(Result result,boolean fromHome){
+            intent.putExtra("key",VodConfig.C.home.getKey());intent.putExtra("home",fromHome);
+            intent.putExtra("category_profile",VodConfig.C.profile.getId());setContent(intent,result);initView(null);onPostResume();
+        }
+        void choose(int i,int depth,String filter){
+            mBinding.pager.setCurrentItem(i);mBinding.recycler.pos=i;mBinding.recycler.focused=false;
+            FolderFragment f=getFragment();f.depth=depth;f.actualFilter=filter;f.scroll=17;
+            mAdapter.get(i).setFilter(true);mAdapter.get(i).setSelected(true);
+        }
+        void event(Result result){onHomeContentLoaded(new RefreshEvent.HomeContentLoaded(VodConfig.C.profile,VodConfig.C.home,result));}
+        void flush(){mBinding.recycler.drain();}
+        @@ACTIVITY@@
+    }
+    static int total,pass;
+    static void check(boolean ok,String label){total++;if(ok)pass++;else System.out.println("FAIL "+label);}
+    static Config A=new Config(1),B=new Config(2),A2=new Config(1);
+    static Site S=new Site("same"),S2=new Site("same");
+    static Filter filter(String label,String def,String... values){
+        Value[] rows=new Value[values.length];for(int i=0;i<values.length;i++)rows[i]=new Value(values[i],values[i]);
+        return new Filter("genre",label,def,rows);
+    }
+    static Class one(String id){return new Class(id,"category-"+id);}
+    static Class films(){return new Class("film","category-film",filter("Genre","all","all","classic"));}
+    static Result layout(){return new Result(List.of(one("new"),films(),one("series")));}
+    static VodActivity open(Result result,boolean home){VodConfig.C.profile=A;VodConfig.C.home=S;var screen=new VodActivity();screen.open(result,home);return screen;}
+    static VodActivity open(){return open(layout(),true);}
+    static FolderFragment active(VodActivity s){return s.getFragment();}
+    public static void main(String[] args){
+        var s=open();s.choose(1,2,"classic");var fragment=active(s);var adapter=s.mBinding.pager.adapter;int built=s.mBinding.pager.builds,tx=s.manager.transactions,focus=s.mBinding.recycler.focusRequests;
+        var latest=layout();s.event(latest);s.flush();
+        check(s.getResult()==latest,"current ordinary home result is still accepted");
+        check(s.mBinding.pager.adapter==adapter&&s.mBinding.pager.builds==built&&s.manager.transactions==tx,"same category layout does not tear down current pages");
+        check(s.mBinding.pager.page==1&&active(s)==fragment&&fragment.depth==2&&fragment.scroll==17,"same home layout retains selected category and nested browse state");
+        check(active(s).actualFilter.equals("classic")&&s.mAdapter.get(1).getFilter(),"same layout retains active filter instead of resetting it");
+        check(s.mBinding.recycler.focusRequests==focus,"same layout does not steal content focus");
+        var before=active(s);s.onRefreshEvent(new RefreshEvent(RefreshEvent.Type.CATEGORY));check(before.refreshes==1,"explicit normal category refresh still executes");
+        s=open();s.choose(1,1,"classic");var refreshed=films();refreshed.filters=List.of(filter("New genre","all","all","classic"));
+        s.event(new Result(List.of(one("series"),one("new"),refreshed)));s.flush();
+        check(s.mBinding.pager.page==2&&s.mBinding.recycler.pos==2,"changed definition and order retain unique active category by stable id");
+        check(s.mAdapter.get(2).getTypeId().equals("film")&&!s.mAdapter.get(2).getFilter(),"new definitions retire old filter rather than transfer unchecked state");
+        check(s.getCategoryFilters("film","film").get(0).getName().equals("New genre"),"new source filter definition actually replaces prior one");
+        s=open();s.choose(1,1,"classic");s.event(new Result(List.of(one("new"),one("series"))));s.flush();
+        check(s.mBinding.pager.page==0&&s.mAdapter.getItemCount()==2,"removed selected category falls back to valid first category");
+        s=open();s.choose(1,1,"classic");s.event(new Result(List.of(one("new"),films(),films())));s.flush();
+        check(s.mBinding.pager.page==0,"ambiguous same-id category is not chosen by guess");
+        s=open(new Result(List.of(one("new"),films(),films())),true);s.choose(1,1,"classic");s.event(layout());s.flush();
+        check(s.mBinding.pager.page==0,"ambiguous original selection cannot be carried to new category");
+        s=open();s.choose(1,1,"classic");s.event(new Result(List.of()));s.flush();check(s.mAdapter.getItemCount()==0,"empty valid category result does not select invalid row");
+        s=open();s.choose(1,1,"classic");s.mBinding.recycler.focused=true;s.mBinding.recycler.pos=2;
+        s.event(new Result(List.of(one("new"),one("series"),films())));s.flush();
+        check(s.mBinding.pager.page==1,"real selected header takes precedence over delayed page cursor");
+        s=open();s.choose(1,1,"classic");s.mBinding.recycler.pos=2;s.mBinding.recycler.focused=false;
+        s.event(new Result(List.of(one("series"),one("new"),films())));s.flush();
+        check(s.mBinding.pager.page==2,"content-focus case follows actual pager category rather than stale header");
+        s=open();s.choose(1,1,"classic");before=active(s);VodConfig.C.profile=A2;VodConfig.C.home=S2;
+        s.event(layout());s.flush();check(s.mBinding.pager.page==0&&active(s)!=before,"same saved id but new runtime catalog never reuses previous folder");
+        s=open();s.choose(1,1,"classic");latest=layout();s.onHomeContentLoaded(new RefreshEvent.HomeContentLoaded(B,S2,latest));s.flush();
+        check(s.getResult()!=latest&&s.mBinding.pager.page==1,"unrelated profile and source event cannot replace current catalog");
+        s=open();s.choose(1,1,"classic");s.onPause();s.manager.saved=true;tx=s.manager.transactions;latest=new Result(List.of(one("series"),films()));
+        s.event(latest);s.flush();check(s.manager.transactions==tx&&s.manager.whileSaved==0,"background saved state does not destroy pages");
+        check(s.getResult()!=latest,"saved-state event remains pending until safe resume");
+        s.manager.saved=false;s.onPostResume();s.flush();check(s.getResult()==latest&&s.mBinding.pager.page==1,"safe resume delivers genuine update to same semantic category");
+        s=open();s.choose(1,1,"classic");s.onPause();s.manager.saved=true;tx=s.manager.transactions;
+        var earlier=new Result(List.of(one("early"),films()));latest=new Result(List.of(one("late"),films()));
+        s.event(earlier);s.event(latest);s.flush();s.manager.saved=false;s.onPostResume();s.flush();
+        check(s.manager.transactions==tx+1&&s.getResult()==latest,"background updates coalesce to the newest current result");
+        s=open();s.choose(1,1,"classic");s.onPause();s.manager.saved=true;latest=new Result(List.of(one("later"),films()));s.event(latest);
+        VodConfig.C.profile=B;VodConfig.C.home=S2;s.manager.saved=false;s.onPostResume();s.flush();check(s.getResult()!=latest,"deferred old owner is rechecked after profile switch");
+        s=open();s.choose(1,1,"classic");tx=s.manager.transactions;latest=new Result(List.of(one("later"),films()));s.event(latest);s.onPause();s.flush();
+        check(s.manager.transactions==tx,"pause retires queued active view update without mutating background");
+        s.onPostResume();s.flush();check(s.getResult()==latest,"normal resume applies previously deferred accepted update");
+        s=open();s.choose(1,1,"classic");tx=s.manager.transactions;latest=new Result(List.of(one("later"),films()));s.event(latest);s.onDestroy();s.flush();
+        check(s.manager.transactions==tx,"destroyed screen cannot apply queued refresh");
+        s=open(layout(),false);s.choose(1,1,"classic");latest=new Result(List.of(one("later"),films()));s.event(latest);s.flush();
+        check(s.getResult()!=latest,"independent folder provider screen ignores home-layout event");
+        s=open();s.choose(1,1,"classic");before=active(s);var changed=films();changed.ratio=1.2f;s.event(new Result(List.of(one("new"),changed,one("series"))));s.flush();
+        check(s.mBinding.pager.page==1&&active(s)!=before,"style change really rebuilds selected category");
+        s=open();s.choose(1,1,"classic");before=active(s);changed=films();changed.typeFlag="1";s.event(new Result(List.of(one("new"),changed,one("series"))));s.flush();
+        check(s.mBinding.pager.page==1&&active(s)!=before,"folder flag change really rebuilds without guessing a folder");
+        s=open();s.choose(1,1,"classic");before=active(s);changed=films();changed.filters=List.of(filter("Genre","classic","all","classic"));s.event(new Result(List.of(one("new"),changed,one("series"))));s.flush();
+        check(s.mBinding.pager.page==1&&active(s)!=before,"new default filter invalidates previous category pages");
+        s=open();s.choose(1,1,"classic");before=active(s);changed=films();changed.filters.get(0).value.get(1).n="renamed option";s.event(new Result(List.of(one("new"),changed,one("series"))));s.flush();
+        check(s.mBinding.pager.page==1&&active(s)!=before,"changed option label cannot be mistaken for equal definition");
+        s=open();s.choose(1,1,"classic");before=active(s);changed=films();changed.filters.get(0).value.get(1).v="different";s.event(new Result(List.of(one("new"),changed,one("series"))));s.flush();
+        check(s.mBinding.pager.page==1&&active(s)!=before,"changed option value cannot retain stale filter view");
+        s=open();s.choose(1,1,"classic");before=active(s);changed=films();changed.setFilter(true);changed.setSelected(true);changed.filters.get(0).value.get(0).setSelected(true);
+        s.event(new Result(List.of(one("new"),changed,one("series"))));s.flush();
+        check(s.mBinding.pager.page==1&&active(s)==before&&before.actualFilter.equals("classic"),"UI selection flags are not treated as a changed provider schema");
+        s=open();s.choose(1,1,"classic");s.mBinding.recycler.focused=true;s.mBinding.recycler.pos=-1;
+        s.event(new Result(List.of(one("series"),one("new"),films())));s.flush();
+        check(s.mBinding.pager.page==2,"temporary missing header focus uses actual known current page, not first category");
+        s=open();s.choose(1,1,"classic");tx=s.manager.transactions;
+        earlier=new Result(List.of(one("early"),films()));latest=new Result(List.of(one("late"),films()));
+        s.event(earlier);s.event(latest);s.flush();
+        check(s.getResult()==latest&&s.manager.transactions==tx+1,"active rapid refreshes collapse to newest schema before changing pages");
+        s=open();s.choose(1,1,"classic");tx=s.manager.transactions;s.manager.saved=true;latest=new Result(List.of(one("later"),films()));
+        s.event(latest);s.flush();check(s.manager.transactions==tx,"even current resumed flag does not override saved Fragment state");
+        s.manager.saved=false;s.onPostResume();s.flush();check(s.getResult()==latest,"saved active update runs at next safe resume");
+        s=open();s.choose(1,1,"classic");before=active(s);changed=films();changed.typeName="different title";
+        s.event(new Result(List.of(one("new"),changed,one("series"))));s.flush();
+        check(s.mBinding.pager.page==1&&active(s)!=before,"renamed category gets actual changed header while keeping stable selected id");
+        s=open();s.choose(1,1,"classic");before=active(s);changed=films();
+        changed.filters=new ArrayList<>(Arrays.asList(null,changed.filters.get(0)));
+        changed.filters.get(1).value=new ArrayList<>(Arrays.asList(null,new Value("all","all"),new Value("classic","classic")));
+        s.event(new Result(List.of(one("new"),changed,one("series"))));s.flush();
+        check(s.mBinding.pager.page==1&&active(s)==before,"same normal copied filter contract ignores null placeholders without losing browsing");
+        s=open();s.choose(1,1,"classic");var copied=s.getCategoryFilters("film","film");
+        check(copied.size()==1&&copied.get(0).getInit().equals("all")&&copied.get(0).getValue().size()==2,"original screen snapshot filter defaults and options remain available");
+        check(s.getCategoryFilters("unknown","film").size()==1,"normal unknown folder uses its own parent category definitions");
+        System.out.printf("TV_CATEGORY_HOME_REFRESH %d/%d%n",pass,total);if(pass!=total)System.exit(2);
+    }
+}

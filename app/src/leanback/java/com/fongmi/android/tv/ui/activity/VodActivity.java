@@ -22,6 +22,8 @@ import com.fongmi.android.tv.bean.Class;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Filter;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.bean.Value;
 import com.fongmi.android.tv.databinding.ActivityVodBinding;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.model.SiteViewModel;
@@ -36,7 +38,9 @@ import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 
 public class VodActivity extends BaseActivity implements TypeAdapter.OnClickListener {
 
@@ -47,6 +51,11 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
     private TypeAdapter mAdapter;
     private View mOldView;
     private final Runnable mSelectPage = this::selectPage;
+    private final Runnable mApplyHomeUpdate = this::applyPendingHomeContent;
+    private RefreshEvent.HomeContentLoaded mPendingHomeContent;
+    private Config mHomeProfile;
+    private Site mHomeSite;
+    private boolean mReadyForHomeUpdate;
 
     public static void start(Activity activity, Result result) {
         start(activity, VodConfig.get().getHome().getKey(), result, true);
@@ -131,6 +140,7 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
     protected void initView(Bundle savedInstanceState) {
         setRecyclerView();
         setTypes();
+        rememberHomeCatalog();
         setPager();
         setViewModel();
     }
@@ -176,13 +186,97 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
         viewModel.getAction().observe(this, result -> WebActivity.handleAction(this, result));
     }
 
+    private void rememberHomeCatalog() {
+        VodConfig catalog = VodConfig.get();
+        if (!getIntent().getBooleanExtra("home", false) || !hasCurrentCategoryProfile()
+                || !catalog.getHome().getKey().equals(getKey())) {
+            mHomeProfile = null;
+            mHomeSite = null;
+            return;
+        }
+        mHomeProfile = catalog.getSelectedConfig();
+        mHomeSite = catalog.getHome();
+    }
+
+    private boolean sameHomeCatalog() {
+        VodConfig catalog = VodConfig.get();
+        return mHomeProfile != null && mHomeProfile == catalog.getSelectedConfig()
+                && mHomeSite != null && mHomeSite == catalog.getHome();
+    }
+
+    private boolean sameFilterDefinitions(List<Filter> left, List<Filter> right) {
+        if (left.size() != right.size()) return false;
+        for (int i = 0; i < left.size(); i++) {
+            Filter a = left.get(i);
+            Filter b = right.get(i);
+            if (!Objects.equals(a.getKey(), b.getKey()) || !a.getName().equals(b.getName())
+                    || !Objects.equals(a.getInit(), b.getInit()) || a.getValue().size() != b.getValue().size()) return false;
+            for (int j = 0; j < a.getValue().size(); j++) {
+                Value av = a.getValue().get(j);
+                Value bv = b.getValue().get(j);
+                if (!av.getN().equals(bv.getN()) || !av.getV().equals(bv.getV())) return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean sameCategoryLayout(Result result) {
+        List<Class> types = result.getTypes();
+        if (types.size() != mAdapter.getItemCount()) return false;
+        HashSet<String> ids = new HashSet<>();
+        for (int i = 0; i < types.size(); i++) {
+            Class old = mAdapter.get(i);
+            Class next = types.get(i);
+            String id = next.getTypeId();
+            if (id.isEmpty() || !ids.add(id) || !old.getTypeId().equals(id)
+                    || !old.getTypeName().equals(next.getTypeName()) || !old.getTypeFlag().equals(next.getTypeFlag())
+                    || old.getLand() != next.getLand() || old.getCircle() != next.getCircle()
+                    || Float.compare(old.getRatio(), next.getRatio()) != 0
+                    || !sameFilterDefinitions(getCategoryFilters(id, id), copyFilters(next.getFilters()))) return false;
+        }
+        return true;
+    }
+
+    private int categoryIndex(List<Class> types, String id) {
+        if (id == null || id.isEmpty()) return -1;
+        int found = -1;
+        for (int i = 0; i < types.size(); i++) {
+            if (!id.equals(types.get(i).getTypeId())) continue;
+            if (found >= 0) return -1;
+            found = i;
+        }
+        return found;
+    }
+
+    private String currentCategoryId() {
+        int position = mBinding.pager.getCurrentItem();
+        int header = mBinding.recycler.getSelectedPosition();
+        if (mBinding.recycler.hasFocus() && header >= 0 && header < mAdapter.getItemCount()) position = header;
+        if (position < 0 || position >= mAdapter.getItemCount()) return null;
+        String id = mAdapter.get(position).getTypeId();
+        return categoryIndex(getResult().getTypes(), id) == position ? id : null;
+    }
+
     private void applyHomeContent(Result result) {
+        boolean sameCatalog = sameHomeCatalog();
+        if (sameCatalog && sameCategoryLayout(result)) {
+            // A home refresh with unchanged category definitions is not a
+            // navigation command: keep the current folder, filter and focus.
+            setContent(getIntent(), result);
+            return;
+        }
+        String selected = sameCatalog ? currentCategoryId() : null;
         clearCategorySelection();
         ((PageAdapter) mBinding.pager.getAdapter()).clearPages(mBinding.pager);
         setContent(getIntent(), result);
         setTypes();
+        rememberHomeCatalog();
         setPager();
-        if (hasCategories()) selectCategory(0);
+        if (hasCategories()) {
+            int position = Math.max(0, categoryIndex(result.getTypes(), selected));
+            mBinding.pager.setCurrentItem(position, false);
+            selectCategory(position);
+        }
     }
 
     private void selectCategory(int position) {
@@ -247,17 +341,56 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
         if (event.getType() == RefreshEvent.Type.CATEGORY && hasCategories()) getFragment().onRefresh();
     }
 
+    private boolean currentHomeEvent(RefreshEvent.HomeContentLoaded event) {
+        VodConfig catalog = VodConfig.get();
+        return event != null && event.result() != null && !isFinishing() && !isDestroyed()
+                && getIntent().getBooleanExtra("home", false) && hasCurrentCategoryProfile()
+                && event.profile() == catalog.getSelectedConfig() && event.site() == catalog.getHome()
+                && event.site().getKey().equals(getKey());
+    }
+
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onHomeContentLoaded(RefreshEvent.HomeContentLoaded event) {
-        VodConfig catalog = VodConfig.get();
-        if (!isFinishing() && !isDestroyed() && getIntent().getBooleanExtra("home", false) && hasCurrentCategoryProfile()
-                && event.profile() == catalog.getSelectedConfig() && event.site() == catalog.getHome()
-                && event.site().getKey().equals(getKey())) applyHomeContent(event.result());
+        if (!currentHomeEvent(event)) return;
+        mPendingHomeContent = event;
+        scheduleHomeUpdate();
+    }
+
+    private void scheduleHomeUpdate() {
+        if (mBinding == null || !mReadyForHomeUpdate || getSupportFragmentManager().isStateSaved()) return;
+        mBinding.recycler.removeCallbacks(mApplyHomeUpdate);
+        mBinding.recycler.post(mApplyHomeUpdate);
+    }
+
+    private void applyPendingHomeContent() {
+        if (!mReadyForHomeUpdate || getSupportFragmentManager().isStateSaved()) return;
+        RefreshEvent.HomeContentLoaded event = mPendingHomeContent;
+        mPendingHomeContent = null;
+        if (currentHomeEvent(event)) applyHomeContent(event.result());
+    }
+
+    @Override
+    protected void onPostResume() {
+        super.onPostResume();
+        mReadyForHomeUpdate = true;
+        if (mPendingHomeContent != null) scheduleHomeUpdate();
+    }
+
+    @Override
+    protected void onPause() {
+        mReadyForHomeUpdate = false;
+        if (mBinding != null) mBinding.recycler.removeCallbacks(mApplyHomeUpdate);
+        super.onPause();
     }
 
     @Override
     protected void onDestroy() {
-        if (mBinding != null) mBinding.recycler.removeCallbacks(mSelectPage);
+        mPendingHomeContent = null;
+        mReadyForHomeUpdate = false;
+        if (mBinding != null) {
+            mBinding.recycler.removeCallbacks(mSelectPage);
+            mBinding.recycler.removeCallbacks(mApplyHomeUpdate);
+        }
         super.onDestroy();
     }
 

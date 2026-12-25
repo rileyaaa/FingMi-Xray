@@ -127,12 +127,16 @@ public final class CategoryFilterReplay {
     static final class Adapter {
         List<Class> items=List.of();
         void addAll(List<Class> values){items=new ArrayList<>(values);}
+        int getItemCount(){return items.size();}
+        Class get(int position){return items.get(position);}
         [ICON]
     }
     static final class ViewModel {boolean hasCurrentHomeResult(){return true;}}
     static final class Home {
         final ViewModel mViewModel=new ViewModel();
         Result mResult;
+        RecommendationSource mRecommendationSource;
+        record RecommendationSource(Config profile,Site site){}
         boolean isFinishing(){return false;}
         boolean isDestroyed(){return false;}
         void clearRecommendations(){}
@@ -143,8 +147,28 @@ public final class CategoryFilterReplay {
         Intent content;
         final Adapter mAdapter=new Adapter();
         final Binding mBinding=new Binding();
-        static final class Binding {final Pager pager=new Pager();}
-        static final class Pager {PageAdapter getAdapter(){return new PageAdapter();}}
+        private Config mHomeProfile;
+        private Site mHomeSite;
+        private RefreshEvent.HomeContentLoaded mPendingHomeContent;
+        private boolean mReadyForHomeUpdate=true;
+        private final Runnable mApplyHomeUpdate=[OWNER_RUN];
+        static final class Binding {final Pager pager=new Pager();final Recycler recycler=new Recycler();}
+        static final class Pager {
+            int page;
+            PageAdapter getAdapter(){return new PageAdapter();}
+            int getCurrentItem(){return page;}
+            void setCurrentItem(int position,boolean smooth){page=position;}
+        }
+        static final class Recycler {
+            boolean hasFocus(){return false;}
+            int getSelectedPosition(){return 0;}
+            // Existing schema tests model the active window. The separate
+            // category-home-refresh regression controls pause/post/resume.
+            void removeCallbacks(Runnable run){}
+            boolean post(Runnable run){run.run();return true;}
+        }
+        static final class Manager {boolean isStateSaved(){return false;}}
+        Manager getSupportFragmentManager(){return new Manager();}
         static final class PageAdapter {void clearPages(Pager pager){}}
         boolean hasCategories(){return !mAdapter.items.isEmpty();}
         void selectCategory(int p){}
@@ -154,7 +178,7 @@ public final class CategoryFilterReplay {
         boolean isFinishing(){return finished;}
         boolean isDestroyed(){return false;}
         final Intent getIntent(){return content;}
-        VodActivity(Intent intent){content=intent;setTypes();}
+        VodActivity(Intent intent){content=intent;setTypes();[REMEMBER_HOME]}
         [CONTENT]
         Folder root(){return new Folder(this,mAdapter.items.getFirst());}
     }
@@ -277,10 +301,13 @@ def main():
     main_bean = args.root / "app/src/main/java/com/fongmi/android/tv/bean"
     activity = tv / "ui/activity/VodActivity.java"
     folder = tv / "ui/fragment/FolderFragment.java"
+    owner_methods = ("rememberHomeCatalog", "sameHomeCatalog", "sameFilterDefinitions", "sameCategoryLayout",
+                     "categoryIndex", "currentCategoryId", "currentHomeEvent", "scheduleHomeUpdate", "applyPendingHomeContent")
     content = "\n".join([method(activity, "start", r"\(Activity activity, String key, Result result, boolean home\)")]
                         + [method(activity, n, optional=n in ("setContent", "copyFilters", "hasCurrentCategoryProfile", "getCategoryFilters"))
                            for n in ("setTypes", "getResult", "getKey", "applyHomeContent", "setContent", "copyFilters",
-                                     "hasCurrentCategoryProfile", "getCategoryFilters", "onHomeContentLoaded")])
+                                     "hasCurrentCategoryProfile", "getCategoryFilters", "onHomeContentLoaded")]
+                        + [method(activity, n, optional=True) for n in owner_methods])
     consts = re.findall(r'(?m)^    private static final String CATEGORY_(?:FILTERS|PROFILE) = "[^"]+";',
                         activity.read_text())
     content += "\n" + "\n".join(consts)
@@ -292,7 +319,10 @@ def main():
         "TYPE": method(tv / "ui/fragment/TypeFragment.java", "getFilter"),
     }
     sparse = json.dumps('{"type_id":"sparse","filters":[null,{"key":"year","init":"2026","value":[null,{"n":"2026","v":"2026"}]}]}')
+    has_home_owner = "private void rememberHomeCatalog()" in content
     source = PROBE.replace("[SPARSE_JSON]", sparse)
+    source = source.replace("[OWNER_RUN]", "this::applyPendingHomeContent" if has_home_owner else "() -> {}")
+    source = source.replace("[REMEMBER_HOME]", "rememberHomeCatalog();" if has_home_owner else "")
     for name, value in evidence.items():
         source = source.replace("[" + name + "]", value)
     with TemporaryDirectory(prefix="category-filter-snapshot-") as tmp:
