@@ -26,6 +26,7 @@ public final class SubtitleServicesActivity extends BaseActivity {
     private TranslationServiceAdapter<Service> adapter;
     private String pendingFocus;
     private boolean focusRequestPending;
+    private String pausedFocus;
 
     public static void start(Activity activity) {
         activity.startActivity(new Intent(activity, SubtitleServicesActivity.class));
@@ -62,23 +63,31 @@ public final class SubtitleServicesActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        pausedFocus = null;
         adapter.refreshStatus();
     }
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state);
-        String service = focusRequestPending && pendingFocus != null ? pendingFocus : focusedService();
+        String service = pausedFocus != null ? pausedFocus : focusRequestPending && pendingFocus != null ? pendingFocus : focusedService();
         if (service != null) state.putString(STATE_FOCUSED_SERVICE, service);
     }
 
     private String focusedService() {
         View focus = binding.services.findFocus();
         RecyclerView.ViewHolder row = focus == null ? null : binding.services.findContainingViewHolder(focus);
-        if (row == null || row.getBindingAdapter() != adapter || row.getBindingAdapterPosition() == RecyclerView.NO_POSITION) return null;
+        if (row == null || !ownsRow(row, row.getBindingAdapterPosition())) return null;
         Service[] values = Service.values();
         long id = row.getItemId();
         return id >= 0 && id < values.length ? values[(int) id].name() : null;
+    }
+
+    private boolean ownsRow(RecyclerView.ViewHolder row, int position) {
+        return binding.services.getAdapter() == adapter && row.getBindingAdapter() == adapter
+                && row.getBindingAdapterPosition() == position && position >= 0 && position < adapter.getItemCount()
+                && row.getItemId() == adapter.getItemId(position) && row.itemView.isAttachedToWindow()
+                && row.itemView.isShown() && row.itemView.isEnabled();
     }
 
     private int focusPosition() {
@@ -90,18 +99,23 @@ public final class SubtitleServicesActivity extends BaseActivity {
     }
 
     private void focusService(boolean mayScroll) {
-        if (!focusRequestPending || isFinishing() || isDestroyed() || !binding.services.isAttachedToWindow()) return;
+        if (!focusRequestPending) return;
+        if (isFinishing() || isDestroyed() || !binding.services.isAttachedToWindow()
+                || !binding.services.isShown() || binding.services.getAdapter() != adapter || adapter.getItemCount() == 0) {
+            clearFocusRequest();
+            return;
+        }
         if (pendingFocus == null && focusedService() != null) {
             clearFocusRequest();
             return;
         }
         int position = focusPosition();
         RecyclerView.ViewHolder row = binding.services.findViewHolderForAdapterPosition(position);
-        if (row != null && row.itemView.requestFocusFromTouch()) {
+        if (row != null && ownsRow(row, position) && row.itemView.requestFocusFromTouch()) {
             clearFocusRequest();
-        } else if (mayScroll && pendingFocus != null && position < adapter.getItemCount()) {
+        } else if (row == null && mayScroll && pendingFocus != null && position < adapter.getItemCount()) {
             // Keep the framework's scroll restoration when the target is already attached.
-            if (row == null) binding.services.scrollToPosition(position);
+            binding.services.scrollToPosition(position);
             OneShotPreDrawListener.add(binding.services, () -> focusService(false));
         } else {
             clearFocusRequest();
@@ -121,10 +135,30 @@ public final class SubtitleServicesActivity extends BaseActivity {
                 case KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
                      KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
                      KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_TAB,
-                     KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> clearFocusRequest();
+                     KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE,
+                     KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BACK -> clearFocusRequest();
             }
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    protected void onPause() {
+        pausedFocus = focusRequestPending && pendingFocus != null ? pendingFocus : focusedService();
+        clearFocusRequest();
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        clearFocusRequest();
+        super.onStop();
+    }
+
+    @Override
+    protected void onBackInvoked() {
+        clearFocusRequest();
+        super.onBackInvoked();
     }
 
     private void openService(Service service) {

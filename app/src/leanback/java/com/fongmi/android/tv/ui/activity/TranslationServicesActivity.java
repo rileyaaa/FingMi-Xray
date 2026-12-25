@@ -34,6 +34,8 @@ import java.util.Set;
 public final class TranslationServicesActivity extends BaseActivity {
 
     private static final String AUDIO = "audio";
+    private static final String STATE_FOCUS = "tv_translation_service_focus";
+    private static final long SORT_FOCUS = -2;
     private static final int MAX_CONFIRM_HISTORY = 32;
 
     private record SortPress(int device, int key, long downTime) {
@@ -46,6 +48,9 @@ public final class TranslationServicesActivity extends BaseActivity {
     private final Set<SortPress> interceptedConfirms = new LinkedHashSet<>();
     @Nullable private SortPress confirmation;
     @Nullable private RecyclerView initialFocusOwner;
+    private long initialFocusId = RecyclerView.NO_ID;
+    private long pausedFocusId = RecyclerView.NO_ID;
+    private boolean pausedAudio;
 
     public static void start(Activity activity) {
         start(activity, false);
@@ -73,7 +78,14 @@ public final class TranslationServicesActivity extends BaseActivity {
         autoSort = new TranslationServiceAutoSort(binding, subtitles, audio, tabs::currentList);
         tabs.show(savedInstanceState == null ? getIntent().getBooleanExtra(AUDIO, false) : savedInstanceState.getBoolean(AUDIO));
         RecyclerView shown = initialFocusOwner = tabs.currentList();
-        OneShotPreDrawListener.add(binding.pager, () -> focusFirstService(shown));
+        initialFocusId = savedInstanceState == null ? RecyclerView.NO_ID : savedInstanceState.getLong(STATE_FOCUS, RecyclerView.NO_ID);
+        shown.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(RecyclerView list, int state) {
+                if (initialFocusOwner == list && state == RecyclerView.SCROLL_STATE_DRAGGING) clearInitialFocus();
+            }
+        });
+        OneShotPreDrawListener.add(binding.pager, () -> focusFirstService(shown, true));
     }
 
     private void onTabChanged() {
@@ -89,20 +101,66 @@ public final class TranslationServicesActivity extends BaseActivity {
         if (action != null) action.setNextFocusDownId(tabs.currentList().getId());
     }
 
-    private void focusFirstService(RecyclerView list) {
+    private static boolean ownsServiceRow(RecyclerView list, RecyclerView.ViewHolder row, int position) {
+        RecyclerView.Adapter<?> adapter = list.getAdapter();
+        return adapter != null && row != null && row.getBindingAdapter() == adapter && position >= 0
+                && position < adapter.getItemCount() && row.getBindingAdapterPosition() == position
+                && row.getItemId() == adapter.getItemId(position)
+                && row.itemView.isAttachedToWindow() && row.itemView.isShown() && row.itemView.isEnabled();
+    }
+
+    private long focusedTarget() {
+        RecyclerView list = tabs.currentList();
+        if (initialFocusOwner == list && initialFocusId != RecyclerView.NO_ID) return initialFocusId;
+        View focused = getCurrentFocus();
+        View action = binding.toolbar.findViewById(R.id.autoSort);
+        if (focused != null && focused == action && action.isAttachedToWindow() && action.isShown() && action.isEnabled()) return SORT_FOCUS;
+        RecyclerView.ViewHolder row = focused == null ? null : list.findContainingViewHolder(focused);
+        return row != null && ownsServiceRow(list, row, row.getBindingAdapterPosition()) ? row.getItemId() : RecyclerView.NO_ID;
+    }
+
+    private void focusFirstService(RecyclerView list, boolean mayScroll) {
         if (initialFocusOwner != list) return;
-        clearInitialFocus();
         if (isFinishing() || isDestroyed() || tabs.currentList() != list || !list.isAttachedToWindow() || !list.isShown()
-                || !(list.getLayoutManager() instanceof LinearLayoutManager layout)) return;
+                || !(list.getLayoutManager() instanceof LinearLayoutManager layout)) {
+            clearInitialFocus();
+            return;
+        }
+        long target = initialFocusId;
+        if (target == SORT_FOCUS) {
+            View action = binding.toolbar.findViewById(R.id.autoSort);
+            if (action != null && action.isAttachedToWindow() && action.isShown() && action.isEnabled()
+                    && action.requestFocus()) {
+                clearInitialFocus();
+                return;
+            }
+        }
         int position = layout.findFirstVisibleItemPosition();
+        RecyclerView.Adapter<?> adapter = list.getAdapter();
+        if (target >= 0 && adapter != null) {
+            // The provider order can change between Activity instances. Save the service,
+            // not its former list position, and scroll only once if it is now offscreen.
+            for (int i = 0; i < adapter.getItemCount(); i++) {
+                if (adapter.getItemId(i) != target) continue;
+                position = i;
+                RecyclerView.ViewHolder row = list.findViewHolderForAdapterPosition(position);
+                if (row == null && mayScroll) {
+                    list.scrollToPosition(position);
+                    OneShotPreDrawListener.add(binding.pager, () -> focusFirstService(list, false));
+                    return;
+                }
+                break;
+            }
+        }
+        clearInitialFocus();
         RecyclerView.ViewHolder first = list.findViewHolderForAdapterPosition(position);
-        if (first != null && first.getBindingAdapter() == list.getAdapter()
-                && first.getBindingAdapterPosition() == position && first.itemView.isAttachedToWindow() && first.itemView.isShown())
+        if (ownsServiceRow(list, first, position))
             first.itemView.requestFocusFromTouch();
     }
 
     private void clearInitialFocus() {
         initialFocusOwner = null;
+        initialFocusId = RecyclerView.NO_ID;
     }
 
     @Override
@@ -113,6 +171,7 @@ public final class TranslationServicesActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        pausedFocusId = RecyclerView.NO_ID;
         if (moving != null) finishSorting(false);
         tabs.refresh();
         autoSort.refreshAvailability();
@@ -136,6 +195,8 @@ public final class TranslationServicesActivity extends BaseActivity {
 
     @Override
     protected void onPause() {
+        pausedAudio = tabs.isAudio();
+        pausedFocusId = focusedTarget();
         clearInitialFocus();
         retireConfirmation();
         super.onPause();
@@ -171,6 +232,8 @@ public final class TranslationServicesActivity extends BaseActivity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putBoolean(AUDIO, tabs.isAudio());
+        long target = pausedAudio == tabs.isAudio() && pausedFocusId != RecyclerView.NO_ID ? pausedFocusId : focusedTarget();
+        if (target != RecyclerView.NO_ID) state.putLong(STATE_FOCUS, target);
     }
 
     private void startSorting(TranslationServiceAdapter<?> adapter) {

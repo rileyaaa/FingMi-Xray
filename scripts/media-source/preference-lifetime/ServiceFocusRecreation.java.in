@@ -1,0 +1,118 @@
+  static TranslationServicesActivity restore(Bundle state){focused=null;var a=new TranslationServicesActivity();a.getBinding();a.initView(state);return a;}
+  static SubtitleServicesActivity subtitle(Bundle state){focused=null;var a=new SubtitleServicesActivity();a.getBinding();a.initView(state);return a;}
+  static void subdraw(SubtitleServicesActivity a){OneShotPreDrawListener.fire(a.binding.services);}
+  static void verifyRecreation(){
+    verify("translation_subtitle_restore_semantic_id_after_reorder",()->{
+      var a=fresh(false);draw(a);focused=a.tabs.subtitle.row(2).itemView;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);var ad=(TranslationServiceAdapter<?>)b.tabs.subtitle.adapter;ad.ids=new ArrayList<>(List.of(1L,2L,0L));
+      b.tabs.subtitle.setAdapter(ad);var target=b.tabs.subtitle.row(1);draw(b);
+      return !b.tabs.isAudio()&&focused==target.itemView&&target.itemView.requests==1&&b.tabs.subtitle.first.itemView.requests==0;
+    });
+    verify("translation_audio_restore_offscreen_once",()->{
+      var a=fresh(true);draw(a);focused=a.tabs.audio.row(2).itemView;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);draw(b);boolean retired=b.tabs.audio.scrolls==1&&b.tabs.audio.lastScroll==2&&requests(b)==0;
+      var target=b.tabs.audio.row(2);draw(b);return retired&&b.tabs.isAudio()&&focused==target.itemView&&target.itemView.requests==1&&b.tabs.audio.scrolls==1;
+    });
+    verify("translation_restored_scroll_respects_tab_change",()->{
+      var a=fresh(true);draw(a);focused=a.tabs.audio.row(2).itemView;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);draw(b);var target=b.tabs.audio.row(2);key(b,KeyEvent.KEYCODE_DPAD_LEFT);draw(b);
+      return b.tabs.audio.scrolls==1&&!b.tabs.isAudio()&&target.itemView.requests==0&&requests(b)==0;
+    });
+    verify("translation_restored_scroll_respects_new_selection",()->{
+      var a=fresh(false);draw(a);focused=a.tabs.subtitle.row(2).itemView;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);draw(b);var target=b.tabs.subtitle.row(2);key(b,KeyEvent.KEYCODE_ENTER);draw(b);
+      return b.tabs.subtitle.scrolls==1&&target.itemView.requests==0&&requests(b)==0;
+    });
+    verify("translation_toolbar_restore",()->{
+      var a=fresh(true);draw(a);focused=a.binding.toolbar.sort;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);draw(b);return focused==b.binding.toolbar.sort&&b.binding.toolbar.sort.requests==1&&requests(b)==0;
+    });
+    verify("translation_missing_service_fallback",()->{
+      var a=fresh(false);draw(a);focused=a.tabs.subtitle.row(2).itemView;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);var ad=(TranslationServiceAdapter<?>)b.tabs.subtitle.adapter;ad.ids=new ArrayList<>(List.of(0L,1L));b.tabs.subtitle.setAdapter(ad);draw(b);
+      return focused==b.tabs.subtitle.first.itemView&&requests(b)==1&&b.tabs.subtitle.scrolls==0;
+    });
+    verify("translation_disabled_toolbar_fallback",()->{
+      var a=fresh(false);draw(a);focused=a.binding.toolbar.sort;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);b.binding.toolbar.sort.enabled=false;draw(b);
+      return focused==b.tabs.subtitle.first.itemView&&b.binding.toolbar.sort.requests==0;
+    });
+    verify("translation_restore_refuses_stale_stable_id",()->{
+      var a=fresh(false);draw(a);focused=a.tabs.subtitle.row(2).itemView;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);var target=b.tabs.subtitle.row(2);target.itemId=1;draw(b);
+      return requests(b)==0&&target.itemView.requests==0;
+    });
+    verify("translation_pause_before_save_preserves_pending_identity",()->{
+      var a=fresh(true);draw(a);focused=a.tabs.audio.row(2).itemView;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);b.onPause();draw(b);var second=new Bundle();b.onSaveInstanceState(second);
+      var c=restore(second);var target=c.tabs.audio.row(2);draw(c);
+      return requests(b)==0&&c.tabs.isAudio()&&focused==target.itemView;
+    });
+    verify("translation_restore_no_late_focus_after_pause",()->{
+      var a=fresh(false);draw(a);focused=a.tabs.subtitle.row(2).itemView;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);draw(b);var target=b.tabs.subtitle.row(2);b.onPause();draw(b);
+      return b.tabs.subtitle.scrolls==1&&target.itemView.requests==0&&requests(b)==0;
+    });
+    verify("subtitle_semantic_restore_after_reorder",()->{
+      var a=subtitle(null);var list=a.binding.services;focused=list.row(2).itemView;subdraw(a);var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=subtitle(saved);var ad=b.adapter;ad.ids=new ArrayList<>(List.of(1L,2L,0L));b.binding.services.setAdapter(ad);var target=b.binding.services.row(1);subdraw(b);
+      return focused==target.itemView&&target.itemView.requests==1;
+    });
+    verify("subtitle_restore_refuses_stale_stable_id",()->{
+      var a=subtitle(null);focused=a.binding.services.row(2).itemView;subdraw(a);var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=subtitle(saved);var target=b.binding.services.row(2);target.itemId=1;subdraw(b);return target.itemView.requests==0;
+    });
+    verify("subtitle_restore_refuses_detached_row",()->{
+      var a=subtitle(null);focused=a.binding.services.row(2).itemView;subdraw(a);var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=subtitle(saved);var target=b.binding.services.row(2);target.itemView.attached=false;subdraw(b);return target.itemView.requests==0;
+    });
+    verify("subtitle_restore_refuses_other_adapter",()->{
+      var a=subtitle(null);focused=a.binding.services.row(2).itemView;subdraw(a);var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=subtitle(saved);var target=b.binding.services.row(2);target.adapter=new Object();subdraw(b);return target.itemView.requests==0;
+    });
+    verify("subtitle_pause_retires_late_focus_and_preserves_saved_state",()->{
+      var a=subtitle(null);focused=a.binding.services.row(2).itemView;subdraw(a);var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=subtitle(saved);subdraw(b);var row=b.binding.services.row(2);b.onPause();subdraw(b);
+      var second=new Bundle();b.onSaveInstanceState(second);var c=subtitle(second);var target=c.binding.services.row(2);subdraw(c);
+      return b.binding.services.scrolls==1&&row.itemView.requests==0&&focused==target.itemView;
+    });
+    verify("subtitle_controller_confirm_retires_pending_focus",()->{
+      var a=subtitle(null);focused=a.binding.services.row(2).itemView;subdraw(a);var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=subtitle(saved);var target=b.binding.services.row(2);b.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BUTTON_A));subdraw(b);
+      return target.itemView.requests==0;
+    });
+    verify("subtitle_system_back_retires_pending_focus",()->{
+      var a=subtitle(null);focused=a.binding.services.row(2).itemView;subdraw(a);var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=subtitle(saved);var target=b.binding.services.row(2);b.onBackInvoked();subdraw(b);return target.itemView.requests==0;
+    });
+    verify("subtitle_hardware_back_retires_pending_focus",()->{
+      var a=subtitle(null);focused=a.binding.services.row(2).itemView;subdraw(a);var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=subtitle(saved);var target=b.binding.services.row(2);b.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BACK));subdraw(b);
+      return target.itemView.requests==0;
+    });
+    verify("subtitle_offscreen_restore_once",()->{
+      var a=subtitle(null);focused=a.binding.services.row(2).itemView;subdraw(a);var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=subtitle(saved);subdraw(b);boolean first=b.binding.services.scrolls==1&&b.binding.services.lastScroll==2;
+      var target=b.binding.services.row(2);subdraw(b);return first&&b.binding.services.scrolls==1&&focused==target.itemView&&target.itemView.requests==1;
+    });
+    verify("subtitle_scrolling_user_input_not_stolen",()->{
+      var a=subtitle(null);focused=a.binding.services.row(2).itemView;subdraw(a);var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=subtitle(saved);subdraw(b);var target=b.binding.services.row(2);b.binding.services.scroll.onScrollStateChanged(b.binding.services,RecyclerView.SCROLL_STATE_DRAGGING);subdraw(b);
+      return b.binding.services.scrolls==1&&target.itemView.requests==0;
+    });
+    verify("translation_user_scroll_retires_delayed_focus",()->{
+      var a=fresh(false);draw(a);focused=a.tabs.subtitle.row(2).itemView;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);draw(b);var target=b.tabs.subtitle.row(2);if(b.tabs.subtitle.scroll!=null)b.tabs.subtitle.scroll.onScrollStateChanged(b.tabs.subtitle,RecyclerView.SCROLL_STATE_DRAGGING);draw(b);
+      return b.tabs.subtitle.scrolls==1&&target.itemView.requests==0&&requests(b)==0;
+    });
+    verify("translation_background_layout_does_not_replace_saved_focus",()->{
+      var a=fresh(true);draw(a);focused=a.tabs.audio.row(2).itemView;a.onPause();
+      focused=a.tabs.audio.first.itemView;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=restore(saved);var target=b.tabs.audio.row(2);draw(b);return b.tabs.isAudio()&&focused==target.itemView;
+    });
+    verify("subtitle_background_layout_does_not_replace_saved_focus",()->{
+      var a=subtitle(null);focused=a.binding.services.row(2).itemView;subdraw(a);a.onPause();
+      focused=a.binding.services.first.itemView;var saved=new Bundle();a.onSaveInstanceState(saved);
+      var b=subtitle(saved);var target=b.binding.services.row(2);subdraw(b);return focused==target.itemView;
+    });
+  }

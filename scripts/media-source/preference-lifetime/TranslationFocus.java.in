@@ -4,7 +4,12 @@ public class TranslationFocus {
   @interface Nullable{} @interface NonNull{} @interface Subscribe{ThreadMode threadMode();} enum ThreadMode{MAIN}
   static class R {static class id{static final int autoSort=17;}static class dimen{static final int settings_list_inset=18;}}
   static class Resources {int getDimensionPixelSize(int ignored){return 1;}}
-  static class Bundle {Map<String,Boolean> b=new HashMap<>();boolean getBoolean(String k){return b.getOrDefault(k,false);}void putBoolean(String k,boolean v){b.put(k,v);}}
+  static class Bundle {
+    Map<String,Object> b=new HashMap<>();
+    boolean getBoolean(String k){return b.getOrDefault(k,false).equals(true);}void putBoolean(String k,boolean v){b.put(k,v);}
+    long getLong(String k,long d){return b.get(k) instanceof Long v?v:d;}void putLong(String k,long v){b.put(k,v);}
+    String getString(String k){return b.get(k) instanceof String s?s:null;}void putString(String k,String v){b.put(k,v);}
+  }
   static class Intent {boolean audio;Intent(Activity a,Class<?> c){}Intent putExtra(String n,boolean v){audio=v;return this;}boolean getBooleanExtra(String n,boolean d){return audio;}}
   static class KeyEvent {
     static final int ACTION_DOWN=0,ACTION_UP=1;
@@ -14,22 +19,30 @@ public class TranslationFocus {
   }
   static View focused;
   static class View {
-    static final int LAYOUT_DIRECTION_RTL=1;boolean attached=true,shown=true;int requests;
+    static final int LAYOUT_DIRECTION_RTL=1;boolean attached=true,shown=true,enabled=true;int requests;
     final List<Runnable> preDraw=new ArrayList<>();
-    boolean isAttachedToWindow(){return attached;}boolean isShown(){return shown;}
+    boolean isAttachedToWindow(){return attached;}boolean isShown(){return shown;}boolean isEnabled(){return enabled;}
     boolean requestFocusFromTouch(){requests++;focused=this;return true;}boolean requestFocus(){requests++;focused=this;return true;}
     void setFitsSystemWindows(boolean ignored){}int getLayoutDirection(){return 0;}int getId(){return 10;}void setNextFocusDownId(int i){}
   }
   static class MaterialToolbar extends View {final View sort=new View();int getPaddingStart(){return 0;}int getPaddingTop(){return 0;}int getPaddingBottom(){return 0;}void setPaddingRelative(int a,int b,int c,int d){}View findViewById(int id){return sort;}}
-  static class LinearLayoutManager {int first=0;int findFirstVisibleItemPosition(){return first;}}
+  static class LinearLayoutManager {int first=0;LinearLayoutManager(){}LinearLayoutManager(Object ignored){}int findFirstVisibleItemPosition(){return first;}}
   static class RecyclerView extends View {
-    static final int NO_POSITION=-1;Object manager=new LinearLayoutManager(), adapter;ViewHolder first;
-    RecyclerView(Object a){adapter=a;first=new ViewHolder(a,0);}
-    Object getLayoutManager(){return manager;}Object getAdapter(){return adapter;}
-    ViewHolder findViewHolderForAdapterPosition(int p){return p==0?first:null;}
-    ViewHolder findContainingViewHolder(View v){return first!=null&&first.itemView==v?first:null;}
-    void scrollToPosition(int p){}
-    static class ViewHolder {Object adapter;int position;final View itemView=new View();ViewHolder(Object a,int p){adapter=a;position=p;}Object getBindingAdapter(){return adapter;}int getBindingAdapterPosition(){return position;}}
+    static final int NO_POSITION=-1,SCROLL_STATE_DRAGGING=1;static final long NO_ID=-1;
+    abstract static class Adapter<T>{abstract int getItemCount();abstract long getItemId(int p);}
+    Object manager=new LinearLayoutManager();Adapter<?> adapter;ViewHolder first;
+    final Map<Integer,ViewHolder> others=new HashMap<>();int scrolls,lastScroll=-1;OnScrollListener scroll;
+    RecyclerView(Adapter<?> a){setAdapter(a);}
+    Object getLayoutManager(){return manager;}Adapter<?> getAdapter(){return adapter;}
+    void setLayoutManager(Object m){manager=m;}void setAdapter(Adapter<?> a){adapter=a;first=a==null?null:new ViewHolder(a,0);others.clear();}
+    ViewHolder row(int p){if(p==0)return first;return others.computeIfAbsent(p,k->new ViewHolder(adapter,p));}
+    ViewHolder findViewHolderForAdapterPosition(int p){return p==0?first:others.get(p);}
+    ViewHolder findContainingViewHolder(View v){if(first!=null&&first.itemView==v)return first;for(var h:others.values())if(h.itemView==v)return h;return null;}
+    void scrollToPosition(int p){scrolls++;lastScroll=p;}
+    View findFocus(){return findContainingViewHolder(focused)==null?null:focused;}
+    void addOnScrollListener(OnScrollListener l){scroll=l;}
+    static class OnScrollListener{public void onScrollStateChanged(RecyclerView v,int state){}}
+    static class ViewHolder {Object adapter;int position;long itemId;final View itemView=new View();ViewHolder(Adapter<?> a,int p){adapter=a;position=p;itemId=a.getItemId(p);}Object getBindingAdapter(){return adapter;}int getBindingAdapterPosition(){return position;}long getItemId(){return itemId;}}
   }
   interface ViewBinding {View getRoot();}
   static class ViewTranslationServicesBinding implements ViewBinding {
@@ -37,11 +50,13 @@ public class TranslationFocus {
     public View getRoot(){return root;}static ViewTranslationServicesBinding inflate(Object ignored){return new ViewTranslationServicesBinding();}
   }
   static class OneShotPreDrawListener {static void add(View v,Runnable r){v.preDraw.add(r);}static void fire(View v){var old=List.copyOf(v.preDraw);v.preDraw.clear();for(var r:old)r.run();}}
-  enum Service{TEST}enum AudioTranslationService{TEST}
-  static class TranslationServiceAdapter<T> {
+  enum Service{TEST,OTHER,THIRD}enum AudioTranslationService{TEST,OTHER,THIRD}
+  static class TranslationServiceAdapter<T> extends RecyclerView.Adapter<T> {
+    List<Long> ids=new ArrayList<>(List.of(0L,1L,2L));int getItemCount(){return ids.size();}long getItemId(int p){return ids.get(p);}
+    static TranslationServiceAdapter<Service> subtitleSources(Consumer<Service> open){return new TranslationServiceAdapter<>();}
     static TranslationServiceAdapter<Service> subtitles(Consumer<Service> click,Consumer<TranslationServiceAdapter<?>> sort){return new TranslationServiceAdapter<>();}
     static TranslationServiceAdapter<AudioTranslationService> audio(Consumer<AudioTranslationService> click,Consumer<TranslationServiceAdapter<?>> sort){return new TranslationServiceAdapter<>();}
-    int moveSelection(int delta){return 0;}void finishMove(boolean commit){}
+    int moveSelection(int delta){return 0;}void finishMove(boolean commit){}void refreshStatus(){}
   }
   static class TranslationServiceTabs {
     final RecyclerView subtitle,audio;final Consumer<Boolean> callback;boolean isAudio,assigned;
@@ -52,6 +67,8 @@ public class TranslationFocus {
   }
   static class TranslationServiceAutoSort {TranslationServiceAutoSort(Object b,Object s,Object a,Supplier<RecyclerView> l){}void cancel(){}void refreshAvailability(){}void setEnabled(boolean b){}}
   static class TranslationServiceDialog {static final String RESULT="";static void show(Object f,Service s){}static void show(Object f,AudioTranslationService a){}}
+  static class ViewSubtitleServicesBinding implements ViewBinding {final View root=new View();final RecyclerView services=new RecyclerView(null);public View getRoot(){return root;}static ViewSubtitleServicesBinding inflate(Object ignored){return new ViewSubtitleServicesBinding();}}
+  static class SubtitleServiceDialog {static final String RESULT="";static void show(Object f,Service s){}}
   static class ConfigEvent {boolean isVod(){return true;}}
   static class FragmentManager {void setFragmentResultListener(String k,Object owner,BiConsumer<String,Object> c){}}
   static class Activity {
