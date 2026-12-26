@@ -65,3 +65,47 @@ for stage in ("OFFLINE","SAVE","UNSCOPED"):
     assert ("NATIVE_FRAME" in repr(messages))==(stage!="UNSCOPED")
     print("PASS RUNNER_SCOPE",stage)
 print("NATIVE_SCOPED_LOG 15/15; synthetic logs, no device")
+
+fresh=P["new_draft_crash"]
+draft=body(name=PKG+":fingmi_draft")
+earlier=body()+"\n"
+assert fresh(earlier,earlier+draft)==out
+assert fresh(draft,draft)==()
+assert fresh(earlier,draft)==()
+assert fresh("",body(name=PKG+":fingmi_latency"))==()
+assert fresh("",body(name=PKG+":fingmi_xray"))==()
+assert fresh("",body())==()
+assert fresh("",draft+"\n"+draft)==()
+assert fresh(None,draft)==()
+assert classify(draft,PID)==()
+assert classify(draft,PID,draft=True,core=True)==()
+print("NEW_DRAFT_CRASH 10/10; synthetic logs only")
+
+# A verifier crash or a pending-trust reply never satisfies the exact valid-draft gate.
+g=T["draft_result"]
+valid="草稿格式有效；沒有儲存或連線。"
+for result in (valid,"草稿格式有效，但尚未確認憑證；沒有儲存或連線。","原生驗證服務未回應或已中斷；未儲存，請保留草稿。"):
+    messages=[];samples=iter(("",draft))
+    def select(label,predicate,scroll):
+        if not predicate({"text":result}):raise T["Stop"]("missing")
+    with patch.dict(g.__globals__,find=select,draft_crash_buffer=lambda:next(samples),tap=lambda _:None,
+                    verify_same_process=lambda *a:None,time=SimpleNamespace(sleep=lambda _:None),
+                    print=lambda *a:messages.append(a)):
+        try:g(PID,"OFFLINE",None,"OFFLINE_VALID",valid,4)
+        except T["Stop"]:assert result!=valid
+        else:assert result==valid
+    assert ("DRAFT_WORKER" in repr(messages))==(result!=valid)
+    assert SECRET not in repr(messages) and PID not in repr(messages)
+r=T["review_synthetic_pin"]
+for mode in ("accept","reject","wrong","duplicate","disabled"):
+    pressed=[]
+    prompt="請用管理者提供的 SHA-256 核對。此畫面未連線，也未驗證伺服器。\n\n"+"\n".join(["a"*16]*4)
+    nodes=[{"text":t,"enabled":"true"} for t in ("核對憑證 SHA-256",prompt,"取消","已核對，繼續儲存")]
+    if mode=="wrong":nodes[1]["text"]=prompt[:-1]+"b"
+    if mode=="duplicate":nodes.append(nodes[-1])
+    if mode=="disabled":nodes[-1]["enabled"]="false"
+    with patch.dict(r.__globals__,ui=lambda:nodes,tap=pressed.append):
+        try:r(mode!="reject")
+        except T["Stop"]:assert mode in ("wrong","duplicate","disabled") and not pressed
+        else:assert mode in ("accept","reject") and pressed==[nodes[2 if mode=="reject" else 3]]
+print("DRAFT_STATUS_AND_PIN_CONTROLS 8/8; no device")

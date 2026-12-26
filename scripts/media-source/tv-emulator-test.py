@@ -632,7 +632,7 @@ def find(label, selector, scroll=0):
     # A focused EditText may consume touch scrolling. Move focus only;
     # a control is never activated unless its exact label is visible.
     if label in ("OFFLINE", "OFFLINE_CHECK", "OFFLINE_VALID", "VERIFY_NOT_SAVED", "SAVED",
-                 "PIN_RESET", "ABSENT") and panel(nodes) == "EDITOR":
+                 "PIN_RESET", "PIN_REFUSED", "ABSENT") and panel(nodes) == "EDITOR":
         for _ in range(6):
             key("TAB", "TAB")
             nodes = ui()
@@ -785,6 +785,52 @@ def verify_same_process(before, stage):
     raise Stop(stage + "_PROCESS_RESTARTED")
 
 
+def draft_crash_buffer():
+    # Private emulator only. Never print, persist or return raw data to CI.
+    try:
+        dump=adb("logcat","-d","-b","crash","-v","threadtime","-t","220",timeout=6,check=False)
+        return dump.stdout if not dump.returncode and len(dump.stdout)<=256*1024 else None
+    except (Stop,OSError,ValueError):
+        return None
+
+
+def draft_result(before,stage,action,label,expected_status,scroll):
+    prior=draft_crash_buffer()
+    tap(action)
+    time.sleep(3)
+    verify_same_process(before,stage)
+    try:
+        def expected(node):
+            value=node.get("text","")
+            if value=="原生驗證服務未回應或已中斷；未儲存，請保留草稿。":
+                raise Stop(stage+"_VERIFIER_UNAVAILABLE")
+            return value==expected_status
+        find(label,expected,scroll)
+    except Stop:
+        verify_same_process(before,stage)
+        new=runpy.run_path(str(XRAY_TEST/"native-crash-summary.py"))["new_draft_crash"]
+        for line in new(prior,draft_crash_buffer()):
+            print(stage,"DRAFT_WORKER",line)
+        raise
+    verify_same_process(before,stage)
+
+
+def review_synthetic_pin(approve):
+    # Match the exact known test value. Do not consent to a different
+    # alert or to a real credential, and never print the hierarchy.
+    nodes=ui()
+    def unique(value):
+        found=[n for n in nodes if n.get("text")==value]
+        require(len(found)==1,"DRAFT_PIN_REVIEW_CONTENT")
+        return found[0]
+    unique("核對憑證 SHA-256")
+    unique("請用管理者提供的 SHA-256 核對。此畫面未連線，也未驗證伺服器。\n\n"+"\n".join(["a"*16]*4))
+    reject=unique("取消")
+    accept=unique("已核對，繼續儲存")
+    require(reject.get("enabled")=="true" and accept.get("enabled")=="true","DRAFT_PIN_REVIEW_DISABLED")
+    tap(accept if approve else reject)
+
+
 def draft_suite(abi):
     settings()
     editor()
@@ -804,11 +850,8 @@ def draft_suite(abi):
     action = text("OFFLINE_CHECK", "離線檢查草稿（不儲存）", 4)
     before = shell("pidof", PKG)
     print(abi, "B03 ENTER offline validation button located")
-    tap(action)
-    time.sleep(3)
-    verify_same_process(before, "OFFLINE")
+    draft_result(before,"OFFLINE",action,"OFFLINE_VALID","草稿格式有效；沒有儲存或連線。",4)
     print(abi, "B03 OBSERVED same app process after 3s")
-    find("OFFLINE_VALID", lambda n: n.get("text", "").startswith("草稿格式有效"), 4)
     tap(text("CLOSE", "關閉"))
     editor()
     text("VERIFY_NOT_SAVED", "尚未儲存設定。", 5)
@@ -817,6 +860,16 @@ def draft_suite(abi):
     print(abi, "B03 PASS synthetic edit, offline JNI, no implicit save")
     fill_draft()
     tap(text("SAVE", "儲存"))
+    review_synthetic_pin(False)
+    text("PIN_REFUSED","未確認指紋；原設定未變更。",5)
+    tap(text("CLOSE","關閉"))
+    editor()
+    text("VERIFY_NOT_SAVED","尚未儲存設定。",5)
+    tap(text("CLOSE","關閉"))
+    editor()
+    fill_draft()
+    tap(text("SAVE","儲存"))
+    review_synthetic_pin(True)
     time.sleep(2)
     find("SAVED", lambda n: n.get("text", "").startswith("已儲存；"), 5)
     tap(text("CLOSE", "關閉"))
@@ -1078,10 +1131,7 @@ def xray_setup():
     action = text("SAVE", "儲存")
     print("D09 ENTER fresh minimal synthetic profile, no optional features")
     before = shell("pidof", PKG)
-    tap(action)
-    time.sleep(3)
-    verify_same_process(before, "SAVE")
-    find("SAVED", lambda n: n.get("text", "").startswith("已儲存；"), 5)
+    draft_result(before,"SAVE",action,"SAVED","已儲存；尚未驗證實際播放。",5)
     tap(text("CLOSE", "關閉"))
     key("BACK")
     wait(lambda: focus("HomeActivity"), "XRAY_BACK_HOME")

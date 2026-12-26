@@ -25,7 +25,7 @@ FIXED_FUNCTIONS = {"runtime.vdsoFindVersion":"GO_VDSO_VERSION", "runtime.rt0_go"
 FUNC = re.compile(r"\(([A-Za-z0-9_.$/]{1,96})(?:\+[0-9]{1,9})?\)")
 
 
-def classify(text, expected_pid, *, core=False, fresh_private_probe=False):
+def classify(text, expected_pid, *, core=False, fresh_private_probe=False, draft=False):
     """Drop provenance values, paths, registers, addresses and messages; accept one exact scoped record."""
     if type(text) is not str or len(text)>MAX_LOG or (not fresh_private_probe and
             (type(expected_pid) is not str or not re.fullmatch(r"[1-9][0-9]{0,9}",expected_pid))):
@@ -40,7 +40,8 @@ def classify(text, expected_pid, *, core=False, fresh_private_probe=False):
             chunks.append([])
         elif chunks:
             chunks[-1].append(message)
-    name=PACKAGE+(":fingmi_xray" if core else "")
+    if draft and core:return ()
+    name=PACKAGE+(":fingmi_xray" if core else ":fingmi_draft" if draft else "")
     owned=[]
     for group in chunks:
         headers=[m.groups() for x in group if (m:=PID.fullmatch(x))]
@@ -69,3 +70,9 @@ def classify(text, expected_pid, *, core=False, fresh_private_probe=False):
         out.append(f"NATIVE_FRAME {i:02d} {component} pc={value:08x} id="+(build[1].lower() if build else "UNAVAILABLE")+
                    (" mark="+funcs[0] if len(funcs)==1 else ""))
     return tuple(out)
+
+def new_draft_crash(before, after):
+    """Only newly appended crash records in a private disposable app test."""
+    if not all(type(x) is str and len(x)<=MAX_LOG for x in (before,after)):return ()
+    if not after.startswith(before):return ()  # rotation or ambiguous boundary
+    return classify(after[len(before):],None,draft=True,fresh_private_probe=True)

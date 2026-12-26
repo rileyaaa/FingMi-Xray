@@ -1675,3 +1675,9 @@ Local only: test-latency-service.py runs 11 host lifecycle cases with in-process
 ### X06 embedded certificate pin conflict
 
 The native converter uses a nonempty pcs query value ahead of the separate manual pin. TV now rejects mismatches before showing a misleading confirmation, inspecting/saving or measuring. Recheck existing profiles before claiming playback in TvXrayService. Compare decoded query keys and values once, ignore the display label and accept equal hexadecimal values regardless of case. An absent manual value still goes through the native trust policy. Local EditorOwnerContract 9 new plus 127 existing host cases, no network. No JNI or on-device certificate acceptance claim.
+
+### Full Android 11 editor and routing recheck
+
+Use the existing unscoped full lane for B03 and fresh-install D09. Require the same editor process and the precise successful offline or saved message, never pending trust or an unavailable worker. On failure, report only an unambiguous new tombstone for :fingmi_draft from the disposable emulator's bounded crash buffer. Ignore rotated buffers, unrelated processes and duplicate records. Preserve failure even when the editor survives. B04 now requires refusal without persistence before explicit consent to the exact fixed synthetic fingerprint. No general prompt click or manual measurement.
+
+Local test-native-crash-summary.py covers 15 original, 10 new process/record controls and 8 UI controls. Real JNI and Binder behavior remains to be tested.
