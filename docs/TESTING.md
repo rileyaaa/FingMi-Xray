@@ -6,6 +6,8 @@
 
 **目前正式清單：32 通過／6 未達標／31 待驗，共 69 列。** 各列保留實測版本與環境；不把局部子項或歷史主機測試算進整機通過，也不是最新版整表同一 APK 的驗收。
 
+**分列（2026-12-26）**：歷史 69 列及 32／69 保留。僅按整列完全屬海信實機驗收的 X17 排除，自身驗收的保守列級統計為 32／68 通過、6 未達、30 待驗；海信專屬 X17 為 0 通過／1 待驗。P05／P06／N01 等混合列的實體解碼／顯示、真聲響／直通及實際網路等硬體條件另屬實機證據，不因不能在主機實測而否認已實作產品功能，也不擅將混合列整列刪掉、拆計局部數字或視為通過。X09 雙設備與 X16 原生 ARM 不限於海信，仍未驗。這不是最新版同一 APK 的驗收。
+
 **優先待解**：Android 11 的 ARM 轉譯環境中，兩個 ABI 都能進首頁、播放合成影片，但有效設定的離線檢查和全新安裝後的儲存都曾令程序重啟。原生 x86_64 的獨立測試不能證明 ARM 已修好；實體電視、真實片源和海信待機仍未驗收。
 
 - ✅ 僅代表該列所寫的版本、環境及操作通過。❌ 已執行但未達標，包含中斷、證據不足及已確認的功能差異，原因分列。⬜ 尚未執行該項驗收。**未測不等於失敗，程式已改也不等於通過。**
@@ -1618,3 +1620,5 @@ TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為
 
 - `a76ab074` 原普通 TV 對話框會顯示目前來源的 effective API；使用者只查看並按確認（未修改任何文字）卻把來源值保存為全域手動值，換另一來源／重建對話框仍沿用舊來源。若編輯框開著時全域值新增，也可被未編輯的舊畫面覆蓋。TV `DanmakuApiDialog` 保留原顯示、原輸入與 owner 守門，僅在實際文字編輯或原本具 current owner 的明確設定事件時保存編輯值；未編輯確認保留當下使用者設定（沒有手動值則繼續跟隨當前來源）。明確清空、重新輸入相同值、取消及原輸入事件語意維持。狀態只另保存『是否已編輯』布林，標準 EditText 負責原本的文字復原，不另保存 URL。未操作手機／API／實際播放或受保護路徑。
 - 實際普通三個 TV 對話框 Java、原 TvPreferenceDialogOwner、真 DanmakuSetting 三個讀寫與繼承方法，以及合成 UI／SharedPreferences 倍身：舊 **37/42** → 新 **42/42**，原有 **32/32** 對話框生命期判據不變，新增十個繼承、明確編輯、取消所有權與重建控制。三檔 clean apply3/3，patch SHA-256 `f932c818db1c7db4ed06ac6f1844cd54d2b65b16b5672d8c46ef4619a1f4bf86`；舊 stdout `9bfb0b0a5e53da17b910cc0b9a6b1198b6218788aec886c5bb9a1a98e0ceec2b`、新 `f4d8297dfaaf1265be2a88f416ba55eaba99d9eb336a37a046604a6fe9139c13`。可跑既有 `python3 -I -B scripts/media-source/test-tv-preference-lifetime.py`。這是本機 API 選擇設定功能，不是 Android 彈幕出畫、網路、真人 QR 或 P09 管理驗收；正式 **32/69** 不變，Mobile、核心依賴、准入、Actions 與發版不動。
+
+- **2026-12-26｜P10 普通 DLNA 已選播放替換／中斷完整本機功能區塊（基底 `382d06a7`）**。原 TV 在 A 播放中選 B、快速選 B→C、下一項或 B 尚未送到 Activity 即停止／啟動遭一般 Android 拒絕時，原 A 可仍在播放；舊空選擇以 URI 與 PlayerManager 判斷，不能辨認另一個同址的已換擁有者。正常已 claim 的 Cast Activity 若在實際 start 前收到 Stop／Pause 或新選擇，舊方法仍會起播。新僅三個 Leanback CastActivity／DLNA renderer／AVTransport 產品檔：真 start／restore 時用已 claim 的同一 transport request 註冊一次停止舊播放的動作；僅同實際 Activity、PlaybackService、PlayerManager、播放鍵及原本綁定仍在才停舊片，弱參考不保留 Activity。快速替換不丟舊片停止動作；未起播的 claim 可由正常 Stop／Pause 撤掉，之後明確 Play 可再起一次；取消前不改新播放器速度，普通直接 cast、正常 Next、同址新播放、重建及舊 UI／新 owner 等邊界獨立驗。Java 實際原產品方法加標明 API 倍身舊 11／25→新 25／25，4 Java 語法 4／4、clean apply 4／4，SHA-256 patch `eb19cbac476cade1f2675c40aed68bedaa1402eb9352cbfe1ac5051da9335a97`、舊 stdout `9e9160ec5dfdb0d6b885c089d494bcf9f55d687b763b805a3ff9f39451be3db3`、新與 clean replay `4362635e6c255311a29a93f0c4bf6e4c584a1ebb445ba0f841380d7cb040d992`。可用 `python3 -I -B scripts/media-source/test-tv-cast-replacement-retirement.py`。沒有實際 JUPnP 網路、Android 裝機、媒體出畫、音訊、跨設備探索／投放或海信證據，不將 P10 升列，正式 32／69 保留。未動 Mobile、核心、依賴、簽署、准入或 Actions。

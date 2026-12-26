@@ -64,6 +64,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     private boolean playerPrepared;
     private long generation;
     private final TvCastLaunch castLaunch = new TvCastLaunch();
+    private Runnable selectedPlaybackRetirement;
     // Disconnection of the local PlaybackService is not a new remote URI.
     // Keep only a weak reference to the exact formerly prepared player.
     private record Suspended(java.lang.ref.WeakReference<PlayerManager> player, long generation) {}
@@ -105,6 +106,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
             generation++;
             suspended = null;
             castLaunch.clear();
+            selectedPlaybackRetirement = null;
         }
     }
 
@@ -116,6 +118,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         generation++;
         suspended = null;
         castLaunch.clear();
+        selectedPlaybackRetirement = null;
         dlnaActive = false;
         launching = false;
         playerPrepared = false;
@@ -219,8 +222,11 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         this.currentURI = currentURI != null ? currentURI : "";
         this.currentMetaData = currentURIMetaData != null ? currentURIMetaData : "";
         fireStateChange(this.currentURI.isEmpty() ? RenderState.IDLE : RenderState.PREPARING);
+        boolean retired = retireSelectedPlayback();
         if (this.currentURI.isEmpty()) {
-            postCommand(() -> {
+            // Preserve the legacy null-request case. A normal internal cast
+            // already supplied an exact Activity-owned retirement action.
+            if (!retired) postCommand(() -> {
                 if (previousOwner != null && player == previousOwner && previousURI.equals(previousOwner.getKey())) previousOwner.stop();
             });
         } else {
@@ -285,13 +291,23 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         if (currentURI.isEmpty()) return;
         pendingState = TransportState.STOPPED;
         pendingSeekMs = -1;
-        cancelUnclaimedLaunch();
+        cancelNotStartedLaunch();
         fireStateChange(RenderState.STOPPED);
         postCommand(this::applyPendingCommands);
     }
 
     private boolean cancelUnclaimedLaunch() {
         if (!launching || playerPrepared || !castLaunch.cancelBeforeClaim()) return false;
+        launching = false;
+        return true;
+    }
+
+    private boolean cancelNotStartedLaunch() {
+        if (!launching || playerPrepared || selectedPlaybackRetirement != null) return false;
+        // The Activity may have claimed the intent without beginning playback.
+        // Stop/Pause still cancel that start; a later explicit Play may create
+        // one new request instead of leaving a claimed launch stranded.
+        castLaunch.clear();
         launching = false;
         return true;
     }
@@ -307,6 +323,26 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     public synchronized boolean ownsCastRequest(String request, String uri) {
         return isCurrentURI(uri) && castLaunch.owns(request);
+    }
+
+    // Register on the main thread at the actual start/restore boundary,
+    // not merely when Android accepts a launch intent. Replacing a selected
+    // item retires its still-owned playback even if the next launch fails.
+    public synchronized boolean registerPlaybackRetirement(String request, String uri, Runnable retirement) {
+        if (!dlnaActive || !isCurrentURI(uri) || !castLaunch.owns(request) || retirement == null) return false;
+        selectedPlaybackRetirement = retirement;
+        return true;
+    }
+
+    private boolean retireSelectedPlayback() {
+        Runnable previous = selectedPlaybackRetirement;
+        selectedPlaybackRetirement = null;
+        if (previous == null) return false;
+        // This single old-owner action is deliberately not a command for a
+        // new transport generation: B -> C must not drop A's retirement.
+        // The action itself does an exact local playback-binding check.
+        App.post(previous);
+        return true;
     }
 
     private void startPendingCast(String request) {
@@ -340,9 +376,9 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     public synchronized void pause(UnsignedIntegerFourBytes instanceId) {
         if (currentURI.isEmpty()) return;
         pendingState = TransportState.PAUSED_PLAYBACK;
-        // Hold a selected but not yet claimed cast. A later explicit Play
-        // starts it once; it must not briefly auto-play a cancelled launch.
-        if (cancelUnclaimedLaunch()) fireStateChange(RenderState.PAUSED);
+        // Hold a selected cast which has not actually begun playback.
+        // A later explicit Play starts it once.
+        if (cancelNotStartedLaunch()) fireStateChange(RenderState.PAUSED);
         postCommand(this::applyPendingCommands);
     }
 
@@ -450,6 +486,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         launching = true;
         cachedSpeed = "1";
         fireStateChange(RenderState.PREPARING);
+        retireSelectedPlayback();
         return new CastAction(currentURI, currentMetaData, parseHeaders(currentMetaData), castLaunch.replace());
     }
 

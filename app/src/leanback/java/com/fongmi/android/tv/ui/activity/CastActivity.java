@@ -68,6 +68,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     private String mPlaybackKey;
     private CastAction mAction;
     private String mAppliedTransportRequest;
+    private Object mCastPlaybackEpoch;
     private Runnable mR1;
     private Runnable mR2;
     private Clock mClock;
@@ -119,6 +120,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     public void onServiceDisconnected(ComponentName name) {
+        mCastPlaybackEpoch = null;
         cancelCastControls();
         playbackReady = false;
         App.removeCallbacks(mR2);
@@ -127,6 +129,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     protected void onPlaybackBindingReplaced() {
+        mCastPlaybackEpoch = null;
         cancelCastControls();
         App.removeCallbacks(mR2);
         super.onPlaybackBindingReplaced();
@@ -283,26 +286,68 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void restorePlayback() {
-        mPlaybackKey = mAction.getCurrentURI();
-        if (mRenderer != null) mRenderer.activateDlna(mDlnaOwner, mPlaybackKey, mAppliedTransportRequest);
+        String key = mAction.getCurrentURI();
+        if (mRenderer != null) mRenderer.activateDlna(mDlnaOwner, key, mAppliedTransportRequest);
+        if (!registerCastPlayback(key)) return;
+        mPlaybackKey = key;
         setPlaybackMode();
         setTrackVisible();
         notifyPrepared();
     }
 
     private void startMedia() {
-        hideError();
-        hideControl();
-        player().setSpeed(1.0f);
-        player().setRepeatOne(false);
-        start(C.TIME_UNSET);
+        start(C.TIME_UNSET, true);
     }
 
     private void start(long startPositionMs) {
+        start(startPositionMs, false);
+    }
+
+    private void start(long startPositionMs, boolean fresh) {
         cancelCastControls();
-        mPlaybackKey = mAction.getCurrentURI();
-        if (mRenderer != null) mRenderer.activateDlna(mDlnaOwner, mPlaybackKey, mAppliedTransportRequest);
+        String key = mAction.getCurrentURI();
+        if (mRenderer != null) mRenderer.activateDlna(mDlnaOwner, key, mAppliedTransportRequest);
+        // The remote can select another item after claimCastStart() but
+        // before the actual start. Do not prepare or change settings for it.
+        if (!registerCastPlayback(key)) return;
+        mPlaybackKey = key;
+        if (fresh) {
+            hideError();
+            hideControl();
+            player().setSpeed(1.0f);
+            player().setRepeatOne(false);
+        }
         startPlayer(mPlaybackKey, mAction.result(), false, Constant.TIMEOUT_PLAY, startPositionMs, buildMetadata());
+    }
+
+    private boolean registerCastPlayback(String key) {
+        Object epoch = new Object();
+        if (mAppliedTransportRequest == null) {
+            mCastPlaybackEpoch = epoch;
+            return true;
+        }
+        if (mRenderer == null || service() == null || !isBindingOwner() || player().isReleased()) return false;
+        // Keep the old transport from retaining an Activity or a service.
+        var activity = new java.lang.ref.WeakReference<>(this);
+        var service = new java.lang.ref.WeakReference<>(service());
+        var manager = new java.lang.ref.WeakReference<>(player());
+        boolean registered = mRenderer.registerPlaybackRetirement(mDlnaOwner, key, mAppliedTransportRequest, () -> {
+            CastActivity current = activity.get();
+            if (current == null || current.mCastPlaybackEpoch != epoch ||
+                    service.get() == null || current.service() != service.get() ||
+                    manager.get() == null || current.player() != manager.get() ||
+                    !java.util.Objects.equals(key, current.mPlaybackKey) ||
+                    current.isFinishing() || current.isDestroyed() ||
+                    !current.isNativePlaybackCurrent() || current.player().isReleased()) return;
+            current.mCastPlaybackEpoch = null;
+            current.cancelCastControls();
+            current.player().stop();
+            current.hideProgress();
+        });
+        // A failed stale start must leave the previous playback's queued
+        // retirement valid. Only a genuinely accepted start replaces it.
+        if (registered) mCastPlaybackEpoch = epoch;
+        return registered;
     }
 
     private void setPlaybackMode() {
@@ -767,6 +812,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     protected void onDestroy() {
+        mCastPlaybackEpoch = null;
         cancelCastControls();
         mClock.release();
         releaseRenderer();

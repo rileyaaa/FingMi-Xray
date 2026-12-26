@@ -288,6 +288,11 @@ public class DLNARendererService extends AndroidUpnpServiceImpl {
                 && (dlnaRequest == null || avTransportImpl.ownsCastRequest(dlnaRequest, uri));
     }
 
+    public boolean registerPlaybackRetirement(Object owner, String uri, String request, Runnable retirement) {
+        return request != null && java.util.Objects.equals(dlnaRequest, request) && ownsCast(owner, uri)
+                && avTransportImpl.registerPlaybackRetirement(request, uri, retirement);
+    }
+
     public void onPrepared(Object owner, String uri) {
         if (!ownsCast(owner, uri)) return;
         avTransportImpl.onPrepared(uri);
