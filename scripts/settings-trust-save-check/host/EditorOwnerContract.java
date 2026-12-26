@@ -7,6 +7,25 @@ import com.fingmi593.policy.ChannelRules;
 /** Host-only companion to extract-methods.py. No device, JNI, preferences or network. */
 public final class EditorOwnerContract {
     public static void main(String[] args) throws java.io.IOException {
+        for (boolean save : new boolean[]{true,false}) {
+            var store = new TvXrayStore();
+            var prior = new TvXrayStore.Value(TrustWitness.NORMAL,"","","",false,false,false);
+            store.value = prior;
+            var editor = new EditorProjection(new TvXrayStore.Value(TrustWitness.OLD,"","","",false,false,false));
+            TvDraftVerifier.unavailable = true;
+            try {
+                editor.draft(save,store);
+                work().run();
+                ui();
+                if (store.writes != 0 || store.value != prior || !editor.dialog.enabled || hasWork()
+                        || !editor.link.getText().equals(TrustWitness.OLD) || editor.pin.requestedFocus
+                        || !editor.status.text.contains("原生驗證服務未回應")) throw new AssertionError("lost verifier");
+            } finally {
+                TvDraftVerifier.unavailable = false;
+                editor.close();
+            }
+        }
+        System.out.println("TV_VERIFIER_LOST 2/2 JVM; no JNI or Binder");
         pinGuidance();
         int passed = 0, total = 0;
         for (boolean builtin : new boolean[]{false, true})

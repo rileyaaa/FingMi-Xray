@@ -635,6 +635,14 @@ def effects(src):
 
 
 def mpv_app(src):
+    # Leanback-only offline validation has no UI, runtime refresh or storage scan.
+    src = one(src, 'final String service = getPackageName() + ":fingmi_xray";',
+              'final String service = getPackageName() + ":fingmi_xray";\n'
+              '        final String draft = getPackageName() + ":fingmi_draft";')
+    src = one(src, 'return service.equals(Application.getProcessName());',
+              'return service.equals(Application.getProcessName()) || draft.equals(Application.getProcessName());')
+    src = one(src, 'return service.equals(info.processName);',
+              'return service.equals(info.processName) || draft.equals(info.processName);')
     src = one(src, "import androidx.media3.mpvplayer.MpvLibrary;\n", "")
     src = one(src, "import com.fongmi.android.tv.player.mpv.MpvUtil;\n", "")
     return one(src, "        MpvLibrary.setLibraryLoader(MpvUtil::loadRuntime);\n", "")

@@ -119,6 +119,8 @@ public class NormalRemoteOwner {
         boolean isVisible(View v){return v.visibility==View.VISIBLE;}
         boolean isGone(View v){return v.visibility==View.GONE;}
         void setR1Callback(){}
+        boolean scrubbing;
+        boolean isScrubbing(){return scrubbing;}
         boolean rememberControlFocus(){return true;}
         View getFocus2(){return new View();}
         void updateDiscMenuVisibility(){}

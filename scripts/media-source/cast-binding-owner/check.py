@@ -177,7 +177,9 @@ if status:
  names[m+'dlna/TransportAction.java']='package com.fongmi.android.tv.dlna;public enum TransportAction{Play,Pause,Stop,Seek,Next}'
 
 fields=av[av.index('    private volatile PlayerManager player;'):av.index('    public DLNAAvTransportImpl(')]
+retirement='private Runnable selectedPlaybackRetirement;' in av
 avmethods=['public synchronized void setPlayerManager','public synchronized void setDlnaActive','public synchronized boolean isDlnaActive','public synchronized void reset',('public synchronized boolean updatePositionCache' if 'public synchronized boolean updatePositionCache' in av else 'public synchronized void updatePositionCache'),'public synchronized void updateState','public synchronized boolean isCurrentURI','public synchronized boolean ownsPlayer','public synchronized void onPrepared','public synchronized void applyPendingCommands','private void postCommand','public synchronized void setAVTransportURI','public synchronized void setNextAVTransportURI','public boolean hasNext','public synchronized CastAction popNext','public synchronized void stop(','public synchronized void play(','private void onPlay','public synchronized void pause(','public synchronized void seek(','private TransportState toTransportState','private long parseTimeToMs']
+if retirement:avmethods+=['private boolean cancelNotStartedLaunch','private boolean retireSelectedPlayback','public synchronized boolean registerPlaybackRetirement']
 if not old:avmethods.append('public synchronized void playbackServiceDisconnected')
 if rich:avmethods+=['private void validateURI','private void startCastActivity','public synchronized void next(','private boolean canNext']
 if modern:avmethods+=['private boolean cancelUnclaimedLaunch','public synchronized boolean mayStartCast','public synchronized boolean claimCastStart','public synchronized boolean ownsCastRequest','private void startPendingCast']
@@ -203,6 +205,7 @@ private void startCastActivity(CastAction a){launches++;}
 ''')+methods(av,avmethods).replace('@Override','')+('public TransportAction[] fixtureActions(){return getCurrentTransportActions(null);}' if status else '')+'}'
 fields=svc[svc.index('    private final IBinder binder'):svc.index('    public static boolean start(')]
 servicemethods=['public void onDestroy','private void bindPlaybackService','private void cleanupPlaybackRefs','private void unbindPlaybackService','public void activateDlna','public void deactivateDlna','private void releaseDlna','private void setDlnaActive','public void onPrepared','public CastAction consumeNext','public void notifyError','private void notifyState','private long getDuration']
+if retirement:servicemethods+=['public boolean registerPlaybackRetirement']
 if old:servicemethods+=['public void onServiceConnected','public void onServiceDisconnected']
 else:servicemethods+=['private boolean ownsCast','private final class PlaybackBinding']
 if modern:servicemethods+=['public boolean mayStartCast','public boolean claimCastStart','public boolean ownsCastRequest','public void activateDlna(Object owner, String uri, String request)']
@@ -225,6 +228,7 @@ block(svc,'public class LocalBinder')+'}')
 castmethods=['private void bindCastPlayback','private void notifyPrepared','private void releaseRenderer']
 if not old:castmethods.append('private void retireRendererBinding')
 if rich:castmethods+=['protected void onServiceConnected','protected void onNewIntent','private void applyPendingCast','private void applyCastAction','private void restorePlayback','private void startMedia','private void start(long startPositionMs)','private void checkEnded']
+if retirement:castmethods+=['private boolean registerCastPlayback','private void start(long startPositionMs, boolean fresh)']
 if modern:castmethods+=['private void rendererUnavailable']
 
 names[m+'ui/activity/CastActivity.java']='''package com.fongmi.android.tv.ui.activity;
@@ -234,6 +238,7 @@ import com.fongmi.android.tv.dlna.*;import com.fongmi.android.tv.*;import androi
 public class CastActivity extends BaseCast{
  private final Object mDlnaOwner=new Object();
  private boolean bound,castBindingsStarted;
+ private Object mCastPlaybackEpoch;
  private String mPlaybackKey;private DLNARendererService mRenderer;
  public void key(String k){mPlaybackKey=k;}public void enter(){bindCastPlayback(null);}
 '''+(block(cast,'public static final class CastState')+'\n'+'''

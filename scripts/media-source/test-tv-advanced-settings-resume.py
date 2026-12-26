@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 from pathlib import Path
-import argparse,re,subprocess,tempfile
+import argparse,os,re,subprocess,tempfile
+# Production settings use Math.clamp. Use the runner's installed JDK 21
+# for both compilation and execution, keeping class-file target 17.
+java = str(Path(os.environ["JAVA_HOME_21_X64"])/"bin/java") if "JAVA_HOME_21_X64" in os.environ else "java"
 parser=argparse.ArgumentParser(description="Exercise ordinary TV playback settings readback without Android or network.")
 parser.add_argument("--root",type=Path,default=Path(__file__).resolve().parents[2])
 root=parser.parse_args().root.resolve()
@@ -129,7 +132,7 @@ tests=r'''
 def run(mode):
     with tempfile.TemporaryDirectory(prefix="tv-advanced-settings-") as td:
         p=Path(td)/"AdvancedSettingsResume.java";p.write_text(defs(mode)+"\n"+tests)
-        subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-Xlint:-options","-d",td,str(p)],check=True,timeout=30)
-        r=subprocess.run(["java","-cp",td,"AdvancedSettingsResume"],capture_output=True,text=True,timeout=10)
+        subprocess.run([java,"-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-Xlint:-options","-d",td,str(p)],check=True,timeout=30)
+        r=subprocess.run([java,"-cp",td,"AdvancedSettingsResume"],capture_output=True,text=True,timeout=10)
         print(mode+" "+r.stdout,end="");return r.returncode
 raise SystemExit(run("CURRENT"))

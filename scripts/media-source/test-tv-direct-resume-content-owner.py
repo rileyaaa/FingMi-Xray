@@ -17,7 +17,7 @@ def run(mode):
     activity=get(APP/"ui/activity/PlaybackActivity.java","8980425c49f798607c542856335241257662ca01")
     manager=get(APP/"player/PlayerManager.java","c065730c39f697fc361bcc96d8919ae82594ad94")
     factory=get(APP/"player/media/MediaItemFactory.java","f1b4c0eb3f18173d2abbc743466b5e5f2c231fda")
-    vod=get(LEAN/"ui/activity/VideoActivity.java","8d489cc618999b3e8b307f8a5db81da4b05071cb")
+    vod=get(LEAN/"ui/activity/VideoActivity.java","37a24bc37539e14c517d40c9e347030403121eae")
     assert ".setMediaId(spec.getKey())" in factory
     assert "PlaySpec.from(result, getHistoryKey(), metadata)" in extract(vod,"public boolean preloadPlayback(Result result, long startPositionMs, MediaMetadata metadata, VodPlayRequest request) {")
     gen=runpy.run_path(str(HERE/"tv-source.py"))

@@ -22,7 +22,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.fingmi593.bridge.Bridge;
 import com.fingmi593.policy.ChannelRules;
 import com.fingmi593.policy.DraftInput;
 import com.fingmi593.policy.PhoneDraft;
@@ -348,9 +347,8 @@ public final class TvXraySettings {
             try {
                 new ChannelRules(snapshot.groups(),snapshot.channels(),snapshot.builtin());
                 String bridgeLink=DraftInput.bridgeShare(snapshot.link());
-                Bridge.checkOptions(bridgeLink,snapshot.pin(),snapshot.udp(),snapshot.fragment());
-                boolean needsTrust=Bridge.needsCertificateTrust(bridgeLink,snapshot.pin());
-                if (save && needsTrust && keepPreviousUntilTrusted(store,snapshot)) {
+                boolean needsTrust=TvDraftVerifier.check(host,bridgeLink,snapshot.pin(),snapshot.udp(),snapshot.fragment());
+                if (save && needsTrust && keepPreviousUntilTrusted(host,store,snapshot)) {
                     message="尚未確認憑證指紋。草稿保留在這裡，確認後再儲存；原設定未變更。";
                 } else {
                     if (save && !EPOCH.commit(operation,() -> store.saveValidated(snapshot))) return;
@@ -360,6 +358,8 @@ public final class TvXraySettings {
                             : "草稿格式有效；沒有儲存或連線。";
                 }
                 guidePin=needsTrust && snapshot.pin().isEmpty();
+            } catch(TvDraftVerifier.Unavailable unavailable) {
+                message="原生驗證服務未回應或已中斷；未儲存，請保留草稿。";
             } catch(TvXrayStore.ClearPending rejected) {
                 message="上次清除未完成。請先選「全部清除」再儲存。";
             } catch(TvXrayStore.PinResetRequired rejected) {
@@ -416,7 +416,7 @@ public final class TvXraySettings {
                 } else if (previous.state() == TvXrayStore.State.READY && DraftInput.needsPinReset(
                         previous.value().link(), previous.value().pin(), share, fingerprint)) {
                     message = "請先確認清除舊指紋；尚未連線。";
-                } else if (Bridge.needsCertificateTrust(input, fingerprint)) {
+                } else if (TvDraftVerifier.needsTrust(host,input,fingerprint)) {
                     message = "尚未確認憑證；尚未連線。";
                 } else {
                     long ms = test.measure(input, fingerprint, useUdp, useFragment);
@@ -446,7 +446,7 @@ public final class TvXraySettings {
         });
     }
 
-    private static boolean keepPreviousUntilTrusted(TvXrayStore store,TvXrayStore.Value draft) throws Exception {
+    private static boolean keepPreviousUntilTrusted(Activity host,TvXrayStore store,TvXrayStore.Value draft) throws Exception {
         // All preference mutations use this same STORE executor. Neither a native
         // receipt nor this read writes a profile; the exact editor still owns commit.
         var previous=store.read();
@@ -455,7 +455,7 @@ public final class TvXraySettings {
         // Leave the store's existing, separately confirmed reset rule in charge for this share.
         if (DraftInput.needsPinReset(saved.link(),saved.pin(),draft.link(),draft.pin())) return false;
         // Offline trust eligibility only, not a claim that the prior endpoint can be reached.
-        return !Bridge.needsCertificateTrust(DraftInput.bridgeShare(saved.link()),saved.pin());
+        return !TvDraftVerifier.needsTrust(host,DraftInput.bridgeShare(saved.link()),saved.pin());
     }
 
     private static void clear(SettingsEpoch.Editor editor,AlertDialog dialog,Activity host,TvXrayStore store,

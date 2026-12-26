@@ -35,7 +35,7 @@ if __name__=="__main__":
         result=subprocess.run([sys.executable,"-I","-B",str(suite)],capture_output=True,text=True,timeout=40)
         print(result.stdout,end="")
         if result.stderr:print(result.stderr,end="",file=sys.stderr)
-        required=("FILE_CARD_OWNER 10/10 FAILURES ", "TV_FILE_NAVIGATION 24/24", "TV_A07_MOUNTED_VOLUMES 26/26")
+        required=("FILE_CARD_OWNER 10/10 FAILURES ", "TV_FILE_NAVIGATION 24/24", "TV_A07_MOUNTED_VOLUMES 33/33")
         if result.returncode!=0 or not all(line in result.stdout for line in required):
             raise SystemExit(4)
         # The selected original file must remain usable when its normal path

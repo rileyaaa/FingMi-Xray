@@ -43,6 +43,10 @@ def run(baseline):
       after=method(s,anchor)
       if not baseline:
         hook="\n        menuInput.retire();"
+        if n=="HomeActivity" and token=="DESTROY":
+          clear="\n        pendingHistoryClears.clear();"
+          assert after.count(clear)==1 and after.startswith(anchor+" {"+clear+hook)
+          after=after.replace(clear,"",1)
         assert after.count(hook)==1 and after.startswith(anchor+" {"+hook)
         after=after.replace(hook,"",1)
         if n=="HomeActivity" and token=="NEW":

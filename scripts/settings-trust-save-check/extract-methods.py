@@ -171,6 +171,19 @@ import java.util.*;
         void post(Runnable r){queue.addLast(r);}
     }
     /** A deliberate JNI receipt boundary; existing real-Go evidence is separate. */
+    static final class TvDraftVerifier {
+        static final class Unavailable extends RuntimeException { private static final long serialVersionUID=1L; }
+        static boolean unavailable;
+        static boolean check(Activity host,String link,String pin,boolean udp,boolean fragment){
+            if(unavailable)throw new Unavailable();
+            Bridge.checkOptions(link,pin,udp,fragment);
+            return needsTrust(host,link,pin);
+        }
+        static boolean needsTrust(Activity host,String link,String pin){
+            if(unavailable)throw new Unavailable();
+            return Bridge.needsCertificateTrust(link,pin);
+        }
+    }
     static final class Bridge {
         static Runnable whileChecking;
         static Runnable onTrustReadyProfileCheck;

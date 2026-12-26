@@ -40,6 +40,8 @@ The [parity ledger](RECOVERY.md) records the prior observable behaviors and sepa
 
 ## Narrow integration seams
 
+- `App` (TV source projection only) and Leanback manifest: a private `:fingmi_draft` bound service runs offline JNI validation away from the editor and playback core. Skip UI/runtime startup there just as in the playback service. A lost validation process must return no approval and leave preferences intact. No Mobile process change.
+
 - `SettingActivity`: one TV entrance, independent encrypted and validation-owned slot.
 - `HomeActivity`, `LiveActivity`, `VideoActivity`: one foreground lifecycle hook, plus explicit TV playback admission for Live and VOD. Boot receiver is intentionally absent from the Leanback manifest.
 - `ExoMediaSourceFactory` and the `PlaySpec`/MediaItem/engine selection boundary: optional private in-memory call factory provided by the owning TV session; ordinary host and Mobile paths have no scoped factory. Retire scoped calls and keep direct and scoped cache/pool identities distinct. No unsafe matching network/DRM/parser fallback is enabled to claim parity.

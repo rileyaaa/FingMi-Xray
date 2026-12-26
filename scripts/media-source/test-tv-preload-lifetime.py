@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
 from pathlib import Path
-import argparse,re,subprocess,tempfile
+import argparse,os,re,subprocess,tempfile
+# Production settings use Math.clamp. Use the runner's installed JDK 21
+# for both compilation and execution, keeping class-file target 17.
+java = str(Path(os.environ["JAVA_HOME_21_X64"])/"bin/java") if "JAVA_HOME_21_X64" in os.environ else "java"
 parser=argparse.ArgumentParser(description="Exercise ordinary TV preload dialog owner with real preference methods.")
 parser.add_argument("--root",type=Path,default=Path(__file__).resolve().parents[2])
 root=parser.parse_args().root.resolve()
 lean=root/"app/src/leanback/java/com/fongmi/android/tv/ui"
 main=root/"app/src/main/java/com/fongmi/android/tv/setting"
 header=(root/"scripts/media-source/preference-lifetime/Harness.java.in").read_text().split("  @@OWNER@@")[0]
+# Only the preload dialog is included in this projection.
+header=header[:header.index("  static class Prefers{")]+header[header.index("  static class PlayerSetting{"):]
 header=header.replace("public class PreferenceLifetime","public class PreloadLifetime")
 header=header.replace("static final int danmaku_api=1;","static final int danmaku_api=1,player_preload_threads_value=2,player_preload_time_value=3;")
 before='static class Bundle {final Map<String,Boolean> values=new HashMap<>();boolean getBoolean(String k){return values.getOrDefault(k,false);}boolean getBoolean(String k,boolean d){return values.getOrDefault(k,d);}void putBoolean(String k,boolean b){values.put(k,b);}}'
@@ -78,7 +83,7 @@ def run(mode):
     code=header+"\n"+stub+"\n"+owner+"\n"+actual+"\n"+d+"\n"+tests
     with tempfile.TemporaryDirectory(prefix="tv-preload-owner-") as td:
         f=Path(td)/"PreloadLifetime.java";f.write_text(code)
-        subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-Xlint:-options","-d",td,str(f)],check=True,timeout=30)
-        r=subprocess.run(["java","-cp",td,"PreloadLifetime"],capture_output=True,text=True,timeout=10)
+        subprocess.run([java,"-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-Xlint:-options","-d",td,str(f)],check=True,timeout=30)
+        r=subprocess.run([java,"-cp",td,"PreloadLifetime"],capture_output=True,text=True,timeout=10)
         print(mode+" "+r.stdout,end="");return r.returncode
 raise SystemExit(run("CURRENT"))
