@@ -19,16 +19,21 @@ def run(base,baseline):
   if not baseline:
     s=(base/D/"TvPreferenceDialogOwner.java").read_text();anchor="final class TvPreferenceDialogOwner"
     h=s[s.index(anchor):].replace(anchor,"static final class TvPreferenceDialogOwner",1)
-  code=code.replace("@@OWNER@@",h);assert "@@" not in code
+  settings=(ROOT/"app/src/main/java/com/fongmi/android/tv/setting/DanmakuSetting.java").read_text()
+  methods=[]
+  for signature in ("public static String getApiUrl() {","public static void putApiUrl(String url) {","public static String getEffectiveApiUrl() {"):
+    start=settings.index(signature);end=settings.index("\n    }",start)+len("\n    }")
+    methods.append(settings[start:end])
+  code=code.replace("@@OWNER@@",h).replace("@@DANMAKU_SETTING@@","\n".join(methods));assert "@@" not in code
   with TemporaryDirectory(prefix="tv593-preference-lifetime-") as scratch:
     p=Path(scratch)/"PreferenceLifetime.java";p.write_text(code)
     subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-Xlint:-options","-d",scratch,str(p)],check=True,timeout=30)
     assert int.from_bytes((Path(scratch)/"PreferenceLifetime.class").read_bytes()[6:8],"big")==61
-    res=subprocess.run(["java","-cp",scratch,"PreferenceLifetime"],capture_output=True,text=True,timeout=10)
+    res=subprocess.run(["java","-cp",scratch,"PreferenceLifetime"]+(["legacy"] if baseline else []),capture_output=True,text=True,timeout=10)
     print(res.stdout,end="")
     if res.stderr:print(res.stderr);return 5
     if baseline:return 0 if res.returncode==2 and res.stdout.strip()=="TV_PREFERENCE_LIFETIME 12/32 FAILURES buffer_closed_old_change,buffer_rebind_old_slider,buffer_stop_resume_pending,buffer_detached,buffer_cancel,ua_cancel_then_old_confirm,ua_rebind_old_confirm,ua_rebind_old_editor,ua_duplicate_confirm,ua_state_saved,ua_stop_resume_pending,ua_stale_view_after_host_destroy,danmaku_parent_retired,danmaku_rebind_old_confirm,danmaku_cancel_then_old_confirm,danmaku_duplicate,danmaku_stop_resume,danmaku_cancel_callback,ua_retired_local_event,danmaku_retired_local_event" else 3
-    return 0 if res.returncode==0 and "TV_PREFERENCE_LIFETIME 32/32 FAILURES " in res.stdout else 4
+    return 0 if res.returncode==0 and "TV_PREFERENCE_LIFETIME 42/42 FAILURES " in res.stdout else 4
 if __name__=="__main__":
   if len(sys.argv)==1:raise SystemExit(run(ROOT,False))
   assert len(sys.argv)==3 and sys.argv[1]=="baseline"

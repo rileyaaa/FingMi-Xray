@@ -59,7 +59,18 @@ public class PreferenceLifetime {
   static class TextUtils{static boolean isEmpty(CharSequence s){return s==null||s.length()==0;}}
   static class EditorInfo{static final int IME_ACTION_DONE=6;}
   static class Setting{static String getUa(){return "Initial UA";}}
-  static class DanmakuSetting{static String getEffectiveApiUrl(){return "https://existing.invalid";}}
+  static class Prefers{
+    static String value="";
+    static String getString(String key,String defaultValue){if(!key.equals("danmaku_api_url"))throw new AssertionError("not ordinary setting");return value;}
+    static void put(String key,Object input){if(!key.equals("danmaku_api_url"))throw new AssertionError("not ordinary setting");value=(String)input;}
+  }
+  static class VodConfig{
+    static String source="https://source-a.invalid";
+    static VodConfig get(){return new VodConfig();}
+    VodConfig getConfig(){return this;}
+    String getDanmaku(){return source;}
+  }
+  static class DanmakuSetting{@@DANMAKU_SETTING@@}
   static class PlayerSetting{static int getBuffer(){return 24;}}
   static class SliderUtil{static void setValue(Slider s,float n){s.submit(n,false);}static float snap(Slider s,float value){return value;}}
   static class KeyUtil{static boolean isEnterKey(Event e){return e.enter;}}
@@ -95,14 +106,14 @@ public class PreferenceLifetime {
     int bufferCalls,uaCalls,danCalls,buffer;String ua,dan;
     public void setBuffer(int v){bufferCalls++;buffer=v;}
     public void setUa(String s){uaCalls++;ua=s;}
-    public void setDanmakuApi(String s){danCalls++;dan=s;}
+    public void setDanmakuApi(String s){DanmakuSetting.putApiUrl(s);danCalls++;dan=s;}
   }
-  static class Parent extends Fragment implements DanmakuListener {int calls;String value;public void setDanmakuApi(String s){calls++;value=s;}}
+  static class Parent extends Fragment implements DanmakuListener {int calls;String value;public void setDanmakuApi(String s){DanmakuSetting.putApiUrl(s);calls++;value=s;}}
   static <T extends BaseAlertDialog> T attach(T dialog,Host host){dialog.activity=host;dialog.onCreateDialog(null);dialog.onStart();return dialog;}
   static void rebuild(BaseAlertDialog d){d.onCreateDialog(null);d.onStart();}
   static int passed,total;static final List<String> failures=new ArrayList<>();
   interface Check{boolean run();}
-  static void verify(String n,Check c){total++;try{if(c.run()){passed++;return;}}catch(RuntimeException x){}failures.add(n);}
+  static void verify(String n,Check c){total++;Prefers.value="";VodConfig.source="https://source-a.invalid";try{if(c.run()){passed++;return;}}catch(RuntimeException x){}failures.add(n);}
   public static void main(String[] args){
     verify("buffer_normal_live",()->{Host h=new Host();BufferDialog d=attach(new BufferDialog(),h);d.binding.slider.submit(24,false);d.binding.slider.submit(32,true);return h.bufferCalls==1&&h.buffer==32;});
     verify("buffer_closed_old_change",()->{Host h=new Host();BufferDialog d=attach(new BufferDialog(),h);Slider old=d.binding.slider;d.dismiss();old.submit(32,true);return h.bufferCalls==0;});
@@ -136,6 +147,18 @@ public class PreferenceLifetime {
     verify("danmaku_current_local_event",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);d.onServerEvent(new ServerEvent(ServerEvent.Type.SETTING,"https://local.invalid"));return h.danCalls==1&&h.dan.equals("https://local.invalid");});
     verify("danmaku_retired_local_event",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);d.binding.negative.performClick();d.onServerEvent(new ServerEvent(ServerEvent.Type.SETTING,"https://local.invalid"));return h.danCalls==0;});
     verify("ua_previous_dialog_dismiss_owner",()->{Host h=new Host();UaDialog d=attach(new UaDialog(),h);Dialog old=d.dialog;rebuild(d);d.onDismiss(old);d.binding.text.setText("Current");d.binding.positive.performClick();return h.uaCalls==1&&h.ua.equals("Current");});
+    if(args.length==0){
+      verify("inheritance_no_promotion_on_confirm",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);d.binding.positive.performClick();VodConfig.source="https://source-b.invalid";return h.danCalls==1&&DanmakuSetting.getApiUrl().isEmpty()&&DanmakuSetting.getEffectiveApiUrl().equals(VodConfig.source);});
+      verify("inheritance_catalog_changes_while_open",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);VodConfig.source="https://source-b.invalid";d.binding.positive.performClick();return h.dan.isEmpty()&&DanmakuSetting.getEffectiveApiUrl().equals(VodConfig.source);});
+      verify("untouched_does_not_overwrite_current_explicit",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);DanmakuSetting.putApiUrl("https://explicit.invalid");d.binding.positive.performClick();return h.dan.equals("https://explicit.invalid")&&DanmakuSetting.getApiUrl().equals("https://explicit.invalid");});
+      verify("unchanged_explicit_still_global",()->{DanmakuSetting.putApiUrl("https://explicit.invalid");Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);d.binding.positive.performClick();VodConfig.source="https://source-b.invalid";return DanmakuSetting.getEffectiveApiUrl().equals("https://explicit.invalid");});
+      verify("explicit_edit_and_retype_same_inherited",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);String initial=d.binding.text.getText();d.binding.text.setText("");d.binding.text.setText(initial);d.binding.positive.performClick();VodConfig.source="https://source-b.invalid";return DanmakuSetting.getApiUrl().equals(initial)&&DanmakuSetting.getEffectiveApiUrl().equals(initial);});
+      verify("explicit_clear_returns_inheritance",()->{DanmakuSetting.putApiUrl("https://explicit.invalid");Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);d.binding.text.setText("");d.binding.positive.performClick();return DanmakuSetting.getApiUrl().isEmpty()&&DanmakuSetting.getEffectiveApiUrl().equals(VodConfig.source);});
+      verify("restored_untouched_editor_retains_inheritance",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);String old=d.binding.text.getText();Bundle saved=new Bundle();d.onSaveInstanceState(saved);d.onStop();VodConfig.source="https://source-b.invalid";DanmakuApiDialog next=new DanmakuApiDialog();next.activity=h;next.onCreateDialog(saved);next.binding.text.setText(old);next.onStart();next.binding.positive.performClick();return DanmakuSetting.getApiUrl().isEmpty()&&DanmakuSetting.getEffectiveApiUrl().equals(VodConfig.source);});
+      verify("restored_edited_draft_still_commits",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);String manual="https://explicit.invalid";d.binding.text.setText(manual);Bundle saved=new Bundle();d.onSaveInstanceState(saved);d.onStop();DanmakuApiDialog next=new DanmakuApiDialog();next.activity=h;next.onCreateDialog(saved);next.binding.text.setText(manual);next.onStart();next.binding.positive.performClick();return DanmakuSetting.getApiUrl().equals(manual);});
+      verify("current_explicit_transfer_same_display_unmodified",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);String initial=d.binding.text.getText();d.onServerEvent(new ServerEvent(ServerEvent.Type.SETTING,initial));return DanmakuSetting.getApiUrl().equals(initial);});
+      verify("retired_text_binding_cannot_mark_replacement_dirty",()->{Host h=new Host();DanmakuApiDialog d=attach(new DanmakuApiDialog(),h);Text old=d.binding.text;rebuild(d);old.setText("https://retired.invalid");d.binding.positive.performClick();return DanmakuSetting.getApiUrl().isEmpty();});
+    }
     System.out.println("TV_PREFERENCE_LIFETIME "+passed+"/"+total+" FAILURES "+String.join(",",failures));
     if(passed!=total)System.exit(2);
   }
