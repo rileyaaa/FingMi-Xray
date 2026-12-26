@@ -51,17 +51,20 @@ class Device:
         assert app["HOME"]==HOME and abi==ABI and pin==PIN and kw["confirmed_isolated"] is True and kw["package_verified"] is True
         assert vod["synthetic_poster"]()[:8]==b"\x89PNG\r\n\x1a\n" and deadline-self.clock()>=500
         self.run_calls.append(1)
+        STEPS=self.steps
         data=STEPS[:1] if self.variant=="partial" else STEPS[1:2] if self.variant=="wrong-order" else STEPS
         for p in data:emit(p)
         return self.variant!="false-return"
 
-def perform(mode):
+def perform(mode,playable=False):
     d=Device(mode)
+    CASE,STEPS=(S["J"]["PLAY_CASE"],S["J"]["PLAY_PHASES"]) if playable else (S["CASE"],S["STEPS"])
+    d.steps=STEPS
     runner={"shell":d.shell,"adb":d.adb,"package_info":d.install,"Stop":Stop,"HOME":HOME}
     with TemporaryDirectory() as p:
         root=Path(p)
         report=CI["Receipt"](root/"private",WHO)
-        report.start(regression=True,v09_search_retry=True)
+        report.start(regression=True,v09_search_retry=not playable,v09_playable_retry=playable)
         for stage in ("RUNNER_READY","AVD_READY","ANDROID_READY"):report.advance(stage)
         end=720. if mode=="budget" else 980.
         def action():
@@ -79,7 +82,9 @@ def perform(mode):
         leaves=tuple((root/"output").iterdir())
         assert len(leaves)==1 and leaves[0].name=="receipt.json" and leaves[0].stat().st_size<=8192
         assert (CASE in result["tests"][ABI]["cases"])==(mode not in ("bad-network","preexisting","budget","bad-hash"))
-        assert (result["final"]=="VERIFIED_TV_ARM64_V09_SAME_QUERY_RETRY")== (mode=="success")
+        expected="VERIFIED_TV_ARM64_V09_PLAYABLE_RETRY" if playable else "VERIFIED_TV_ARM64_V09_SAME_QUERY_RETRY"
+        assert result["v"]==(115 if playable else 84)
+        assert (result["final"]==expected)== (mode=="success")
         done=tuple(result["tests"][ABI]["proof"].get(CASE,()))
         assert (STEPS[-1] in done)==(mode=="success") and d.app==(mode in ("preexisting","cleanup","bad-hash"))
         if mode in ("bad-network","preexisting","budget","bad-hash"):assert not d.run_calls
@@ -103,6 +108,7 @@ class Cases(unittest.TestCase):
         for mode in ("success","partial","wrong-order","false-return","cleanup","budget","preexisting","bad-network","bad-hash"):
             with self.subTest(mode=mode):
                 n=perform(mode)
+                perform(mode,True)
                 if mode=="success":print("V09_V84_STOCK_PACKAGING_FAKE_ANDROID",n)
 
 if __name__=="__main__":unittest.main(verbosity=2)

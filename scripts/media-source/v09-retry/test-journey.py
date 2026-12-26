@@ -5,7 +5,7 @@ from pathlib import Path
 import runpy
 import time
 import unittest
-from urllib.request import urlopen
+from urllib.request import Request,urlopen
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 import xml.etree.ElementTree as ET
@@ -161,6 +161,7 @@ class Suite(unittest.TestCase):
             early=time.monotonic()
             data(origin,"/v09/1"+A)
             self.assertFalse(j.order(M["ROUND0"],early,early+.2))
+            Driver(origin,None).until(lambda:all(j.sent(k) for k in M["ROUND0"]),"HOST_LATE_BODY")
             later=time.monotonic()
             self.assertTrue(j.order(M["ROUND0"],later,later+.2))
     def test_prefetch_is_not_a_result_of_the_users_new_detail_action(self):
@@ -174,6 +175,41 @@ class Suite(unittest.TestCase):
             with self.assertRaises(HTTPError) as exc:data(origin,"/v09/1"+D)
             self.assertEqual(exc.exception.code,409)
             self.assertFalse(j.exact())
+
+    def test_playable_retry_requires_owned_first_episode_once(self):
+        class Player(Driver):
+            def home_search(self,j):
+                self.journal=j
+                super().home_search(j)
+            def key(self,activity,window,key):
+                super().key(activity,window,key)
+                if activity!="CollectActivity" or key!="DPAD_CENTER":return
+                self.until(lambda:self.journal.sent(M["DETAIL"]),"HOST_DETAIL_BODY")
+                links=[part.split("$",1)[1] for part in self.detail_data["vod_play_url"].split("#")]
+                if links!=[self.origin+f"/v09-south-{i}.mp4" for i in range(1,4)]:raise AssertionError
+                if self.fault=="no-get":return
+                headers={"Range":"bytes=0-"} if self.fault=="range" else {}
+                with urlopen(Request(links[0],headers=headers),timeout=2) as response:
+                    if response.status!=(206 if headers else 200) or response.read()!=M["first_episode"]():
+                        raise AssertionError("actual synthetic bytes required")
+        for kind in ("full","range","no-get","wrong-actor","wrong-episode"):
+            with self.subTest(kind=kind),M["catalog"](PNG,playable=True) as (origin,j):
+                seen=[]
+                if kind in ("full","range"):
+                    self.assertEqual(M["trial"](Player(origin,kind),j,seen.append),"a5")
+                    self.assertEqual(seen,list(M["PLAY_PHASES"][:3]))
+                    self.assertTrue(j.exact() and j.delivered())
+                    with self.assertRaises(HTTPError):urlopen(origin+M["FIRST"],timeout=2)
+                    self.assertFalse(j.exact())
+                else:
+                    with self.assertRaises(ValueError):M["trial"](Player(origin,kind),j,seen.append)
+                    self.assertEqual(seen,list(M["PLAY_PHASES"][:2]))
+    def test_early_or_wrong_episode_never_counts(self):
+        for route in (M["FIRST"],"/v09-south-2.mp4","/v09-never-play.mp4",M["FIRST"]+"?other=1"):
+            with self.subTest(route=route),M["catalog"](PNG,playable=True) as (origin,j):
+                with self.assertRaises(HTTPError):urlopen(origin+route,timeout=2)
+                self.assertTrue(j.dirty)
+                self.assertFalse(j.delivered())
 
     def test_any_attempt_to_play_disqualifies_the_synthetic_scope(self):
         with M["catalog"](PNG) as (origin,j):

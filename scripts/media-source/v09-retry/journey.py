@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass,field
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -29,6 +30,17 @@ SITES=F["SITES"]
 ROUND0=tuple(("initial",i) for i in range(2))
 ROUND1=tuple(("retry",i) for i in range(2))
 DETAIL=("detail",1)
+PLAY_CASE="V09_PLAYABLE_SAME_QUERY_RETRY"
+PLAY_PHASES=(*PHASES[:2],"V09_RETRY_SOUTH_DETAIL_AND_FIRST_BODY",PHASES[3])
+FIRST="/v09-south-1.mp4"
+
+def first_episode():
+    path=BASE/"v04-vod-lines/sealed/atlas-v04-line-0.mp4"
+    need(path.is_file() and not path.is_symlink() and path.stat().st_size==331385,"V09_FIRST_FILE")
+    raw=path.read_bytes()
+    need(hashlib.sha256(raw).hexdigest()=="8664c7c5303d041c6bd0f5b52b668b5b286686d5174d3d42a98950a0c5a8c0d4",
+         "V09_FIRST_DIGEST")
+    return raw
 
 @dataclass
 class WireState:
@@ -39,6 +51,24 @@ class WireState:
     ready:float|None=None
     detail_gate:float|None=None
     dirty:bool=False
+    playable:bool=False
+    first_started:float|None=None
+    first_complete:float|None=None
+    def begin_first(self):
+        with self.lock:
+            if not self.playable or self.dirty or DETAIL not in self.complete or self.first_started is not None:
+                self.dirty=True
+                return False
+            self.first_started=self.clock()
+            return True
+    def finish_first(self,ok):
+        with self.lock:
+            if not ok or self.first_started is None:self.dirty=True
+            else:self.first_complete=self.clock()
+    def delivered(self):
+        with self.lock:
+            return (not self.dirty and self.first_complete is not None and self.first_started is not None
+                    and self.complete[DETAIL]<=self.first_started<=self.first_complete)
     def order(self,kind,first,last,start=0.):
         with self.lock:
             return not self.dirty and all(start<=self.started.get(k,-1)<=self.complete.get(k,-1)<=first
@@ -80,9 +110,12 @@ class WireState:
         with self.lock:self.dirty=True
     def exact(self):
         with self.lock:
-            return not self.dirty and set(self.started)==set((*ROUND0,*ROUND1,DETAIL)) and set(self.started)<=self.complete.keys()
+            return not self.dirty and (not self.playable or self.first_complete is not None) and set(self.started)==set((*ROUND0,*ROUND1,DETAIL)) and set(self.started)<=self.complete.keys()
 
 class Server(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(5)
     def log_message(self,*args):pass
     def send_body(self,status,body,mime="application/json"):
         try:
@@ -95,16 +128,43 @@ class Server(BaseHTTPRequestHandler):
             return True
         except OSError:
             return False
+    def serve_first(self):
+        j=self.server.journal
+        raw=self.server.first
+        ranges=self.headers.get_all("Range",[])
+        if ranges not in ([],["bytes=0-"],["bytes=0-"+str(len(raw)-1)]) or not j.begin_first():
+            j.refuse();self.send_body(409,b"");return
+        ok=False
+        try:
+            self.send_response(206 if ranges else 200)
+            self.send_header("Content-Type","video/mp4")
+            self.send_header("Content-Length",str(len(raw)))
+            self.send_header("Accept-Ranges","bytes")
+            self.send_header("Cache-Control","no-store")
+            if ranges:self.send_header("Content-Range",f"bytes 0-{len(raw)-1}/{len(raw)}")
+            self.end_headers()
+            self.wfile.write(raw);self.wfile.flush()
+            ok=True
+        except OSError:
+            pass
+        finally:
+            j.finish_first(ok)
+    def rejected(self):
+        if self.server.journal.playable:self.server.journal.refuse()
+        self.send_body(404,b"")
     def do_GET(self):
         j=self.server.journal
-        u=urlsplit(self.path)
-        if len(self.path)>254 or self.path.startswith("//") or u.scheme or u.netloc or u.fragment:
-            self.send_body(404,b"");return
-        try:q=parse_qsl(u.query,strict_parsing=True,keep_blank_values=True,max_num_fields=4)
-        except ValueError:self.send_body(404,b"");return
-        if len(set(k for k,v in q))!=len(q):self.send_body(404,b"");return
+        try:
+            u=urlsplit(self.path)
+            if len(self.path)>254 or self.path.startswith("//") or u.scheme or u.netloc or u.fragment:
+                return self.rejected()
+            q=parse_qsl(u.query,strict_parsing=True,keep_blank_values=True,max_num_fields=4)
+        except ValueError:return self.rejected()
+        if len(set(k for k,v in q))!=len(q):return self.rejected()
         q=dict(q);origin="http://127.0.0.1:"+str(self.server.server_port)
         tag=None; key=None
+        if j.playable and self.path==FIRST:
+            self.serve_first();return
         if u.path==F["CONFIG"] and q=={}:
             tag="config"
             obj={"sites":[{"key":F["SITE_KEYS"][i],"name":name,"api":origin+"/v09/"+str(i),
@@ -125,10 +185,13 @@ class Server(BaseHTTPRequestHandler):
                 if key!=DETAIL:self.send_body(409,b"");return
                 card=F["card"](origin,F["SAME_TITLE"],i,kind="south")
                 card.update(vod_actor=ACTOR,vod_director=DIRECTOR)
+                if j.playable:
+                    card["vod_play_url"]="#".join(label+"$"+origin+f"/v09-south-{n}.mp4"
+                        for n,label in enumerate(F["DETAILS"]["south"][2],1))
                 obj=F["rows"](card)
             else:
                 j.refuse();self.send_body(404,b"");return
-        elif u.path=="/v09-never-play.mp4":
+        elif u.path=="/v09-never-play.mp4" or j.playable:
             j.refuse();self.send_body(404,b"");return
         else:
             self.send_body(404,b"");return
@@ -137,10 +200,13 @@ class Server(BaseHTTPRequestHandler):
         if key:j.done(key,ok)
 
 @contextmanager
-def catalog(poster):
+def catalog(poster,*,playable=False):
     need(type(poster) is bytes and poster.startswith(b"\x89PNG\r\n\x1a\n") and len(poster)<=4096,"V09_RETRY_POSTER")
     with ThreadingHTTPServer(("127.0.0.1",0),Server) as http:
-        http.poster=poster;http.journal=WireState()
+        # Drain in-flight replies before validating the final ledger.
+        if playable:http.daemon_threads=False
+        http.poster=poster;http.journal=WireState(playable=playable)
+        if playable:http.first=first_episode()
         worker=threading.Thread(target=http.serve_forever,kwargs={"poll_interval":.05},daemon=True)
         worker.start()
         try:yield "http://127.0.0.1:"+str(http.server_port),http.journal
@@ -231,16 +297,27 @@ def trial(d,j,emit):
     d.until(lambda:j.sent(DETAIL),"V09_RETRY_DETAIL_NO_BODY",8)
     target=(F["DETAILS"]["south"][0],SITES[1],ACTOR,DIRECTOR,F["DETAILS"]["south"][2])
     a,b=d.pair(lambda:detail(d),win=video,stage="DETAIL",data=target)
+    if j.playable:
+        with j.lock:
+            need(not j.dirty,"V09_RETRY_DETAIL_UNEXPECTED_TRANSACTION")
+            need(detail_started<=j.started[DETAIL]<=j.complete[DETAIL]<=a.at,"V09_RETRY_DETAIL_BODY_TIMING")
+            need(0.15<=b.at-a.at<=8.,"V09_RETRY_DETAIL_PAIR_TIMING")
     need(j.order((DETAIL,),a.at,b.at,detail_started),"V09_RETRY_DETAIL_ORDER")
     d.synopsis("south",video)
-    emit(PHASES[2])
+    if j.playable:
+        d.until(j.delivered,"V09_RETRY_FIRST_EPISODE_BODY_UNWITNESSED",8)
+        emit(PLAY_PHASES[2])
+    else:emit(PHASES[2])
     need(unfocus(d,"VideoActivity",video,"CollectActivity","V09_RETRY_DETAIL_BACK")==second,"V09_RETRY_DETAILS_OVERRAN_OWNER")
     need(unfocus(d,"CollectActivity",second,"SearchActivity","V09_RETRY_RESULTS_BACK")==search,"V09_RETRY_RESULTS_OWNER_CHANGED")
     home=unfocus(d,"SearchActivity",search,"HomeActivity","V09_RETRY_HOME_BACK")
     need(j.exact(),"V09_RETRY_UNEXPECTED_NETWORK")
     return home
 
-def runtime(tv,vod,report,abi,sha,deadline,*,confirmed_isolated,package_verified):
+def playable_runtime(*args,**kwargs):
+    return runtime(*args,**kwargs,playable=True)
+
+def runtime(tv,vod,report,abi,sha,deadline,*,confirmed_isolated,package_verified,playable=False):
     need(confirmed_isolated is package_verified is True and abi==ABI
          and re.fullmatch(r"[a-f0-9]{64}",sha) is not None and {n for _,n in socket.if_nameindex()}=={"lo"}
          and type(deadline) is float and 440<=deadline-time.monotonic()<=1120,"V09_RETRY_INSTALL_SCOPE")
@@ -254,7 +331,7 @@ def runtime(tv,vod,report,abi,sha,deadline,*,confirmed_isolated,package_verified
     v06=runpy.run_path(str(BASE/"v06-profile/profile-journey.py"))
     need(adb("reverse","--list",timeout=4)=="","V09_RETRY_ROUTE_NOT_FRESH")
     driver=N["Normal"](tv,vod,int(pid),deadline)
-    with catalog(vod["synthetic_poster"]()) as (origin,j):
+    with catalog(vod["synthetic_poster"](),playable=playable) as (origin,j):
         need(re.fullmatch(r"http://127[.]0[.]0[.]1:[1-9][0-9]{3,4}",origin) is not None,"V09_RETRY_LOOPBACK_SCOPE")
         with v06["reverse"](tv,int(origin.rsplit(":",1)[1])):
             N["start_config"](tv,origin,j)
@@ -271,6 +348,7 @@ def runtime(tv,vod,report,abi,sha,deadline,*,confirmed_isolated,package_verified
                 if two is None:two=t;return None
                 return .3<=t-two<=9.
             driver.until(quiet,"V09_RETRY_HOME_SESSION_UNWITNESSED",16)
+    need(j.exact(),"V09_RETRY_LATE_NETWORK")
     need(adb("reverse","--list",timeout=4)=="","V09_RETRY_NOT_CLEAN")
     report(PHASES[3])
     return True

@@ -19,12 +19,15 @@ def need(ok,why):
 
 def batch(ci,runner,report,apk,abi,pin,deadline,*,clock=time.monotonic,sleep=time.sleep,run=None,isolated=None):
     now=report.load()
+    playable=now.get("v")==ci["V09_PLAYABLE_RETRY_VERSION"]
+    CASE,STEPS=(J["PLAY_CASE"],J["PLAY_PHASES"]) if playable else (J["CASE"],J["PHASES"])
+    prefix="V09_PLAYABLE_RETRY" if playable else "V09_SEARCH_RETRY"
     proof=now.get("tests",{}).get(ABI,{})
     isolated=(lambda:{n for _,n in socket.if_nameindex()}=={"lo"}) if isolated is None else isolated
     need(now["identity"]==report.who and report.who["attempt"]=="1" and now["phase"]=="ANDROID_READY"
-         and now["v"]==ci[J["VERSION"]] and set(now["tests"])=={ABI}
+         and now["v"]==ci[prefix+"_VERSION"] and set(now["tests"])=={ABI}
          and proof=={"install":"NOT_RUN","cases":{},"proof":{},"apk_sha256":None}
-         and ci["V09_SEARCH_RETRY_STEPS"]=={CASE:STEPS} and abi==ABI
+         and ci[prefix+"_STEPS"]=={CASE:STEPS} and abi==ABI
          and isinstance(pin,str) and SHA.fullmatch(pin) and apk.name==ABI+".apk"
          and type(deadline) is float and math.isfinite(deadline) and 0<deadline-clock()<=1120 and isolated(),
          "V09_RETRY_STAGING_PROOF_SCOPE")
@@ -34,7 +37,7 @@ def batch(ci,runner,report,apk,abi,pin,deadline,*,clock=time.monotonic,sleep=tim
     S=runpy.run_path(str(BASE/"tv-ci-local-sources.py"))
     C=runpy.run_path(str(BASE/"p05-visual/hosted.py"))
     storage=runpy.run_path(str(BASE/"tv-ci-source-storage.py"))
-    run=J["runtime"] if run is None else run
+    if run is None:run=J["playable_runtime" if playable else "runtime"]
     cut=deadline-APP_CLEAN
     adb=C["cap"](runner["adb"],cut,clock);sh=C["cap"](runner["shell"],cut,clock)
     app=C["capped_tv"](runner,sh,adb,cut,clock)
