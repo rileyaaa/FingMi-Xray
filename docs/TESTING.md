@@ -1645,3 +1645,9 @@ TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為
 
 - #51908286216 Android 11 ARM64 18/21. N01_PLAYER lacked recovered clock progress, X14 OFF later progress was below 250 ms, L06 overlap selection changed. X14 ON passed. #51908821738 V09 v115 2/4 stopped at V09_FIRST_FRAME. Neither run includes this X13 change.
 - Local only: test-tv-rtsp-lease.py covers admission and JVM socket ownership. test-tv-rtsp-lease-stream.py exercises FFmpeg interleaved RTSP and RTSPT through a loopback CONNECT fixture. These do not establish Android Media3 or Xray acceptance. Formal counts unchanged.
+
+### L06 / V09 follow-up after #51908286216 and #51908821738
+
+The programme drawer now starts its own 15 s reading interval on opening, with the ordinary 5 s channel timeout restored on exit. A missing or malformed second snapshot is reported separately. Two exact matching snapshots including row bounds remain required. Expiry was a possible cause, not proven by the old log.
+
+V09 retry now reports only the rejected detail field category at the existing deadline. Both samples, exact labels, ownership, network and Back requirements remain unchanged. Local diagnostic regressions only: guide 8+5 and retry 8+2. No acceptance credit.

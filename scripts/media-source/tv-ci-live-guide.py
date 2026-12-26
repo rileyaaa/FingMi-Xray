@@ -290,7 +290,9 @@ def run_test(tv,vod,guide,sample,controls,report,*,abi,deadline,overlap=False):
                 return result
             first=selected()
             req(first is not None,"GUIDE_OVERLAP_SELECTION_UNWITNESSED")
-            req(selected()==first,"GUIDE_OVERLAP_SELECTION_CHANGED")
+            second=selected()
+            req(second is not None,"GUIDE_OVERLAP_SECOND_SNAPSHOT_INVALID")
+            req(second==first,"GUIDE_OVERLAP_SELECTION_CHANGED")
             report("COMPLETE_XML_AND_EXACT_OVERLAPPING_ROWS_ONE_SELECTED")
         else:
             report("COMPLETE_XML_AND_EXACT_CURRENT_PLUS_NEXT_ROWS")

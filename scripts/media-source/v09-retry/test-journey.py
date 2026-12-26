@@ -137,8 +137,8 @@ class Suite(unittest.TestCase):
             ("changed-word","V09_RETRY_SAME_WORD_CHANGED",1),
             ("reused-result-window","V09_RETRY_COLLECT_WINDOW_REUSED",1),
             ("ghost-in-empty","V09_FIRST_FRAME",0),
-            ("wrong-actor","V09_FIRST_FRAME",2),
-            ("wrong-episode","V09_FIRST_FRAME",2),
+            ("wrong-actor","V09_DETAIL_ACTOR_UNWITNESSED",2),
+            ("wrong-episode","V09_DETAIL_EPISODES_UNWITNESSED",2),
             ("extra-provider","V09_RETRY_REORDER",1),
         )
         for flaw,code,count in tests:

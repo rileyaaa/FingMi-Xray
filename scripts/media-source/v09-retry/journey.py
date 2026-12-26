@@ -245,14 +245,16 @@ def detail(d):
     win,nodes=r
     title,_,episodes=F["DETAILS"]["south"]
     name,site,ids=(N["resource"](nodes,a) for a in ("name","site","episode"))
-    if any(x is None for x in (name,site,ids)) or N["named"](name)!=title or not N["seen_site"](N["named"](site),SITES[1]):
-        return None
-    if not field(nodes,"actor",ACTOR,("Actor: ","演員：","演员：")) or not field(
-        nodes,"director",DIRECTOR,("Director: ","導演：","导演：")):
-        return None
+    if name is None or N["named"](name)!=title:return d.miss("V09_DETAIL_TITLE_UNWITNESSED")
+    if site is None or not N["seen_site"](N["named"](site),SITES[1]):return d.miss("V09_DETAIL_SITE_UNWITNESSED")
+    if ids is None:return d.miss("V09_DETAIL_LIST_UNWITNESSED")
+    if not field(nodes,"actor",ACTOR,("Actor: ","演員：","演员：")):
+        return d.miss("V09_DETAIL_ACTOR_UNWITNESSED")
+    if not field(nodes,"director",DIRECTOR,("Director: ","導演：","导演：")):
+        return d.miss("V09_DETAIL_DIRECTOR_UNWITNESSED")
     labels=tuple(N["named"](v) for v in sorted(N["children"](ids),key=lambda v:N["bounds"](v)[0])
                  if N["ident"](v) in ("text","name") and N["named"](v))
-    if labels!=episodes:return None
+    if labels!=episodes:return d.miss("V09_DETAIL_EPISODES_UNWITNESSED")
     return win,(title,SITES[1],ACTOR,DIRECTOR,labels)
 
 def unfocus(d,activity,window,target,label):

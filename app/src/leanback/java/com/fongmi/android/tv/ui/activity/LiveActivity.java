@@ -605,7 +605,6 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         cancelLiveInput();
         mBinding.recycler.setVisibility(View.VISIBLE);
         setPosition();
-        setUITimer();
         hideEpg();
     }
 
@@ -774,6 +773,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mBinding.channel.setVisibility(View.GONE);
         mBinding.group.setVisibility(View.GONE);
         mBinding.epgData.requestFocus();
+        setUITimer();
     }
 
     @Override
@@ -785,6 +785,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mBinding.channel.setVisibility(View.VISIBLE);
         mBinding.group.setVisibility(View.VISIBLE);
         mBinding.epgData.setVisibility(View.GONE);
+        if (isVisible(mBinding.recycler)) setUITimer();
         if (!requestFocus) return;
         if (mChannelAdapter.getItemCount() > 0) mBinding.channel.requestFocus();
         else if (mGroupAdapter.getItemCount() > 0) mBinding.group.requestFocus();
@@ -1625,7 +1626,10 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void setUITimer() {
-        App.post(mR4, Constant.INTERVAL_HIDE);
+        // Opening the programme list starts a fresh reading interval. Returning
+        // to channels restores their ordinary timeout, even without another key.
+        long delay = isVisible(mBinding.epgData) ? 3 * Constant.INTERVAL_HIDE : Constant.INTERVAL_HIDE;
+        App.post(mR4, delay);
     }
 
     @Override
