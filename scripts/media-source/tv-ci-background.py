@@ -306,7 +306,20 @@ def off_gap_fact(anchor,intermediate,current):
     if any(span is None for span in spans) or any(a[1]>b[0] for a,b in zip(spans,spans[1:])):
         return "OFF_GAP_GUEST_CLOCK_UNWITNESSED"
     edge=anchor.media.updated
-    if any(0<p.media.updated-edge<=6000 for p in intermediate):
+    fresh=[p for p in intermediate if 0<p.media.updated-edge<=6000]
+    if fresh:
+        # Distinguish a second startup event from a later stationary
+        # publication. Never project elapsed time into a player position.
+        last=fresh[-1]
+        if last.media.updated-edge<200:
+            return "OFF_GAP_STARTUP_ONLY"
+        if last.at-anchor.at<0.2:
+            return "OFF_GAP_HOST_PAIR_TOO_CLOSE"
+        delta=last.media.position-anchor.media.position
+        if delta==0:
+            return "OFF_GAP_LATER_POSITION_UNCHANGED"
+        if 0<delta<250:
+            return "OFF_GAP_LATER_PROGRESS_BELOW_250MS"
         return "OFF_GAP_INTERMEDIATE_PUBLICATION_OBSERVED"
     if any(p.media.updated==edge and lo>=edge+3250 and hi<edge+6000
            for p,(lo,hi) in zip(intermediate,spans[1:-1])):

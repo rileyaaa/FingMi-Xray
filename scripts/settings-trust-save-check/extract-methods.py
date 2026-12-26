@@ -157,6 +157,8 @@ import java.util.*;
     }
     static class TextView extends View { String text=""; String getText(){return text;} void setText(String text){this.text=text;} }
     static final class EditText extends TextView {
+        String error;
+        void setError(String message){error=message;}
         TextWatcher watcher;
         void addTextChangedListener(TextWatcher w){watcher=w;}
         int length(){return text.length();}

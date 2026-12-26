@@ -190,23 +190,35 @@ def overlap_snapshot(raw,expected):
     return tuple(rows)
 
 
-def read_overlap_ui(tv,cut):
+def read_overlap_ui(tv,cut,check_owner):
     # The existing normal UIAutomator path, one owned disposable XML per read;
     # XML content remains process-private and is never logged or uploaded.
     sh,req=tv["shell"],tv["require"]
-    left=cut-time.monotonic()
-    req(left>=14,"GUIDE_OVERLAP_READ_BUDGET")
-    path="/data/local/tmp/fm593-guide-overlap-"+str(time.monotonic_ns())+".xml"
-    try:
-        result=sh("uiautomator","dump",path,timeout=min(12,left-2),check=False)
-        req(result.returncode==0 and cut-time.monotonic()>=2,"GUIDE_OVERLAP_DUMP_UNWITNESSED")
-        out=sh("cat",path,timeout=min(5,cut-time.monotonic()),check=False)
-        req(out.returncode==0 and type(out.stdout) is str and time.monotonic()<cut,"GUIDE_OVERLAP_READ_UNWITNESSED")
-        return out.stdout
-    finally:
-        # Only our round-owned name, with independent bounded removal.
-        removed=sh("rm","-f",path,timeout=3,check=False)
-        req(removed.returncode==0,"GUIDE_OVERLAP_XML_CLEANUP_UNWITNESSED")
+    # Android's dump command can exit 0 after an idle timeout without
+    # writing XML. Retry only this explicit no-snapshot state, once. A
+    # captured frame (including malformed or contradictory data) is final.
+    for attempt in range(2):
+        left=cut-time.monotonic()
+        req(left>=14,"GUIDE_OVERLAP_READ_BUDGET")
+        path="/data/local/tmp/fm593-guide-overlap-"+str(time.monotonic_ns())+".xml"
+        try:
+            result=sh("uiautomator","dump",path,timeout=min(12,left-2),check=False)
+            req(result.returncode==0 and cut-time.monotonic()>=2,"GUIDE_OVERLAP_DUMP_UNWITNESSED")
+            out=sh("cat",path,timeout=min(5,cut-time.monotonic()),check=False)
+            req(type(out.stdout) is str and time.monotonic()<cut,"GUIDE_OVERLAP_READ_UNWITNESSED")
+            if out.returncode==0:
+                return out.stdout
+            missing=out.stdout.strip()=="cat: "+path+": No such file or directory"
+            req(missing,"GUIDE_OVERLAP_READ_UNWITNESSED")
+            detail=result.stdout.strip()
+            req(detail!="ERROR: null root node returned by UiTestAutomationBridge.",
+                "GUIDE_OVERLAP_ROOT_UNAVAILABLE")
+            req(detail=="ERROR: could not get idle state.","GUIDE_OVERLAP_XML_MISSING")
+            req(attempt==0,"GUIDE_OVERLAP_IDLE_TIMEOUT")
+        finally:
+            removed=sh("rm","-f",path,timeout=3,check=False)
+            req(removed.returncode==0,"GUIDE_OVERLAP_XML_CLEANUP_UNWITNESSED")
+        req(check_owner(),"GUIDE_OVERLAP_OWNER_CHANGED")
 
 
 KNOWN=("LG_PLAYER","LG_LIST","LG_ROWS")
@@ -273,7 +285,7 @@ def run_test(tv,vod,guide,sample,controls,report,*,abi,deadline,overlap=False):
             cut=min(deadline-20,time.monotonic()+55)
             def selected():
                 req(media_owned(),"GUIDE_OVERLAP_OWNER_CHANGED")
-                result=guide["overlap_snapshot"](guide["read_overlap_ui"](tv,cut),expected)
+                result=guide["overlap_snapshot"](guide["read_overlap_ui"](tv,cut,media_owned),expected)
                 req(media_owned(),"GUIDE_OVERLAP_OWNER_CHANGED")
                 return result
             first=selected()

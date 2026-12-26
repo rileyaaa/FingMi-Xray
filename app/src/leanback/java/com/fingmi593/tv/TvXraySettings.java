@@ -343,6 +343,7 @@ public final class TvXraySettings {
         status.setText("正在離線驗證草稿…");
         STORE.execute(() -> {
             if(!EPOCH.current(operation)) return;
+            boolean guidePin=false;
             String message;
             try {
                 new ChannelRules(snapshot.groups(),snapshot.channels(),snapshot.builtin());
@@ -358,6 +359,7 @@ public final class TvXraySettings {
                     else message=needsTrust ? "草稿格式有效，但尚未確認憑證；沒有儲存或連線。"
                             : "草稿格式有效；沒有儲存或連線。";
                 }
+                guidePin=needsTrust && snapshot.pin().isEmpty();
             } catch(TvXrayStore.ClearPending rejected) {
                 message="上次清除未完成。請先選「全部清除」再儲存。";
             } catch(TvXrayStore.PinResetRequired rejected) {
@@ -367,10 +369,18 @@ public final class TvXraySettings {
                         : "草稿未通過離線驗證；沒有儲存或連線。";
             }
             String show=message;
+            boolean needsInput=guidePin;
             MAIN.post(() -> {
                 if(!EPOCH.current(operation) || !editorVisible(host, dialog)) return;
                 status.setText(show);
                 setEnabled(true,dialog,controls);
+                // Only a successful offline trust check can guide the current editor.
+                // Never fetch a certificate or turn the next OK into consent.
+                if (needsInput && link.hasWindowFocus() && matchesDraft(snapshot,
+                        () -> readDraft(link,pin,groups,channels,builtin,udp,fragment))) {
+                    pin.requestFocus();
+                    pin.setError("請向管理者取得憑證 SHA-256，輸入 64 位十六進位字元，再選「儲存」核對。無法確認請關閉，勿連線。");
+                }
             });
         });
     }

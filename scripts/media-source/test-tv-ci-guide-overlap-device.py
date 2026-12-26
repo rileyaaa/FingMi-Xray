@@ -111,6 +111,34 @@ class Tests(unittest.TestCase):
             except ValueError as e:result=str(e)
         self.assertIsNone(xml_path[0])
         return result,events,notes
+    def test_only_explicit_idle_without_xml_can_recapture(self):
+        for kind in ("once","twice","owner","unknown","permission","cleanup","invalid"):
+            with self.subTest(kind=kind):
+                paths=[]; removed=[]
+                def req(ok,why):
+                    if not ok:raise ValueError(why)
+                def shell(*args,**kwargs):
+                    if args[0]=="uiautomator":
+                        paths.append(args[2])
+                        return SimpleNamespace(returncode=0,stdout="unknown" if kind=="unknown" else "ERROR: could not get idle state.")
+                    if args[0]=="cat":
+                        self.assertEqual(args[1],paths[-1])
+                        if kind=="invalid":return SimpleNamespace(returncode=0,stdout="<bad")
+                        if len(paths)==2 and kind!="twice":return SimpleNamespace(returncode=0,stdout=layout())
+                        reason="Permission denied" if kind=="permission" else "No such file or directory"
+                        return SimpleNamespace(returncode=1,stdout="cat: "+paths[-1]+": "+reason)
+                    self.assertEqual(args,("rm","-f",paths[-1]))
+                    removed.append(args[2])
+                    return SimpleNamespace(returncode=int(kind=="cleanup"))
+                def read():
+                    return S["read_overlap_ui"](dict(shell=shell,require=req),time.monotonic()+55,lambda:kind!="owner")
+                if kind=="once":self.assertIsNotNone(S["overlap_snapshot"](read(),EXPECTED))
+                elif kind=="invalid":self.assertIsNone(S["overlap_snapshot"](read(),EXPECTED))
+                else:
+                    with self.assertRaises(ValueError):read()
+                self.assertEqual(paths,removed)
+                self.assertEqual(len(set(paths)),2 if kind in ("once","twice") else 1)
+
     def test_actual_normal_run_accepts_only_two_exact_selected_reads_and_real_exit_path(self):
         outcome,events,notes=self.journey()
         self.assertIs(outcome,True)

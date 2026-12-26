@@ -7,6 +7,7 @@ import com.fingmi593.policy.ChannelRules;
 /** Host-only companion to extract-methods.py. No device, JNI, preferences or network. */
 public final class EditorOwnerContract {
     public static void main(String[] args) throws java.io.IOException {
+        pinGuidance();
         int passed = 0, total = 0;
         for (boolean builtin : new boolean[]{false, true})
             for (String mode : new String[]{"save", "inspect", "clear", "reset"})
@@ -247,6 +248,33 @@ public final class EditorOwnerContract {
         return pairs.toString();
     }
 
+    private static void pinGuidance() {
+        for (String mode : new String[]{"first", "inspect", "replace", "blur", "edited", "normal", "pendingClear"}) {
+            var store = new TvXrayStore();
+            var saved = new TvXrayStore.Value(TrustWitness.NORMAL, "", "", "", false, false, false);
+            if (mode.equals("replace")) store.value = saved;
+            store.clearPending = mode.equals("pendingClear");
+            var draft = new TvXrayStore.Value(mode.equals("normal") ? TrustWitness.NORMAL : TrustWitness.OLD,
+                    store.clearPending ? "ab".repeat(32) : "", "", "", false, false, false);
+            var editor = new EditorProjection(draft);
+            if (mode.equals("inspect")) editor.draft(false, store);
+            else editor.pressSave(store);
+            work().run();
+            if (mode.equals("blur")) editor.link.focused = false;
+            if (mode.equals("edited")) editor.link.setText(TrustWitness.NORMAL);
+            ui();
+            boolean guide = mode.equals("first") || mode.equals("inspect") || mode.equals("replace");
+            boolean written = !(mode.equals("inspect") || mode.equals("replace") || store.clearPending);
+            if (editor.pin.requestedFocus != guide || (editor.pin.error != null) != guide
+                    || store.writes != (written ? 1 : 0) || !editor.dialog.enabled || hasWork()
+                    || (mode.equals("replace") && store.value != saved)
+                    || (store.clearPending && (!editor.status.text.contains("清除未完成") || editor.review[0] != null)))
+                throw new AssertionError("pin guidance " + mode);
+            editor.close();
+        }
+        System.out.println("TV_PIN_GUIDANCE 7/7 JVM; no JNI or network");
+    }
+
     // Nested host fixtures cannot replace the production store or the Android witness.
     static final class TrustWitness {
         static final String NORMAL = "ss://fixture.invalid", OTHER = "", OLD = "ss://prior.invalid", OLD_LABEL = "", BAD_NATIVE = "";
@@ -255,14 +283,14 @@ public final class EditorOwnerContract {
     static final class TvXrayStore {
         enum State { ABSENT, READY, DAMAGED }
         record Value(String link, String pin, String groups, String channels, boolean builtin, boolean udp, boolean fragment) {}
-        record Read(State state, Value value) {}
+        record Read(State state, Value value, boolean clearPending) {}
         static class ClearPending extends RuntimeException { private static final long serialVersionUID = 1L; }
         static class PinResetRequired extends RuntimeException { private static final long serialVersionUID = 1L; }
         int writes;
-        boolean damaged;
+        boolean damaged, clearPending;
         Value value;
         void saveValidated(Value input) { writes++; value = input; }
-        Read read() { return new Read(damaged ? State.DAMAGED : value == null ? State.ABSENT : State.READY, value); }
+        Read read() { return new Read(damaged || clearPending ? State.DAMAGED : value == null ? State.ABSENT : State.READY, value, clearPending); }
         void clear() { writes++; value = null; }
         boolean resetVerifiedFingerprint() { writes++; return true; }
     }

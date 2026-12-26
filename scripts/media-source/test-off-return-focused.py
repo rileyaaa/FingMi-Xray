@@ -104,7 +104,7 @@ class Tests(unittest.TestCase):
     def test_gap_fact_only_owned_clock_witness(self):
         P=NEW["Point"]
         def point(stamp,span):
-            return P(SimpleNamespace(updated=stamp),0,guest_wire=span)
+            return P(SimpleNamespace(updated=stamp,position=stamp-10000),(stamp-10000)/1000,guest_wire=span)
         anchor=point(10000,(10000,10020)); stale=point(10000,(13400,13420))
         end=point(16100,(16100,16130)); later=point(13000,(13400,13450))
         f=NEW["off_gap_fact"]
@@ -116,6 +116,19 @@ class Tests(unittest.TestCase):
         self.assertEqual(NEW["guest_media_span"]("13.41 20.00","13.42 20.00",later.media),(13410,13429))
         for a,b in (("13.41 20.00","13.40 20.00"),("13.41 20.00","14.42 20.00"),("13.41 20.00","12.00 20.00"),("bad","13.41 20.00")):
             self.assertIsNone(NEW["guest_media_span"](a,b,later.media))
+    def test_gap_diagnostic_preserves_first_edge_and_observed_position(self):
+        def point(dt,pos,host):
+            return NEW["Point"](SimpleNamespace(updated=10000+dt,position=4000+pos),
+                                host,guest_wire=(10000+dt,10010+dt))
+        anchor=point(0,0,0)
+        end=point(6300,6260,6.3)
+        for dt,pos,host,reason in (
+                (199,0,0.3,"STARTUP_ONLY"),(200,250,0.19,"HOST_PAIR_TOO_CLOSE"),
+                (200,0,0.2,"LATER_POSITION_UNCHANGED"),(6000,249,6,"LATER_PROGRESS_BELOW_250MS"),
+                (6000,250,6,"INTERMEDIATE_PUBLICATION_OBSERVED")):
+            sample=point(dt,pos,host)
+            self.assertEqual(NEW["off_gap_fact"](anchor,[point(50,0,0.05),sample],end),"OFF_GAP_"+reason)
+
     def test_actual_late_publication_keeps_failure_and_one_diagnostic(self):
         class GapTrace(Paired):
             def __init__(self,invalid_clock):
