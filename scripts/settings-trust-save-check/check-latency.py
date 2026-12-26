@@ -32,9 +32,17 @@ def verify_boundary():
     require(ANDROID + "process" not in activity.attrib and service.get(ANDROID + "process") == ":fingmi_xray"
             and service.get(ANDROID + "exported") == "false", "test and playback processes must be separate")
     owner = (ROOT/"app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingActivity.java").read_text()
-    require("TvXraySettings.open(this, com.fingmi593.tv.TvLatencyCheck::new," in owner and
+    require("TvXraySettings.open(this, () -> new com.fingmi593.tv.TvLatencyService.Request(this)," in owner and
             "getLifecycle().getCurrentState() == androidx.lifecycle.Lifecycle.State.RESUMED" in owner and
             "cancelXrayMeasurement.run();" in owner, "review foreground measurement wiring")
+    probe, = [e for app in MANIFESTS for e in app.findall("service")
+              if e.get(ANDROID + "name") == "com.fingmi593.tv.TvLatencyService"]
+    require(probe.get(ANDROID+"process") == ":fingmi_latency" and probe.get(ANDROID+"exported") == "false"
+            and not len(probe) and "TvLatencyCheck" not in owner, "private measurement process required")
+    isolated = (TV / "TvLatencyService.java").read_text()
+    require("packet.sendingUid != Process.myUid()" in isolated and "message.sendingUid != Process.myUid()" in isolated
+            and "new TvLatencyCheck()" in isolated and "check.cancel();" in isolated
+            and "linkToDeath(job, 0)" in isolated and "TvXrayStore" not in isolated, "measurement isolation changed")
     source = (TV / "TvLatencyCheck.java").read_text()
     for clause in ['.proxy(new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", http)))',
                    '.followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)',

@@ -149,7 +149,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         mBinding.module.setOnClickListener(view -> ModuleActivity.start(this));
         mBinding.restore.setOnClickListener(this::onRestore);
         mBinding.fingmiXray.setOnClickListener(view -> cancelXrayMeasurement =
-                com.fingmi593.tv.TvXraySettings.open(this, com.fingmi593.tv.TvLatencyCheck::new,
+                com.fingmi593.tv.TvXraySettings.open(this, () -> new com.fingmi593.tv.TvLatencyService.Request(this),
                         () -> getLifecycle().getCurrentState() == androidx.lifecycle.Lifecycle.State.RESUMED,
                         new TvPhoneInput(this)));
         mBinding.vod.setOnLongClickListener(this::onVodEdit);

@@ -18,7 +18,7 @@ import okhttp3.Credentials;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 
-/** One explicit TV editor request only. Playback's Bridge lives in :fingmi_xray, not this process. */
+/** One explicit request in :fingmi_latency. Playback owns a separate :fingmi_xray process. */
 public final class TvLatencyCheck implements TvXraySettings.Measurement {
     private static final AtomicLong SERIAL = new AtomicLong();
     private static final String TARGET = "https://www.gstatic.com/generate_204";

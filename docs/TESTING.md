@@ -1665,3 +1665,9 @@ TV projection only. After the existing return checks and play request, the servi
 Media3 1.11.1 [legacy controller](https://github.com/androidx/media/blob/1.11.1/libraries/session/src/main/java/androidx/media3/session/MediaSessionLegacyStub.java) refreshes PlaybackState from PlayerWrapper when session extras change. The app cannot guarantee a particular position or publication time. Recheck the original Android 11 continuity and rapid return gates.
 
 Local only: test-tv-resume-checkpoint.py 19 host cases, test-tv-background-user-intent.py 15/15, test-tv-direct-resume-content-owner.py 12/12, test-tv-ci-background.py 10 tests. No Android credit from these. No change to the shared/mobile service or Media3.
+
+### X07 editor measurement isolation and V09 retry follow-up
+
+Manual connection testing now binds a private :fingmi_latency service after the editor's existing offline checks. Each click has a new callback, and both ends require the app UID. A cancelled measurement, service loss or absent response cannot return a successful result. The existing 10 s HTTPS limit stays in TvLatencyCheck. The worker bounds service startup, execution and reply to 15 s overall. No writes or interaction with :fingmi_xray or :fingmi_draft. On a native crash the measurement still fails. This does not repair or certify Go JNI.
+
+Local only: test-latency-service.py runs 11 host lifecycle cases with in-process messaging doubles. The TV manifest pin was reviewed and updated for the new non-exported service. Three invalid service declarations rejected. Android Binder, real network, native latency and cancellation still need device evidence. The separate V09 retry run uses the same product plus ca8dd13a's per-field diagnostic, without changing the required pair or media body.

@@ -36,7 +36,7 @@ trees = ("app/src/main", "app/src/leanback", "app/schemas", "catvod/src/main", "
 PIN = {
     "app/build.gradle": PROJECT["DSL"],
     "app/src/main/AndroidManifest.xml": "6df6ad9a1f46b4cec274dc14e23a0bae1f0be28c396ec7ae1277d91cdf441151",
-    "app/src/leanback/AndroidManifest.xml": "dc0b20b22f84a02a619eb8166940290e62fe77c610760a0968375605d9b6c2a3",
+    "app/src/leanback/AndroidManifest.xml": "7bcc9fb34f4576a959dd895255dc3915a9d352056b26cc2fb78b89e23ab18346",
     "catvod/consumer-rules.pro": "3ba2e037b281818dd50c579cb9238df22a2efb378ad25784143871c69b4757a1",
     "catvod/build.gradle": "73519b2d37cf9e1d78f31ed41e33804d9e1f4e3ce63c8f657ca2f9d633b4e6c8",
     "tv-extension/build.gradle": "02b7dc7b69a32dd176495320bc48b0b295da1b6e0c2bdc7b6964592f09c85381",
@@ -69,6 +69,11 @@ def verify_draft_service(data):
             and draft[0].get(key+"process") == ":fingmi_draft" and not len(draft[0])
             and sum(item.get(key+"process") == ":fingmi_draft" for item in services) == 1,
             "TV draft verification must be private and separate from playback")
+    probe = [item for item in services if item.get(key+"name") == "com.fingmi593.tv.TvLatencyService"]
+    require(len(probe) == 1 and probe[0].get(key+"exported") == "false"
+            and probe[0].get(key+"process") == ":fingmi_latency" and not len(probe[0])
+            and sum(item.get(key+"process") == ":fingmi_latency" for item in services) == 1,
+            "TV measurement must be private and separate from playback and offline verification")
 
 
 def product():

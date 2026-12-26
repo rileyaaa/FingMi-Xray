@@ -273,6 +273,11 @@
             tools:node="remove" />
 
         <service
+            android:name="com.fingmi593.tv.TvLatencyService"
+            android:exported="false"
+            android:process=":fingmi_latency" />
+
+        <service
             android:name="com.fingmi593.tv.TvDraftVerifier"
             android:exported="false"
             android:process=":fingmi_draft" />
