@@ -261,6 +261,7 @@ public final class TvPlaybackPipe {
         private boolean bound;
         private Messenger service;
         private OkHttpClient media;
+        private TvPlaybackProxy playbackProxy;
 
         Start(TvXrayStore.MediaEpoch epoch,PlaybackOwnership.Ticket ticket,long token,TvXrayStore.Value config,
               Object catalog,Object visit,BooleanSupplier current,Consumer<Call.Factory> ready,Runnable failed,Runnable onReset) {
@@ -312,9 +313,8 @@ public final class TvPlaybackPipe {
                 fail();return true;
             }
             String auth=Credentials.basic(username,pwd);
-            media=client(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",port)),
-                    (route,response) -> response.request().header("Proxy-Authorization")!=null ? null
-                            :response.request().newBuilder().header("Proxy-Authorization",auth).build());
+            playbackProxy=new TvPlaybackProxy(port,auth,open::get);
+            media=client(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",port)),playbackProxy);
             deliver();
             return true;
         }
@@ -345,7 +345,8 @@ public final class TvPlaybackPipe {
             failed=error;
             onReset=reset;
             open=new AtomicBoolean();
-            media=client(media.proxy(),media.proxyAuthenticator());
+            playbackProxy=playbackProxy.next(open::get);
+            media=client(media.proxy(),playbackProxy);
             checking=true;
             var attempt=ticket;
             Message check=Message.obtain(null,TvXrayService.CHECK);
@@ -400,6 +401,7 @@ public final class TvPlaybackPipe {
 
         private void releaseMedia() {
             open.set(false);
+            if (playbackProxy!=null) playbackProxy.retire();
             if (media==null) return;
             // client() creates a private dispatcher per route. Retire its workers
             // without waiting on the TV thread or closing the next route's core.

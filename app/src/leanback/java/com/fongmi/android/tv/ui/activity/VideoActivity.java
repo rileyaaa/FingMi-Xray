@@ -838,6 +838,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             var lease = mVod.captureResolvedSource(result);
             if (lease == null || !isBindingOwner()) return;
             stopWebPlayback();
+            // Apply the same narrow type-1 inference while retaining the scoped lease.
+            selectDirectRtspForTypeOne(result, useParse);
             if(!canAttachScopedHttpPlayback(result,useParse)) {fingmiPipe.stop();scopedPlaybackBlocked();return;}
             long position=startPositionMs, timeout=getSite().getTimeout();
             String key=getHistoryKey();

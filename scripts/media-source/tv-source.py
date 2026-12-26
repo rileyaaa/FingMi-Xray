@@ -168,6 +168,15 @@ def engine(src):
 
 
 def media_source(src):
+    # The ordinary RTSP/RTSPT path stays untouched. Never let a scoped
+    # RTSP item reach the default (direct) Media3 socket factory.
+    src = one(src, "        MediaSource.Factory factory = createMediaSourceFactory(mediaItem, transcript);",
+              """        var route = ExoPreloadAdmission.scopedRoute(mediaItem);
+        if (route != null) {
+            MediaSource ownedRtsp = com.fingmi593.tv.TvPlaybackProxy.rtsp(mediaItem, route.calls());
+            if (ownedRtsp != null) return subtitleTranscriptSession.bindToSource(ownedRtsp, transcript);
+        }
+        MediaSource.Factory factory = createMediaSourceFactory(mediaItem, transcript);""")
     # Explicit overrides belong to the entire source (including delayed content
     # sniffing and concatenated children), not a discarded default factory.
     src = one(src, "import androidx.media3.common.util.LocalClearKeyLicense;\n", "")
@@ -1931,6 +1940,9 @@ def tv_background_explicit_pause_service(src):
 
 
 def tv_catalog_playback_lifecycle(src):
+    src = one(src, '        return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);',
+              '        return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)\n'
+              '                || com.fingmi593.tv.TvPlaybackProxy.accepts(url);')
     # A finishing screen or retired catalog must never claim another TV
     # screen's playback binding, even when its service becomes ready late.
     src = one(src, "        bindPlaybackService();", "        if (!isFinishing() && mayActivatePlayback()) bindPlaybackService();")

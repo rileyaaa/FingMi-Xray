@@ -1640,3 +1640,8 @@ TV 生成層限定第一個依既有排序／既有 `getInRange` 當前節目為
 - [#51907986320](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51907986320) 因新增草稿服務後 Leanback Manifest 仍鎖舊 SHA-256 而未執行。只移除新增宣告重現原摘要後更新鎖，另拒絕缺失、重複、匯出及共用播放程序的服務。 [#51908286216](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51908286216) 通過來源與第 13 步。
 - V09 原 v84 禁播條件和 2/4 成績保留。現行 tv-v09-search-retry 以 v115 獨立記錄可播放首集案例。兩站同詞先空再有、同名同 ID 分站、南站選卡與詳情回應順序、同窗雙讀欄位、簡介及逐層退出仍必須成立。另要求詳情回應完成後，實際完整送出一次鎖定的第一集，提前、跨集、重複、未完整傳輸、異常請求或殘留工作階段均拒絕。使用既有 V04 自製 72 秒 MP4，331385 bytes，核對 SHA-256。傳輸不算解碼、音訊或影像證據。
 - 本機回環及畫面替身 8 項、雙版回執與封裝測試 2 項通過。一次本機測試僅留失敗計數、未取得失敗項，之後三輪重放未重現；補上替身等待實際伺服器登記完整回應的同步後再過。未調整裝置採樣時間或驗收門檻。未取得裝置新回執前不升列。
+
+### X13 TV transport and Android 11 evidence
+
+- #51908286216 Android 11 ARM64 18/21. N01_PLAYER lacked recovered clock progress, X14 OFF later progress was below 250 ms, L06 overlap selection changed. X14 ON passed. #51908821738 V09 v115 2/4 stopped at V09_FIRST_FRAME. Neither run includes this X13 change.
+- Local only: test-tv-rtsp-lease.py covers admission and JVM socket ownership. test-tv-rtsp-lease-stream.py exercises FFmpeg interleaved RTSP and RTSPT through a loopback CONNECT fixture. These do not establish Android Media3 or Xray acceptance. Formal counts unchanged.

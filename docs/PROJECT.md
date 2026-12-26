@@ -40,6 +40,8 @@ The [parity ledger](RECOVERY.md) records the prior observable behaviors and sepa
 
 ## Narrow integration seams
 
+TV-only RTSP/RTSPT playback uses the active playback client’s local proxy and interleaved Media3 TCP. TvRtspLease closes its sockets on handoff. The TV source projection binds PlaybackActivity and ExoMediaSourceFactory without global credentials or direct fallback for a selected route.
+
 - `App` (TV source projection only) and Leanback manifest: a private `:fingmi_draft` bound service runs offline JNI validation away from the editor and playback core. Skip UI/runtime startup there just as in the playback service. A lost validation process must return no approval and leave preferences intact. No Mobile process change.
 
 - `SettingActivity`: one TV entrance, independent encrypted and validation-owned slot.
