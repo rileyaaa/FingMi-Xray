@@ -1657,3 +1657,11 @@ V09 retry now reports only the rejected detail field category at the existing de
 [ca8dd13a run](https://github.com/rileyaaa/FingMi-Xray/actions/runs/51988482309) job 160740973459, installed APK SHA-256 `209f18a6a067b97ce8e93e31027c5f64fb6aff2c9c6bc4af806ba9655fa961aa`. 20/21 cases verified. L06 basic and overlap each 4/4. N01_PLAYER recovered on the same player and stopped. X14 ON verified. OFF held its pause but later progress was below 250 ms before the 6 s limit, BG_OFF_RETURN_PUBLICATION_GAP. No V09 retry or Xray acceptance from this run. No Android 9 gate or full-row credit.
 
 N01 follow-up not in that APK: after onLost and a stale default lookup, sample once at 350 ms within the existing 850 ms window. No new retry or fallback. Cancel on retirement or reconnection. Local JVM reproduced the silent gap with the old code. Candidate passed 48 foreground cases (API 28/30 fixtures) and 240 standby cases (24/37 fixtures). This does not establish the cause of #51908286216.
+
+### X14 OFF direct resume checkpoint
+
+TV projection only. After the existing return checks and play request, the service watches the same direct non-live player, item, occurrence, attempt and pause revision. At 1.5 s (one further check if still buffering or stationary), publish a session extra containing only the elapsed-realtime stamp of observed progress. Preserve other session extras. Stop on pause, discontinuity, replacement or release. No seek, invented position, altered speed, replay, test-only player hook or acceptance change.
+
+Media3 1.11.1 [legacy controller](https://github.com/androidx/media/blob/1.11.1/libraries/session/src/main/java/androidx/media3/session/MediaSessionLegacyStub.java) refreshes PlaybackState from PlayerWrapper when session extras change. The app cannot guarantee a particular position or publication time. Recheck the original Android 11 continuity and rapid return gates.
+
+Local only: test-tv-resume-checkpoint.py 19 host cases, test-tv-background-user-intent.py 15/15, test-tv-direct-resume-content-owner.py 12/12, test-tv-ci-background.py 10 tests. No Android credit from these. No change to the shared/mobile service or Media3.

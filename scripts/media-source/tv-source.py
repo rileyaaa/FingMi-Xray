@@ -1919,6 +1919,84 @@ def live_empty_guide_retry_api(src):
 
 
 
+def tv_resume_session_activity(src):
+    return one(src, """            if (current.getPlaybackState() == Player.STATE_ENDED && isIsoPlaybackOngoing()) current.setPlayWhenReady(true);
+            else player().play();""",
+               """            if (current.getPlaybackState() == Player.STATE_ENDED && isIsoPlaybackOngoing()) current.setPlayWhenReady(true);
+            else {
+                var owner = mService;
+                player().play();
+                if (resume.calls() == null && mService == owner && isBindingOwner() && isOwner()
+                        && resume.matches(current) && resume.pauseRevision() == owner.directSessionPauseRevision()) {
+                    owner.observeDirectResume(current, resume.directPlaybackId());
+                }
+            }""")
+
+
+def tv_resume_session_service(src):
+    # The platform session can keep a stale position across loading changes.
+    # Publish one genuine return-to-play checkpoint through Media3. Media3
+    # reads its own PlayerWrapper position and owns the platform PlaybackState.
+    src = one(src, "    private void releaseSession() {", """    private Runnable pendingResumeCheckpoint;
+
+    private void cancelResumeCheckpoint() {
+        if (pendingResumeCheckpoint != null) App.removeCallbacks(pendingResumeCheckpoint);
+        pendingResumeCheckpoint = null;
+    }
+
+    public void observeDirectResume(Player target, String occurrence) {
+        if (session == null || player.isReleased() || target != player.getPlayer()
+                || occurrence == null || !occurrence.equals(player.getPlaybackId())
+                || player.getScopedPlaybackCalls() != null || player.isLive() || hasExternalPlayback()
+                || !target.getPlayWhenReady() || !target.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)) return;
+        MediaItem item = target.getCurrentMediaItem();
+        long position = target.getCurrentPosition();
+        if (item == null || position < 0) return;
+        long attempt = player.getPlaybackAttempt();
+        long revision = directSessionPauseRevision();
+        var owner = session;
+        cancelResumeCheckpoint();
+        pendingResumeCheckpoint = new Runnable() {
+            private boolean rechecked;
+
+            @Override public void run() {
+                if (pendingResumeCheckpoint != this) return;
+                pendingResumeCheckpoint = null;
+                if (session != owner || player.isReleased() || target != player.getPlayer()
+                        || !occurrence.equals(player.getPlaybackId()) || player.getPlaybackAttempt() != attempt
+                        || revision != directSessionPauseRevision() || player.getScopedPlaybackCalls() != null
+                        || hasExternalPlayback() || player.isLive() || !target.getPlayWhenReady()
+                        || !target.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)
+                        || item != target.getCurrentMediaItem()) return;
+                if (!target.isPlaying() || target.getCurrentPosition() <= position) {
+                    if (!rechecked) {
+                        rechecked = true;
+                        pendingResumeCheckpoint = this;
+                        App.post(this, 1500);
+                    }
+                    return;
+                }
+                Bundle extras = new Bundle(owner.getSessionExtras());
+                extras.putLong("com.fingmi593.tv.lastResumeProgressElapsedMs", android.os.SystemClock.elapsedRealtime());
+                owner.setSessionExtras(extras);
+            }
+        };
+        App.post(pendingResumeCheckpoint, 1500);
+    }
+
+    private void releaseSession() {
+        cancelResumeCheckpoint();""")
+    return one(src, "    private final Player.Listener listener = new Player.Listener() {", """    private final Player.Listener listener = new Player.Listener() {
+        @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
+            if (!ready) cancelResumeCheckpoint();
+        }
+
+        @Override public void onPositionDiscontinuity(Player.PositionInfo previous, Player.PositionInfo next, int reason) {
+            cancelResumeCheckpoint();
+        }
+""")
+
+
 def tv_background_explicit_pause_service(src):
     src = one(src, "    private long navigationGeneration;", """    private long navigationGeneration;
     private long directSessionPauseRevision;
@@ -3711,8 +3789,8 @@ def stage(dest):
                EXO.parent / "media/MediaItemFactory.java": media_item,
                EXO / "ExoCommand.java": command,
                EXO / "ExoSubtitleController.java": secondary_caption_canvas,
-               app / "ui/activity/PlaybackActivity.java": lambda s: tv_scrub_window_owner(tv_catalog_playback_lifecycle(tv_direct_resume_content_owner(tv_background_explicit_pause_activity(comments(s))))),
-               app / "service/PlaybackService.java": lambda s: tv_playback_control_session(tv_background_explicit_pause_service(s)),
+               app / "ui/activity/PlaybackActivity.java": lambda s: tv_resume_session_activity(tv_scrub_window_owner(tv_catalog_playback_lifecycle(tv_direct_resume_content_owner(tv_background_explicit_pause_activity(comments(s)))))),
+               app / "service/PlaybackService.java": lambda s: tv_resume_session_service(tv_playback_control_session(tv_background_explicit_pause_service(s))),
                app / "ui/custom/LiveSubtitleOverlay.java": overlay,
                app / "setting/PlayerSetting.java": mpv_selector,
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
