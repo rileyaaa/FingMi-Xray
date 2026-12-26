@@ -451,17 +451,36 @@ class Test(ut.TestCase):
         self.assertEqual(labels, ["PACKAGE_CRASH_BUFFER","NATIVE_SIGILL","GO_MARKER","TRANSLATION_MARKER",
                                   "FRAME_0_TRANSLATOR","FRAME_1_GO","FRAME_2_OTHER"])
 
+    def test_full_app_marker_cannot_select_reduced_or_probe_lane(self):
+        lanes=T["LANES"]
+        path=self.tmp/".ac"/"fingmi593-tv-test"
+        path.parent.mkdir()
+        valid=b"mode=full\nsuite=stock-app\nrun=20261226t205500z-01\n"
+        for marker in (valid,b"mode=full\n"):
+            path.write_bytes(marker)
+            self.assertEqual(lanes["select_mode"](self.tmp),"full")
+            self.assertFalse(lanes["xray_probe"](self.tmp))
+            self.assertFalse(lanes["tv_regression"](self.tmp))
+        for bad in (valid+b"\n",valid.replace(b"-01",b"-00"),valid.replace(b"1226",b"1232"),
+                    valid.replace(b"stock-app",b"tv-acceptance"),valid.replace(b"suite=",b"probe=")):
+            path.write_bytes(bad)
+            with self.assertRaises(ValueError):lanes["select_mode"](self.tmp)
+
     def test_independent_minimal_profile(self):
-        for rc, after, failure in ((0,"900",None),(1,"","SAVE_PROCESS_GONE"),(0,"901","SAVE_PROCESS_RESTARTED")):
+        for rc,after,final_rc,final_pid,failure in (
+                (0,"900",0,"900",None),(1,"",0,"900","SAVE_PROCESS_GONE"),(0,"901",0,"900","SAVE_PROCESS_RESTARTED"),
+                (0,"900",1,"","SAVE_PROCESS_GONE"),(0,"900",0,"901","SAVE_PROCESS_RESTARTED")):
             with patch.dict(G, settings=Mock(), editor=Mock(), field=Mock(), key=Mock(), find=Mock(),
                             text=Mock(), tap=Mock(), focus=Mock(return_value=True),
                             adb=Mock(return_value=Mock(returncode=1)),
-                            shell=Mock(side_effect=["","900",Mock(stdout=after, returncode=rc)])), \
+                            shell=Mock(side_effect=["","900",Mock(stdout=after, returncode=rc),
+                                                    Mock(stdout=final_pid,returncode=final_rc)])), \
                     patch.object(T["time"],"sleep"), contextlib.redirect_stdout(io.StringIO()):
                 if failure:
                     with self.assertRaisesRegex(Stop,failure):T["xray_setup"]()
                 else:
                     T["xray_setup"]()
+                self.assertEqual(G["shell"].call_count,4 if rc==0 and after=="900" else 3)
                 self.assertEqual(G["field"].call_count,1)
                 self.assertEqual(G["key"].call_args_list[0].args,("TAB","TAB"))
                 self.assertEqual(G["shell"].call_args_list[0].args,("input","text","DemoGroup"))

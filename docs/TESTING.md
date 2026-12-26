@@ -1681,3 +1681,7 @@ The native converter uses a nonempty pcs query value ahead of the separate manua
 Use the existing unscoped full lane for B03 and fresh-install D09. Require the same editor process and the precise successful offline or saved message, never pending trust or an unavailable worker. On failure, report only an unambiguous new tombstone for :fingmi_draft from the disposable emulator's bounded crash buffer. Ignore rotated buffers, unrelated processes and duplicate records. Preserve failure even when the editor survives. B04 now requires refusal without persistence before explicit consent to the exact fixed synthetic fingerprint. No general prompt click or manual measurement.
 
 Local test-native-crash-summary.py covers 15 original, 10 new process/record controls and 8 UI controls. Real JNI and Binder behavior remains to be tested.
+
+### Full lane preflight correction
+
+#52007079444 stopped before Android because the minimal profile host test provided one PID read after tapping Save. The device driver now checks both before and after status readback. Add explicit second-sample loss/restart controls. Local emulator runner 36/36, normal delivery harness 37/37 after restoring repository-only test inputs, neither is device evidence. A strict timestamped suite=stock-app marker selects the same full suite as mode=full alone. It never selects a reduced or instrumentation-only path.
