@@ -67,6 +67,27 @@ public final class ForegroundLossContract {
         require(!TvNetworkRecovery.canRetryForegroundNetwork(tv, first), "never retries while offline");
         require(claim() == null, "initial loss consumed once");
         switch (scenario) {
+            case "silent-loss-late-error", "silent-loss-focus", "silent-loss-handover", "silent-loss-no-gap" -> {
+                available(OTHER_WIFI);
+                after(15000); // let all recovery checks from the first episode finish
+                current = b;
+                net.dispatchLost(OTHER_WIFI, null);
+                after(0); // stale platform query, then no callbacks until the return
+                after(100);
+                if (scenario.equals("silent-loss-focus")) {
+                    TvNetworkRecovery.lostVideoFocus(tv);
+                }
+                if (!scenario.equals("silent-loss-no-gap"))
+                    net.active = scenario.equals("silent-loss-handover") ? WIFI : null;
+                after(500);
+                available(WIFI);
+                var late = claim();
+                if (scenario.equals("silent-loss-late-error")) {
+                    require(late != null && late.matches(b), "silent no-default gap before late terminal error");
+                    require(TvNetworkRecovery.canRetryForegroundNetwork(tv,late), "same owner after actual return");
+                    require(claim() == null, "only one permit for the gap");
+                } else require(late == null, "no grant for lost focus, handover or continuously active default");
+            }
             case "stale-then-absent", "stale-then-handover", "stale-then-confirmed-return",
                     "stale-occurrence-replaced", "stale-expired", "stale-owner-paused" -> {
                 available(OTHER_WIFI);

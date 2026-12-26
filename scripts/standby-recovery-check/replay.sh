@@ -43,7 +43,7 @@ done
 # Normal foreground Wifi transitions: constrain an onLost hint to an
 # independent offline sample and the actual TV item on both guest API levels.
 for v in 28 30; do
-  for scenario in same-default-new-episode same-default-same-episode same-attempt-new-outage-duplicate same-attempt-item-replaced same-outage-duplicate new-default available-is-not-lost return-sample-unstable focus-loss callback-races-default-publication fast-player-error item-changed-before-sample handover-is-not-offline loss-confirmation-expired stale-then-absent stale-then-handover stale-then-confirmed-return stale-occurrence-replaced stale-expired stale-owner-paused; do
+  for scenario in same-default-new-episode same-default-same-episode same-attempt-new-outage-duplicate same-attempt-item-replaced same-outage-duplicate new-default available-is-not-lost return-sample-unstable focus-loss callback-races-default-publication fast-player-error item-changed-before-sample handover-is-not-offline loss-confirmation-expired stale-then-absent stale-then-handover stale-then-confirmed-return stale-occurrence-replaced stale-expired stale-owner-paused silent-loss-late-error silent-loss-focus silent-loss-handover silent-loss-no-gap; do
     "${run[@]}" "$jdk/bin/java" -Dfixture.sdk="$v" -cp "$work/prod:$work/test" ForegroundLossContract "$scenario" candidate
   done
 done

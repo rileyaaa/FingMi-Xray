@@ -212,7 +212,7 @@ public final class TvNetworkRecovery {
             @Override public void onAvailable(Network network) {
                 // An explicit new default invalidates only an unconfirmed loss hint.
                 if (foregroundCallbackOnMain && registration == token && this == callback && !monitorBlocked)
-                    pendingVideoLoss = null;
+                    clearVideoLossHint();
                 changed(token, this);
             }
             @Override public void onLost(Network network) {
@@ -475,6 +475,14 @@ public final class TvNetworkRecovery {
         });
     }
 
+    private static Runnable lossConfirmation;
+
+    private static void clearVideoLossHint() {
+        pendingVideoLoss = null;
+        if (lossConfirmation != null) MAIN.removeCallbacks(lossConfirmation);
+        lossConfirmation = null;
+    }
+
     private static void rememberForegroundLossHint(Network lost) {
         if (lost == null || current == null || !foregroundVideoOwner(current) || !lost.equals(NETWORK.network())) return;
         try {
@@ -482,7 +490,22 @@ public final class TvNetworkRecovery {
             if (attempt == null || !attempt.same(attempt)) return;
             // ConnectivityManager callbacks permit stale synchronous queries.
             // Keep the exact item at delivery, then verify on the next sample.
-            pendingVideoLoss = new VideoLossHint(lost, attempt, foregroundVisibility, SystemClock.elapsedRealtime());
+            clearVideoLossHint();
+            VideoLossHint hint = new VideoLossHint(lost, attempt, foregroundVisibility, SystemClock.elapsedRealtime());
+            pendingVideoLoss = hint;
+            // The queued default query may still see the lost network. If no
+            // further callback arrives before reconnection, take one independent
+            // sample inside the existing confirmation window. Never retry here.
+            lossConfirmation = () -> {
+                if (pendingVideoLoss != hint) return;
+                lossConfirmation = null;
+                try {
+                    if (manager != null) confirmForegroundLoss(manager.getActiveNetwork());
+                } catch (RuntimeException unavailable) {
+                    clearVideoLossHint();
+                }
+            };
+            MAIN.postDelayed(lossConfirmation, STABILITY[0]);
         } catch (RuntimeException ignored) { /* No item proof from a failed sample. */ }
     }
 
@@ -492,14 +515,14 @@ public final class TvNetworkRecovery {
         long age = SystemClock.elapsedRealtime() - hint.at();
         if (current == null || hint.visibility() != foregroundVisibility || !hint.network().equals(NETWORK.network())
                 || age < 0 || age > LOSS_CONFIRM_WINDOW || !foregroundVideoOwner(current)) {
-            pendingVideoLoss = null;
+            clearVideoLossHint();
             return;
         }
         // A query just after onLost can still name the very same old default.
         // It grants nothing; the next real no-default sample may confirm it
         // within the existing deadline. A different active default is a handover.
         if (hint.network().equals(active)) return;
-        pendingVideoLoss = null;
+        clearVideoLossHint();
         if (active != null) return;
         try {
             var last = recordedVideoLoss;
@@ -517,7 +540,7 @@ public final class TvNetworkRecovery {
     }
 
     private static void retireForegroundVideo() {
-        pendingVideoLoss = null;
+        clearVideoLossHint();
         foregroundLoss = null;
         foregroundVisibility = new Object();
     }
@@ -541,7 +564,7 @@ public final class TvNetworkRecovery {
         if (pendingVideoLoss != null) {
             // The player can report the error before the queued network sample.
             try { confirmForegroundLoss(manager.getActiveNetwork()); }
-            catch (RuntimeException unavailable) { pendingVideoLoss = null; }
+            catch (RuntimeException unavailable) { clearVideoLossHint(); }
         }
         ForegroundLoss loss = foregroundLoss;
         if (loss == null) return null;
