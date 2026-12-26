@@ -54,6 +54,33 @@ public final class DraftInput {
         return value.toLowerCase(Locale.ROOT);
     }
 
+    /** A link's pcs takes precedence in the native converter. Never confirm a
+     * different manual value as if it would be used. Native validation is still required. */
+    public static boolean consistentPin(String link, String pin) {
+        if (link == null || pin == null) return false;
+        if (pin.isEmpty()) return true;
+        if (!pin.matches("[0-9a-fA-F]{64}")) return false;
+        String share = identity(link);
+        int start = share.indexOf('?');
+        if (start < 0) return true;
+        boolean seen = false;
+        try {
+            for (String pair : share.substring(start + 1).split("&")) {
+                int eq = pair.indexOf('=');
+                String rawKey = eq < 0 ? pair : pair.substring(0, eq);
+                if (!"pcs".equals(java.net.URLDecoder.decode(rawKey, "UTF-8"))) continue;
+                if (seen) return false;
+                seen = true;
+                String value = eq < 0 ? "" : java.net.URLDecoder.decode(pair.substring(eq + 1), "UTF-8");
+                if (!value.isEmpty() && (!value.matches("[0-9a-fA-F]{64}") || !value.equalsIgnoreCase(pin)))
+                    return false;
+            }
+            return true;
+        } catch (IllegalArgumentException | java.io.UnsupportedEncodingException malformed) {
+            return false;
+        }
+    }
+
     /** Require a separately confirmed reset before a stored pin can change for the same share. */
     public static boolean needsPinReset(String oldShare,String oldPin,String newShare,String newPin) {
         return oldPin!=null && !oldPin.isEmpty() && identity(oldShare).equals(identity(newShare))

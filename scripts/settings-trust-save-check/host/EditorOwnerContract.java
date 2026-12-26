@@ -27,6 +27,7 @@ public final class EditorOwnerContract {
         }
         System.out.println("TV_VERIFIER_LOST 2/2 JVM; no JNI or Binder");
         pinGuidance();
+        embeddedPin();
         int passed = 0, total = 0;
         for (boolean builtin : new boolean[]{false, true})
             for (String mode : new String[]{"save", "inspect", "clear", "reset"})
@@ -292,6 +293,29 @@ public final class EditorOwnerContract {
             editor.close();
         }
         System.out.println("TV_PIN_GUIDANCE 7/7 JVM; no JNI or network");
+    }
+
+    private static void embeddedPin() {
+        String base="trojan://fixture@example.invalid:443?", pin="ab".repeat(32), other="cd".repeat(32);
+        for (String query : new String[]{"pcs="+pin, "p%63s="+pin.toUpperCase(java.util.Locale.ROOT),
+                "type=tcp&pcs=%61"+pin.substring(1), "pcs=", "type=tcp#?pcs="+other}) {
+            if (!com.fingmi593.policy.DraftInput.consistentPin(base+query,pin)) throw new AssertionError("valid pin");
+        }
+        for (String query : new String[]{"pcs="+other, "%70cs="+other, "pcs="+pin+"&p%63s="+pin, "pcs=%ZZ"}) {
+            var store=new TvXrayStore();
+            var editor=new EditorProjection(new TvXrayStore.Value(base+query,pin,"","",false,false,false));
+            editor.pressSave(store);
+            editor.draft(false,store);
+            editor.test(new Measurement() {
+                public void cancel(){}
+                public boolean cancelled(){return false;}
+                public long measure(String l,String p,boolean u,boolean f){throw new AssertionError("network");}
+            },store);
+            if (editor.review[0]!=null || hasWork() || store.writes!=0 || !editor.status.text.contains("不一致"))
+                throw new AssertionError("ambiguous pin admitted");
+            editor.close();
+        }
+        System.out.println("TV_EMBEDDED_PIN 9/9 JVM; no network");
     }
 
     // Nested host fixtures cannot replace the production store or the Android witness.

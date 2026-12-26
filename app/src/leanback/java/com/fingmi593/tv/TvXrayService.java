@@ -12,6 +12,7 @@ import android.os.RemoteException;
 
 import com.fingmi593.bridge.Bridge;
 import com.fingmi593.policy.TransportEpoch;
+import com.fingmi593.policy.DraftInput;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -53,6 +54,9 @@ public final class TvXrayService extends Service {
         if (closing) return reply(message, token, result, false);
         boolean ready=false;
         try {
+            // An older stored profile may have conflicting manual and embedded pins.
+            if (message.what==START && !DraftInput.consistentPin(body.getString(LINK),body.getString(PIN)))
+                return reply(message,token,result,false);
             if (message.what==START && message.replyTo!=null && epoch.claim(token)) {
                 if (observer!=null) lost(false); else retire();
                 String username=secret(12), password=secret(24);

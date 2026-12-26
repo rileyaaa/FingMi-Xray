@@ -242,6 +242,10 @@ public final class TvXraySettings {
         TvXrayStore.Value draft;
         try { draft = readDraft.get(); }
         catch (IllegalArgumentException invalid) { save.run(); return; } // existing validation and message
+        if (!DraftInput.consistentPin(draft.link(),draft.pin())) {
+            status.setText("連結中的憑證指紋與手動輸入不一致或格式有誤。請向管理者核對；未儲存、未連線。");
+            return;
+        }
         if (draft.pin().isEmpty()) { save.run(); return; }
         var operation = EPOCH.begin(editor);
         if (operation == null) return;
@@ -336,6 +340,10 @@ public final class TvXraySettings {
             status.setText("請確認單條分享連結與 SHA-256 格式；舊設定未變更。");
             return;
         }
+        if (!DraftInput.consistentPin(snapshot.link(),snapshot.pin())) {
+            status.setText("連結中的憑證指紋與手動輸入不一致或格式有誤。請向管理者核對；未儲存、未連線。");
+            return;
+        }
         var operation=EPOCH.begin(editor);
         if(operation==null) return;
         setEnabled(false,dialog,controls);
@@ -396,6 +404,10 @@ public final class TvXraySettings {
             fingerprint = DraftInput.fingerprint(pin.getText().toString());
         } catch (IllegalArgumentException invalid) {
             status.setText("請確認單條分享連結與 SHA-256 格式；尚未連線。");
+            return;
+        }
+        if (!DraftInput.consistentPin(share,fingerprint)) {
+            status.setText("連結中的憑證指紋與手動輸入不一致或格式有誤。請向管理者核對；未儲存、未連線。");
             return;
         }
         boolean useUdp = udp.isChecked(), useFragment = fragment.isChecked();
