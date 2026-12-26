@@ -9,26 +9,29 @@ def method(n):
     return re.search(rf"(?ms)^    private static (?:void|boolean|String|TvXrayStore\.Value) {n}\(.*?^    \}}",text)[0]
 if "retireOnDetach(editor, scroll);" not in text:
     raise ValueError("editor detached-window hook is missing")
-consent = "void requestPinSave(" in text
+consent = "void requestPinAction(" in text
 if consent:
     prompt, = re.findall(r"(?ms)^    private interface PinPrompt \{.*?^    \}", text)
     pin_methods = prompt + "\n" + "\n".join(method(n) for n in (
-        "matchesDraft", "readDraft", "finishPinReview", "requestPinSave", "pinReviewMessage", "showPinReview"))
+        "matchesDraft", "readDraft", "finishPinReview", "requestPinAction", "pinReviewMessage", "showPinReview"))
     pin_methods = pin_methods.replace("android.view.WindowManager.BadTokenException", "BadTokenException")
     assert text.count("checkDraft(true,") == 1
     click, = re.findall(r"(?s)onEditorClick\(dlg.getButton\(AlertDialog.BUTTON_POSITIVE\), ready, v -> (.*?)onEditorClick\(latency,", text)
-    assert "requestPinSave(" in click and "checkDraft(true," in click
+    assert "requestPinAction(" in click and "checkDraft(true," in click
+    latency, = re.findall(r"(?s)onEditorClick\(latency, ready, v -> (.*?)onEditorClick\(resetPin,",text)
+    assert "requestPinAction(" in latency and "showPinReview(host,pinReview,fingerprint,true," in latency
+    assert text.count("measureDraft(") == 2 and "() -> measureDraft(active.getAsBoolean(),checks.get()," in latency
     generation = "pinReviewGeneration.incrementAndGet();" in text
     guard = "pinVisit==pinReviewGeneration && " if generation else ""
     save_button = """long pinVisit=pinReviewGeneration;
-        requestPinSave(editor,dialog,store,status,controls,
+        requestPinAction(editor,dialog,store,status,controls,
           () -> """ + guard + """foreground && editorVisible(activity,dialog),
           () -> """ + guard + """foreground && editorVisible(activity,dialog) && link.hasWindowFocus(),
           () -> readDraft(link,pin,groups,channels,builtin,udp,fragment),
           () -> draft(true,store),
           (fingerprint,go,stop) -> {
               shownFingerprint=fingerprint; approve=go; decline=stop;
-              showPinReview(activity,review,fingerprint,go,stop);
+              showPinReview(activity,review,fingerprint,false,go,stop);
           });"""
 else:
     pin_methods = "private static String pinReviewMessage(String pin){return \"\";}"
@@ -85,7 +88,12 @@ import java.util.*;
     void detach(){dialog.showing=false;root.detach();}
     void close(){detach();EPOCH.close(editor);}
     void test(Measurement test, TvXrayStore store){
+        if (!link.hasWindowFocus()) return;
         measureDraft(foreground,test,editor,dialog,activity,store,status,controls,link,pin,udp,fragment);
+    }
+    void pressTest(Measurement test,TvXrayStore store){
+        if (!foreground || !editorVisible(activity,dialog) || !link.hasWindowFocus()) return;
+        """+save_button.replace("draft(true,store)", "measureDraft(foreground,test,editor,dialog,activity,store,status,controls,link,pin,udp,fragment)").replace("fingerprint,false,go,stop","fingerprint,true,go,stop")+"""
     }
     boolean foreground=true;
     long pinReviewGeneration;
@@ -138,7 +146,7 @@ import java.util.*;
         static final int BUTTON_NEGATIVE=-2,BUTTON_POSITIVE=-1;
         final View positive=new View(), negative=new View();
         java.util.function.Consumer<AlertDialog> onShow,onDismiss;
-        boolean showing=true,enabled=true,badWindowToken;
+        String action; boolean showing=true,enabled=true,badWindowToken;
         boolean isShowing(){return showing;}
         View getButton(int which){return which==BUTTON_POSITIVE?positive:negative;}
         void setOnShowListener(java.util.function.Consumer<AlertDialog> l){onShow=l;}
@@ -151,7 +159,7 @@ import java.util.*;
             Builder setTitle(String title){return this;}
             Builder setMessage(String message){return this;}
             Builder setNegativeButton(String name,Object handler){dialog.negative.setOnClickListener(v->dialog.dismiss());return this;}
-            Builder setPositiveButton(String name,Object handler){return this;}
+            Builder setPositiveButton(String name,Object handler){dialog.action=name;return this;}
             AlertDialog create(){return dialog;}
         }
     }

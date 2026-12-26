@@ -28,6 +28,7 @@ public final class EditorOwnerContract {
         System.out.println("TV_VERIFIER_LOST 2/2 JVM; no JNI or Binder");
         pinGuidance();
         embeddedPin();
+        measurementConsent();
         int passed = 0, total = 0;
         for (boolean builtin : new boolean[]{false, true})
             for (String mode : new String[]{"save", "inspect", "clear", "reset"})
@@ -293,6 +294,77 @@ public final class EditorOwnerContract {
             editor.close();
         }
         System.out.println("TV_PIN_GUIDANCE 7/7 JVM; no JNI or network");
+    }
+
+    private static void measurementConsent() {
+        int cases=0;
+        for (String mode : new String[]{"accept","decline","stale","blur","pause","resume","owner","stored",
+                "reset","edit","lost","after","clear","duplicate","edited-before","review-blur"}) {
+            var store=new TvXrayStore();
+            String pin="ab".repeat(32);
+            var draft=new TvXrayStore.Value(TrustWitness.NORMAL,pin,"","",false,false,true);
+            if (mode.equals("stored")) store.value=draft;
+            if (mode.equals("clear")) store.clearPending=true;
+            if (mode.equals("reset")) store.value=new TvXrayStore.Value(draft.link(),"cd".repeat(32),"","",false,false,true);
+            var initial=store.value;
+            var editor=new EditorProjection(draft);
+            class Trial implements Measurement {
+                int calls;
+                boolean cancelled;
+                public void cancel(){cancelled=true;}
+                public boolean cancelled(){return cancelled;}
+                public long measure(String share,String actual,boolean udp,boolean fragment){
+                    if (!pin.equals(actual) || !draft.link().equals(share) || udp || !fragment || cancelled)
+                        throw new AssertionError("wrong approved draft");
+                    calls++;
+                    return 22;
+                }
+            }
+            var trial=new Trial();
+            editor.pressTest(trial,store);
+            work().run();
+            if(mode.equals("blur"))editor.link.focused=false;
+            if(mode.equals("resume")){editor.pause();editor.resume();}
+            if(mode.equals("edited-before"))editor.udp.setChecked(true);
+            ui();
+            boolean prompt=switch(mode){
+                case "stored","clear","reset","blur","resume","edited-before" -> false;
+                default -> true;
+            };
+            if ((editor.review[0]!=null)!=prompt || trial.calls!=0 || store.writes!=0)
+                throw new AssertionError("premature measurement "+mode);
+            if(prompt) {
+                var dialog=editor.review[0];
+                if (!pin.equals(editor.shownFingerprint) || !dialog.negative.requestedFocus
+                        || !"已核對，僅測試一次".equals(dialog.action) || hasWork())
+                    throw new AssertionError("wrong measurement prompt");
+                switch(mode) {
+                    case "decline" -> dialog.negative.press();
+                    case "pause" -> editor.pause();
+                    case "edit" -> editor.fragment.setChecked(false);
+                    case "stale" -> editor.link.setText(TrustWitness.OLD);
+                    case "owner" -> new EditorProjection(draft);
+                    case "review-blur" -> dialog.positive.focused=false;
+                    case "accept" -> editor.link.focused=false;
+                }
+                dialog.positive.press();
+                if(mode.equals("duplicate"))editor.approve.run();
+                if(mode.equals("after"))editor.pause();
+                if(mode.equals("review-blur"))dialog.dismiss();
+            }
+            TvDraftVerifier.unavailable=mode.equals("lost");
+            try { while(hasWork())work().run(); ui(); }
+            finally { TvDraftVerifier.unavailable=false; }
+            boolean measured=mode.equals("accept") || mode.equals("duplicate") || mode.equals("stored");
+            if (trial.calls!=(measured ? 1 : 0) || store.value!=initial || store.writes!=0
+                    || editor.status.text.contains("HTTPS 204")!=measured
+                    || (mode.equals("lost") && !editor.status.text.contains("尚未連線"))
+                    || (!mode.equals("owner") && !editor.dialog.enabled))
+                throw new AssertionError("measurement consent "+mode);
+            editor.close();
+            cases++;
+        }
+        System.out.println("TV_MEASUREMENT_CONSENT "+cases+"/"+cases+" JVM; no JNI or network");
     }
 
     private static void embeddedPin() {

@@ -142,15 +142,23 @@ public final class TvXraySettings {
                     link,pin,groups,channels,builtin,udp,fragment));
             onEditorClick(dlg.getButton(AlertDialog.BUTTON_POSITIVE), ready, v -> {
                 long pinVisit = pinReviewGeneration.get();
-                requestPinSave(editor,dlg,store,status,controls,
+                requestPinAction(editor,dlg,store,status,controls,
                         () -> pinVisit == pinReviewGeneration.get() && active.getAsBoolean(),
                         () -> pinVisit == pinReviewGeneration.get() && ready.getAsBoolean(),
                         () -> readDraft(link,pin,groups,channels,builtin,udp,fragment),
                         () -> checkDraft(true,editor,dlg,host,store,status,controls,link,pin,groups,channels,builtin,udp,fragment),
-                        (fingerprint,accept,decline) -> showPinReview(host,pinReview,fingerprint,accept,decline));
+                        (fingerprint,accept,decline) -> showPinReview(host,pinReview,fingerprint,false,accept,decline));
             });
-            onEditorClick(latency, ready, v -> measureDraft(foreground.getAsBoolean(),checks.get(),editor,dlg,host,store,status,controls,
-                    link,pin,udp,fragment));
+            onEditorClick(latency, ready, v -> {
+                long pinVisit = pinReviewGeneration.get();
+                requestPinAction(editor,dlg,store,status,controls,
+                        () -> pinVisit == pinReviewGeneration.get() && active.getAsBoolean(),
+                        () -> pinVisit == pinReviewGeneration.get() && ready.getAsBoolean(),
+                        () -> readDraft(link,pin,groups,channels,builtin,udp,fragment),
+                        () -> measureDraft(active.getAsBoolean(),checks.get(),editor,dlg,host,store,status,controls,
+                                link,pin,udp,fragment),
+                        (fingerprint,accept,decline) -> showPinReview(host,pinReview,fingerprint,true,accept,decline));
+            });
             onEditorClick(resetPin, ready, v -> {
                 new AlertDialog.Builder(host)
                     .setMessage("只清除已儲存的手動指紋，保留連結、直播規則及其他選項。連結自帶的憑證設定不變。")
@@ -236,17 +244,17 @@ public final class TvXraySettings {
                 groups.getText().toString(),channels.getText().toString(),builtin.isChecked(),udp.isChecked(),fragment.isChecked());
     }
 
-    private static void requestPinSave(SettingsEpoch.Editor editor,AlertDialog dialog,TvXrayStore store,TextView status,View[] controls,
+    private static void requestPinAction(SettingsEpoch.Editor editor,AlertDialog dialog,TvXrayStore store,TextView status,View[] controls,
                                        java.util.function.BooleanSupplier active,java.util.function.BooleanSupplier ready,
-                                       java.util.function.Supplier<TvXrayStore.Value> readDraft,Runnable save,PinPrompt prompt) {
+                                       java.util.function.Supplier<TvXrayStore.Value> readDraft,Runnable proceed,PinPrompt prompt) {
         TvXrayStore.Value draft;
         try { draft = readDraft.get(); }
-        catch (IllegalArgumentException invalid) { save.run(); return; } // existing validation and message
+        catch (IllegalArgumentException invalid) { proceed.run(); return; } // existing validation and message
         if (!DraftInput.consistentPin(draft.link(),draft.pin())) {
             status.setText("連結中的憑證指紋與手動輸入不一致或格式有誤。請向管理者核對；未儲存、未連線。");
             return;
         }
-        if (draft.pin().isEmpty()) { save.run(); return; }
+        if (draft.pin().isEmpty()) { proceed.run(); return; }
         var operation = EPOCH.begin(editor);
         if (operation == null) return;
         setEnabled(false,dialog,controls);
@@ -267,12 +275,12 @@ public final class TvXraySettings {
                 } else if (resetRequired) {
                     finishPinReview(operation,dialog,status,controls,"已儲存的指紋不會直接被替換；請先確認清除舊指紋。");
                 } else if (reviewed) {
-                    save.run();
+                    proceed.run();
                 } else {
                     var decided = new java.util.concurrent.atomic.AtomicBoolean();
                     prompt.show(draft.pin(), () -> {
                         if (!decided.compareAndSet(false,true) || !EPOCH.current(operation)) return;
-                        if (active.getAsBoolean() && matchesDraft(draft,readDraft)) save.run();
+                        if (active.getAsBoolean() && matchesDraft(draft,readDraft)) proceed.run();
                         else finishPinReview(operation,dialog,status,controls,"草稿或畫面已變更，尚未儲存。");
                     }, () -> {
                         if (decided.compareAndSet(false,true))
@@ -294,13 +302,13 @@ public final class TvXraySettings {
         setEnabled(true,dialog,controls);
     }
 
-    private static void showPinReview(Activity host,AlertDialog[] showing,String pin,Runnable accept,Runnable decline) {
+    private static void showPinReview(Activity host,AlertDialog[] showing,String pin,boolean measure,Runnable accept,Runnable decline) {
         var chosen = new java.util.concurrent.atomic.AtomicBoolean();
         AlertDialog review = new AlertDialog.Builder(host)
                 .setTitle("核對憑證 SHA-256")
                 .setMessage(pinReviewMessage(pin))
                 .setNegativeButton("取消",null)
-                .setPositiveButton("已核對，繼續儲存",null)
+                .setPositiveButton(measure ? "已核對，僅測試一次" : "已核對，繼續儲存",null)
                 .create();
         showing[0] = review;
         review.setOnShowListener(d -> {
@@ -396,8 +404,9 @@ public final class TvXraySettings {
     private static void measureDraft(boolean foreground, Measurement test, SettingsEpoch.Editor editor, AlertDialog dialog, Activity host,
                                      TvXrayStore store, TextView status, View[] controls, EditText link, EditText pin,
                                      CheckBox udp, CheckBox fragment) {
-        // Ignore a queued DPAD click after the dialog lost foreground ownership.
-        if (!foreground || !editorVisible(host, dialog) || !link.hasWindowFocus()) return;
+        // The initiating click and the approval button each require their own
+        // focused window. The editor may still be regaining focus after dismiss.
+        if (!foreground || !editorVisible(host, dialog)) return;
         String share, fingerprint;
         try {
             share = DraftInput.singleShare(link.getText());
@@ -436,6 +445,8 @@ public final class TvXraySettings {
                     message = "www.gstatic.com 回應 HTTPS 204：" + (ms == 0 ? "<1" : ms)
                             + " 毫秒。僅代表該站；不保證能播放，未儲存。";
                 }
+            } catch (TvDraftVerifier.Unavailable unavailable) {
+                message = "原生驗證服務未回應或已中斷；尚未連線，未儲存。";
             } catch (java.io.InterruptedIOException timeout) {
                 message = "www.gstatic.com 連線測試逾時；未儲存。";
             } catch (Exception | LinkageError rejected) {

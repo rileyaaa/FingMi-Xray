@@ -1685,3 +1685,9 @@ Local test-native-crash-summary.py covers 15 original, 10 new process/record con
 ### Full lane preflight correction
 
 #52007079444 stopped before Android because the minimal profile host test provided one PID read after tapping Save. The device driver now checks both before and after status readback. Add explicit second-sample loss/restart controls. Local emulator runner 36/36, normal delivery harness 37/37 after restoring repository-only test inputs, neither is device evidence. A strict timestamped suite=stock-app marker selects the same full suite as mode=full alone. It never selects a reduced or instrumentation-only path.
+
+### X06 / X07 measurement consent
+
+The TV latency button now uses the same manual fingerprint review as Save before testing a new manual pin. The review explicitly authorizes one measurement only. Recheck the active editor, exact draft and pause generation. Cancel, dismiss, stale owners, conflicting stored pins and an offline verifier failure do not initiate the request. A later save still needs separate approval. Embedded credentials and network responses are never logged.
+
+Local EditorOwnerContract 16 measurement-consent cases plus 136 existing checks, editor input boundary 37+35. No Android or endpoint evidence in these counts.
