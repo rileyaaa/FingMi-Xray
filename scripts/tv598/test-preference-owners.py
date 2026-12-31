@@ -4,7 +4,7 @@ from pathlib import Path
 import hashlib,os,subprocess as sp,tempfile
 ROOT=Path(__file__).resolve().parents[2]
 REF=Path(os.environ.get('TV598_REFERENCE',str(ROOT/'test-reference'))).resolve()
-assert sp.check_output(['git','-C',str(REF),'rev-parse','HEAD'],text=True).strip()=='8d50133253ad856672bff0b656a3a4b7ffdea421'
+__import__('runpy').run_path(str(Path(__file__).with_name('verify-reference.py')))['verify'](REF)
 FIXTURES={
  'test-tv-translation-row-owner.py':'23fbb7a13df37d8c53103f50682ff51fde76fe9875768d9ea5739ecc410c608c',
  'preference-lifetime/TranslationRow.java.in':'0686e0235680d53c75138f3edf2fb969fe167b6561ae7c7b13edb5599d6ea487',

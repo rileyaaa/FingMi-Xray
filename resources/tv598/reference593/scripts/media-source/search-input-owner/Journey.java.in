@@ -1,0 +1,204 @@
+import java.util.*;
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.speech.*;
+import android.text.Editable;
+import android.view.KeyEvent;
+import android.view.inputmethod.EditorInfo;
+import androidx.annotation.NonNull;
+import androidx.fragment.app.FragmentActivity;
+import androidx.activity.result.*;
+import com.fongmi.android.tv.ui.custom.CustomMic;
+import com.fongmi.android.tv.ui.custom.CustomTextListener;
+import com.fongmi.android.tv.utils.PermissionUtil;
+
+public class SearchJourney {
+ static class CollectActivity {
+  static void start(Screen screen,String keyword){screen.launches.add(keyword);}
+ }
+ static class Util {static void hideKeyboard(Text v){}}
+ static class CustomKeyboard {static void init(Screen s,Binding b){}}
+ static class Menu {void retire(){}}
+ static class Records {void reload(){}}
+ static class Value implements Editable {
+  final String s; Value(String s){this.s=s;}
+  public int length(){return s.length();} public char charAt(int i){return s.charAt(i);}
+  public CharSequence subSequence(int a,int b){return s.subSequence(a,b);}
+  public String toString(){return s;}
+ }
+ interface EditorAction {boolean action(Text view,int id,Object event);}
+ static class Text {
+  final Screen owner; String value=""; int focus; CustomTextListener watcher; EditorAction action;
+  Text(Screen owner){this.owner=owner;}
+  Editable getText(){return new Value(value);}
+  void setText(String s){value=s;if(watcher!=null)watcher.afterTextChanged(new Value(s));}
+  void setSelection(int n){require(n>=0&&n<=value.length(),"invalid selection");}
+  void addTextChangedListener(CustomTextListener l){watcher=l;}
+  void setOnEditorActionListener(EditorAction a){action=a;}
+  boolean requestFocus(){focus++;owner.mBinding.mic.leave();return true;}
+  void done(){action.action(this,EditorInfo.IME_ACTION_DONE,null);}
+ }
+ static class Binding {
+  final CustomMic mic; final Text keyword;
+  Binding(Screen s){mic=new CustomMic(s);keyword=new Text(s);}
+ }
+ static class Base extends FragmentActivity {
+  Intent intent=new Intent("search"); boolean resumed;
+  public Intent getIntent(){return intent;}
+  protected void onResume(){resumed=true;}
+  protected void onPause(){resumed=false;}
+  protected void onDestroy(){destroyed=true;}
+  protected void onBackInvoked(){finishing=true;}
+  protected void onSaveInstanceState(Bundle state){state.putString("platform.editor",((Screen)this).mBinding.keyword.value);}
+  protected void onRestoreInstanceState(Bundle state){String text=state.getString("platform.editor");if(text!=null)((Screen)this).mBinding.keyword.setText(text);}
+  public void onItemClick(String text){}
+  public void onSearch(){}
+ }
+ static class Screen extends Base {
+  final Binding mBinding=new Binding(this);
+  final Menu menuInput=new Menu(); final Records mRecordAdapter=new Records();
+  long mWordRevision;boolean mWordSelectionReady;
+  final List<String> launches=new ArrayList<>();
+  @@FIELDS@@
+  void setRecyclerView(){}
+  void getWord(String text){mWordRevision++;}
+  void cancelWordCall(){}
+  Screen(boolean speech,boolean granted,boolean fallback,String prefill,Bundle restore,boolean resume){
+   PermissionUtil.reset(granted);SpeechRecognizer.reset(speech);Intent.resolver=fallback;
+   ActivityResultLauncher.throwNext=false;
+   if(prefill!=null)intent.putExtra("keyword",prefill);
+   initView(restore);initEvent();
+   if(resume)onResume();
+  }
+  Screen(boolean speech,boolean granted,boolean fallback){this(speech,granted,fallback,null,null,true);}
+  void edit(String value){mBinding.keyword.setText(value);}
+  String text(){return mBinding.keyword.value;}
+  void focus(){mBinding.mic.requestFocus();}
+  void away(){mBinding.mic.leave();}
+  void ok(){mBinding.mic.performClick();}
+  void done(){mBinding.keyword.done();}
+  void resume(){onResume();}
+  void pause(){onPause();}
+  void back(){onBackInvoked();}
+  void destroy(){onDestroy();}
+  void restore(Bundle b){onRestoreInstanceState(b);}
+  Bundle save(){Bundle b=new Bundle();onSaveInstanceState(b);return b;}
+  SpeechRecognizer engine(){return SpeechRecognizer.last;}
+  void drain(){if(engine()!=null)engine().drain();}
+  void result(String word){engine().result(word);drain();}
+  void fallback(String word){Intent data=new Intent("result").putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS,new ArrayList<>(Arrays.asList(word)));callback.accept(new ActivityResult(Activity.RESULT_OK,data));}
+  void cancelFallback(){callback.accept(new ActivityResult(0,null));}
+  @@METHODS@@
+ }
+ static int pass,fail;
+ static void require(boolean ok,String why){if(!ok)throw new AssertionError(why);}
+ static void test(String name,Runnable f){try{f.run();pass++;System.out.println("PASS "+name);}catch(RuntimeException|AssertionError e){fail++;System.out.println("FAIL "+name+": "+e.getMessage());}}
+ static void eq(Screen s,String text){require(s.text().equals(text),"editor="+s.text()+" expected="+text);}
+ static void launches(Screen s,String... keywords){require(s.launches.equals(List.of(keywords)),"launches="+s.launches);}
+ public static void main(String[] a){
+  test("single result screen for repeated IME and search button before pause",()->{
+   Screen s=new Screen(false,false,false);s.edit("  atlas  ");s.done();s.onSearch();s.done();launches(s,"atlas");
+  });
+  test("pressing a different result before first launch cannot replace the submitted term",()->{
+   Screen s=new Screen(false,false,false);s.edit("atlas");s.done();s.onItemClick("other");eq(s,"atlas");launches(s,"atlas");
+  });
+  test("after true result return a fresh submission is allowed",()->{
+   Screen s=new Screen(false,false,false);s.edit("atlas");s.done();s.pause();s.resume();s.edit("second");s.done();launches(s,"atlas","second");
+  });
+  test("prefilled intent launches once, first resume is not a result return",()->{
+   Screen s=new Screen(false,false,false,"atlas",null,false);launches(s,"atlas");s.resume();s.done();launches(s,"atlas");s.pause();s.resume();s.edit("next");s.done();launches(s,"atlas","next");
+  });
+  test("empty query and restored editor do not auto-launch",()->{
+   Screen s=new Screen(false,false,false);s.edit(" ");s.done();launches(s);
+   s.edit("restored");Bundle b=s.save();s.destroy();
+   Screen r=new Screen(false,false,false,"initial",b,false);r.restore(b);r.resume();eq(r,"restored");launches(r);
+  });
+  test("editor change retires still-running embedded speech and cannot be overwritten by late text",()->{
+   Screen s=new Screen(true,true,false);s.focus();s.drain();SpeechRecognizer old=s.engine();s.edit("typed");old.staleResult("late");eq(s,"typed");require(old.destroyed,"capture not retired");
+  });
+  test("ordinary submitted search retires late embedded result",()->{
+   Screen s=new Screen(true,true,false);s.edit("typed");s.focus();s.drain();SpeechRecognizer old=s.engine();s.done();old.staleResult("late");eq(s,"typed");launches(s,"typed");
+  });
+  test("editing during a pending permission request prevents stale capture and allows explicit retry",()->{
+   Screen s=new Screen(true,false,false);s.focus();s.edit("typed");PermissionUtil.answer(true);s.drain();require(SpeechRecognizer.totalStarts==0,"stale permission started recognition");
+   s.ok();s.drain();require(SpeechRecognizer.totalStarts==1,"explicit retry did not start");s.result("fresh");eq(s,"fresh");
+  });
+  test("focus moved to another control before permission response never steals focus",()->{
+   Screen s=new Screen(true,false,false);s.focus();s.away();PermissionUtil.answer(true);s.drain();require(SpeechRecognizer.totalStarts==0&&!s.mBinding.mic.focused,"late permission stole focus");
+  });
+  test("normal permission prompt may pause host; grant waits for resume then starts once",()->{
+   Screen s=new Screen(true,false,false);s.focus();s.pause();PermissionUtil.answer(true);s.drain();require(SpeechRecognizer.totalStarts==0,"speech started while paused");s.resume();s.drain();require(SpeechRecognizer.totalStarts==1,"normal grant lost");s.result("granted");eq(s,"granted");
+  });
+  test("background pause retires active capture; queued callback cannot update editor",()->{
+   Screen s=new Screen(true,true,false);s.edit("old");s.focus();s.drain();SpeechRecognizer old=s.engine();s.pause();old.staleResult("late");eq(s,"old");require(old.destroyed,"background capture retained");s.resume();s.ok();s.drain();s.result("fresh");eq(s,"fresh");
+  });
+  test("normal short focus departure can still finish speech once if editor is unchanged",()->{
+   Screen s=new Screen(true,true,false);s.focus();s.drain();s.away();s.drain();s.result("  fruit  ");eq(s,"fruit");require(SpeechRecognizer.totalStops==1,"ordinary stop changed");
+  });
+  test("focus and repeated OK do not double-start",()->{
+   Screen s=new Screen(true,true,false);s.focus();s.ok();s.ok();s.drain();require(SpeechRecognizer.totalStarts==1&&SpeechRecognizer.totalBusy==0,"double launch");s.result("apple");eq(s,"apple");require(!s.mBinding.mic.animated,"terminal indicator");
+  });
+  test("native Back stops once, waits for terminal and next request remains possible",()->{
+   Screen s=new Screen(true,true,false);s.focus();s.drain();require(s.mBinding.mic.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BACK)),"Back lost");
+   s.ok();s.drain();require(SpeechRecognizer.totalStarts==1&&SpeechRecognizer.totalStops==1,"duplicated stop/start");s.engine().naturalError();s.drain();s.focus();s.drain();s.result("next");eq(s,"next");
+  });
+  test("silent recognizer timeout returns to idle; old response cannot change new term",()->{
+   Screen s=new Screen(true,true,false);s.focus();s.drain();SpeechRecognizer old=s.engine();s.mBinding.mic.advance(30001);s.ok();s.drain();old.staleResult("obsolete");s.result("fresh");eq(s,"fresh");require(old.destroyed,"old capture not destroyed");
+  });
+  test("null first recognition entry does not crash or erase editor",()->{
+   Screen s=new Screen(true,true,false);s.edit("old");s.focus();s.drain();s.engine().staleResult(null);eq(s,"old");require(!s.mBinding.mic.animated,"null result left indicator");
+  });
+  test("permission denial preserves normal explicit retry and one system request",()->{
+   Screen s=new Screen(true,false,false);s.focus();s.ok();require(PermissionUtil.dialogs==1,"permission duplicated");PermissionUtil.answer(false);s.ok();PermissionUtil.answer(true);s.drain();s.result("retry");eq(s,"retry");
+  });
+  test("finished activity does not accept embedded result before destruction",()->{
+   Screen s=new Screen(true,true,false);s.edit("old");s.focus();s.drain();SpeechRecognizer old=s.engine();s.back();old.staleResult("late");eq(s,"old");
+  });
+  test("destroyed owner ignores outstanding permission and callback",()->{
+   Screen s=new Screen(true,false,false);s.focus();s.destroy();PermissionUtil.answer(true);require(SpeechRecognizer.totalStarts==0,"destroyed owner captured");
+  });
+  test("fallback single-flight: repeated normal OK launches one system activity",()->{
+   Screen s=new Screen(false,false,true);s.focus();require(s.launcher.launches==0,"focus launched fallback");s.ok();s.ok();require(s.launcher.launches==1,"duplicate fallback");s.fallback("fallback");eq(s,"fallback");
+  });
+  test("fallback cancellation clears flight; next explicit fallback succeeds once",()->{
+   Screen s=new Screen(false,false,true);s.ok();s.cancelFallback();s.ok();require(s.launcher.launches==2,"retry not allowed");s.fallback("fresh");eq(s,"fresh");
+  });
+  test("fallback launch exception clears reservation",()->{
+   Screen s=new Screen(false,false,true);ActivityResultLauncher.throwNext=true;s.ok();s.ok();require(s.launcher.launches==1,"exception wedged fallback");s.fallback("fresh");eq(s,"fresh");
+  });
+  test("fallback result received while paused is applied only to live editor on resume",()->{
+   Screen s=new Screen(false,false,true);s.edit("old");s.ok();s.pause();s.fallback("new");eq(s,"old");s.resume();eq(s,"new");
+  });
+  test("new manual query while fallback pending keeps text and waits for old result",()->{
+   Screen s=new Screen(false,false,true);s.ok();s.edit("typed");s.ok();require(s.launcher.launches==1,"overlapping fallback");s.fallback("old");eq(s,"typed");s.ok();s.fallback("fresh");eq(s,"fresh");
+  });
+  test("restored fallback owner receives its result after framework restores saved editor",()->{
+   Screen s=new Screen(false,false,true);s.edit("old");s.ok();s.pause();Bundle b=s.save();s.destroy();
+   Screen r=new Screen(false,false,true,null,b,false);r.fallback("recognized");r.restore(b);eq(r,"old");r.resume();eq(r,"recognized");
+  });
+  test("fallback result queued before resume survives ordinary second recreation",()->{
+   Screen s=new Screen(false,false,true);s.edit("old");s.ok();s.pause();s.fallback("recognized");Bundle b=s.save();s.destroy();
+   Screen r=new Screen(false,false,true,null,b,false);r.restore(b);r.resume();eq(r,"recognized");
+  });
+  test("canceled/retired fallback restored state never adopts late result",()->{
+   Screen s=new Screen(false,false,true);s.ok();s.edit("typed");s.pause();Bundle b=s.save();s.destroy();
+   Screen r=new Screen(false,false,true,null,b,false);r.restore(b);r.resume();r.fallback("obsolete");eq(r,"typed");r.ok();r.fallback("fresh");eq(r,"fresh");
+  });
+  test("fallback provider unavailable after recreation still accepts original owned return",()->{
+   Screen s=new Screen(false,false,true);s.ok();s.pause();Bundle b=s.save();s.destroy();
+   Screen r=new Screen(true,true,false,null,b,false);require(r.callback!=null,"original fallback callback lost");r.fallback("old owner result");r.restore(b);r.resume();eq(r,"old owner result");
+  });
+  test("unowned fallback response cannot update a fresh search screen",()->{
+   Screen s=new Screen(false,false,true);s.edit("typed");s.fallback("not requested");eq(s,"typed");
+  });
+  test("destroyed fallback screen cannot handle a previously captured callback",()->{
+   Screen s=new Screen(false,false,true);s.edit("old");s.ok();s.destroy();s.fallback("late");eq(s,"old");require(s.launcher.unregistered,"launcher retained");
+  });
+  test("missing voice providers leave ordinary search usable",()->{
+   Screen s=new Screen(false,false,false);s.ok();require(s.mBinding.mic.visibility==8&&s.launcher==null&&PermissionUtil.calls==0,"missing provider triggered");s.edit("manual");s.done();launches(s,"manual");
+  });
+  System.out.printf("TV_SEARCH_INPUT_OWNER %d/%d%n",pass,pass+fail);
+  if(fail!=0)System.exit(2);
+ }
+}

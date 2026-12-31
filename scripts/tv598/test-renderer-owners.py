@@ -4,7 +4,7 @@ from pathlib import Path
 import hashlib,os,subprocess as sp,tempfile
 ROOT=Path(__file__).resolve().parents[2]
 REF=Path(os.environ.get('TV598_REFERENCE',str(ROOT/'test-reference'))).resolve()
-assert sp.check_output(['git','-C',str(REF),'rev-parse','HEAD'],text=True).strip()=='8d50133253ad856672bff0b656a3a4b7ffdea421'
+__import__('runpy').run_path(str(Path(__file__).with_name('verify-reference.py')))['verify'](REF)
 FIXTURES={'standby-recovery-check/check-tv-renderer.py': 'ab94f4b24645cfad4506ca37e965f8c1363915cc3962bf3e1e4760319cfabdd5', 'standby-recovery-check/framework-fixture/android/os/Looper.java': '8893c04d81d201342aac6062a07ad89d46e387ae269b12df39a6e2bac5efea3b', 'standby-recovery-check/framework-fixture/android/os/Handler.java': '2526a8cc901bc060d191d07742d445717c7f38f8bbd0066c2efabbb886010203', 'media-source/test-tv-cast-replacement-retirement.py': 'e61a526907d70ebb82735a20fe435e511f149d1541cd89a860507e063224b0d8'}
 SOURCES=['app/src/leanback/java/com/fingmi593/tv/TvRendererLifecycle.java']+['app/src/leanback/java/com/fongmi/android/tv/'+p+'.java' for p in ['ui/base/BaseActivity','ui/activity/HomeActivity','ui/activity/CastActivity','service/DLNARendererService','dlna/DLNAAvTransportImpl','dlna/TvCastLaunch']]
 with tempfile.TemporaryDirectory(prefix='tv598-renderer-owner-') as folder:

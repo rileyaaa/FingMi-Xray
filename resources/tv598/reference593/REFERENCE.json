@@ -1,0 +1,2766 @@
+{
+  "source_commit": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+  "scope": "Retained public 593 build/validation helper and synthetic fixture inputs only; no signing data, APKs, Android system images or old whole project. Exact blob bytes.",
+  "files": {
+    "LICENSE.md": {
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "git_blob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+      "size": 35149,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/CatalogAcceptance.java": {
+      "sha256": "3af1f5ce6d6b992264960baf08aebcbd872281bc54f1fc72ed658effb302a97a",
+      "git_blob": "e89613a51084afc429d4c15519b1338d16d60816",
+      "size": 14043,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/CatalogStoreBoundary.java": {
+      "sha256": "d8b8d15e8fd110887714d8bc4c3adea3947a0d8ef739e1ad83847d1c7eff6085",
+      "git_blob": "d2e052e5e1b9448f3f85f4a3abc055ed652eabe4",
+      "size": 4857,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-browse-guide.py": {
+      "sha256": "746e49fccc7913aebab2b0e6de7bc6a2aed7a23ecbe2345d2dc9cfff9bcd40a2",
+      "git_blob": "5f6b9273df4b0c74e414be95daf453328c044e6f",
+      "size": 11831,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-browse-selection.py": {
+      "sha256": "024566ecbd08a938858f4b1d754b9c91c8eb97bfc2017f5cbee3ba8b75b3ae65",
+      "git_blob": "12cb3e12e6eb2c41b86e56795eba4bdf682543c0",
+      "size": 19633,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-catchup-template.py": {
+      "sha256": "6228502332a65f55f0c2cfae8191454158d77abf53d18ac98fb51e4efdcc671f",
+      "git_blob": "b0b4c52fa8d6f0c02f50316fb6f023d3466b47f2",
+      "size": 13218,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-epg-rows.py": {
+      "sha256": "4163753be278ce399139eeb8322d0bb92bca7fbdd93131fed8c480de352d0324",
+      "git_blob": "6bb026fe4cc5f063bcece48392b45e138770be8f",
+      "size": 40492,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-external-launch.py": {
+      "sha256": "d07fb5b8a3764371a365def99cb741f388dc0d6d9a5896c6ec70fe782f431e61",
+      "git_blob": "ac03f45371c18f388b01ca23dcce821bf5251fc6",
+      "size": 9034,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-favorite-lines.py": {
+      "sha256": "850354aa8ee5c98058a95387b88d20201da082bd3ba4b6075a4408dee0adaeac",
+      "git_blob": "d77eeb82b7b2b3ae9d006a3e18870dc625a72044",
+      "size": 95968,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-live-artwork.py": {
+      "sha256": "5fbb711e121ff9322e05c300bcb0cb60f52691139a0307872810fac3173072fe",
+      "git_blob": "187d2c33b43031d05608de5b0c0d18530288d832",
+      "size": 9626,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-live-commit.py": {
+      "sha256": "8bb5bf47f40e5eb1cb44d32d03b70ec6129d9cc98f2b263b919d4d61510349f4",
+      "git_blob": "a56c6e4319d0bb7669e0835f8149f42427677db9",
+      "size": 47789,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-live-epg-progress.py": {
+      "sha256": "9ca55b0629177c2a44b0c7cc66cc089cc83aaf5d702d351eecaaa52ce272cfe6",
+      "git_blob": "ef405769d9d3b58f73122885fb25a38ced97628e",
+      "size": 12927,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-live-guide-route.py": {
+      "sha256": "a54f31223b189f06000f53fa7ece34948b384c56073ad90c84e8a2f0b60c4376",
+      "git_blob": "01878d37b9d0e2bba9005af35e6807fda9869ce9",
+      "size": 9909,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-live-input.py": {
+      "sha256": "240038ba4a132904676007dd2ccb8ed48a23304b9d18de3e71073139b1a17b03",
+      "git_blob": "3f552e55751515711f6bb140949d7b9f3f435144",
+      "size": 72062,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-live-publication.py": {
+      "sha256": "7d6878108329b778264fd385fb9f4c75589b9be72162f61718c0a3c63d279e1d",
+      "git_blob": "6709ee74d92cb085ccd74931c7f7dd2a200a6be1",
+      "size": 38447,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-provider-dialog.py": {
+      "sha256": "66693cf3ba47ef0ceae7468167422fab8577e5f68be7f9eea29919f855b2e282",
+      "git_blob": "0aff8b1d3212c650011b9ee493538a8b4547d385",
+      "size": 11520,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-tv-delete-mode-ownership.py": {
+      "sha256": "2f760bd9e64eb3bdc6ae5ca89198fa1b82e92698eea38ecf1f7a604c97b3ee98",
+      "git_blob": "f54bd92d35cac80baa6ea38a8bb913de4a47ac15",
+      "size": 12710,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-tv-search-suggestion-ownership.py": {
+      "sha256": "7ccaecf0d5828268ddf85a891d61d84ca52a9c7577b9150e1654c3f02454f6bc",
+      "git_blob": "f0d2a72a530664cb9fdc6165798f6121ec906a96",
+      "size": 13183,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-web-media-seek.js": {
+      "sha256": "88dd0814c8b96994893dce817f32cc1f67f4459396f43b1dd54610f59fc01e82",
+      "git_blob": "e2f42f1170c9e9fa0d0defd32d2c6afe4f1f97d4",
+      "size": 2327,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-web-playback-restore.js": {
+      "sha256": "d55a64ed528d1d6288378ced96fa57fcb54dc89bf55ad3d8a58aee1b5b407668",
+      "git_blob": "4d3dc7293d2b42b6476d69a39fc398585bc76a3e",
+      "size": 10858,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/check-web-playback-restore.py": {
+      "sha256": "ecdc535a2337828f5a7fe2dcc6669b9e7a4bab3357cba4c0657d8a3c0b788c14",
+      "git_blob": "b07dedf0ae883703e1fd7c4fce3de9f3504d69e2",
+      "size": 3711,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/extract-methods.py": {
+      "sha256": "c42a659ff3447c58c05c92f9337c3e611751a4fc86be7e7a929e39e0fa4aa778",
+      "git_blob": "a2c39e2ffac3632783198672bb9a05a2b5b50ab5",
+      "size": 3278,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/model-fixture/androidx/annotation/NonNull.java": {
+      "sha256": "8e891d2f425a49f2c62b3ff31ceb0819d7cbd289d12b7f436973901193e72a5f",
+      "git_blob": "59ea0677872ee8000397a7d93b241e46fd23f68d",
+      "size": 99,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/model-fixture/androidx/annotation/Nullable.java": {
+      "sha256": "c2c31314f73768f6eefd19e34162131c74809bb689e04d5baaff3f27cf9a419a",
+      "git_blob": "d06f7e069bd64b0d16c272746ea48009c4b8d3ce",
+      "size": 100,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/model-fixture/com/fongmi/android/tv/bean/Channel.java": {
+      "sha256": "f97c651687bf44c25ec4bee2c087471b7127aa817955365d9fadd511d3ef0427",
+      "git_blob": "a0ae1c493dd08f9d87a4b7d32b133b35f005dd17",
+      "size": 741,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/model-fixture/com/fongmi/android/tv/bean/EpgData.java": {
+      "sha256": "b00255a23b26c47775ec0cf092e9b77264dc1c6bf75f90cabde9ca40da169db3",
+      "git_blob": "7359f856294218e1db7957c648c505e319c2c8ab",
+      "size": 107,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/model-fixture/com/fongmi/android/tv/bean/Group.java": {
+      "sha256": "89e2fa394ab56ee6bbb11edfffeac9ec039dd57fcc33721f2071b2aed371513d",
+      "git_blob": "20af2aedb3a630cda5b382d6baf4bc9040fd0fc9",
+      "size": 116,
+      "mode": "100644"
+    },
+    "scripts/live-catalog-ownership-check/replay.sh": {
+      "sha256": "7afc30bd4763f08b29ed16e4b994d6f9426dd5e8b5df7aa1ad18883f9ce46d8f",
+      "git_blob": "1309aef709b12ed91fde5b6b64c5e5e1952c10aa",
+      "size": 2256,
+      "mode": "100644"
+    },
+    "scripts/media-source/MpvReadWindow.java": {
+      "sha256": "ff7fb136a4f33a576ed4affd47d397082b0d5e3b08c6e673205ec8351b6f5682",
+      "git_blob": "25eaec8fb9c399395371d54349c4359ab34c770c",
+      "size": 1585,
+      "mode": "100644"
+    },
+    "scripts/media-source/MpvTvInput.java": {
+      "sha256": "7f113c31d541dca6515448c532c314b6a89212d5edc4201d0c0f7657943051d1",
+      "git_blob": "d3fc5994d81b99211d74a20d2a4e555a919737ff",
+      "size": 5652,
+      "mode": "100644"
+    },
+    "scripts/media-source/TvCaptionMetrics.java": {
+      "sha256": "c4d6de73a633924ba287404098833ec5b3d2b18b2e7c322269d78ea2be836f30",
+      "git_blob": "2bad0d290ffdee7a7fec1ec479f2ba70673fa152",
+      "size": 1365,
+      "mode": "100644"
+    },
+    "scripts/media-source/a03-home-task/device_adapter.py": {
+      "sha256": "c23441bda51b1bafcaaa21893e493b6580b7c92d50999032bdc3f40caa50f7dc",
+      "git_blob": "de7fba0aaf4fad7673ae065f5b0d01216ef09269",
+      "size": 8964,
+      "mode": "100644"
+    },
+    "scripts/media-source/a03-home-task/drawer.py": {
+      "sha256": "f671103f344742f905ccb0c2d0e3d5e0e73b019a70dec0f5168122fd4773eaba",
+      "git_blob": "3ac1bd3b8506913997637fc164c2116dfca33fdf",
+      "size": 7442,
+      "mode": "100644"
+    },
+    "scripts/media-source/a03-home-task/drawer_device.py": {
+      "sha256": "f61e0d985a9bf726d24c0816a2ce7b9b344b9abd5ddd18cae93389bb5fa55351",
+      "git_blob": "eab1392efb26a06c78010fc5d239654f3988712b",
+      "size": 9678,
+      "mode": "100644"
+    },
+    "scripts/media-source/a03-home-task/hosted.py": {
+      "sha256": "c64f6396e3d1787f383165d301fa3d5fd707407541a5b269f354b48dfd35de83",
+      "git_blob": "9172dc9366feb040220d09831123ced3b29f15f5",
+      "size": 5493,
+      "mode": "100644"
+    },
+    "scripts/media-source/a03-home-task/launcher-intent.py": {
+      "sha256": "f6526def963d1ceed5fd983c0298c1bbf4ca53c3b1a73b980825de7e64718493",
+      "git_blob": "2b4da99a28f13378f87e82ad273b86b2b0bf348e",
+      "size": 5013,
+      "mode": "100644"
+    },
+    "scripts/media-source/a03-home-task/overview_restore.py": {
+      "sha256": "4fd963222cfc8df996baf96ffe85d51c0ffc08080cc37cc7237f0b6a77777433",
+      "git_blob": "6c3a058026ba6de565bfa530215b9a84de4664ce",
+      "size": 7122,
+      "mode": "100644"
+    },
+    "scripts/media-source/a03-home-task/task_gate.py": {
+      "sha256": "e0ed751237e1da362c0a0c088c9b43a094c4ce3f84d52107afd72774e52ccfca",
+      "git_blob": "ad5a07681b14b5934a7edd58e59c0d7fae71d95d",
+      "size": 4092,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-home/A04HeldGesture.java": {
+      "sha256": "a46e88be5b9e515c26da9d36fef785bb165d29055636030d61732b1077037ef5",
+      "git_blob": "57bbff99e99f4d677ed8b37b2bfa8dee14efec2d",
+      "size": 5106,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-home/A04OwnedHistoryHold.java": {
+      "sha256": "ac3a66082073d437ab1132413207fe8f9f355317b31981c89f1e8794d850334a",
+      "git_blob": "90a2992c26764917813a7e188329eddb5ad62d63",
+      "size": 6779,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-home/held-project.py": {
+      "sha256": "a2c7478d45d23d6d4596774c6b2bd0b1dece7f3132a5df0139c7454f10568ee4",
+      "git_blob": "a8ff53444dccbac6b91ac1c9beb769ef8b246ee0",
+      "size": 5403,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-home/home-history-acceptance.py": {
+      "sha256": "301d2b915b4eeb4fbeeeda1cdfadf6bc25757110f380e879613796901978b238",
+      "git_blob": "022ffdb88ac41e8492234539ae96ed1a0ea592d8",
+      "size": 5852,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-home/home-history-fixture.py": {
+      "sha256": "e217dc518c300626110fcece56e83b967169905bd33bba7da6808a2bf7069bf6",
+      "git_blob": "ae8e0db5c18350817ec3e356565742adf85d0235",
+      "size": 4889,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-home/home-history-keys.py": {
+      "sha256": "43db7bd878dcb6a86d266706e148e92715227b89c1c984edef625c7a125ce3f8",
+      "git_blob": "162decf770ce049b7b4f5d0cb9b77344a559523c",
+      "size": 16329,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-home/home-history-scope.py": {
+      "sha256": "7dae2f8016826b66fe2777d2376a4a6a1b4ff1462343bd23f876288609e50bad",
+      "git_blob": "d8706c3b698876ec610b603090c42df5197fb9ac",
+      "size": 9203,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-home/home-history-seed-media.py": {
+      "sha256": "4e80d296e97e1dc1147cbb75ce62abdc3d3713672af5113b8fcb83f56a6cd804",
+      "git_blob": "b12ef55dc6bf669d47acedfd70457344b48e8c50",
+      "size": 3013,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-home/home-history-seed.py": {
+      "sha256": "025fbdd91ba15fc602f190841b14a25fb5dff7db0de878a4c85cd4a694b4a08d",
+      "git_blob": "e259b2a0e8b9303f94605af09db0cda907430f1c",
+      "size": 4491,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-home/home-history-stock.py": {
+      "sha256": "5fd7da99b481af080b8ebc59cadb30f51fdfc5696bdfa45c93efa680e5ad2931",
+      "git_blob": "9ce33ec039c2850b466f939fd345a93bda055a9b",
+      "size": 13224,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-short-delete/hosted-delete.py": {
+      "sha256": "35397e2486cdbd2fd69e722e6fb229134734bc2b34ba546f511289f7b9ea1357",
+      "git_blob": "61808abe71e3c6d0a35a2c34f32d770b6106dcbf",
+      "size": 2021,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-short-delete/one-history-entry.py": {
+      "sha256": "10e47e557d895d8044b164e5ea1675162e4c9f2c82addc18aa6e6df643affe0f",
+      "git_blob": "14fdf808a0930759175aedf9335028e8da1d5b52",
+      "size": 6011,
+      "mode": "100644"
+    },
+    "scripts/media-source/a04-short-delete/ordinary-owned-adapter.py": {
+      "sha256": "4719f7e324464ed050e517412354f675bf4aef1037f15f9612a8f55290e8b92d",
+      "git_blob": "028150a03e9082e9da5f819453c0e0841ae034bd",
+      "size": 6531,
+      "mode": "100644"
+    },
+    "scripts/media-source/a05-edit-rollback/hosted.py": {
+      "sha256": "2134eaa57a5df71cbd957078a099451d9ae3615e86462c7cbe87a6cf5f9f6a0d",
+      "git_blob": "81d565ce86c28d168bfa927d13ea58e6ac2d041b",
+      "size": 8283,
+      "mode": "100644"
+    },
+    "scripts/media-source/a05-edit-rollback/rollback-journey.py": {
+      "sha256": "7c7135506c4f9343743d13d840d58a4c6b3b33e27d9e18c3acd5a64bbd420a30",
+      "git_blob": "c49413a204f8b97a46996884ff68c44f25618cb6",
+      "size": 4750,
+      "mode": "100644"
+    },
+    "scripts/media-source/a05-edit-rollback/rollback-stock-driver.py": {
+      "sha256": "9ea012f94a98b2fb45d36aaf1c14670b1f8c8a36d9401f04bf672ab18dbfe172",
+      "git_blob": "66ae3c4cb358d5ab740ff8afaa9b83dfb20ac44c",
+      "size": 7776,
+      "mode": "100644"
+    },
+    "scripts/media-source/a05-edit-rollback/valid-edit.py": {
+      "sha256": "d15dc19ac90a360e2e7dcbd25b697def1232a65532d2d2c7db42d795b1e626ab",
+      "git_blob": "14f8aa77c57aeae0464fe5839c5049591930e1ca",
+      "size": 5329,
+      "mode": "100644"
+    },
+    "scripts/media-source/a05-selective-history/bounded-snapshot.py": {
+      "sha256": "5edf995de1256b6dc8eec20604d22c9ce4119bb25df90ff2d7047010642e742b",
+      "git_blob": "01571cd965486fc45c0c3e283bf9541ea53da932",
+      "size": 3094,
+      "mode": "100644"
+    },
+    "scripts/media-source/a05-selective-history/hosted.py": {
+      "sha256": "ff924cba5b1120794e140a0fa33f52a129687220084ac6aa59c1625760db88ac",
+      "git_blob": "312e686d8b6aee5d1504c1cbe1998503e438137d",
+      "size": 5000,
+      "mode": "100644"
+    },
+    "scripts/media-source/a05-selective-history/journey.py": {
+      "sha256": "69c95bcebb0515696f4496a6de8aa5a86d5dcd9335660f5b4e5f8ff0cad85d89",
+      "git_blob": "59f040b3d0c472a8ad1495fdf5769f2c36504516",
+      "size": 5375,
+      "mode": "100644"
+    },
+    "scripts/media-source/a05-selective-history/normal-history.py": {
+      "sha256": "446cfde038cfb26dc19ab603ea72ba4c760beb0dbf0130534e2d116c17f37fb4",
+      "git_blob": "70c102f4c7fc3209004b9ced7924508d1f4ce85b",
+      "size": 4692,
+      "mode": "100644"
+    },
+    "scripts/media-source/a05-selective-history/stock-entry.py": {
+      "sha256": "7d88e6e1472bc62d4e1cd35254f64bf786f8aedafd803ce8aa5e88b7fe129258",
+      "git_blob": "1f476d7033f294b5e64274e1d0b0fb2d08e44733",
+      "size": 1749,
+      "mode": "100644"
+    },
+    "scripts/media-source/a05-selective-history/stock.py": {
+      "sha256": "a2adef6994636e04745b4740320665fba9b420abc847cbb0d27aed0fab3c1353",
+      "git_blob": "f09b421f403718590da3e94e70c6787e0d2994bb",
+      "size": 9344,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-cache/cache-readback.py": {
+      "sha256": "9db8498f704a13d736cbc9b90249e8a9ab821adb7129346f8deb0be0ee854889",
+      "git_blob": "3bf8dc76182600e96c062b7858553762e7e9e068",
+      "size": 8343,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-cache/hosted.py": {
+      "sha256": "05df411d84b02ad49532b595433956c1fac2d85bf7dcd33daa7b57ce53b2c50d",
+      "git_blob": "fb3c035306c8374da943c126c2d06f741977f0b0",
+      "size": 12671,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-cache/live-cache-wire.py": {
+      "sha256": "f444356c938383d2f797034540c636b3cf3a5aa9d2a89f70bee3d8d686ce5791",
+      "git_blob": "b58726f141940a828680f777c2b3fe7dbb0b4776",
+      "size": 7817,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/avd-profile.py": {
+      "sha256": "8f3925c32cde1cf3646e9ff791cb46306d63696954fda2b1f66c1546237d8798",
+      "git_blob": "0a884e17363feaf2091f8bec8b14c67e35f2a385",
+      "size": 1356,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/bridge.py": {
+      "sha256": "169e7e17df27ff98d40d0cab767ee638d9ebf6c384e4c4eb9efbb32d1807a34c",
+      "git_blob": "00d77cde68d9b42e3ab86ba8a084f2ce05d37519",
+      "size": 4706,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/card-layout-facts.py": {
+      "sha256": "bf387b8edf137bbd3d35ab1c7d8b6e92dfee4df841a4012978508cc9aa73cf40",
+      "git_blob": "9229756b767bee719c63273688aa656e97d7b922",
+      "size": 6766,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/catalogue.py": {
+      "sha256": "e511154b85eb7e4f15a33a3d3a6b19a4e37afb9322b1ff35c6a812d6779d6f57",
+      "git_blob": "9b6ed07a18af04ef1fb656d5fd933966e7c3670c",
+      "size": 7685,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/category-card-size.py": {
+      "sha256": "c54713c7ae893315695a99237484d2735b57170d3ce439983f8ae15fa6e60bf9",
+      "git_blob": "115065145b064a608d88f9ba5052e9d27662d885",
+      "size": 9887,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/category-hosted.py": {
+      "sha256": "2d20154f6669dad4543fb64af9ce7ce6a885410390ddb2d6feb2ebb25bca137e",
+      "git_blob": "a3b6bb7fb78fc4cdd04616c5ff3816aa69698079",
+      "size": 4208,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/category-journey.py": {
+      "sha256": "744343ec4a33bb1df58286bb4e3ac7b0cec030e2a93ef8d613a827c234426930",
+      "git_blob": "71a42ffeeaad5cbd08c166210dddd6f198fe2fe9",
+      "size": 2869,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/category-ready-epoch.py": {
+      "sha256": "f728292ca48752dc78716207addd58c1180af2b0d079f4d80a5ee64d49e19089",
+      "git_blob": "36622e86cc7c63e4c43b2dd3de067f3055c10983",
+      "size": 3801,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/config-return-owned.py": {
+      "sha256": "846f3211ef5e990a8a7cfe59c34743c66f4bd3ce66f2f4f38659e71995f6acdb",
+      "git_blob": "9d708e830e8e97250ca5388735b08707d2abafa7",
+      "size": 1793,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/default-window-metrics.py": {
+      "sha256": "4174d36e6f83d2bda1c64dcb2326e87b38a0e44f8891a0c652b7e488280d33da",
+      "git_blob": "327e7863c922a1c58b8f93ff8b146f63e1308886",
+      "size": 4747,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/display-readback.py": {
+      "sha256": "18cf25934aa0f1ff1f68c50a1cac32bf1258e4d5a0da9cc872abf80c0c01df0c",
+      "git_blob": "cd76c6fd841a8df6c09dd881927f6d9813947267",
+      "size": 3296,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/layout-snapshot.py": {
+      "sha256": "a8b8569ef72b23a6d259a841f095dc039f5e830ebfd6a1bf76599811906ac45d",
+      "git_blob": "aecb302890301d69e93e919aa8d837294e41b99c",
+      "size": 3733,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/ordinary-reveal-facts.py": {
+      "sha256": "aaf797bf7f0782712a2cd7705c6b2f11f6464c39c1cef6d10e9235e41bb4428a",
+      "git_blob": "f9a20bbeffbac041f40568345a50238cce8192ae",
+      "size": 10888,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/ordinary-reveal-stock.py": {
+      "sha256": "3460f841d4ce3431ba57e41af4fb9fb89586aac0b09ae10efd33cee10e768d67",
+      "git_blob": "3243a47b82937ef5302881ff4d4a127277f93ee6",
+      "size": 5698,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-card-layout/stock-layout-journey.py": {
+      "sha256": "c6587753da08a7e710fb5a882c23991fc52e95fc29b253b8e48347c87b5c0150",
+      "git_blob": "9180adccfdd12323ab9482e4d7b4364fce0deba0",
+      "size": 10499,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-incognito/android.py": {
+      "sha256": "68f2e0df377709980b5878801faecfbaf31f99bfcc1c390960bee83ab43ad834",
+      "git_blob": "2c0e80a486460c479cde20a7baa2fb1918116e98",
+      "size": 8033,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-incognito/bridge.py": {
+      "sha256": "d6e68814f858b072abda90d214db68a908e2c9313c7bc0ce9cb156669c77878c",
+      "git_blob": "8a5283b099982baf27c896a201f2e38bffa1afd2",
+      "size": 3932,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-incognito/fixture.py": {
+      "sha256": "8213e614524fe592f389db3952b234ae6fdde2ff3075a056e2a01aa63e31d7f9",
+      "git_blob": "42d0bc1c408efae2955401620b50716752e0c575",
+      "size": 5265,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-incognito/history.py": {
+      "sha256": "4135ca55905bbe9b13df6cbd5e65b1970163ea0110993a56b343e5da2eafac9b",
+      "git_blob": "a8b6283f061b850c5fc826ec6939bd9543798608",
+      "size": 3264,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-incognito/journey.py": {
+      "sha256": "076bd65a3f43af5000b43905a2299df337b4a3c7893c01430dcf16b75513dc95",
+      "git_blob": "25ad2fe13a35c54c59c8f134bf6b1602f7a06ff0",
+      "size": 1809,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-settings/acceptance.py": {
+      "sha256": "cadef2c9b981f57fdf5df55e65bee6d30f770038feac7093bf3fc020e4eade49",
+      "git_blob": "7191c2fd5a377daf1d1c699d7474ffd46aa3eb92",
+      "size": 2213,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-settings/settings-persistence.py": {
+      "sha256": "382b21049d3eb8faf15e18a9e6de3b991be06bb0a628d485ab77c939f91c1e9c",
+      "git_blob": "c7b27c952cd3f1002d3db33e3c168bc58af84be7",
+      "size": 13560,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-ua-outbound/bridge-stock-only.py": {
+      "sha256": "80f93f58cbcb504b85767ac499c0886f4b4b6b025bf9d75e05d5bc8441360d26",
+      "git_blob": "b8a679462ceaa6d2c09adf500d2c3bb00d2e6bcf",
+      "size": 5056,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-ua-outbound/local-stock-ua-workflow.py": {
+      "sha256": "31065b5850aa5f62e8d7e0e086dc3c0cb00624ade74d98947c7be449a6f76c4a",
+      "git_blob": "69fd220c264ca03978d9de905dc41a37b50f5b4c",
+      "size": 3325,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-ua-outbound/ordinary-view-headers.py": {
+      "sha256": "0afddce4e3c46845f82df70d9a1869282e7f9f0eff809676b1eec87849d9b611",
+      "git_blob": "3c323d5edc8e4186b914b1c17ecb9af23af0097a",
+      "size": 8646,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-ua/acceptance.py": {
+      "sha256": "5bd470a92c19ba9b5cce63566179c9681452c1cdb82d0bea980d9653890572af",
+      "git_blob": "d74ebe1bcdeb661495960798b35a550e23a98b31",
+      "size": 1879,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-ua/ua-settings-sidecar.py": {
+      "sha256": "9474f87342b15d72fa4654c1e29e0e1159309d49b219281cd1790416c9e3ed02",
+      "git_blob": "176a5c674f0bc27a1eaaa373a710ff923aabb9bb",
+      "size": 7577,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-ua/ua-stock-android-adapter.py": {
+      "sha256": "c079d526ae384c92211a3a020882147f1910416faaeee3787a8bf5534d5be351",
+      "git_blob": "a2066e6adf59af2d7edb40f1a91fe082f13e006c",
+      "size": 8580,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-wallpaper/fixtures/a-animated.gif": {
+      "sha256": "3f7fc7bb5ca0b18e072f4a0ffa0906b5e06332150e82a4cdefeb11b51268ad86",
+      "git_blob": "67a1b99008691fcec01996ccfac392dc6896d15d",
+      "size": 5473,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-wallpaper/fixtures/b-invalid.bin": {
+      "sha256": "0474323c14f82aa3b0bb7ab4d2d8ed82e1329d2d7993042f4d8e74884304d2db",
+      "git_blob": "b3a28f73648d60488532df18a519cd62af0f1df2",
+      "size": 48,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-wallpaper/fixtures/c-static.png": {
+      "sha256": "29aed6278504270afe90a6543365268a9f884d042709cb4b9383a7ce5449664b",
+      "git_blob": "fffa36d14cd874cc985c1c94d7d13924daadb4da",
+      "size": 336,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-wallpaper/test-wall-dispatch.py": {
+      "sha256": "083fc6d20ef46feae3a72674b4a2ee2b90b81b30776c305f11e2bae1d0426009",
+      "git_blob": "ce2dd4948a947c1cb3bf7caa633fa93491348b64",
+      "size": 6663,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-wallpaper/test-wall-hosted.py": {
+      "sha256": "e0f5ced191ec01dae924d235b8c43ec2ea4243446bf44e87de69bd02dba47402",
+      "git_blob": "945004b14379f9945493e337456a1d89f8deaab3",
+      "size": 5978,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-wallpaper/test-wall-stock-settings.py": {
+      "sha256": "cb4c6e757cfb9d1ecf7c9ec49e6fca91db1878d9ee8f2ef100c3862bb01797b0",
+      "git_blob": "d6e53597edd62034f7ab4eb49a8df29a859731c5",
+      "size": 5018,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-wallpaper/wall-hosted.py": {
+      "sha256": "5fa2c7b813cbe5f8e98eb9142ca844e42707969f01aa4b326a4b918b2ac26aa3",
+      "git_blob": "408ddb209f97a93e88c20c196e6df52486d850ce",
+      "size": 9941,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-wallpaper/wall-journey.py": {
+      "sha256": "4f88df879610c8697ad45111d7c29619e626dafb2ac8ea5b178dd306b900beaf",
+      "git_blob": "391d9eacbd59f7a3f8b53d4a93fdb1a7129a6c11",
+      "size": 7420,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-wallpaper/wall-stock-settings.py": {
+      "sha256": "d9a9de3b09a9960a0902a3c66a8c64038baba32f585ade11212f9b0620e180c8",
+      "git_blob": "8b67ead733427b968957fd3edb5890df5fc8d17d",
+      "size": 7233,
+      "mode": "100644"
+    },
+    "scripts/media-source/a06-wallpaper/wall-visible.py": {
+      "sha256": "3319987f8553f69010b224f774fac076a69e041170d59ddb05e36c93ca53a7aa",
+      "git_blob": "fae941e59aa32b4f8e226451054d546419c2c89d",
+      "size": 4889,
+      "mode": "100644"
+    },
+    "scripts/media-source/a07-local/direct-view/compact-clock.py": {
+      "sha256": "d9f81d88b838eee4a5383b026e32764dbf3ca5c4637dd8f8d1ec0ca8056a1394",
+      "git_blob": "fced7c55a4041c379e2bc663fe1b1470d5c7bcf9",
+      "size": 6839,
+      "mode": "100644"
+    },
+    "scripts/media-source/a07-local/direct-view/direct-bridge.py": {
+      "sha256": "59784a51500716bb623e9bb2766706de2e308ad775d89fe2eacffb61cf98a711",
+      "git_blob": "a3b8ecbd6bdb8a9bd80a2be08746082d6bad90c8",
+      "size": 6216,
+      "mode": "100644"
+    },
+    "scripts/media-source/a07-local/direct-view/direct-entry.py": {
+      "sha256": "0d487eb2a104e9dca7fe0a1d70388908ead0c0a38a2351857da9a3dbf5b3e0d4",
+      "git_blob": "b0d5e196d793c43d85af3fd0c4d3a9a077e8cd56",
+      "size": 3916,
+      "mode": "100644"
+    },
+    "scripts/media-source/a07-local/direct-view/direct-watch.py": {
+      "sha256": "670cc25216daab49d8a230875501ade9bdfd1283e0998e093e5c9ce8f1a97581",
+      "git_blob": "3fc955059499119b64a2de14a969b4b302fc4ce5",
+      "size": 5382,
+      "mode": "100644"
+    },
+    "scripts/media-source/a07-local/direct-view/hosted.py": {
+      "sha256": "359fcbfd57c6b0e0ddc736a6525bd9859a859d60a9ffe1d2a96623ff12cc1e9d",
+      "git_blob": "348a32dd808f3382be856d31faf95aea3d52f45c",
+      "size": 5167,
+      "mode": "100644"
+    },
+    "scripts/media-source/a07-local/direct-view/picker-grant.py": {
+      "sha256": "7f21ef9aea95907b2ddc33e7f542bdb17a4acc04346c1f39fabc422c18f0f554",
+      "git_blob": "ff17b0a76edb7e99cc8fe9189ff3677ed4ed41be",
+      "size": 4523,
+      "mode": "100644"
+    },
+    "scripts/media-source/a07-local/fixture.py": {
+      "sha256": "2688588cc0c3ba74ff9e68081142ad866371f784f8662a5ca32ad455aa61fe8f",
+      "git_blob": "bf77feeb0a4a8a50da7e7e5f4d0ffee76ba656d3",
+      "size": 3803,
+      "mode": "100644"
+    },
+    "scripts/media-source/a07-local/hosted.py": {
+      "sha256": "a70d650671c4a5abd1ae4f232add78b517792c9cda8cac2a6ce7d3acd92f4799",
+      "git_blob": "476004279e20172c8a3375aac08d1fb9a5bc5f14",
+      "size": 6184,
+      "mode": "100644"
+    },
+    "scripts/media-source/a07-local/journey.py": {
+      "sha256": "a77397e8668ddb738f515e1ee4b6e084857582ec50b5b93610672acaccdc7f92",
+      "git_blob": "625ae543ae63f0e96a84eb098b89e729a2303324",
+      "size": 8932,
+      "mode": "100644"
+    },
+    "scripts/media-source/a07-recovery/file-row-focus.py": {
+      "sha256": "63c85e5e3c9a8c95de454af3d2906747a8e2f2bc17415f54b1d1a41d1bb67f1f",
+      "git_blob": "a87704a507cba3adb64e493c50166ee02f2ccd24",
+      "size": 3292,
+      "mode": "100644"
+    },
+    "scripts/media-source/a07-recovery/hosted.py": {
+      "sha256": "861b2957beb97087074bf2d2082809ec5f84da039bf89e981e6358ebf3b12a8f",
+      "git_blob": "6ad30a89ed8d0cd280d532575ded99ffaa832995",
+      "size": 13289,
+      "mode": "100644"
+    },
+    "scripts/media-source/a08-module/module-readback.py": {
+      "sha256": "08c6e88dd016260be10fcf00234c5bc08ed203e6710f6b978e7e28ede856711f",
+      "git_blob": "66e0931a5dc09dec8a66ac9f255aae932eb06fe7",
+      "size": 14708,
+      "mode": "100644"
+    },
+    "scripts/media-source/adaptive-release/adaptive-release.py": {
+      "sha256": "e8d8449d83a0dcf684e01673dafccb37d4926b06509ab4a20d87bdcf2d119845",
+      "git_blob": "74d9967eaee4ecb8aa14ee5dcaab3d277b69614d",
+      "size": 9654,
+      "mode": "100644"
+    },
+    "scripts/media-source/android9-env/a9_environment.py": {
+      "sha256": "998a3ced4b3825be5224f1f70d49c02b865aec6724c156ad67078ed2456b5088",
+      "git_blob": "c2024d5813ffe93e7910052bcdb660cd34a85d81",
+      "size": 19967,
+      "mode": "100644"
+    },
+    "scripts/media-source/android9-env/a9_license_view.py": {
+      "sha256": "cd9d607bca6551e91488180629dc88ab608740bd94486280aac4fc9bc0bd954e",
+      "git_blob": "7be8032cb8807a62050a0e110e0f759cf414205c",
+      "size": 7299,
+      "mode": "100644"
+    },
+    "scripts/media-source/android9-env/test_a9_environment.py": {
+      "sha256": "0227e0cb32d2fde27d7be5a3853c578c5160cf3789aa819b5e931e6f5000dc5c",
+      "git_blob": "1fa1d9df9a85eb71ee8517027df3bb2d90e0c4a2",
+      "size": 13842,
+      "mode": "100644"
+    },
+    "scripts/media-source/android9-env/test_a9_license_view.py": {
+      "sha256": "bd0ccaeb1770515a7e51e42dcaf0a4e7e9b5c555c8becefd44730175ec0d3e10",
+      "git_blob": "f035bd9fae285c16418466397a8caf28525d52de",
+      "size": 3111,
+      "mode": "100644"
+    },
+    "scripts/media-source/app-dlna.lock": {
+      "sha256": "b6b7b99808fed76b8a03526330fb91fe669193e8ffed206be6570f3754f67756",
+      "git_blob": "a6e7b1c1b2d9bacc1ee929852754962d73ec37ab",
+      "size": 1860,
+      "mode": "100644"
+    },
+    "scripts/media-source/app-media.lock": {
+      "sha256": "a2579637547ad9b8e6330d92e8745ed0c66483079272a34dd5691052e9356472",
+      "git_blob": "2ea169a6d6001376500abe7a61c1e75f4b2068bf",
+      "size": 1451,
+      "mode": "100644"
+    },
+    "scripts/media-source/assemble-maven.lock": {
+      "sha256": "69a935380c720973e8f35bc9ec0c162762a914e462fc0300245b4aa19ea64ef3",
+      "git_blob": "78a09ef1d1273c647bcc4ee96123ac77a0799032",
+      "size": 121527,
+      "mode": "100644"
+    },
+    "scripts/media-source/build-ffmpeg.py": {
+      "sha256": "e90a0c940876fe5eb955089e379b9ea324cc919200c4eac16449cda6c509001e",
+      "git_blob": "2f8b306afa7f04cec035e655bd10434a7e9fef5b",
+      "size": 13526,
+      "mode": "100644"
+    },
+    "scripts/media-source/cast-binding-owner/Case.java.in": {
+      "sha256": "4f247a1f7822c8d8a631a6e3fa42254bd2dce1c2481fe62553a5c8c1cbdb34be",
+      "git_blob": "37d7da843e592b919322c6e7b6ca84bd6d0ed845",
+      "size": 6506,
+      "mode": "100644"
+    },
+    "scripts/media-source/cast-binding-owner/LaunchControls.java.in": {
+      "sha256": "e3f7aa438b45ade5f92447c6055430bbdd71042c18340cf26461f858a4c0dac2",
+      "git_blob": "c67a5f3828e092b4deded0381fdf77f6d2eefecb",
+      "size": 9422,
+      "mode": "100644"
+    },
+    "scripts/media-source/cast-binding-owner/RenderingDoubles.py": {
+      "sha256": "a4d3c6c4908bde6bacbb3808aae526c926eeee7953ce8eb65eb18e128f38e9c8",
+      "git_blob": "83c033e83184a663707dbe519a8ce60c2f9d849e",
+      "size": 3246,
+      "mode": "100644"
+    },
+    "scripts/media-source/cast-binding-owner/StatusControls.java.in": {
+      "sha256": "4c5f75c0669caf6d7dd30d65c8164a58a298b8b769bfef5d136e2c17af4feec1",
+      "git_blob": "baff3e1c9a6d89571e9b95dd533af91ed0e954ef",
+      "size": 6932,
+      "mode": "100644"
+    },
+    "scripts/media-source/cast-binding-owner/check.py": {
+      "sha256": "c254f8f39000f60609cdecf6ede49092c710bc4e6e28dcec27354a320c8cef4f",
+      "git_blob": "4041c37a70374caa1bb13b8af89230845ef2c5ef",
+      "size": 27933,
+      "mode": "100644"
+    },
+    "scripts/media-source/choice-dialog-owner/Harness.java.in": {
+      "sha256": "222d91daf0d62097cbf2c1c7f490a9ce08dbf548460a843ce3fadfea7b2c75a8",
+      "git_blob": "df76a98228a9498631e834b27836dfa155cfd0f6",
+      "size": 13207,
+      "mode": "100644"
+    },
+    "scripts/media-source/external-return-owner/Harness.java.in": {
+      "sha256": "8f3c4c25769dcd148aa6c7e3777c8a01f0a98a4aa650cc76d040ae5f9f303e7f",
+      "git_blob": "6ee9b9265285f2e83d4ff5a8c9cf3131b16af9af",
+      "size": 12590,
+      "mode": "100644"
+    },
+    "scripts/media-source/ffmpeg.lock": {
+      "sha256": "ae2397e6839dac561031c961ad82952d52d6ac4f809fc9b0850aa3845ec6d703",
+      "git_blob": "f918fa547d1453f7afe42b16bc40b388a17b4f09",
+      "size": 4741,
+      "mode": "100644"
+    },
+    "scripts/media-source/forwarded-ingress-owner/Harness.java.in": {
+      "sha256": "9cf70c0e289f84410345113928161ee856cd08049151028231f20a0c6261f6c4",
+      "git_blob": "0c490d5d8b2d9b18c42beb619c3889612c097708",
+      "size": 10333,
+      "mode": "100644"
+    },
+    "scripts/media-source/hls-picture/composed-proof.py": {
+      "sha256": "a59c4a00748c36c47bffec27bade0e1adbc4daec1553c33a18fe338e2ea2544a",
+      "git_blob": "9ce6d81ee324f44e40cd949a23ed222f91636c42",
+      "size": 5005,
+      "mode": "100644"
+    },
+    "scripts/media-source/hls-picture/make-hls.py": {
+      "sha256": "1a696ba677255019e75c782704ddd14d060e6b706161cb9bf86d44e2d827db3b",
+      "git_blob": "7cf78105d97ea851095e704ce02893b9f95ae089",
+      "size": 3441,
+      "mode": "100644"
+    },
+    "scripts/media-source/hls-picture/stock-camera.py": {
+      "sha256": "ace01048b359ff4c74a2bc02f9d1b0e7bf8a3e65561320ef48e702582ca2d5e4",
+      "git_blob": "56522062a034bc655884d81585d71a1efc5a131d",
+      "size": 6269,
+      "mode": "100644"
+    },
+    "scripts/media-source/home-recommendation-refresh/Harness.java.in": {
+      "sha256": "ff2a5592bd81aac65811bc8b014daee0281a1b1fb86c72b28aceed91873b8fb2",
+      "git_blob": "56a4a8dead9bceac4793ce6e941ae045dea3d9ac",
+      "size": 10256,
+      "mode": "100644"
+    },
+    "scripts/media-source/home-semantic-focus/ui_doubles.py": {
+      "sha256": "dfb75f0f03028aa737e882b881c5149a75f8c586548391462150ffdb6ec5d8ff",
+      "git_blob": "39763d0dbf0ad6aa036d3c620f2026720d026a1b",
+      "size": 11128,
+      "mode": "100644"
+    },
+    "scripts/media-source/l04-depot-typed/fixture.py": {
+      "sha256": "79abde17400ea2a64138ce251d305e2aa7481df4f49e922c109a68c13307cd8b",
+      "git_blob": "f2dabfb56f9bf52ad4a9eb75c0eee3cd2ce7f3a4",
+      "size": 12344,
+      "mode": "100644"
+    },
+    "scripts/media-source/l04-depot-typed/hosted.py": {
+      "sha256": "e6c43667acdbdcec5815ce8a56bd5302f40e6533a104bac0527a22544109a7db",
+      "git_blob": "7e28af45850bff18729f112fac7c3822564fb3e5",
+      "size": 3875,
+      "mode": "100644"
+    },
+    "scripts/media-source/l04-depot-typed/stock-journey.py": {
+      "sha256": "62faa777e1452e5b4c15139ca5ef147a6591862b7f515187491cb76005b55f7e",
+      "git_blob": "1330e8937e143179fa7793d44aedd4a4c52f26cb",
+      "size": 10303,
+      "mode": "100644"
+    },
+    "scripts/media-source/l04-depot-typed/stock-sidecar.py": {
+      "sha256": "7c489cba32fa1d035e6158b29d88414349ed7d828191543e949de44720efab1d",
+      "git_blob": "74683b5a30c6e6c33f97779d7b44f2775e89449a",
+      "size": 5602,
+      "mode": "100644"
+    },
+    "scripts/media-source/l04-depot-typed/stock-source.py": {
+      "sha256": "87b77fb0cc727113650702f6a5f82d7cb9c7aa41e0121a47f394c70184a88f42",
+      "git_blob": "d5f6c1e016bae56d6641b753b068a8f69cf1c606",
+      "size": 3770,
+      "mode": "100644"
+    },
+    "scripts/media-source/l05-channel/release.py": {
+      "sha256": "b1cf72932b9be4f3349dab0517924397c483e18c7611e152387f4dbd3177972d",
+      "git_blob": "4a49533e3e30d214ca28496e04e02d62337a9ea2",
+      "size": 3565,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide-same-station/batch.py": {
+      "sha256": "23b666f3a0a08a463a4445ed1d3bb284331e1a6cd3db5a7e8890ff27963908af",
+      "git_blob": "675beccb499d8a81bf19a48bc55aa52b818ef25c",
+      "size": 2910,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide-same-station/loopback_ledger.py": {
+      "sha256": "f1f9ed6fbda5695e4328f4ed61fb3a64ea6d954e2dc16b99c48f668b5e8b42eb",
+      "git_blob": "1fcaa16eb3962626d959b7307336dc0a34a99b07",
+      "size": 9667,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide-same-station/normal_entry.py": {
+      "sha256": "507f59f3dbeee9c56dbd6a3a0bcacef688d016bfeee6ff44a7dccb3310b31094",
+      "git_blob": "4c91572a30633eaafcf172b14bd5309d60db58d8",
+      "size": 2728,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide-same-station/owned_navigation.py": {
+      "sha256": "7ac748bb6a38a1f98592e3713673d9f2af87dbe321c6205470e6ebe5c80aaac3",
+      "git_blob": "00af45694b63c7b91250104e3677450755976ea1",
+      "size": 5952,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide-same-station/owned_range.py": {
+      "sha256": "e73a4b9b2b310e7f9c3ee2823f3c2d3d2edb2f7d660dd5bdd9667b7dea2ba212",
+      "git_blob": "ad1306b7dbeed8f4ddcb5a48f8feda17edb893f7",
+      "size": 2752,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide-same-station/owned_release.py": {
+      "sha256": "953c130105e8ed2060cb2e67b798f5bb10cee9adeebee545f7a83226a0be2832",
+      "git_blob": "513c7a064e9d4531b3a6a5326341abaffee425c6",
+      "size": 1686,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide-same-station/same_channel_journey.py": {
+      "sha256": "45c48f22a14f962e9092874f7715863e0084e75f39ecf1983ecddeb7018cfb06",
+      "git_blob": "2d04520631a90bbf6c816d4681861cc3b69810a4",
+      "size": 5910,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide-same-station/same_channel_proof.py": {
+      "sha256": "b74387053427e7c0de488b1622376a89d5b8932e555ee3d47db2d58705e8668a",
+      "git_blob": "0b93abb025d069d1366a7c54c78900d0fb221efe",
+      "size": 5440,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide-same-station/stock_sidecar.py": {
+      "sha256": "0a1feb918503718d06a299a810b4735c78973d094e69902827f931640cb0aeed",
+      "git_blob": "57002b4def40fd5990f4752f0c2ad9cb1e5e62b8",
+      "size": 8562,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide/guide-acceptance.py": {
+      "sha256": "ae080ddc0ec2e8e2041e7510c388f176be3270838843996c4443fb37f92511f0",
+      "git_blob": "fdcb0c1d8f7775c8c38ef5554ad01cd97f50ffee",
+      "size": 14254,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide/guide-cold-cache.py": {
+      "sha256": "f645406c09fa798ac8d98d64745dd2a532ebf4fdd184de5174a6911ff54b987d",
+      "git_blob": "beb18fca19e160baa0a11de226fa6e67727f7364",
+      "size": 8490,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide/guide-journey-evidence.py": {
+      "sha256": "36f977326c0d074d401e8b6832c2683e6ba714a268fedb6b2f5193dd19cec9c6",
+      "git_blob": "1c8fef3d92959516e73111ecf5e82a4be2edb0fc",
+      "size": 8793,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide/guide-late-live.py": {
+      "sha256": "da7d3176d9d3e1092325f761aec4ca723395097af4bbd1b34c4c590f7b184e31",
+      "git_blob": "c5e36da91899efa0b165df7038c11666a1af0e43",
+      "size": 21801,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide/late-drawer-window.py": {
+      "sha256": "6c4c04afe0efd5f8e72bb6e6dc7d44ee54c0acad4b4aa19ef7d48c57f9ae3db6",
+      "git_blob": "cf10e203a38d278ca6a20ab5bd31571c63a7f302",
+      "size": 2789,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-guide/late-live-focus.py": {
+      "sha256": "688a1d0d8e750ce0676f850d210472b8ce55f2d2ba4b97f322e2189fd32ec7a8",
+      "git_blob": "e4e6829404b4bd2efa1aad71895ef1b866db72e6",
+      "size": 2163,
+      "mode": "100644"
+    },
+    "scripts/media-source/l06-logo-visible/logo_pixels.py": {
+      "sha256": "f7c245d1e260b6b1dc67bf3883170df0f2a7b65d361de72cd434ba72978833ae",
+      "git_blob": "78fdf8e59008a11757644b13432dd3225fa34b68",
+      "size": 7314,
+      "mode": "100644"
+    },
+    "scripts/media-source/l07-replay/l07-edge-acceptance.py": {
+      "sha256": "a7a1f14efa6e97ddc1531c11593e6d259990fdca81f466d131df2b61ea7b33b1",
+      "git_blob": "9e0745062c272bd4670af4bb1c5161593b38e067",
+      "size": 8744,
+      "mode": "100644"
+    },
+    "scripts/media-source/l07-replay/l07-edge-assets.py": {
+      "sha256": "c1cca1a47612a15949019a5f7d3a51ffa6f5b3ccdcf213ee3307b0cf2b0424b8",
+      "git_blob": "08923ac265e0c66854db857672113fa11b1993f1",
+      "size": 3236,
+      "mode": "100644"
+    },
+    "scripts/media-source/l07-replay/l07-edge-fixture.py": {
+      "sha256": "edbab0522064b5544f3b239d9734874406b6e520ebe2c1ed5ff1e031f9ffa5eb",
+      "git_blob": "a9e90193ad00c1855f85af9567025f7f2f8b0ddb",
+      "size": 6591,
+      "mode": "100644"
+    },
+    "scripts/media-source/l07-replay/l07-edge-journey.py": {
+      "sha256": "e84334a0154a75f1db33cfca2efd7a2cc25f4eebf3038afa0dfae05b613669d1",
+      "git_blob": "0e03c4aa2b775807b8eab30953d98caa7d0e2480",
+      "size": 6340,
+      "mode": "100644"
+    },
+    "scripts/media-source/library-card-input-owner/FilePicker.java.in": {
+      "sha256": "90547435208873566bb25fe1b87f24af3d734f3f02f0e1d4cdbacc76cbb4abd3",
+      "git_blob": "9eeed98fe88042c9a9ac68bc9f3981ee3e27eabd",
+      "size": 5711,
+      "mode": "100644"
+    },
+    "scripts/media-source/library-card-input-owner/Harness.java.in": {
+      "sha256": "1c5606908d716e4ca65eae24392efc3c13be2ea627e55636fae5317a5978e523",
+      "git_blob": "b5cbddb05d0e8bf629010da07aaf669bd6a86281",
+      "size": 17783,
+      "mode": "100644"
+    },
+    "scripts/media-source/live-anonymous-favorite/Harness.java.in": {
+      "sha256": "fe2d6d7bb94d73791d12f5b0e17207871cb42b58537d6cd8db41e1b7ff549994",
+      "git_blob": "08b0f4a1fa91d83db08fe467c7389bfd7208c486",
+      "size": 12571,
+      "mode": "100644"
+    },
+    "scripts/media-source/live-catalog-shape/CatalogShape.java.in": {
+      "sha256": "7e76214c86c3d75bea37c1ec95b5e10f0380dd86b5c74e90140f7de82b294085",
+      "git_blob": "fe75c1e5bde0e758a39a382e6dff79a143707a9f",
+      "size": 15655,
+      "mode": "100644"
+    },
+    "scripts/media-source/live-catalog-shape/check.py": {
+      "sha256": "8db800ec5aea975d8d80c7b2bf597cc691e2f80760f3951fc8beb48b67b57fa0",
+      "git_blob": "45b2a08784249b97dd4ae064157d63cd0e32d7ec",
+      "size": 5238,
+      "mode": "100644"
+    },
+    "scripts/media-source/mkv-controls/tail.py": {
+      "sha256": "306b42f29cf422a5861dd8f8afb2b26ae8a5fd21c1c13b9c2b36fe490a4ae706",
+      "git_blob": "b573ce2cfdaf613245ff7fdd48efdb0e457b9dfd",
+      "size": 7379,
+      "mode": "100644"
+    },
+    "scripts/media-source/n02-stock-tls/driver.py": {
+      "sha256": "7a3df2ac9db957553c5b8008cb2bc1037672ab1848af6a1aedeece9c9e831973",
+      "git_blob": "21a1864a49f9902cf88b801a973781c5c00b3178",
+      "size": 5419,
+      "mode": "100644"
+    },
+    "scripts/media-source/n02-stock-tls/fixture.py": {
+      "sha256": "621315d7a4858ba847a9756b23827b9ea9664e4812972e8c4902282ba694df99",
+      "git_blob": "2c6e16e0b0d4228560203c92efbb3aa6c053f7c2",
+      "size": 1916,
+      "mode": "100644"
+    },
+    "scripts/media-source/n02-stock-tls/hosted.py": {
+      "sha256": "e4400ab70f081c7253328148b656afcf3970c3130327f3295b90db228312a5c8",
+      "git_blob": "4cfd3924dc2924b1bc96d85454ac2314a27b19dd",
+      "size": 6812,
+      "mode": "100644"
+    },
+    "scripts/media-source/n02-stock-tls/journey.py": {
+      "sha256": "749ded905bab7bf21b0ddab9c92c3938ca1e8a2011e26638677e5af537c51fc2",
+      "git_blob": "8eba7c712f61f09242677cb57aa7850a50078adc",
+      "size": 5277,
+      "mode": "100644"
+    },
+    "scripts/media-source/n02-stock-tls/private_snapshot.py": {
+      "sha256": "0a2e6bc56933d53b580845647343a20d70ae9ad59e9e72862350ed0c7da1a5cf",
+      "git_blob": "8c545d1e2232f5454978ff5ac95ade4c560d2984",
+      "size": 2629,
+      "mode": "100644"
+    },
+    "scripts/media-source/n02-stock-tls/tls_canary.py": {
+      "sha256": "ae712febc0a4eac9175345dbfaee2c6c283b92910e11b2360814fbb7efe811d1",
+      "git_blob": "cfaf290f5318ae7fc42d212f019af3a5bbaab670",
+      "size": 5228,
+      "mode": "100644"
+    },
+    "scripts/media-source/n04-sustained/long-play.py": {
+      "sha256": "7d01ba2be21b17445d26e662b517f542284f2351d2f3fe6646eed4a8b6ae45f4",
+      "git_blob": "02a7f0c69a13c8bff50663105048ba257c0c6a82",
+      "size": 9066,
+      "mode": "100644"
+    },
+    "scripts/media-source/n04-sustained/memory-sampler.py": {
+      "sha256": "bba30cc3b547267f9fa7d2a34767d15a2f566b8b24f8b38baea293246a5e378b",
+      "git_blob": "287a87855909cae3e266a08cd0748d737270bc74",
+      "size": 3610,
+      "mode": "100644"
+    },
+    "scripts/media-source/n04-sustained/owned-meminfo.py": {
+      "sha256": "52cd560f828bc90561bab2f17796df5bf43a1c60ec0bd26fa9a213ec749ea430",
+      "git_blob": "d463236baad1890878de1e007a18fe48647b4c6a",
+      "size": 6460,
+      "mode": "100644"
+    },
+    "scripts/media-source/n04-sustained/span.py": {
+      "sha256": "f4738dcb7dbec7f38e400553bed14a50f241730fcf742b75d1a56f803db8b0ea",
+      "git_blob": "c638670b292123bc5b629b289b9b772f0afd47c6",
+      "size": 4588,
+      "mode": "100644"
+    },
+    "scripts/media-source/p03-render-switch/actor.py": {
+      "sha256": "27d7a82ac6d7b0683a083a4befa4739d4fa4be339b0e96e0964200dc518bdc31",
+      "git_blob": "f92c816d3cccba03a7edcfede164ce986f9d25e4",
+      "size": 10410,
+      "mode": "100644"
+    },
+    "scripts/media-source/p03-render-switch/fixture.py": {
+      "sha256": "cd59fa1124b428a307f6185fc6ae62f0555bf670c072cb7a8f677c0e2d2b2c7c",
+      "git_blob": "57046797a30e7ee04aa047ab0f1d01a71b4143b4",
+      "size": 1947,
+      "mode": "100644"
+    },
+    "scripts/media-source/p03-render-switch/hosted.py": {
+      "sha256": "490b80d1cef30c2d758eadbc7b8580b3aa67f58ee21942aed9474f1cdb11928e",
+      "git_blob": "56ebedee9fbd3d516e68f4ff4347211c3fe0479c",
+      "size": 2231,
+      "mode": "100644"
+    },
+    "scripts/media-source/p03-render-switch/snapshot-wire.py": {
+      "sha256": "0071edc687cb6932f1a1831a256ce991fbe95d07550a07dc858b8bf9dde5ea48",
+      "git_blob": "e8bdb30c2327b7f6dc7f4c6a1fd69e1a924499a0",
+      "size": 1201,
+      "mode": "100644"
+    },
+    "scripts/media-source/p04-plain-rtmp/hosted.py": {
+      "sha256": "158833725bc32e4e10ae4beba9b0e535d8def3cb80decd1e037e65784801d263",
+      "git_blob": "4fbb99248d7bf3530d34f36ca3dcd1de03180d07",
+      "size": 8769,
+      "mode": "100644"
+    },
+    "scripts/media-source/p04-plain-rtmp/journey.py": {
+      "sha256": "4bafbcf3950e4bcb4d43880d4a56a6fc3ed5044b77c9535f4c01e9b5e04bd308",
+      "git_blob": "95d690a1c59d1cd8986d91e60397b0a2fe13fec6",
+      "size": 21938,
+      "mode": "100644"
+    },
+    "scripts/media-source/p04-plain-rtmp/transport-control.py": {
+      "sha256": "2fdf5014416a72c565fe9c09eb38d85a6b49cfdfc4729cd4eb5b4c78e15395df",
+      "git_blob": "f0dbd3f6a4ba99ce842f153f9b14582627c2eeb6",
+      "size": 5163,
+      "mode": "100644"
+    },
+    "scripts/media-source/p04-plain-rtmp/visual-journey.py": {
+      "sha256": "55b27540bb947a38a7fcab4ff42e9e41c6585e337e4dff6dc72139ea659863f2",
+      "git_blob": "5d51b082c9be422152287f2770414c138b98d073",
+      "size": 3097,
+      "mode": "100644"
+    },
+    "scripts/media-source/p04-plain-rtmp/visual.py": {
+      "sha256": "deef2768e4c945dc057f5aa0518c66d7eaeb7f50e841fc4baac043a7954e8b7f",
+      "git_blob": "3bc93d6e8317e9c0a1d9675ac74c116097883bd2",
+      "size": 7104,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/aspect-pixel-classifier.py": {
+      "sha256": "a9b8509da30177c735fa31ba0c920e600e3d71dd8e827002c983f5e79c504fbd",
+      "git_blob": "b9adc8ec3265ae42f83234d59ddb6c3e189b738d",
+      "size": 2601,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/compact-aspect-wire.py": {
+      "sha256": "6979471d6803d7bbf37e7c6c5f858be898cbe459970cacfbf43befabe88bb628",
+      "git_blob": "e0f772241d11337ba491f8fff4e33ac114399665",
+      "size": 2792,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/hosted.py": {
+      "sha256": "2e0078a76b760522b219449667441eec674bb0ecc52bbb9193d07a47a628ec4f",
+      "git_blob": "8e5f4c0da93792b9cfc6db3b1c3f6d49de2d8a53",
+      "size": 3993,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/normal-cold-catalog.py": {
+      "sha256": "05d9b525b5a195842c7cba6c822b97257979a23b5b8902bf13d2eb31d3b8a8a3",
+      "git_blob": "d3c087e7a3873eb22fa679d636917d4e55ab9ab9",
+      "size": 3111,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/normal-fresh-source.py": {
+      "sha256": "8ece3953e05748dde2a2fa411a3cc003b9445d8ac52965abbe6973a4f990ba19",
+      "git_blob": "5a10d4bf43a576d6b7d86c69827ef3fa0118ec59",
+      "size": 6349,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/ordinary-scale-pilot.py": {
+      "sha256": "6d295fec198ec21a6dc5a6c733552736e25adcbf6507a78402974fe9e13388a6",
+      "git_blob": "d4a1caba63be355d5d77db6e9742e84d2a52c2d1",
+      "size": 3624,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/owned-scale-device.py": {
+      "sha256": "b628210f17b99df2534d1ee094f6d113766dfef044b4342fe8cbdc3f55386bf3",
+      "git_blob": "c46d8f0d1b262123974ae4ca9516e42daa3bedcd",
+      "size": 10073,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/owned-shutter.py": {
+      "sha256": "b2f84cdcf136c663743c3efb62e394882d14894ce6b2bb0282313e26d238182e",
+      "git_blob": "d7c34a54134ef68baddefec546b42d9805d2849d",
+      "size": 4541,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/return-to-original-home.py": {
+      "sha256": "b6cb0c24ced975d8c38b46454f44a499a408ad6b92427781d28e481a7778c8b8",
+      "git_blob": "04a85e0610d3afafea3517e95f6210925baff025",
+      "size": 3408,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/scale-raw-pipe.py": {
+      "sha256": "3e460596381f13f91ca556b5adc8c16fd5157a6d63e7fff2ef520824aae7f68e",
+      "git_blob": "dbdd8e912cc1e2b1933f826827d40e628fde8fa0",
+      "size": 4144,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/scoped-rail-read.py": {
+      "sha256": "35c85ea5b244b8e33d0f33b5dcf7c4b334095e593fc8bbf3ed495f4cdcaf57e8",
+      "git_blob": "d9471610d2ac7c98c7ee36daea4606dfb9671857",
+      "size": 5646,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/single-title-cold-aspect.py": {
+      "sha256": "d179773f572bf111eb1bf0d036360da25c4c770ed1e645896fec62d80ffcee54",
+      "git_blob": "a6bf0ed123d9a0a54856da0eefe0e9744a14c1ee",
+      "size": 4163,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-cold/stock-aspect-journey-driver.py": {
+      "sha256": "18fea4e14483a05dfe49a5d2fb8cb34d9149af60e4d91dea01f9421f46ca26a0",
+      "git_blob": "9f044a74fec894f9571f7d94b2bb7dcb4044c82f",
+      "size": 7094,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-exit/exit_witness.py": {
+      "sha256": "1288f6a68a36652df4030fc1c0ef228f63078a91ad3807a882817b52c2358c23",
+      "git_blob": "001d89e9369b7c43a24d26d4b3bfd2714f9f5198",
+      "size": 4530,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-exit/hosted_exit.py": {
+      "sha256": "2a4a39521f7786de8022c82631aa0052eceb30f949d5e872000516e4a071d515",
+      "git_blob": "a8f12a35c5fefb84dc001ebc2446046f2ca0885d",
+      "size": 1575,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-exit/settings_route.py": {
+      "sha256": "20e6bd96cfafccd91504de217b6b72884a61e97d058a72d62ae9f32a43b7f187",
+      "git_blob": "9e52b0d0b66208e7ce9d083efc8445eb1c3a59cc",
+      "size": 4613,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-exit/stock_tail.py": {
+      "sha256": "bae7dd816032218b9033ea0a1d7b8b47b14f019af4903d5325ac4b08b781fdbe",
+      "git_blob": "525991bc6a06f0bf9194c991b4b6628434cb3f90",
+      "size": 6171,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-aspect-exit/tail_adapter.py": {
+      "sha256": "ddad3d65bf5954b1026ebacc732565eab9316be22a81a2a1e43314452115e6d3",
+      "git_blob": "bf8801b4a667ebbe94b2004f8ad32535b824510f",
+      "size": 5602,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-tv-aspect/hosted-aspect.py": {
+      "sha256": "fe5e2163fd1c04647e69e5a94f3243fc3dc80600f6639ccd88e8784258935a84",
+      "git_blob": "d87acae1bb3cc910c375bea54ba91f516437e46e",
+      "size": 2849,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-tv-aspect/scale-stock.py": {
+      "sha256": "03e8fca0f7b57a512045c6e3a442fd7c2b60cda038abb20d989d2b418be0061c",
+      "git_blob": "1b6027ead2c673b0a59681c2a6697ea0d5a67975",
+      "size": 8799,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-tv-aspect/scale-travel.py": {
+      "sha256": "4d30caac6d67df43054cbed57e1f1c65fc97d7791357e971e7ab6e6281a3293c",
+      "git_blob": "ffb92fc499dd9239a3d9cee4dda4d9593e0bf174",
+      "size": 4104,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-tv-aspect/scale-wire-host.py": {
+      "sha256": "bf0157a22ebd3ec9f0373cf6ab382ebca62e7d12966b96b73b8c3602759dad3d",
+      "git_blob": "7ae6a923472aba6f58ce3174a6e292e38b425d7f",
+      "size": 8484,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-visual/P05Optical.java": {
+      "sha256": "60fa50b2fd81dda8c566086f3ba4ceb5df8a9b6cfed4e82d7308b50e4fa01858",
+      "git_blob": "94c42a7d27f2f129947506d1d94f30c8bdece0c1",
+      "size": 3767,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-visual/P05Pair.java": {
+      "sha256": "07068a803192fb17ca0b4b05d1e2f076f5b2456e577d735445ed93679e13385e",
+      "git_blob": "b5395a1b16c75ecec4f965ae855fe80134846b66",
+      "size": 4302,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-visual/PublicInfoJourney.java": {
+      "sha256": "53eae82d8121fce827646df9c998f6b70760ab1d8c52f0253a43549c70a26137",
+      "git_blob": "c206a57e8c08a1f86e28a80ab773a405b14bdc43",
+      "size": 6388,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-visual/VisiblePlayerInfo.java": {
+      "sha256": "4493ba21a64a89d9340880de4aedd6a18a3134b4ea76ebb8995cce17d06a66d8",
+      "git_blob": "dc9a2fa2a100a76912a4686664d928428b55da51",
+      "size": 5317,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-visual/hosted.py": {
+      "sha256": "1713cd8e509aed61b6248722e82f383caf747e0f29f9e653685af286f97ec0f2",
+      "git_blob": "20803c3f4238858b3196035563709b4530a80c53",
+      "size": 15428,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-visual/observe.py": {
+      "sha256": "a9e25a9cb10185a0b744f228109160f508d3b23fd8a9cf881ea0ee312c475f88",
+      "git_blob": "4a864bec3575c6c167cadc1332e22081e2cf8a7a",
+      "size": 18251,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-visual/project.py": {
+      "sha256": "e1cd81cbd2211428d605182bab73e8fc17704ad6e866a79cb11b8f1e7e0c06ad",
+      "git_blob": "24230c6ad10c91891a1eea71b54e4acc1a620e3a",
+      "size": 7764,
+      "mode": "100644"
+    },
+    "scripts/media-source/p05-visual/render-route.py": {
+      "sha256": "030a38e0cd2dce8ed7d98bb68a51fd903a9737aa13b355333edba55f9cb6dab6",
+      "git_blob": "7c3f49750a0a94eeb86a68c211c377a38cd6f455",
+      "size": 11528,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/asset.py": {
+      "sha256": "2cfb3b4a5667ed585bc5c2ea25c6db2e37c7c4bfcd5526759db88792db5cdd59",
+      "git_blob": "313427c8e3bd86ebe62d84baf4542a99fcee42a7",
+      "size": 2816,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/codec-producer-base.py": {
+      "sha256": "1a488e9659b0afc846bd4304b7b53ccdf10017f1059d1c9ca588b0f41f4ae2d1",
+      "git_blob": "4401236479eefc17f405afc37a63b604ffc14625",
+      "size": 5447,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/compact_entry.py": {
+      "sha256": "236e97cfc17f487e5fc8643e92b7e058162ded0b9c5f3c550a523ec5864a6606",
+      "git_blob": "a18bd8af365f80d3e6b7636b116871fa1664d78d",
+      "size": 1923,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/compact_release.py": {
+      "sha256": "56edc3bba9f127a914539a26454be6b8d5ee3b585c06059f88be18db94304290",
+      "git_blob": "c4bc87bb7f600cfb29f972b3356fe551ef28ec91",
+      "size": 2070,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/hosted_audio.py": {
+      "sha256": "e10e6d2166e632bf64d3bccab477e9ce9fb5bb5093a23c83806bb28ec109d413",
+      "git_blob": "5639ac13e72089b3e17f378ed6d159bf4bd722be",
+      "size": 4692,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/hosted_view.py": {
+      "sha256": "f9c45eaee0307be9e76551f765d2e955915d7b2e8a8cdbcac88ccfce2d84eaef",
+      "git_blob": "fb4921e2491d1b8bcf505801d29ef1da83ec4b7b",
+      "size": 4675,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/journey.py": {
+      "sha256": "7538ffefc438e545a30b10915a94cf302c04f0dfe820ac2a37cb281468697112",
+      "git_blob": "bb1b8b80d17c07de5b700c5d824c996499fadcea",
+      "size": 8029,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/make-bounded.py": {
+      "sha256": "c348051aa9bc8f7fed64a0e263db71b21614b670336cb6b57159762618b39a6e",
+      "git_blob": "57e26a51ed3527f1b2e9ce90038d273bc3921586",
+      "size": 2432,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/private_snapshot.py": {
+      "sha256": "0a2e6bc56933d53b580845647343a20d70ae9ad59e9e72862350ed0c7da1a5cf",
+      "git_blob": "8c545d1e2232f5454978ff5ac95ade4c560d2984",
+      "size": 2629,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/stock_runtime.py": {
+      "sha256": "ea192b7b740ea07b7e57670eb11c5336d09341a77ff4522bebaeb5afc2b72f6c",
+      "git_blob": "7036516efe49af4dd2b468aefa9bc7bbcb404e99",
+      "size": 5554,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/view_admission.py": {
+      "sha256": "81b79297b729ebddc365c8291a66fe5c1dc15305dcd0708d942da3b7de5c21bc",
+      "git_blob": "f9228e7630ef51a3c735b6ed2b79792ca5a6e924",
+      "size": 7758,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/view_ordinary.py": {
+      "sha256": "3a84f68e41cb0696f4391924710ac1c9fe94ca27190ef99e1592d20340626f47",
+      "git_blob": "5ba93fe7a2b28ac9f5406a63afd126f16c7f624d",
+      "size": 5933,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/view_stock.py": {
+      "sha256": "84ada4d5cfdf44b2b62c7466bb9d3168eebc9e4962e35c95808fa2da2effdf1d",
+      "git_blob": "e05a0454e971d0d51e53a38a0b654b96695bed2e",
+      "size": 5845,
+      "mode": "100644"
+    },
+    "scripts/media-source/p06-track-pick/wire.py": {
+      "sha256": "bef864148d729af92f2847c41d287023d78a7110d983ff7a6d008887dddbc5fa",
+      "git_blob": "594de37b8a0f0ce54789843688c432c461a6c1db",
+      "size": 2921,
+      "mode": "100644"
+    },
+    "scripts/media-source/p07-focused/focused-preview-case.py": {
+      "sha256": "06d394c02715b4e4620f1d38226d6ee8d6dddbf62bb3a96b22f34e86ddb95199",
+      "git_blob": "a461a2e4d1d1407a7aee99c287ab85e6a95453f3",
+      "size": 5189,
+      "mode": "100644"
+    },
+    "scripts/media-source/p07-focused/hosted-timebar.py": {
+      "sha256": "89bb64108797bb26016d3e3eb06611610bad10a5564cbd3e86bf7a7cf9ac0560",
+      "git_blob": "fa77d1828b3d3b99176587904416b9a2028c6f94",
+      "size": 10150,
+      "mode": "100644"
+    },
+    "scripts/media-source/p07-focused/seek-preview-ledger.py": {
+      "sha256": "a6e60957f56f533ebcda002c28ee290d20b55055b61042264759bdcbe4b23a31",
+      "git_blob": "d30b90c9584412f0600496e23879b1d895816376",
+      "size": 3087,
+      "mode": "100644"
+    },
+    "scripts/media-source/p07-focused/stock-timebar-route.py": {
+      "sha256": "b9e259005290a568c9933fac3f1998e0b3dcc352a7076b6bdd2f0ae6ee8da97b",
+      "git_blob": "6987a720ec0e2578f161dfb32c007a37b4bb6a29",
+      "size": 8134,
+      "mode": "100644"
+    },
+    "scripts/media-source/p08-dual/display-preflight.py": {
+      "sha256": "c864eaab2e0528ca435625cb4aca8fbe32e289a5a142c37d10fd578bd4328c4a",
+      "git_blob": "09f9f205cfaf33e10525f12e1ad1839ffe4dc8f4",
+      "size": 4036,
+      "mode": "100644"
+    },
+    "scripts/media-source/p08-dual/dual-case.py": {
+      "sha256": "295002fd78d06142bb918276df5befca37589b04a2033a8c4fc7610409bd38ee",
+      "git_blob": "0e4ada83682f943f1997db48fde89d35fdf54364",
+      "size": 4641,
+      "mode": "100644"
+    },
+    "scripts/media-source/p08-dual/dual-device-wire.py": {
+      "sha256": "ee50e441d245e0d420c7d2b90a19d2ef4779693333564754cebb2729a1e2e34c",
+      "git_blob": "aa5bfa5e70ff71c7b80d781ab6724732bb4f94cf",
+      "size": 5650,
+      "mode": "100644"
+    },
+    "scripts/media-source/p08-dual/hosted.py": {
+      "sha256": "305cc5f8058dc296a2a7e118bcb9207afc8e61e6f705059fd2591f9c0fe21b33",
+      "git_blob": "d605dd6a6ee1ae591da316e2462f76d13238506d",
+      "size": 10289,
+      "mode": "100644"
+    },
+    "scripts/media-source/p08-dual/stock-dual-run.py": {
+      "sha256": "7561462e1a616a11177c97c8d5d8b3ea14e0ae0d8bb6f502e2bd80f01d15cb6f",
+      "git_blob": "ca72bbce0729ee1def16d99468959f39d97a64b7",
+      "size": 9574,
+      "mode": "100644"
+    },
+    "scripts/media-source/p08-offset/offset-case.py": {
+      "sha256": "f5ab1129777900a0a8eff520925562456a2be38834dc975c32b8983180a50cbc",
+      "git_blob": "7d52715ae9d67bf0b50a6565026c08652f252ba4",
+      "size": 8997,
+      "mode": "100644"
+    },
+    "scripts/media-source/p08-offset/offset-remote.py": {
+      "sha256": "c018b47f68156d5c6ec6088164389fd9ade8d89bf6072cc4495abb6de40d7b0c",
+      "git_blob": "4336058e6fbec7d3f4d84291724ffd329f64d62f",
+      "size": 25650,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/AndroidManifest.xml": {
+      "sha256": "d743a588e420608ed3c7ededf53c9321fda0cc646728e453761d067c7d28b57d",
+      "git_blob": "652e8894d7d3ff6d54eda63a062dc0907058d778",
+      "size": 390,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/P09Capture.java": {
+      "sha256": "663af9c0cf453c64b1225943e584e559e0c7d77a1d92ba288d50f459a1f8b51a",
+      "git_blob": "2b2a823e8ceed7c01a0fb9e7f41061318ab3f2bc",
+      "size": 7687,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/P09Management.java": {
+      "sha256": "32e0962827c32fe636b8e8a07bcfef741c06ac40f898555f5d7edc751c182d12",
+      "git_blob": "ac75f3d2fb20166fbd5378328e19f92bcfffc7b2",
+      "size": 2403,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/P09Optics.java": {
+      "sha256": "5470f08663a188ebe4c018b7c22ecece2138f9c299bf1fcacc99d6197207f58f",
+      "git_blob": "eecf31ab6fabeb10a2352dc2b1a6af2dab0da033",
+      "size": 3870,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/P09ReadUi.java": {
+      "sha256": "3ca2ca515d02375d2ad026dfc91c470653d6260719dfe1ac2ee40561a6d3e757",
+      "git_blob": "00cedcc14382179795d9c41a736119f72d388958",
+      "size": 6404,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/case.py": {
+      "sha256": "858e9e769b8a961c23be19fc14f634480b1d146f4ef5fed3a6320e5bb2695176",
+      "git_blob": "d7c260163e73b0f8f8108e2ccde4bf47e25339bc",
+      "size": 23046,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/companion.py": {
+      "sha256": "2976b7e49c84cfbb6f326729ccac05fa5500643c86d2ee89a02962a50bb15898",
+      "git_blob": "2525c7a5ea62fef88eca5a3b81bab875feadba17",
+      "size": 9981,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/fixture.py": {
+      "sha256": "ff416afe34c23d80fd10ec68477a9300e08b2583e6ab73857913b9fd3bd38225",
+      "git_blob": "3c7c87b3e0ff0fa1b10c7a107af8c3b988b3f300",
+      "size": 7228,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/hosted.py": {
+      "sha256": "8fb427726d7323757dd0cca436811526c820884565bed10ccdb7d7a7f33bb662",
+      "git_blob": "17ccd672788a17b062b116997319e2def48c83af",
+      "size": 10548,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/remote.py": {
+      "sha256": "871d607652c5b87df867c3306963c602c1f31b0cd333525391708d0b55ff7f35",
+      "git_blob": "77e166978bca9aba6cc514db963b76d3b1cdcccc",
+      "size": 13002,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/test-optical-reasons.py": {
+      "sha256": "286c010c9c4fec4fe731735f9d5292ec0843a772f4ac6a7af60f6d9cf73bb235",
+      "git_blob": "72c1ee118e43e44980795ad62e6b534b588d7b73",
+      "size": 3136,
+      "mode": "100644"
+    },
+    "scripts/media-source/p09-management/test-pair-proof.py": {
+      "sha256": "3c1aa266fd77bbc739e45e909b73ed9bb2de5c3bc923e8ee29744b6bbc069a1e",
+      "git_blob": "f6f685efa6668f42a488dc3b6327726d12430616",
+      "size": 7872,
+      "mode": "100644"
+    },
+    "scripts/media-source/p10-external/AndroidManifest.xml": {
+      "sha256": "2d83f335b914b1ae15a5dfabdd10fd10840776a20fd8ff62303711802f7940f4",
+      "git_blob": "ad951727a6adee5d0611302ab64236639d426301",
+      "size": 1398,
+      "mode": "100644"
+    },
+    "scripts/media-source/p10-external/Contract.java": {
+      "sha256": "dc440db649c510be46921da1a8a18d98931815fcb6bcce3af0f98d7ecbd93860",
+      "git_blob": "2219862e730f375af6958a8f183328b6eebd79b8",
+      "size": 1281,
+      "mode": "100644"
+    },
+    "scripts/media-source/p10-external/PlayerActivity.java": {
+      "sha256": "cbf0fbd8de661320750121bf63d463088954ebf0cdf3888d6208144a4f95c639",
+      "git_blob": "66b7158691f2b854b87b9d79b6b7136452a40d5e",
+      "size": 3767,
+      "mode": "100644"
+    },
+    "scripts/media-source/p10-external/UnusedActivity.java": {
+      "sha256": "1b34750343084e95f90022547a03a89f54e3f2c699361e2f17220a600c40e2b0",
+      "git_blob": "1134855407f155ca067b8923ecf9a6cb3d9cfa35",
+      "size": 364,
+      "mode": "100644"
+    },
+    "scripts/media-source/p10-external/build.py": {
+      "sha256": "3edbac2bd68ce39d2de1b7b55200632c5d09669607ec270d438bd47d3ea382b4",
+      "git_blob": "56f30c44d399235581039a642a031230df38c889",
+      "size": 5956,
+      "mode": "100644"
+    },
+    "scripts/media-source/p10-external/p10-frame-clock.py": {
+      "sha256": "1a560f204b8994a6795132f5499ca7b40ff381678a6739b78bdd73d50020ef7f",
+      "git_blob": "03bff80d15460a8f6a959e4cf5fd7ef394514abe",
+      "size": 2784,
+      "mode": "100644"
+    },
+    "scripts/media-source/p10-external/staging.py": {
+      "sha256": "837373740aa0f1e8b2fe9963576b5b941682ac5145397e90cb47dce88790f9cf",
+      "git_blob": "ca181b8dd137dd4246e3b1a144df114ecc851b01",
+      "size": 8509,
+      "mode": "100644"
+    },
+    "scripts/media-source/p10-external/tv-ci-external-player.py": {
+      "sha256": "73552eed376e5aaf7afd515d183ed57f1fa8500823b58982e130ad7ec6bf07ec",
+      "git_blob": "d463aad181ce1c5f5b98bb5a239a376b3db0e53b",
+      "size": 50800,
+      "mode": "100644"
+    },
+    "scripts/media-source/preference-lifetime/TranslationFocus.java.in": {
+      "sha256": "2a03c8b23a7cc853414774a92cf7ea5f0f9f9a42539d9434b388a7dc24e30bf5",
+      "git_blob": "c3779e3fcef098214fde703a284d36351f98475f",
+      "size": 11682,
+      "mode": "100644"
+    },
+    "scripts/media-source/preference-lifetime/TranslationRow.java.in": {
+      "sha256": "0686e0235680d53c75138f3edf2fb969fe167b6561ae7c7b13edb5599d6ea487",
+      "git_blob": "52eecb27288a741d4f5d78cc79bd89be25381f7d",
+      "size": 8992,
+      "mode": "100644"
+    },
+    "scripts/media-source/preload-buffer-owner/Journey.java.in": {
+      "sha256": "cf3e9026b57cb13b94a4c4fb7bc881df304deaaeea18e554d44029d5d114f223",
+      "git_blob": "2503dd5a32f5fe36ebf56856d602f158de65c4f7",
+      "size": 20357,
+      "mode": "100644"
+    },
+    "scripts/media-source/search-input-owner/Journey.java.in": {
+      "sha256": "ec0df009563c4e2043443587ed33827cb7398c062f60e5b82a8634d6d43a1505",
+      "git_blob": "5ac0577790ef08f1bc0189174a3207070b528a00",
+      "size": 14410,
+      "mode": "100644"
+    },
+    "scripts/media-source/search-input-owner/check.py": {
+      "sha256": "432a92712074b4ee5098061182a62e1fe224d16315aa198277fbd4c4bd8598c7",
+      "git_blob": "4e8e6e0622c9ac7534187cb7095b418b594339df",
+      "size": 3049,
+      "mode": "100644"
+    },
+    "scripts/media-source/search-input-owner/speech_doubles.py": {
+      "sha256": "2e88638ea83f6e88bc657bdefaad679f7eabc9ad5b3e42ee3c641c1e31ddcf18",
+      "git_blob": "5b010b1f026faaf3883202568c14dae29ac1f080",
+      "size": 22593,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-handoff/entry.py": {
+      "sha256": "728583a9e08fcee78fbee75f4b7187e8335e161af7135313056976133c981859",
+      "git_blob": "b94404d4e779d92490406715adea399592b176b3",
+      "size": 2508,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-handoff/hosted.py": {
+      "sha256": "175a5743d6bb6b008590a7787b760398c2de71d5fba95b37066f9b6f4ca147e5",
+      "git_blob": "6c787eb98baeddcc5e92dbba1cfc7aca70043890",
+      "size": 4314,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-handoff/late.py": {
+      "sha256": "a458bf189feed82b03e9f4e60a7b91e66f5bd4e331830018980f737257bf44ea",
+      "git_blob": "a4766f7d58eaed9bf26a3994caa5defbd0b70059",
+      "size": 8408,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-handoff/profile-batch.py": {
+      "sha256": "5569217a4dddc8d205ce5ea673d556fdf8d086a60468ebe85a0492ac7ac21c6f",
+      "git_blob": "541c806d8982c8cca933ac0a92278c32cabe0b3e",
+      "size": 4863,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-handoff/source-switch-outcomes.py": {
+      "sha256": "b16ae7d5aa8be71e0997f3e5c5c1fc0a4de16bbf59a76ab4f68824b596c91830",
+      "git_blob": "3dda530f22375aa396427e9ade792b7dccf18a4c",
+      "size": 4110,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-handoff/wire.py": {
+      "sha256": "11ddb6f02aa1ff393e522963e82df055b7eb45001a5ccdbbe648f9cb383bbc79",
+      "git_blob": "c4e8cadc04374988c8086f6662b9c7dd9efef9db",
+      "size": 4843,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-settings-owner/LifecycleHarness.java": {
+      "sha256": "da8a8bf37ffd4559e2c3ee914cbfda3e0d269b5bfb34673fda0fb4391414a406",
+      "git_blob": "b2a16b90325f325594ac8d4bffa3e62500b7f25a",
+      "size": 2174,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-settings-owner/PickerHarness.java": {
+      "sha256": "dc9ceb16e365446cf2bbc966f464586691a008776b031a5962fe7c97ce8a3671",
+      "git_blob": "5af2ccb07d0776966086a46fd82ccd81881a5817",
+      "size": 13659,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-settings-owner/ProgressHarness.java": {
+      "sha256": "47c28204f7a62baed1223fbdb9fcf8031934c7acc913a467f8f12ab3500dcd8c",
+      "git_blob": "41d7a30a18a64717614a6f95d558e14a21db3011",
+      "size": 16927,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-settings-owner/WallHarness.java": {
+      "sha256": "df0a0d0bfda8d5f4fbbfcfe0dc771baf6aef4abcc83dc03e9b766a7ee8146350",
+      "git_blob": "423071987e7f2b096614c28008250d0084f80458",
+      "size": 9846,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-settings-owner/check.py": {
+      "sha256": "5f3bf2890748d4b2573bb3e81bebfc1b12c0a4d61ba35ebca4180d186c8a1d0e",
+      "git_blob": "0424cfd6041e9043fbfb510b85d904edcb5532f4",
+      "size": 7018,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-settings-owner/fixtures.py": {
+      "sha256": "d353bb03f13bcf8125895b178b4c47a0b885e8b65397f108fcb87f618977524e",
+      "git_blob": "3d281cbb160f15276d82b28b5038b49cabea07e4",
+      "size": 54062,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-settings-owner/progress-check.py": {
+      "sha256": "151da691eca3a1017ec4880f2fc685e4e61943d316aace59b071c09861f2e06c",
+      "git_blob": "b2d126f15826e2ed27d9724eb5ed6c1426bd7d82",
+      "size": 3466,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-settings-owner/store-fixture.py": {
+      "sha256": "25fd77210209425c75e1f664108d1e1984cbee39c01589188228b8236c1cb0e8",
+      "git_blob": "f47c736fb0432ec231c8328552b4bf7c928943b2",
+      "size": 653,
+      "mode": "100644"
+    },
+    "scripts/media-source/source-settings-owner/wall-row-check.py": {
+      "sha256": "f76dfb913c64ebc4c3db50401757c7d888cd37ca771819c38478a2e09b282b2a",
+      "git_blob": "a9aa226475fe7bfd33149be102307037dbdbdb4f",
+      "size": 4437,
+      "mode": "100644"
+    },
+    "scripts/media-source/subtitle-search-owner/check.py": {
+      "sha256": "1e98b7365c9b9c5b4276d6ad9c884805c8560bdce420449eeca779673afdedad",
+      "git_blob": "4ff92e739a7eaeb78e8d20cd83c0e9b2bfd1738d",
+      "size": 5877,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-cast-replacement-retirement.py": {
+      "sha256": "e61a526907d70ebb82735a20fe435e511f149d1541cd89a860507e063224b0d8",
+      "git_blob": "ed7e3946e73ecb304ddd7ad9ac99a6348110ca58",
+      "size": 29300,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-category-header-owner.py": {
+      "sha256": "a1386cf0025e93177627974a78e4fc559768410aa48346fe8d51a2ef574de849",
+      "git_blob": "7b2f8d542716f3a4c3afb5e128b1ab7ab349788a",
+      "size": 14808,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-choice-dialog-owner.py": {
+      "sha256": "d6e9ea07891af86ae18a03cd2a025b71a51d51fbe413fea24416b6d97955a5ba",
+      "git_blob": "693eb61b934efb5f5d3084cf5a18879d7b1271bb",
+      "size": 2778,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-ci-mpv-resume.py": {
+      "sha256": "f1652888fce15c44b29c31b4dc587e64997607189a3b509e8bc79f8cf7ba1c44",
+      "git_blob": "fc5508054c73241af465b01b264b417eb29d975d",
+      "size": 10488,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-ci-source-storage.py": {
+      "sha256": "a926507e7400500a2ea79e953efd65999367b3da85e9a259e7a15dc7aae339a1",
+      "git_blob": "97fe0b9ac1c8a0d683955b050c076d023e982a7f",
+      "size": 40436,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-epg-empty-day.py": {
+      "sha256": "8f9c6c5accfc4a13afebd1fd239f7cbf987b279c147636f68393d8dc39e561d3",
+      "git_blob": "5f7b4a47b356a114dc9d2d109ec91f16d96a7692",
+      "size": 5872,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-external-return-owner.py": {
+      "sha256": "b3743464f1496dfd60fb0fbaa3d31731614f0475ecbd19001daff30002e24f7a",
+      "git_blob": "5643c463a76447d5ecfe226f89207ed88e24e8e3",
+      "size": 13742,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-file-card-owner.py": {
+      "sha256": "335b767043252468345979f3f4ab19f9741367748a99e6967f05797e7ad6c07a",
+      "git_blob": "5d62cbbc88ec9537c56dbcf55dd8785b38cad341",
+      "size": 3481,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-filter-alias-selection.py": {
+      "sha256": "87ad3950d5048b1fb0edfb52e09a586bd40a3ecdbb20dc81a39865013adb4785",
+      "git_blob": "97b8c8c3ca360a8b49c4c42021cd8c815fc3b3d0",
+      "size": 17818,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-forwarded-ingress-owner.py": {
+      "sha256": "a244308cab80d4e66a7ae77de5df64ccf2e58c9d6c883f17f8c46852cd314b48",
+      "git_blob": "20a2a055c9853de343cabfbc47d2469989d0c568",
+      "size": 4374,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-home-recommendation-refresh.py": {
+      "sha256": "b96088177b033277d7b3f23654709d0a54109df31823a46dfa4ca5627c388fb8",
+      "git_blob": "cb185b310fa1ead48c64daaa182d7c27082ecb68",
+      "size": 6269,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-library-card-input-owner.py": {
+      "sha256": "d450db5ece27af37070cae7fcd146320614c8cdb34147e28170ed9b1ceff93a6",
+      "git_blob": "0287d799381192c21d48992bc653ae05e01ba84b",
+      "size": 5118,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-live-anonymous-favorite.py": {
+      "sha256": "c9c158aeef9769bdd625ee72a187f2d0d07e8addc4efac0a68e3bf7d4ea1f80e",
+      "git_blob": "5ccf22f461b96efe8c4ca9c78ca4c495977da5f1",
+      "size": 6317,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-output-preference-ownership.py": {
+      "sha256": "544cf3c95da2e291cc41313317f63c09d3a37abd3eb47c6579038bd5371c357e",
+      "git_blob": "6fcc3c8449d221428ae7f3561ec2f74a3554ddb2",
+      "size": 11094,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-pending-return.py": {
+      "sha256": "71700bc4c1691f77414875e281dd35e958ee9433b3179880069d08845e2e4ace",
+      "git_blob": "b03c64cf1906e12f7c4bc28d210d81a6ffc92dd7",
+      "size": 4787,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-preload-buffer-owner.py": {
+      "sha256": "feb2afede99ee91b2d59ed5a7b1946f13711d7914caf510a7cf1acf19d51bf3f",
+      "git_blob": "78f5d8018fedbc4701fc2b8cc095511d7416c197",
+      "size": 2609,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-selected-file-url.py": {
+      "sha256": "88ed86c03f544f40b2e4fc657eebe7d04a2444903241194187fe786973dc915d",
+      "git_blob": "d1376bf6bf7906e888f0621cfb1312874b34617c",
+      "size": 5895,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-translation-initial-focus.py": {
+      "sha256": "6c110b0eb963c50935fdbc3c82d722de8543235c8efe8c6e75c85554c571a64a",
+      "git_blob": "f51009b178a97874dff79610d2c28455ecd480a0",
+      "size": 1836,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-translation-row-owner.py": {
+      "sha256": "23fbb7a13df37d8c53103f50682ff51fde76fe9875768d9ea5739ecc410c608c",
+      "git_blob": "a762b739b6d22dc313d43a3f594b132e7f3163f9",
+      "size": 2670,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-vod-http-status.py": {
+      "sha256": "b84eb654d7f82f240edf036aca41864022f89c67847483cf4270bcb2afe3344d",
+      "git_blob": "9f41975c18db23c7a74d4fa3478011ed5ee1ac5d",
+      "size": 2525,
+      "mode": "100644"
+    },
+    "scripts/media-source/test-tv-web-document-owner.py": {
+      "sha256": "5af28876730214f030e4473b6fdbc9264f3d8d7988ce44e205be35b66c89aa51",
+      "git_blob": "0709cfe7c1b6186a3a3988c4b44133460b768b91",
+      "size": 19530,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-captions.py": {
+      "sha256": "3ba1713351458b0f3e15f08aea4b38688c3b20096a3609686f006fab60c44a34",
+      "git_blob": "a1c97664ba9ebb3e3698aaaaf611d523435b3a83",
+      "size": 8818,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-av1-engine-ab.py": {
+      "sha256": "8691ff0a16e1e30003a3975805038c5bc901607d18429b4cd381649efdd19fb8",
+      "git_blob": "99907c4e03d37f52c6269643b101d0b1ac8ad439",
+      "size": 3107,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-background-optical.py": {
+      "sha256": "dcf4203326885d40882ee186d4abc4066f0e66004db16eadd454f50b177a3678",
+      "git_blob": "4ebba2b75bd879738f834c70da864b7d74483287",
+      "size": 7712,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-background.py": {
+      "sha256": "159b4ffee7ee853e626328b81dd9b34d5ca4add5ea32b9f7d3ca83acadf95340",
+      "git_blob": "571f1606213c985f70e72072a7acd6df5c8dcb1e",
+      "size": 40593,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-comment-catalog.py": {
+      "sha256": "b35db31ea1534a5bf0e68da0e06c344baf97411da50a4b05808837be0d5bdd6a",
+      "git_blob": "1d69e1488f0aff6f45ebc631ff13f98d5cc06af9",
+      "size": 4699,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-comment-fixture.py": {
+      "sha256": "9f8e2dc4fb74cc04efc35d58568f37780102de70954ab16be88b6dab83bf7f21",
+      "git_blob": "6173369b4e8d1e71085070da783d0d7d7f5b5304",
+      "size": 6344,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-comment-settings.py": {
+      "sha256": "a5d19892f10de4e1cd4f884a97d909c9dd60c5682d325bd6c740800d7c1258ad",
+      "git_blob": "13047c341e40a5c42fc54835daceafe072de6dbe",
+      "size": 3464,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-comment-trial.py": {
+      "sha256": "28bbbb1c5d7630394f8c4fd8041a82fc74d9f2a39da3d7410b64a854ebb2ca76",
+      "git_blob": "b7a20d37c9cd4a05d98f9c03bf70e604fc3c481c",
+      "size": 11134,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-cue.py": {
+      "sha256": "0b7961b7a69cff459a14823acbbeb43c96b930f1b2398df2221fae068aa20e03",
+      "git_blob": "6862b218b58fa43f3b5a3f71b27ca9320c2deffb",
+      "size": 9425,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-engine.py": {
+      "sha256": "b40d5fe1281fa668d1b593fc10f9b8e584ec0a37ec2b04eca41cdbeb803f5a8d",
+      "git_blob": "d5dcd1b5c1cb53ec9af812df1f8188dc3cdf2145",
+      "size": 15982,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-external-search.py": {
+      "sha256": "9f80c88bb58f2d61080820946a369758db0cbbe5feca6f665e98589df7f0771f",
+      "git_blob": "e29858689953ed75e94a431675077c4fc70a5a68",
+      "size": 9933,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-format-pair.py": {
+      "sha256": "7a8d15f8cfb13b0a364e72f53dbc76ee414f60ab16dfe79369bae140891f9be3",
+      "git_blob": "e514a909841cfcfc7b83abc927316fcb6bad22c7",
+      "size": 14291,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-format-pin.py": {
+      "sha256": "becc0feab58827121dff2b0d0526c0c105bfa4036a8f66cf7c66822443cd0278",
+      "git_blob": "86851c2f0dbba0def1d5a9cfa79d3936b5ca320b",
+      "size": 1401,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-format-start.py": {
+      "sha256": "3d29d98c2e5c6a47e7892e0c1e09dc81bbe0fe1d7ba2feed4741f1b33bcaafbe",
+      "git_blob": "a2a5ba8ff17d12755bda3fc52d297045a5d8a062",
+      "size": 4654,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-guide-cross-day.py": {
+      "sha256": "57dfc131f54c351cfb88fcbce966fc5f06355bc1cbf1026db740228f3e4aead8",
+      "git_blob": "5e619efa8ae9b0f8dc50b3d10cd99558d7861346",
+      "size": 3189,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-history.py": {
+      "sha256": "03b598cb128d834f308a6c4c1f8a90234207437697bb8715414c3cb2066ce171",
+      "git_blob": "27ce08ff891303739ca39be633cf6e3bdaa810eb",
+      "size": 9878,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-import-batch.py": {
+      "sha256": "d8e13e6d8ef5b07dcaa6a454e2ce4e20397117db8894a57b4bf83c18bef100e4",
+      "git_blob": "a20cc42ef4990e6a292b50c143471b014a3ef600",
+      "size": 9968,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-keep-site.py": {
+      "sha256": "44cacd157cbb7ea4abb178ea29af4fa76ce58fa4487e5edab778dbc384702362",
+      "git_blob": "a309a96156bdb8cdbbed0ea3d0f7dacd38de8953",
+      "size": 21946,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-keep.py": {
+      "sha256": "18fd1699bca04953458b4da58c903327c7db442f501a4a844c3fac2ab434579e",
+      "git_blob": "eb390c312f96a0617d6d12996845e861f98ed33b",
+      "size": 12829,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-lane.py": {
+      "sha256": "60c6374f74f616f922b6a2fdadaae6cdcca26e911dcf313fd54f4c5c92037067",
+      "git_blob": "9d8b9badf6f30c141f273df0d21f9f650c41ddc0",
+      "size": 32047,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-live-guide.py": {
+      "sha256": "13feb8f85e2f4947d0c6232f9c061e4ddf9ff3733bc7e8b691f777a3d1f1f17b",
+      "git_blob": "c2813a16a23b5d85ac73d29c4093747c61857d5d",
+      "size": 15910,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-live-import.py": {
+      "sha256": "fe409637f50aa5102fd0365490d6844e42bda805a4223f0e9ae0bcb1f937fa44",
+      "git_blob": "121b610e4a35be588d940694c1d6350d1c0e3b0d",
+      "size": 40047,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-live-line.py": {
+      "sha256": "b2aae6de0bfe6437ef8bcf9f89fb4cecc4276471764ac4f5d266297a09c85a86",
+      "git_blob": "fa48373c1e8ef940cf04fda3f1c41d5e5d0acb79",
+      "size": 12054,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-live-number.py": {
+      "sha256": "5b6c32f578ebdbaaf53deea6ea1f39e005849d9e858160e90ac4168efd4615a7",
+      "git_blob": "63fb2ad23793faf5fe9d7dca33b5e6ef96044151",
+      "size": 10273,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-live-replay-wire.py": {
+      "sha256": "3ccb57390e11f4901a1d4a30fd38bbc8469b466b4121d126016f4da3499d158f",
+      "git_blob": "0d795f055089af1dc1b7e499e06856af4d52e98e",
+      "size": 6930,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-live-replay.py": {
+      "sha256": "3160717a674d461ab3a206a8ee32aeceae244e2137750f1d527c1179753fe724",
+      "git_blob": "e33f9d05f9aac95e0c37a5412be415921928cd84",
+      "size": 6774,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-local-sources-stage.py": {
+      "sha256": "919aecdbc9b819421ed6cbf9d59a1daef8b8ea3cf2cce405243af8257bc519d2",
+      "git_blob": "4487bddb7a0727854eae9a10601310f35ae27adf",
+      "size": 2887,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-local-sources.py": {
+      "sha256": "16e49d70629f3f28cd335891629112da0bc8fbb9487c2c77ec7172091acd94be",
+      "git_blob": "5f9bb6618aa9a94084a3b9765cd073cd5c91bd93",
+      "size": 12271,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-local-strm.py": {
+      "sha256": "dbe05f341a0d173a435ad17ea3c9c065ae686e12a75cfa1c7534615dbfda1329",
+      "git_blob": "579cfb3dc16704fa428330e44c3f6d123bd3a440",
+      "size": 21323,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-manual-return-recovery.py": {
+      "sha256": "7716ee95d6d74ac42493ece034ea8f77ac8df3a5636929bac7a92f75a8273d57",
+      "git_blob": "195a136d51c6ec3d6787ff55455011e73be1dd28",
+      "size": 7188,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-media-assets.py": {
+      "sha256": "a3a077cdf27c22005db3a7859b84ece53f30bb71dac50ca8a4c32731f9ebb341",
+      "git_blob": "1d374cc8c45726e9ab6c3def976e06e87e692152",
+      "size": 6744,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-media-proof.py": {
+      "sha256": "b8f76edc8cfaf162fc7d7fb43463567dc416bf930a3707c4a1a5c9745b7f46ca",
+      "git_blob": "b1b2bf020bb91e8d5dbb211e8bd66b6d94eb42aa",
+      "size": 12282,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-media.py": {
+      "sha256": "6b76246a0c028ba87df3b7c2ea8341c07f7d74183fee5ace7a65336b1825d3cb",
+      "git_blob": "d39eff02199f4656d8bd3cd67d44ca14246da664",
+      "size": 59076,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-n01-witness.py": {
+      "sha256": "9ad15589e3b1abd3a733f7ed49e6821d8c2630d39062a5c75c16cc2571a39277",
+      "git_blob": "2bd5b27e2a5493b0848fac5238f5ad00f5f6f737",
+      "size": 14282,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-pinned-media.py": {
+      "sha256": "b516c0f6e249248c26a87a755b22251ad778c062ae01aadecc0b97e54f6bcea9",
+      "git_blob": "55e69cff5e0291a746c2de9c9f45c110f81eed75",
+      "size": 5126,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-queue-proof.py": {
+      "sha256": "9055e45ff258b662c2d308d9a4ed6ed8d8ac64961d16d35f4173e3fcea3afcdf",
+      "git_blob": "635b3bb633d3a4e39f505939f8f8b0358a32c22a",
+      "size": 5119,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-receipt.py": {
+      "sha256": "3fab55ff76d357f671d4f46409b247fbad3d3e4e3584fee7ef86e3a9d924ff94",
+      "git_blob": "b70240fa1159fc3bf20dc02f38cbd1bab630c5b9",
+      "size": 103920,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-recovery.py": {
+      "sha256": "3d4cd9583e201ce6c4923e0b86a62133c0fc2d169c645119e2380c41ebfd0574",
+      "git_blob": "b168eaa96581f509de4f8bd47b2362d8757f6900",
+      "size": 31279,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-remote-seek.py": {
+      "sha256": "b8334d7d1c85c9c6335acfd3b43c92f7cb6506cd298151aa41d83393d3b78748",
+      "git_blob": "8b8280f7bfc5a8594807928a72d9bd8ccbbb4274",
+      "size": 8692,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-render-choice.py": {
+      "sha256": "151ff2f647a410a04883f6440cb2e6cbc9232e69b4985ab31b7230e5034c8bae",
+      "git_blob": "328d854aa8aff053c4f8bb15c9f445658019d19b",
+      "size": 3170,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-resource-budget.py": {
+      "sha256": "e362a80cfed2d78bf76bfbefb4399da08fbd64b9f39db0dc1dbedea870497d40",
+      "git_blob": "22254d36ad8e41edbdb98728b7c5384943e1f42c",
+      "size": 6106,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-resource-fixture.py": {
+      "sha256": "b0c899b0ac34c27449c360df763eadd76443e4739c2ccd2d9a8ebe9df119b0b0",
+      "git_blob": "b70e5a08e46705103ff6c85c1118a4f816fe8c3e",
+      "size": 3622,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-resource-runtime.py": {
+      "sha256": "5252e5f6698df37f4b2016fe0bdc1a10bcb9c9b7ade4b79aad52f3720ac6b17e",
+      "git_blob": "58b1781b352b2b0df33aaf6ad2451804ad0898dd",
+      "size": 9675,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-rtsp-fixture.py": {
+      "sha256": "6b4173ad10784169e77e759b8eb07d10c344a144e1d5ad1aebeaa98c8302cdde",
+      "git_blob": "3049a6daf16cc6d16f79dbbcda2e0605bc9722d7",
+      "size": 9117,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-source-storage.py": {
+      "sha256": "b0ec4e257837793e29ab12cf915c2c3107856158a6fbdf5dc8d4921116a4f65f",
+      "git_blob": "f12793b5a65353ce4c747b990741402f3313f09d",
+      "size": 37013,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-speed-capture.py": {
+      "sha256": "d56d3b0050b0372c7e4b9c43feef6ab3e76c3a4c8e768345a99659b13af06fa1",
+      "git_blob": "a2e43b497a740a4945f0b766946dd5ca9510ff9a",
+      "size": 3672,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-speed-clock.py": {
+      "sha256": "647f75951b3723e0923cfef8a371af3f1df31605ca1e485bc60bf137d112096e",
+      "git_blob": "35e772ba142dfc0c26f2b83e72e5d307dafcb82e",
+      "size": 10571,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-streamed-install.py": {
+      "sha256": "bb109e870b7d68cc36ca3d59e87101a0bba43506cf590f0a0d758dcac63d0bb7",
+      "git_blob": "030b86cc8176430d5ec4f3e73c2ecda1e9cce47d",
+      "size": 1325,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-subtitle-episode.py": {
+      "sha256": "2d1615ec370101a09892d047e89ef2e25f3d883c629b1b4c17487cf0d60d1fdf",
+      "git_blob": "1db3d47eac45c318625a24d8508e66cbb2088ca7",
+      "size": 6618,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-subtitle-preload.py": {
+      "sha256": "d79dae1525c32d05d456950141cd81d4dc0555d306a959a1e2e597efcd8f0cbf",
+      "git_blob": "4382fc527babdaea4b9b1ea8df418e8b0e43a749",
+      "size": 2446,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-subtitle-sidecar.py": {
+      "sha256": "891f30ddf88413a35ff43158c19de35cded5768ba9d0800da6e798bfb55553b0",
+      "git_blob": "65581f1ca525fb8949f806160d5a1bef1e0dbe71",
+      "size": 10949,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-subtitle-stock.py": {
+      "sha256": "6c0b88efcdc47598d1b8d778915290593c65ddf99b304b86b445807c4b4c2586",
+      "git_blob": "bd59e18da7753cfa3d06ebce171dd28ed708a27b",
+      "size": 3498,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-vod-codec.py": {
+      "sha256": "878a51ce706181441482c5d483214a562d06358a17b7359750a554665f581773",
+      "git_blob": "8e11f4196367c722e160023de85690cdd3ffdf71",
+      "size": 14350,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-vod-natural.py": {
+      "sha256": "1c704c6a851c8f5cb965a2bf298070707e39dd96b939f04d6bd1288044d63d12",
+      "git_blob": "13f778465ebe5e26210ee2a6cb1346a270a6e20c",
+      "size": 12111,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-vod-pager-fixture.py": {
+      "sha256": "d62d4c26d2c774b7db32b5a5abe396a4dcf5e53e3f92204ecbd9b6f1aa5d4607",
+      "git_blob": "db1ef8c946ec64753c010491dda26d15e5a90853",
+      "size": 6347,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-vod-pager.py": {
+      "sha256": "55504205973694ac7db2460e2c921e56efa4debf78c4b3f52c266edf2f7cbc02",
+      "git_blob": "53407632a48e669e05115f14ddc659b1e71ba521",
+      "size": 9394,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-vod-queue.py": {
+      "sha256": "0108344305e5fffcc06286273d3169a058b440a130a07c289678cd0146f70d03",
+      "git_blob": "156705e58abbb74e6180a9bb1a76825f58c5d82a",
+      "size": 4945,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-vod-rtsp.py": {
+      "sha256": "718205903e873b12c850e3e63c4dc988b58a7e6c5d79ebbd65153b1638b56f7a",
+      "git_blob": "d0116077bd1ed92aee85711ca56b1199283ee94e",
+      "size": 9551,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-ci-vod.py": {
+      "sha256": "e914d20ec3815639d9fb2e3dcc5f9ee82880823f2010a2fad8c7622c1cce5b62",
+      "git_blob": "b19c2649afbb11804241f8d5191d5e21d24626e8",
+      "size": 36601,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-emulator-test.py": {
+      "sha256": "1fe214993350eb34200d70ab5f85f9e9fc91f4055f248b62840a1accd98e2214",
+      "git_blob": "c4c0969791115fe0a2eee08171e0d06b9126f0da",
+      "size": 195815,
+      "mode": "100644"
+    },
+    "scripts/media-source/tv-source.py": {
+      "sha256": "e3d0e527bd85a14167e3d13ea0c100fde28d5179b251c480088690943bf5acc7",
+      "git_blob": "0f1d47ebcbe4c7f8ed0b72a3cd1fa7ca52f1f3ff",
+      "size": 301648,
+      "mode": "100644"
+    },
+    "scripts/media-source/v02-filter/acceptance.py": {
+      "sha256": "ccc26945b2df1257d50cdb66ccdd9e97e3db0c57959a6fc7c3d06b5535995194",
+      "git_blob": "6ff3072d622b299fc9af1afd43822bfe2685af70",
+      "size": 2068,
+      "mode": "100644"
+    },
+    "scripts/media-source/v02-filter/v02-filter-guest.py": {
+      "sha256": "f515e8f57863ce2f94592b8fa462e0f4f97a520604c7e027a64bbefc029f4f93",
+      "git_blob": "0550a6745d094b36e2df026e2e55d3783d149a4f",
+      "size": 7365,
+      "mode": "100644"
+    },
+    "scripts/media-source/v02-filter/v02-filter-normal.py": {
+      "sha256": "6af980f188fb1363cd500759646dae290849c3f525405c3b639b2a773357c8e7",
+      "git_blob": "6a1a8344f5f840038c0b5c67d708b40f9410e6ce",
+      "size": 15132,
+      "mode": "100644"
+    },
+    "scripts/media-source/v02-filter/v02-filter-wire.py": {
+      "sha256": "dce90942ed3e6c1ec9972dec015c7198a93ac7fe80653990e5d61128d80de7a5",
+      "git_blob": "6cb3c014c4931d93cb5b893e0dc2e4a69915fb3e",
+      "size": 8014,
+      "mode": "100644"
+    },
+    "scripts/media-source/v04-vod-lines/hosted-wrapper.py": {
+      "sha256": "e5315490882ac338bd729c18cf6784bf8f4fae8aee34f8df1861c21b742c1794",
+      "git_blob": "e7c105459388830630c86c479a850d5e8a543652",
+      "size": 3814,
+      "mode": "100644"
+    },
+    "scripts/media-source/v04-vod-lines/line-catalog.py": {
+      "sha256": "ae3c1f010b23625c1fc2a45339364eda0de5b5695f13d890114418a5ebdc6c1b",
+      "git_blob": "595fff033b78a075734645cc6e214fe0a145c59b",
+      "size": 9501,
+      "mode": "100644"
+    },
+    "scripts/media-source/v04-vod-lines/stock-adapter.py": {
+      "sha256": "b01abd273b719c5dc4aa1473fb8b1d65e716cb19eae708d25ec2239e77114704",
+      "git_blob": "8589ec9f7a16f886dee46d1547145d238bd4e1d3",
+      "size": 14030,
+      "mode": "100644"
+    },
+    "scripts/media-source/v04-vod-lines/stock-line-order.py": {
+      "sha256": "9e1cd78de9ea6b66d1a2bc488a699b565c731fe20419e08b9e0f762124595f08",
+      "git_blob": "974057a954ab97440ace781c944265199542f2bd",
+      "size": 8032,
+      "mode": "100644"
+    },
+    "scripts/media-source/v06-profile/acceptance.py": {
+      "sha256": "6fb04ba5ec56c53f06d9de66a107c44c91cfa07eae5c5e8c39cd938bc6678da7",
+      "git_blob": "64085ab470eb524cd2ddda87b07ec79095b93ed6",
+      "size": 2488,
+      "mode": "100644"
+    },
+    "scripts/media-source/v06-profile/profile-journey.py": {
+      "sha256": "875781ec7ff594a3440dc35ab33a9f74a53390859ba90861327d9e7731536d5c",
+      "git_blob": "7060bbf2a782e011644ec40a8a1a2d9c9be955b7",
+      "size": 46233,
+      "mode": "100644"
+    },
+    "scripts/media-source/v06-profile/session-release.py": {
+      "sha256": "1473d8341da837b6066030d236df4d762b62840a98b9933f781f76214011a8e0",
+      "git_blob": "a80be362c5a7d1dbcc74dd4f7367c38614170362",
+      "size": 6354,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-detail-tail/detail-tail.py": {
+      "sha256": "2bd99ef431d409188de3b42b25bf2ea8c257afe767b60dd0c1d88ca79960e2c5",
+      "git_blob": "6e850ce3f432c10d2e0372d2963564f63261e10d",
+      "size": 13079,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-detail-tail/finite-metadata.py": {
+      "sha256": "d4412240946e4679cc6d3fe7d8466203efd3ee45beb5f0f1445f385da397296f",
+      "git_blob": "32f696c8d38c44dbb5bd4de6e7934f01ae8a053c",
+      "size": 3793,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-detail-tail/hosted.py": {
+      "sha256": "9dda4b7efb5d3b42163e9bbb508c44719bc44a94471e90e3acc092495fb3be7b",
+      "git_blob": "83d5b6cb062d3ece103f5501a980054ce1f467c1",
+      "size": 5882,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-detail-tail/metadata-only-catalogue.py": {
+      "sha256": "6561bf3ea5a10fa7b14068f70ff989689e1ee989f460c0b67989718c3f28ab75",
+      "git_blob": "a4885322a5f7567db43d714947ae2346b4d31ae8",
+      "size": 5045,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-detail-tail/owned-snapshot.py": {
+      "sha256": "bfdaecf3328a99bbae87e48668d30cc00661b93f1784c19d42feb2ba9c0ee211",
+      "git_blob": "d0641c709c5e5f807660e09cc954f122c40a6b64",
+      "size": 4400,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-detail-tail/stock-tail.py": {
+      "sha256": "17aaba29c488e27c0113f96e4f758ce3cbf6cb8a21c7a754968451a01fd11e6d",
+      "git_blob": "0b5e2bc0cf364c20b7c5358c2451ad2cec484a80",
+      "size": 6832,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-local/fixture.py": {
+      "sha256": "c0c85184374ec2305b6157a142b927b0d1e821e6a8b4020613bf51341e802e1c",
+      "git_blob": "531c4b69bb078687c66958bb6af165e87dfaa807",
+      "size": 9815,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-local/normal.py": {
+      "sha256": "e607e066f93e6ebfed32b508716a1b0bd16933bb7134eddf8d295aea37701f5d",
+      "git_blob": "07827bc73efc9530b4eeec951f03c2671bcc00ca",
+      "size": 25015,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-local/recent-tail.py": {
+      "sha256": "bbf112d57bd3c89939a093ad0a325c460a3aa61656fef615fa6aa334417057d4",
+      "git_blob": "d503033221859cb0e555aeb0f423e6405218b493",
+      "size": 4634,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-local/test-product.py": {
+      "sha256": "f05314ba5a3d808f574c1220472d3efb174021bda2726c58c1766635ab9aa690",
+      "git_blob": "2e210f4b27886346417440fd4b950cb98d47f40c",
+      "size": 17321,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-retry/hosted.py": {
+      "sha256": "1d2dfb1bcf0d79a20b46435f7a63b50249e0bc82f9627d6b57cf9b7472d39688",
+      "git_blob": "8112e7448adb772e994530f8fdc38b87c56028e4",
+      "size": 4876,
+      "mode": "100644"
+    },
+    "scripts/media-source/v09-retry/journey.py": {
+      "sha256": "01b9c2d286b2eeab1b9c7fda62636a884ce7c798c386abc94f805561c7d9e77b",
+      "git_blob": "1cfd6adcc4a0cfc6fb9ce67a253d2089e06f2050",
+      "size": 17211,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-auto/acceptance.py": {
+      "sha256": "43e77627feb90fd96a2ab687371032c6730b505151da018f0925477214a36bf3",
+      "git_blob": "919877f086af2469a5b821c70a8d4f307868875a",
+      "size": 2304,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-auto/auto-evidence.py": {
+      "sha256": "e891f128fa9977a7014cfa3ed70360c29d149cc1a6734d0249e83f4761adaef6",
+      "git_blob": "1f45a75929f4de15a463fca64fa7bca959c36179",
+      "size": 3875,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-auto/auto-runtime.py": {
+      "sha256": "78fd31bd74cea487c6432c338adc47d6f6cb23cf98787e4d6f5bb86cf5416a8d",
+      "git_blob": "86990d900719953335e47ec0dffa7cb404c7f3f9",
+      "size": 5432,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-auto/type4-fixture.py": {
+      "sha256": "3c09f2dbcb4b69a0c024104512a4e048306c610f471cdb8606b6639ae6690311",
+      "git_blob": "2298456e76f46dacd1244eeb38c5e5266411b87e",
+      "size": 6359,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-manual-redraw/acceptance.py": {
+      "sha256": "2782fda8b8f1177a28b8bb7f627f373bca095d4a2845a6377af9d88c0fc7e498",
+      "git_blob": "8e2bf9f8a3ce5a1bc800c0d559562c9c497b3b29",
+      "size": 4193,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-manual-redraw/redraw-device.py": {
+      "sha256": "7b1f8db8f6abeae72f02e8006f566875225f1f33e488cd4f0e1784ac6e4d465d",
+      "git_blob": "4ecdd03fcae72d0c3a837d019936ed6db2d8546e",
+      "size": 13124,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-manual-redraw/redraw-fixture.py": {
+      "sha256": "6015acdb8bcbb5301e6df5b15807e63790b2d92eb4480a0aa6e686e5daa9017b",
+      "git_blob": "cc5cf75c5d3c9aae815e97d55c899b8d4e7e5d06",
+      "size": 4290,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-manual-redraw/redraw-witness.py": {
+      "sha256": "6d5491938a1f43eb5330551340af550103fe9f4e8391027eb077822444b44d05",
+      "git_blob": "b8b167e7b295401fe2bdccd47068a79eea169400",
+      "size": 4945,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-manual/acceptance.py": {
+      "sha256": "5228f5bd889acc1e799bf147fbd6419be19692f7dd2ead7cb2b53e3d2ce4f3f7",
+      "git_blob": "b3a6b9df0e7cdba021f5fba8796508c19a6d2f43",
+      "size": 2323,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-manual/manual-runtime.py": {
+      "sha256": "1b10fcd6eea736c7cdf79975c394541c087b1e241f1b065136599e91dd53c516",
+      "git_blob": "cc9bbcdf265fc1441d028cb86aefff37bd851736",
+      "size": 13956,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-playback-tail/acceptance.py": {
+      "sha256": "4f0b0e4dc1fef14e272f87db0960ff4a64596f0c8d1757c385766d1b2e81e682",
+      "git_blob": "6367bb1bd38cd3a0e97b78e84f092722141fa2ec",
+      "size": 3132,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-playback-tail/device-runtime.py": {
+      "sha256": "9343c1d9d58589bb347f5e914a2287a499231fff315f78e94b9158936edfe069",
+      "git_blob": "e3962e31695e46f63545a2128f128cb1bf2ba4f3",
+      "size": 8951,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-playback-tail/play-check.py": {
+      "sha256": "28af56924cbfb6670a0d1924f346cb1d37c73fb65eccb73d16d6f8a470faebae",
+      "git_blob": "12a24a47d5d0a7984fc8e65fd66643964576d324",
+      "size": 2672,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-playback-tail/preload-witness.py": {
+      "sha256": "8831ed18bf7446d7044bc284f5895acb9c1abd98a45e51b02ae0ab8ca2fc9695",
+      "git_blob": "571a1858e6548b558dd5d48e31c11c20c22b638c",
+      "size": 5308,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-playback-tail/repeat-device.py": {
+      "sha256": "61bef5530916c119159edabbe84b822ffec83929a4e34910f62ab16551b03795",
+      "git_blob": "26841b30acb0e537072b3cf56669129d1158cc65",
+      "size": 10123,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-playback-tail/repeat-observer.py": {
+      "sha256": "c2d0127b0447d5227e0dd93d8639e86bd4e631881e900a9e32b26f213b3cd9db",
+      "git_blob": "3330ef070041387e707f880cdca078b78459ab4d",
+      "size": 2355,
+      "mode": "100644"
+    },
+    "scripts/media-source/v10-playback-tail/settings-driver.py": {
+      "sha256": "6ee32746c782a11a80caf4c2322d18f06aedd7a643e3dc07c3cb306ca03ec4de",
+      "git_blob": "9c4082b15c8016d342ce50539d6795f6e6adc9bc",
+      "size": 4407,
+      "mode": "100644"
+    },
+    "scripts/media-source/video/TvVideoRenderer.java": {
+      "sha256": "a1d23a16b18b12321659bd96b9c1e2f22dcc73dfa2c01d423a8dea7fe1f7af4c",
+      "git_blob": "aefc9de0f949f11236dd120ebbd55d1524fddf78",
+      "size": 3469,
+      "mode": "100644"
+    },
+    "scripts/media-source/video/video-session.c": {
+      "sha256": "714115fff440465b4c6b5f0cec78145f1d0de7cacf2995381b1bc59aa7da365d",
+      "git_blob": "426a939f172accf3a25f7ba3dad3043dc9db46f4",
+      "size": 9356,
+      "mode": "100644"
+    },
+    "scripts/media-source/vod-http-status/OrdinaryStatus.java.in": {
+      "sha256": "98fe77e8b2c031b2bb7208166c25b0181f101786ea078621edb7d4d24a7acc58",
+      "git_blob": "50df6191d5b8060f7c543fe1d3d43f98440abee4",
+      "size": 7925,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/FixturePreferences.java": {
+      "sha256": "bc2f5a783ba21801e12541d380c0aa79951199daabe55e12e6cc3a462155adca",
+      "git_blob": "55f7ed440df952efc05371b34474032104bf2b29",
+      "size": 5680,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/PhoneTransferWitness.java": {
+      "sha256": "1fc06770dccb93ace373c1d479a6172466a0cb1cd2038ddae4a80be64993827d",
+      "git_blob": "722955d0e5e92baf2135983b04683c525b18ed06",
+      "size": 12710,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/PinConsentWitness.java": {
+      "sha256": "f9d9dcc1f05b1a866696197013d29747c2cd07890af38afe07813341246efdb6",
+      "git_blob": "a54eec06d846e28ddc9dcfc23b995ad6a7ba02ca",
+      "size": 6557,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/TrustWitness.java": {
+      "sha256": "4a426575ffc614fd80a9e98037d113d9dc890dda30f55bf94b156fa1e006ef97",
+      "git_blob": "a1b0b1f35b1d8d497a48881907c2b282981ac721",
+      "size": 13726,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/check-editor-limits.py": {
+      "sha256": "0727f93630f40657aa4c19dff6189d2889588f5f5a5843652e7b3ef2883fe505",
+      "git_blob": "b05edc0c8cc14c3a103ca98e5d258352b132e2fe",
+      "size": 6379,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/check-latency.py": {
+      "sha256": "b996e1fa57c75ceee4190729c41e44fca756751cb06edab9bab81cfe370ced14",
+      "git_blob": "8c0c6e592b6bea6aa9c4ffc7d5ec9e1328d59936",
+      "size": 6412,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/check-phone-ack.py": {
+      "sha256": "87f9bba17d99084a844bbf6c04bb87264264b1ffc6fd7840f3c93d6bd072dc25",
+      "git_blob": "6881cb671db2bda27d144bb630a9405b88673f49",
+      "size": 8692,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/extract-methods.py": {
+      "sha256": "dbe0e7e8969eaaa62eed556d367f0d5a67fc16d964af636828357fdec49a3865",
+      "git_blob": "2c7af355df4746e6252085c7415e7a2c4335f1ca",
+      "size": 13809,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/host/EditorOwnerContract.java": {
+      "sha256": "fdb237c6c2c6f38022d48336653ed14855d55a42eb74477c7ca8b09dc12e655e",
+      "git_blob": "d6f9e4063993e211af84c855472579889ca55420",
+      "size": 23411,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/host/LatencyFixture.java": {
+      "sha256": "9956c4b9a2984ffa4d085fa8f76df9d9b3ec42dd8236fa32447697e19d4f3002",
+      "git_blob": "05cded4b0d1b8074f86a6d586240d725b12583e8",
+      "size": 1913,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/host/LatencyReceipt.java": {
+      "sha256": "249fe37b59b08fb591b37b3f01ecc5ac5d7d10cdb8b1b72eb5a66ab65a7df646",
+      "git_blob": "d091c82608a5ed071739a11363a6fbaa7fcfda4c",
+      "size": 5858,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/replay.sh": {
+      "sha256": "52cce931d9ac2047b973fdf39970fd63f8438be6f32f032c02315d54fd6c8a31",
+      "git_blob": "5da6690ed31698b7433bdc5909942aa7b7adebe6",
+      "size": 2043,
+      "mode": "100644"
+    },
+    "scripts/settings-trust-save-check/test-latency-service.py": {
+      "sha256": "c53b50035ef7003b19fd18b3a01a041dccfa10a6288cfb2df43fd59c7a837c5c",
+      "git_blob": "35b8a4f51aa64472189a666f04588ceae0510608",
+      "size": 6691,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/StandbyContract.java": {
+      "sha256": "6a89279ebad718371a95a8190bcf7c13534668bf694fa49a33fdab017f6030cb",
+      "git_blob": "f0f9309adb8de36b63cf7abd61f7be327a226d6a",
+      "size": 63918,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/SyntaxGate.java": {
+      "sha256": "a08b503be9f3252b2957f848f9855f2a037d6db5f36cd9117e8e97954bb5e76c",
+      "git_blob": "c0ac03d31ad9cfd052c94ac34451591cbcae328d",
+      "size": 1057,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/check-background-setting.py": {
+      "sha256": "d3b4a953012f79ad3231ab34a81fcdb56c87cbd35adb71cff92eb02feea2688b",
+      "git_blob": "e57721a320fb5cfa597058eceda308c16827d741",
+      "size": 11004,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/check-entrypoints.py": {
+      "sha256": "f9feca9c9eaf2f789c265c11a769125e67849fe84edd244fc069312b1ba429d0",
+      "git_blob": "4105fc5595a262522545b16a5eb44b69f1ca54c7",
+      "size": 3340,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/check-home-controls.py": {
+      "sha256": "40b8896eb1d4feb1cbd87bc5b52a0c24ddd83da87104546203828d1950df1936",
+      "git_blob": "e662352ff5eaea524e6a31d55eaa81d6881d82cd",
+      "size": 19467,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/check-home-reload.py": {
+      "sha256": "ce5f0984e1cd21f007550a3e8a430817b98f9c95756018055fb694f5b39b6cfb",
+      "git_blob": "8d1765e4a059cda21a2ae9f7d513e2b4a290b320",
+      "size": 40124,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/check-image-wake.py": {
+      "sha256": "f0723b015f93a7019190beee2126d47efff03974737a6d54cc7cf1d8af8a0dcc",
+      "git_blob": "4c5868a938885702b23ebea2f0ebaa3b8a539aa4",
+      "size": 7582,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/check-network-refresh.py": {
+      "sha256": "97c6f0b9119070a8fb130a4e7266391e0f0203322bdad28d75e8d470b722ab41",
+      "git_blob": "253b39c643a0e6bc4af31101d31b96143208668c",
+      "size": 7416,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/check-tv-loader-retirement.py": {
+      "sha256": "09723f7c660918584dc0a19fdddc3d9ebb97b18dbf65fa4d825663f63066bd75",
+      "git_blob": "39e06e133d2974f268de0176ca7b4469f7db5adc",
+      "size": 9490,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/check-tv-renderer.py": {
+      "sha256": "ab94f4b24645cfad4506ca37e965f8c1363915cc3962bf3e1e4760319cfabdd5",
+      "git_blob": "aac17f34a3d7b2e5e4b9d0ec72853d354e121d16",
+      "size": 15249,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/check-tv-updates.py": {
+      "sha256": "20c3da238fe4ec0a4ffa8a850239345943b85d7ab21282090f22ce6c65e44953",
+      "git_blob": "4991f9baa96bae4863eeb6d75bba83c3e1ce4e3b",
+      "size": 8041,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/ForegroundLossContract.java": {
+      "sha256": "caf23a433a148e2c85b8cc5048ac884c45420d17f9d3e41213f0a25f45ae67a9",
+      "git_blob": "a259230b5d3865e18e82e0530ac7582e1ae169fe",
+      "size": 12893,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/LiveVisit.java": {
+      "sha256": "5043c1ecacdfa32391c243fe2ad4e744b9b8118b661f72c629cbc625efbeb4b7",
+      "git_blob": "d16c989d116335d3db4520b84145e25661d66712",
+      "size": 317,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/app/Activity.java": {
+      "sha256": "4d92f132e7c9d30ed77d17c2cd477d811f034bc578c7fd71006682eb9474bed8",
+      "git_blob": "c83a1f747e95f2447d03164e26612cccf437cd9f",
+      "size": 2542,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/content/BroadcastReceiver.java": {
+      "sha256": "23bb50ad2828b16e08b3dc43fb46aabb9fe5bab57f56b4c230d21424b4e52b54",
+      "git_blob": "5ac98ba4463383b124df49dc379d947d542d0e1f",
+      "size": 173,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/content/Context.java": {
+      "sha256": "bbe6877ed137064eb9033074afeb2c65f54cf04d4b358be03d20a1a1337ec934",
+      "git_blob": "8efbad82a3b0a91364b6c2e9fbafc77a67e57607",
+      "size": 611,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/content/Intent.java": {
+      "sha256": "bfced452a599fc1d905bf4549b0b2582ea414c922885788ebc936e2d2308e9c2",
+      "git_blob": "8de504469d79e791c66693cab3f1de9d6ca53034",
+      "size": 365,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/content/IntentFilter.java": {
+      "sha256": "851ec1c7c0f82f80bfa5a8f3fb766d71a2d65fef79e8edd1f4813126acef1e2b",
+      "git_blob": "d5f9ec30752c17faa59605b56d00c27f724501fa",
+      "size": 322,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/net/ConnectivityManager.java": {
+      "sha256": "490892ac4d82282d8c4158b34a7b2f672d132eb936f9ed946cf065437a856d89",
+      "git_blob": "9b00912004168f13e7b3eb168143b7d755621d4b",
+      "size": 3565,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/net/IpPrefix.java": {
+      "sha256": "a48fb59183fb5034f10e62aedfc38e1ebbd48bf4526e7804a014b7a7882d480b",
+      "git_blob": "b7a92ca3c8a636d2558463c885bcabf010053650",
+      "size": 157,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/net/LinkAddress.java": {
+      "sha256": "823585e64251677ecfb4d12016fcbc002a03f91e5fcf65eb749f63de765032e3",
+      "git_blob": "a4f57d1816037a72d818064c52a1ea9a485dba30",
+      "size": 124,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/net/LinkProperties.java": {
+      "sha256": "b012b24077a66ef2f526088e5dce42650e3363a853b2f1e795a35c0bfe88b1a0",
+      "git_blob": "056bceb27eefa767669afc91a5ee733ce806172c",
+      "size": 435,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/net/Network.java": {
+      "sha256": "396baf64aa5652f6d9d402398d9bc76bc315414163af4d98b8b889a3ff283f12",
+      "git_blob": "500fd5133ce3e8be061d017e9d42f6643b69d179",
+      "size": 102,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/net/NetworkCapabilities.java": {
+      "sha256": "e53771ec18d4a96f8e11754fca09b7ddd96b843f93bac47eb8f8db72ed090aa0",
+      "git_blob": "df26d776de84f4dbb839e204f9e82622833c7899",
+      "size": 104,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/net/RouteInfo.java": {
+      "sha256": "4165c89952023eb994b7f3245911d9781cca452d5f4e602f9ed6d2e6b64ba257",
+      "git_blob": "be2db004c5a39495bd7293ebbd4d168f7da6d43e",
+      "size": 169,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/os/Build.java": {
+      "sha256": "42d4440298472b7c4671329e8734a341976e7e60bddc8c91b47a1d8fa50d2999",
+      "git_blob": "28123bb7d48824acda5c9a8bc6ea583b641c5b8c",
+      "size": 198,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/os/Handler.java": {
+      "sha256": "2526a8cc901bc060d191d07742d445717c7f38f8bbd0066c2efabbb886010203",
+      "git_blob": "31bd8717519d34d119f482a75385b8fc32aeb180",
+      "size": 447,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/os/Looper.java": {
+      "sha256": "8893c04d81d201342aac6062a07ad89d46e387ae269b12df39a6e2bac5efea3b",
+      "git_blob": "dda014f660cc256a979e28f612c83f7f70947e46",
+      "size": 1145,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/os/PowerManager.java": {
+      "sha256": "64676d34ad5598f734cbf77cc90b3775177ff57da4820718eebecc1db2a6750d",
+      "git_blob": "dfd1b0d064bed1dff6ffc1af84379b277a63f857",
+      "size": 571,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/framework-fixture/android/os/SystemClock.java": {
+      "sha256": "58f559e40c37315136757f8971ed230a86506a3a1776979f5179167c6dc80a90",
+      "git_blob": "6942021c1ff7c7f3bc40dd7b8759fb8edd98a288",
+      "size": 155,
+      "mode": "100644"
+    },
+    "scripts/standby-recovery-check/replay.sh": {
+      "sha256": "54c59016250b13b840e022c1714bc7769cef96799088c257a6356bc198041b8c",
+      "git_blob": "7bb7526f33ec18b2a1d0dd86f2accc98e7fad746",
+      "size": 4931,
+      "mode": "100644"
+    },
+    "scripts/vod-source-ownership-check/check-episode-resume.py": {
+      "sha256": "64032c9cd5fede69f3dc893d209c17e323f945c52da69cc1313078877e8a39f9",
+      "git_blob": "e53dca0c28ffe2abb3a628e03d7cc8610a12db0b",
+      "size": 27848,
+      "mode": "100644"
+    },
+    "scripts/vod-source-ownership-check/check-local-file-picker.py": {
+      "sha256": "4d89723947cea64bf57241c8c5b9b08d55812e6d384c658433680a97ddcd9134",
+      "git_blob": "43af3373a5f34661e245e02a6208cab01b083436",
+      "size": 52067,
+      "mode": "100644"
+    },
+    "scripts/vod-source-ownership-check/check-subtitle-pages.py": {
+      "sha256": "f4af4f9f997216d7e5a42b0b1217fb72d658a62462344ec2d79b186e597e63b5",
+      "git_blob": "9882b66a83f5297ca4df199b492ebd3c2a3493a0",
+      "size": 15614,
+      "mode": "100644"
+    },
+    "scripts/vod-source-ownership-check/model-fixture/androidx/annotation/Nullable.java": {
+      "sha256": "c2c31314f73768f6eefd19e34162131c74809bb689e04d5baaff3f27cf9a419a",
+      "git_blob": "d06f7e069bd64b0d16c272746ea48009c4b8d3ce",
+      "size": 100,
+      "mode": "100644"
+    },
+    "scripts/xray-android-repro/native-crash-summary.py": {
+      "sha256": "3c7bc22c6541b67913e8b2a1e909a39b0da34ccabb6855539c22234390d526f6",
+      "git_blob": "3e96383a244a40aaeadc59c1ee372a9b19595217",
+      "size": 4782,
+      "mode": "100644"
+    },
+    "app/src/leanback/java/com/fingmi593/tv/MpvProgressiveInput.java": {
+      "sha256": "dc80c2baef3693cba04cec770ca35e28015dd530bab009930070de23f5bcf781",
+      "git_blob": "c320cbbb74bd984e5cfac131aa677b9b4f00e8e3",
+      "size": 11778,
+      "mode": "100644"
+    }
+  }
+}

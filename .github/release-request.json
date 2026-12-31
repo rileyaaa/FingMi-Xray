@@ -1,0 +1,6 @@
+{
+  "tag": "v5.9.8-xray.1",
+  "source_snapshot": "bdd75f9007ea55ff8f95f08a9a836c921f1ba4cf",
+  "user_authorized": "Formal dual-ABI TV release; retain both 563 tags/releases; no cleanup in publish workflow",
+  "revision": 1
+}

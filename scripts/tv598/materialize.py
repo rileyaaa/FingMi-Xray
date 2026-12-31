@@ -28,19 +28,20 @@ def snapshot(root):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("target", type=Path)
+    parser.add_argument("--release", action="store_true", help="Isolated unsigned non-debuggable TV release; signed separately")
     args = parser.parse_args()
     target = args.target.absolute()
     if target.exists() or ROOT == target or ROOT in target.parents:
         raise ValueError("Use a fresh directory outside the checkout")
-    subprocess.run(["git", "diff", "--exit-code", BASELINE, "--", "app", "catvod",
-                    "buildSrc", "gradle", "build.gradle", "settings.gradle", "gradle.properties"],
-                   cwd=ROOT, check=True)
+    subprocess.run(["python3", "-I", "-B", str(ROOT / "scripts/tv598/verify-upstream-inputs.py")], cwd=ROOT, check=True)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     body = subprocess.check_output(["git", "archive", "--format=tar", commit], cwd=ROOT)
     target.mkdir(parents=True)
     with tarfile.open(fileobj=io.BytesIO(body)) as archive:
         for member in archive:
             path = relative(member.name)
+            if str(path).startswith("signing/") and str(path) != "signing/release-certificate.sha256":
+                raise ValueError("Refusing to materialize a tree with private signing files")
             dest = target.joinpath(*path.parts)
             if member.isdir():
                 dest.mkdir(parents=True, exist_ok=True)
@@ -77,7 +78,7 @@ def main():
     if snapshot(target / "app/src/mobile") != mobile:
         raise ValueError("Mobile source changed")
     # Distinguish the parallel-installed test app without changing tracked TV/Mobile labels.
-    for labels in (target / "app/src/leanback/res").glob("values*/strings.xml"):
+    for labels in (() if args.release else (target / "app/src/leanback/res").glob("values*/strings.xml")):
         body = labels.read_text()
         body = body.replace('<string name="app_name">FongMi-Xray</string>',
                             '<string name="app_name">FongMi-Xray 598 Test</string>')
@@ -87,7 +88,13 @@ def main():
     app = (target / "app/build.gradle").read_text()
     dsl = "plugins {\n    alias libs.plugins.android.application\n}\n\n"
     dsl += app[app.index("android {"):app.index("    signingConfigs {")]
-    dsl += "    buildTypes { debug { signingConfig = null; applicationIdSuffix = '.tv598test'; versionNameSuffix = '-tv-test' } }\n"
+    if args.release:
+        # Keep the accepted unminified implementation; formal release is non-debuggable,
+        # with the existing production package and monotonically greater fork code.
+        dsl = dsl.replace('versionCode 598', 'versionCode 598001').replace('versionName "5.9.8"', 'versionName "v5.9.8-xray.1"')
+        dsl += "    buildTypes { release { signingConfig = null; minifyEnabled = false; shrinkResources = false; debuggable = false } }\n"
+    else:
+        dsl += "    buildTypes { debug { signingConfig = null; applicationIdSuffix = '.tv598test'; versionNameSuffix = '-tv-test' } }\n"
     dsl += "    packaging { jniLibs { keepDebugSymbols.add('**/*.so') } }\n\n"
     dsl += app[app.index("    configurations.configureEach {"):app.index("androidComponents.onVariants")]
     dsl += """configurations.configureEach { exclude group: 'androidx.media3', module: 'media3-ui' }
@@ -118,6 +125,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 """
+    if args.release:
+        dsl = dsl.replace("'leanbackDebug'", "'leanbackRelease'").replace("'compileLeanbackDebugJavaWithJavac'", "'compileLeanbackReleaseJavaWithJavac'")
     (target / "app/build.gradle").write_text(dsl)
     settings = target / "settings.gradle"
     settings.write_text(settings.read_text() + "\ninclude ':tv-extension'\n")
@@ -125,7 +134,7 @@ tasks.withType(JavaCompile).configureEach {
     # All other tracked files are copied byte-for-byte, before explicit TV overrides.
     record = {"source_commit": commit, "baseline": BASELINE, "overrides": applied,
               "deletions": deleted, "mobile_unchanged": True,
-              "state": "DISPOSABLE_TV_DIAGNOSTIC_NOT_APK_ACCEPTANCE",
+              "state": "UNSIGNED_TV_RELEASE_BUILD_NOT_SIGNED_OR_ACCEPTED" if args.release else "DISPOSABLE_TV_DIAGNOSTIC_NOT_APK_ACCEPTANCE",
               "media3_stock_diagnostic_version": "1.11.1",
               "media_input_role": "593 reference compatibility inputs; 598 API coverage not assumed",
               "app_gradle_sha256": sha(dsl.encode())}

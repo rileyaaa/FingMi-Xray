@@ -4,7 +4,10 @@ import argparse,ast,hashlib,json,os,re,runpy,shlex,shutil,socket,subprocess as s
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-PACKAGE="com.fongmi.android.tv.tv598test"
+PRODUCTION_SMOKE=os.environ.get('TV598_RELEASE_SMOKE')=='1'
+PACKAGE="com.fongmi.android.tv" if PRODUCTION_SMOKE else "com.fongmi.android.tv.tv598test"
+VERSION_NAME="v5.9.8-xray.1" if PRODUCTION_SMOKE else "5.9.8-tv-test"
+VERSION_CODE=598001 if PRODUCTION_SMOKE else 598
 REFERENCE="8d50133253ad856672bff0b656a3a4b7ffdea421"
 DRIVER_SHA="1fe214993350eb34200d70ab5f85f9e9fc91f4055f248b62840a1accd98e2214"
 IMAGE="system-images;android-30;google_apis;x86_64"
@@ -14,7 +17,7 @@ HELPERS=set('require call sdk_tools adb shell wait booted key focus start bounds
 class Stop(Exception):pass
 
 def load_reference(reference):
-    assert sp.check_output(['git','-C',str(reference),'rev-parse','HEAD'],text=True).strip()==REFERENCE
+    runpy.run_path(str(Path(__file__).with_name('verify-reference.py')))['verify'](reference)
     p=reference/'scripts/media-source/tv-emulator-test.py';raw=p.read_bytes()
     assert hashlib.sha256(raw).hexdigest()==DRIVER_SHA
     module=ast.parse(raw);selected=[n for n in module.body if isinstance(n,ast.FunctionDef) and n.name in HELPERS]
@@ -50,7 +53,7 @@ def prepare_android9(a):
     plan=json.loads((Path(__file__).resolve().parents[2]/'.ac/tv598-android9.json').read_text())
     assert plan.get('accept_new_terms') is True and plan.get('authorization_scope')=='THIS_PROJECT_GITHUB_ACTIONS_TEMPORARY_ANDROID9_COMPARISON_ONLY'
     assert plan.get('redistribute_image') is False
-    assert os.environ.get('GITHUB_REPOSITORY')=='rileyaaa/FingMi-Xray' and os.environ.get('GITHUB_REF')=='refs/heads/tv-598-clean'
+    assert os.environ.get('GITHUB_REPOSITORY')=='rileyaaa/FingMi-Xray' and os.environ.get('GITHUB_REF') in ('refs/heads/tv-598-clean','refs/heads/release')
     script=a.reference/'scripts/media-source/android9-env/a9_environment.py'
     assert hashlib.sha256(script.read_bytes()).hexdigest()=='998a3ced4b3825be5224f1f70d49c02b865aec6724c156ad67078ed2456b5088'
     old=runpy.run_path(str(script));before=old['license_state'](a.sdk)
@@ -186,7 +189,7 @@ def installed(old,apk,record,grant_storage=True):
     require(shell('sha256sum',path[8:]).split()[0]==record['sha256'],'INSTALLED_DIGEST')
     info=shell('dumpsys','package',PACKAGE)
     require(re.search(r'\bprimaryCpuAbi='+re.escape(record['abi'])+r'\b',info) is not None,'INSTALLED_ABI')
-    require('versionName=5.9.8-tv-test' in info and 'versionCode=598' in info,'INSTALLED_VERSION')
+    require('versionName='+VERSION_NAME in info and re.search(r'\bversionCode='+str(VERSION_CODE)+r'\b',info) is not None,'INSTALLED_VERSION')
     require('android.permission.RECEIVE_BOOT_COMPLETED' not in info,'UNEXPECTED_BOOT_PERMISSION')
     # Explicit test setup only. First-install permission UX is not claimed by this baseline suite.
     if grant_storage and int(shell('getprop','ro.build.version.sdk'))>=30:
@@ -214,7 +217,7 @@ def baseline(old,abi):
     wait(lambda:focus('HomeActivity'),'SCREEN_WAKE_HOME',15)
     require(shell('pidof',PACKAGE)==pid,'SCREEN_WAKE_PROCESS')
     old['settings']();version=old['ident']('versionText',3).get('text','')
-    require(version=='5.9.8-tv-test','SETTINGS_VERSION')
+    require(version==VERSION_NAME,'SETTINGS_VERSION')
     old['ident']('fingmiXray',4)
     key('BACK');wait(lambda:focus('HomeActivity'),'SETTINGS_BACK')
     print('TV598_TRANSLATED_ENTRY_PASS',abi,'launcher focus, return, background, wake, settings',flush=True)

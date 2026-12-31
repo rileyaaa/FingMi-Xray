@@ -1,0 +1,10 @@
+0067d10854ddb0027b6cfa61ce960229093e5ea6f7f1699e1bf853f0d1b442ab org.jupnp-3.0.6.jar https://repo.maven.apache.org/maven2/org/jupnp/org.jupnp/3.0.6/org.jupnp-3.0.6.jar
+cb83fa538cfe07908db5f53b45742dc8f61aed8c7432fb749ee994201d2bd9db org.jupnp.android-3.0.6.jar https://repo.maven.apache.org/maven2/org/jupnp/org.jupnp.android/3.0.6/org.jupnp.android-3.0.6.jar
+d35bb3b15aff49b083a9630d5a6f72362dec661ea3307759f877e531ebcc8888 org.jupnp.support-3.0.6.jar https://repo.maven.apache.org/maven2/org/jupnp/org.jupnp.support/3.0.6/org.jupnp.support-3.0.6.jar
+44508fd1576500688c790b190acdd16fec4f8c79a3e0b900afd70503cf055f55 slf4j-api-2.0.18.jar https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.jar
+96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d gson-2.15.0.jar https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.15.0/gson-2.15.0.jar
+4039527bd1f2e40b66e20b0e52c689cf56074b938ea02678141495f5160f1047 okhttp-jvm-5.5.1.jar https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-jvm/5.5.1/okhttp-jvm-5.5.1.jar
+10ee7118a490e3b602fdbb2b07786b82a2c62d45bf315f5961bc3f1a6dfeb9ae okhttp-dnsoverhttps-5.5.1.jar https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-dnsoverhttps/5.5.1/okhttp-dnsoverhttps-5.5.1.jar
+26e45873bfead71a617cf75f8672938721608b39785140eb7e4a4bb9fb353b07 logging-interceptor-5.5.1.jar https://repo.maven.apache.org/maven2/com/squareup/okhttp3/logging-interceptor/5.5.1/logging-interceptor-5.5.1.jar
+b97b640557a650d15411f2be29aef558c4e422a83653cb18ba494311dbed18be okio-jvm-3.18.1.jar https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.18.1/okio-jvm-3.18.1.jar
+263bdc679e1f62012db7b091796279b6d71cf36f4797a98ff1ace05835f201c8 kotlin-stdlib-2.1.21.jar https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.1.21/kotlin-stdlib-2.1.21.jar

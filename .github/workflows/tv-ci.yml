@@ -1,0 +1,439 @@
+name: TV automated verification
+'on':
+  push:
+    branches:
+    - release
+    paths-ignore:
+    - docs/**
+    - README.md
+    - .github/release-request.json
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Run all 28 ordinary media/UI lanes (otherwise key smoke lanes)
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: tv-main-ci-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  host-contracts:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      with:
+        persist-credentials: false
+    - name: Restore verified local 593 reference helpers
+      run: python3 -I -B scripts/tv598/prepare-reference.py test-reference
+    - name: Verify untouched upstream and Mobile source inputs
+      run: |
+        set -euo pipefail
+        python3 -I -B scripts/tv598/verify-upstream-inputs.py
+        python3 -I -B - <<'PY'
+        from pathlib import Path
+        import json
+        import xml.etree.ElementTree as ET
+        root = Path("tv/overrides")
+        for p in root.rglob("*.xml"):
+            ET.parse(p)
+        for p in root.rglob("*.java"):
+            text = p.read_text()
+            assert not any(line.startswith(("<<<<<<< ", "||||||| ", ">>>>>>> ")) for line in text.splitlines()), p
+        report = json.loads(Path("tv/port-status.json").read_text())
+        print("TV598_SOURCE_OVERLAY_PENDING", len(report["pending_paths"]))
+        print("TV598_ORIGINAL_UPSTREAM_AND_MOBILE_INPUTS_UNCHANGED")
+        PY
+    - name: Execute inherited custom policy and 44 synthetic form inputs from the staged TV sources
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        root=tv/overrides/tv-extension/src
+        mkdir "$RUNNER_TEMP/tv598-policy"
+        javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/tv598-policy" \
+          "$root"/main/java/com/fingmi593/policy/*.java \
+          "$root"/test/java/com/fingmi593/policy/*.java
+        java -cp "$RUNNER_TEMP/tv598-policy" com.fingmi593.policy.PolicyContract
+        python3 -I -B - <<'PY' | java -cp "$RUNNER_TEMP/tv598-policy" com.fingmi593.policy.DraftFixtureContract
+        from pathlib import Path
+        import json,base64
+        source = Path("tv/overrides/native-bridge/bridge/testdata/shares.json")
+        rows = json.loads(source.read_text())
+        assert len({row["id"] for row in rows}) == len(rows) == 44
+        for index, row in enumerate(rows):
+            print("fixture-%02d" % index + "\t" + base64.b64encode(row["link"].encode()).decode())
+        PY
+    - name: Exercise the exact ported track adapter using inert Android widget doubles
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-track-rows.py
+        echo TV598_HOST_ONLY_NOT_APK_OR_ANDROID_ACCEPTANCE
+    - name: Exercise exact EPG parser and loader against locked dependencies and synthetic localhost HTTP
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-epg.py
+        python3 -I -B scripts/tv598/test-catchup-template.py
+        python3 -I -B scripts/tv598/test-protected-catchup.py
+        python3 -I -B scripts/tv598/test-resolver-gate.py
+    - name: Parse every staged Java source without claiming type or Android validation
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-syntax.py
+    - name: Run real remote-browser entry with synthetic DOM and fetch boundaries
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        node --check tv/overrides/app/src/main/assets/js/remote.js
+        status=0
+        node scripts/tv598/test-remote-seek.cjs tv/overrides/app/src/main/assets/js/remote.js || status=1
+        node scripts/tv598/test-remote-status-retry.cjs tv/overrides/app/src/main/assets/js/remote.js || status=1
+        exit "$status"
+    - name: Exercise finite seek arithmetic and frame-aligned PCM helpers
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-compat-values.py
+    - name: Check owned-source class replacement without touching native bytes
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-source-archives.py
+        python3 -I -B scripts/tv598/test-fresh-mpv-input.py
+    - name: Exercise asynchronous subtitle request ownership with inert value doubles
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-subtitle-requests.py
+        python3 -I -B scripts/tv598/test-mpv-default-font.py
+        python3 -I -B scripts/tv598/test-subtitle-driver.py
+        python3 -I -B scripts/tv598/test-subtitle-resume-driver.py
+        python3 -I -B scripts/tv598/test-controls-driver.py
+    - name: Exercise real preload ownership with inert playlist and manager boundaries
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-next-preload.py
+    - name: Parse synthetic provider comments with bounded real source parsers
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-comment-parsers.py
+    - name: Exercise bounded TV action leases and exact completion ownership
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-tv-buttons.py
+    - name: Exercise exact UTC and NPT catch-up request response mapping
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-rtsp-range.py
+    - name: Exercise real rebuffer ownership and cache budget changes
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-runtime-guards.py
+    - name: Verify three-generation custom station aliases with actual current policy
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-live-rules-history.py
+    - name: Exercise exact artifact provenance and extraction boundaries
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-durable-inputs.py
+        python3 -I -B scripts/tv598/restore-build-inputs.py "$RUNNER_TEMP/tv598-verified-durable-inputs"
+        python3 -I -B scripts/tv598/test-apk-staging.py
+        python3 -I -B scripts/tv598/test-recorded-evidence.py
+        python3 -I -B scripts/tv598/test-current-native-receipts.py
+        python3 -I -B scripts/tv598/test-mumu-jdwp-threads.py
+        python3 -I -B scripts/tv598/test-output-mode.py
+        python3 -I -B scripts/tv598/test-mpv-passthrough-gate.py
+        python3 -I -B scripts/tv598/test-output-settings.py
+        python3 -I -B scripts/tv598/test-preference-owners.py
+        python3 -I -B scripts/tv598/test-control-crash.py test-reference
+        python3 -I -B scripts/tv598/test-media-driver.py
+        python3 -I -B scripts/tv598/test-settings-driver.py
+        python3 -I -B scripts/tv598/test-live-navigation-driver.py
+        python3 -I -B scripts/tv598/test-background-driver.py
+        python3 -I -B scripts/tv598/test-track-driver.py
+        python3 -I -B scripts/tv598/test-buttons-driver.py
+        python3 -I -B scripts/tv598/test-episode-driver.py
+        python3 -I -B scripts/tv598/test-search-retry-driver.py
+        python3 -I -B scripts/tv598/test-guide-driver.py
+        python3 -I -B scripts/tv598/test-catchup-driver.py
+        python3 -I -B scripts/tv598/test-storage-driver.py
+        python3 -I -B scripts/tv598/test-library-ui-driver.py
+        python3 -I -B scripts/tv598/test-live-library-driver.py
+        python3 -I -B scripts/tv598/test-live-source-driver.py
+        python3 -I -B scripts/tv598/test-folder-driver.py
+        python3 -I -B scripts/tv598/test-external-return-driver.py
+        python3 -I -B scripts/tv598/test-android-driver.py
+    - name: Exercise current backup rows, typed restoration and concurrent rollback
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        status=0
+        python3 -I -B scripts/tv598/test-backup-selection.py || status=1
+        python3 -I -B scripts/tv598/test-backup-numeric.py || status=1
+        python3 -I -B scripts/tv598/test-backup-rollback.py || status=1
+        exit "$status"
+    - name: Exercise scoped HTTP cancellation and protected STRM source admission
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-scoped-sources.py
+    - name: Exercise current recovery adapter with pinned inert Android callback scenarios
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-network-recovery.py
+        python3 -I -B scripts/tv598/test-home-receipt.py
+        python3 -I -B scripts/tv598/test-home-task.py
+        python3 -I -B scripts/tv598/test-home-callback.py
+        python3 -I -B scripts/tv598/test-home-driver.py
+        python3 -I -B scripts/tv598/test-home-response.py
+        python3 -I -B scripts/tv598/test-loader-retirement.py
+    - name: Exercise current one-shot phone draft transport with real messages and fake sockets
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-phone-transfer.py
+    - name: Exercise current external return and Home refresh methods with inert fixtures
+      if: always() && !cancelled()
+      run: |
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B scripts/tv598/test-screen-owners.py
+        python3 -I -B scripts/tv598/test-library-owners.py
+        python3 -I -B scripts/tv598/test-renderer-owners.py
+        python3 -I -B scripts/tv598/test-expanded-owners.py
+        python3 -I -B scripts/tv598/test-extra-owned-flows.py
+        python3 -I -B scripts/tv598/test-source-wallpaper.py
+        python3 -I -B scripts/tv598/test-wallpaper-driver.py
+        python3 -I -B scripts/tv598/test-ordinary-catalog.py
+        python3 -I -B scripts/tv598/test-live-candidate.py
+        python3 -I -B scripts/tv598/test-nonconflict-review.py
+        python3 -I -B scripts/tv598/test-unchanged-review.py
+        python3 -I -B scripts/tv598/test-custom-additions.py
+        python3 -I -B scripts/tv598/test-log-redaction.py
+        python3 -I -B scripts/tv598/test-source-retention.py
+        python3 -I -B scripts/tv598/test-older-module-map.py
+        python3 -I -B scripts/tv598/test-older-projections.py
+        python3 -I -B scripts/tv598/test-artwork-owner.py
+        python3 -I -B scripts/tv598/test-search-owners.py
+  native-loopback:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+        - ubuntu-24.04
+        - ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      with:
+        persist-credentials: false
+    - name: Stage unchanged current native source and locked toolchain
+      env:
+        GOENV: 'off'
+        GOWORK: 'off'
+        GOTOOLCHAIN: go1.27.5
+        GOPROXY: https://proxy.golang.org
+        GOSUMDB: sum.golang.org
+        GOVCS: '*:off'
+      run: |
+        set -euo pipefail
+        mkdir "$RUNNER_TEMP/native-loopback" "$RUNNER_TEMP/native-loopback-evidence"
+        cp -a tv/overrides/native-bridge/. "$RUNNER_TEMP/native-loopback/"
+        cp scripts/tv598/native-loopback-guard_test.go.in "$RUNNER_TEMP/native-loopback/bridge/owned_loopback_test.go"
+        cd "$RUNNER_TEMP/native-loopback"
+        go mod download
+        go list -mod=readonly -m -json all > "$RUNNER_TEMP/native-loopback-evidence/modules.json"
+        go mod verify
+        cmp go.mod "$GITHUB_WORKSPACE/tv/overrides/native-bridge/go.mod"
+        cmp go.sum "$GITHUB_WORKSPACE/tv/overrides/native-bridge/go.sum"
+        go version > "$RUNNER_TEMP/native-loopback-evidence/toolchain.txt"
+        sha256sum bridge/*.go go.mod go.sum > "$RUNNER_TEMP/native-loopback-evidence/source.sha256"
+        GOPROXY=off go test -mod=readonly -c -o "$RUNNER_TEMP/native-loopback-test" ./bridge
+    - name: Exercise owned fixture and exact production Start without external network
+      run: |
+        set -euo pipefail
+        sudo -n /usr/bin/systemd-run --quiet --wait --pipe --collect --service-type=exec \
+          "--unit=tv598-native-loopback-$GITHUB_RUN_ID-${{ matrix.runner }}" \
+          "--uid=$(id -u)" "--gid=$(id -g)" "--working-directory=$RUNNER_TEMP/native-loopback" \
+          -p PrivateNetwork=yes -p NoNewPrivileges=yes -p PrivateTmp=yes \
+          -p RuntimeMaxSec=120 -p TimeoutStopSec=10 \
+          -- /usr/bin/env "TV598_NATIVE_LOOPBACK_RECEIPT=$RUNNER_TEMP/native-loopback-evidence/receipt.json" \
+          "$RUNNER_TEMP/native-loopback-test" -test.v -test.run '^TestOwnedLoopback(DestinationGuard|DNSGuard|Lifecycle)$' -test.timeout 110s \
+          2>&1 | tee "$RUNNER_TEMP/native-loopback-evidence/runtime.log"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      if: always()
+      with:
+        name: tv598-native-loopback-${{ matrix.runner }}-${{ github.sha }}
+        path: ${{ runner.temp }}/native-loopback-evidence/
+        if-no-files-found: warn
+        retention-days: 14
+    - name: Retire owned temporary unit
+      if: always()
+      run: sudo -n systemctl stop "tv598-native-loopback-$GITHUB_RUN_ID-${{ matrix.runner }}.service" || true
+  share-formats:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+        - ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      with:
+        persist-credentials: false
+    - name: Stage unchanged current native source and locked toolchain
+      env:
+        GOENV: 'off'
+        GOWORK: 'off'
+        GOTOOLCHAIN: go1.27.5
+        GOPROXY: https://proxy.golang.org
+        GOSUMDB: sum.golang.org
+        GOVCS: '*:off'
+      run: |
+        set -euo pipefail
+        mkdir "$RUNNER_TEMP/share-compat" "$RUNNER_TEMP/share-compat-evidence"
+        cp -a tv/overrides/native-bridge/. "$RUNNER_TEMP/share-compat/"
+        cp scripts/tv598/share-format-compat_test.go.in "$RUNNER_TEMP/share-compat/bridge/client_share_format_test.go"
+        cd "$RUNNER_TEMP/share-compat"
+        go mod download
+        go list -mod=readonly -m -json all > "$RUNNER_TEMP/share-compat-evidence/modules.json"
+        go mod verify
+        cmp go.mod "$GITHUB_WORKSPACE/tv/overrides/native-bridge/go.mod"
+        cmp go.sum "$GITHUB_WORKSPACE/tv/overrides/native-bridge/go.sum"
+        go version > "$RUNNER_TEMP/share-compat-evidence/toolchain.txt"
+        sha256sum bridge/library.go go.mod go.sum > "$RUNNER_TEMP/share-compat-evidence/source.sha256"
+        gofmt -w bridge/compat.go bridge/client_share_format_test.go
+        cp bridge/compat.go bridge/client_share_format_test.go "$RUNNER_TEMP/share-compat-evidence/"
+        GOPROXY=off go test -mod=readonly -c -o "$RUNNER_TEMP/share-compat-test" ./bridge
+    - name: Check exact current parser and native schema without network access
+      run: |
+        set -euo pipefail
+        sudo -n /usr/bin/systemd-run --quiet --wait --pipe --collect --service-type=exec \
+          "--unit=tv598-share-compat-$GITHUB_RUN_ID-${{ matrix.runner }}" \
+          "--uid=$(id -u)" "--gid=$(id -g)" "--working-directory=$RUNNER_TEMP/share-compat/bridge" \
+          -p PrivateNetwork=yes -p NoNewPrivileges=yes -p PrivateTmp=yes \
+          -p RuntimeMaxSec=120 -p TimeoutStopSec=10 \
+          -- /usr/bin/env "TV598_SHARE_RECEIPT=$RUNNER_TEMP/share-compat-evidence/receipt.json" \
+          "$RUNNER_TEMP/share-compat-test" -test.v -test.run '^Test(ClientShareFormatProjection|Shares|Invalid)$' -test.timeout 110s \
+          2>&1 | tee "$RUNNER_TEMP/share-compat-evidence/runtime.log"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      if: always()
+      with:
+        name: tv598-share-compat-${{ matrix.runner }}-${{ github.sha }}
+        path: ${{ runner.temp }}/share-compat-evidence/
+        if-no-files-found: warn
+        retention-days: 14
+    - name: Retire owned temporary unit
+      if: always()
+      run: sudo -n systemctl stop "tv598-share-compat-$GITHUB_RUN_ID-${{ matrix.runner }}.service" || true
+  build-test:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+    - &id001
+      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      with:
+        persist-credentials: false
+        path: current
+    - name: Restore verified local 593 reference helpers
+      run: python3 -I -B current/scripts/tv598/prepare-reference.py reference
+    - name: Build exact isolated dual-ABI TV test APKs
+      run: bash current/scripts/tv598/build-tv.sh test
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: tv-current-test-pair
+        path: ${{ runner.temp }}/tv598-pair/
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0
+  android:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release'
+    needs: build-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ${{ fromJSON(inputs.full && '["media","media9","vod-playback","live-playback","track-ui","guide-ui","catalog-ui","search-retry","storage-ui","background-ui","settings-ui","home-recovery","wallpaper-ui","controls-ui","subtitle-ui","subtitle-resume-ui","library-ui","autonext-ui","live-library-ui","external-return-ui","live-source-ui","keyboard","folder-ui","buttons-ui","remote-ui","catchup-ui","dlna-ui","optical-ui"]'
+          || '["media","settings-ui","live-playback","subtitle-ui","optical-ui"]') }}
+    steps:
+    - *id001
+    - name: Restore verified local 593 reference helpers
+      run: python3 -I -B current/scripts/tv598/prepare-reference.py reference
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: tv-current-test-pair
+        path: ${{ runner.temp }}/tv598-pair
+    - name: Verify current artifact identity and execute selected isolated lane
+      env:
+        APK_SOURCE: ${{ github.sha }}
+        LANE: ${{ matrix.lane }}
+      run: |-
+        python3 -I -B current/scripts/tv598/verify-built-pair.py "$RUNNER_TEMP/tv598-pair" "$APK_SOURCE"
+        bash current/scripts/tv598/run-android-lane.sh "$LANE"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      if: always()
+      with:
+        name: tv-${{ matrix.lane }}-${{ github.sha }}
+        path: |-
+          ${{ runner.temp }}/tv598-avd/*results/
+          ${{ runner.temp }}/tv598-avd/*INPUT*.json
+          ${{ runner.temp }}/tv598-avd/environment.json
+          ${{ runner.temp }}/tv598-pair/APK_MANIFEST.json
+        if-no-files-found: warn
+        retention-days: 14

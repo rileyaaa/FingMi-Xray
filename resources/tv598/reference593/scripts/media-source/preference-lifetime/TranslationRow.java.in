@@ -1,0 +1,87 @@
+import java.util.*;
+import java.util.function.*;
+public class TranslationRow {
+  @interface DrawableRes{} @interface NonNull{} @interface Nullable{} @interface StringRes{}
+  static class R {static class drawable{static final int ic_action_check=1,ic_translation_disabled=2,ic_translation_setup=3,ic_translation_move=4;}static class string{static final int translation_enabled=1,translation_disabled=2,translation_needs_setup=3,translation_sorting=4,module_testing=5;}}
+  static class Context{String getString(int n){return "State"+n;}}
+  static class LayoutInflater{static LayoutInflater from(Context c){return new LayoutInflater();}}
+  interface Click {void onClick(View v);}interface LongClick {boolean onLongClick(View v);}
+  static class View{
+    static final int VISIBLE=0,GONE=8;boolean shown=true,attached=true,enabled=true,pressed,selected;
+    int label,icon,visibility;Click click;LongClick longClick;ArrayDeque<Runnable> pending=new ArrayDeque<>();
+    void setOnClickListener(Click c){click=c;}void setOnLongClickListener(LongClick c){longClick=c;}
+    boolean isShown(){return shown;}boolean isAttachedToWindow(){return attached;}boolean isEnabled(){return enabled;}
+    void cancelPendingInputEvents(){pending.clear();}void setPressed(boolean b){pressed=b;}void setSelected(boolean b){selected=b;}
+    Context getContext(){return new Context();}void setVisibility(int v){visibility=v;}void setText(int x){label=x;}void setImageResource(int x){icon=x;}
+    void click(){if(click!=null)click.onClick(this);}boolean hold(){return longClick!=null&&longClick.onLongClick(this);}
+    void postClick(){pending.add(this::click);}void postHold(){pending.add(()->hold());}void flush(){while(!pending.isEmpty())pending.remove().run();}
+  }
+  static class ViewGroup extends View{}
+  static class ViewCompat{static void setStateDescription(View v,String s){}}
+  static class RecyclerView{
+    static final int NO_POSITION=-1;
+    static abstract class Adapter<H extends ViewHolder>{
+      boolean stable;
+      void setHasStableIds(boolean b){stable=b;}void notifyItemChanged(int p,Object payload){if(p<0)throw new IllegalArgumentException("retired item");}
+      void notifyItemRemoved(int p){}void notifyItemInserted(int p){}void notifyItemMoved(int a,int b){}
+      public long getItemId(int p){return -1;}public abstract H onCreateViewHolder(ViewGroup v,int t);
+      public abstract void onBindViewHolder(H h,int position);public void onBindViewHolder(H h,int p,List<Object> payloads){onBindViewHolder(h,p);}
+      public abstract int getItemCount();public void onViewRecycled(H h){}public void onViewDetachedFromWindow(H h){}
+    }
+    static class ViewHolder{final View itemView;Adapter<?> adapter;int position;ViewHolder(View v){itemView=v;}
+      int getBindingAdapterPosition(){return position;}Adapter<?> getBindingAdapter(){return adapter;}}
+  }
+  static class ItemTranslationServiceBinding{final ViewGroup root=new ViewGroup();final View serviceName=new View(),serviceStatus=new View(),serviceProgress=new View();
+    ViewGroup getRoot(){return root;}static ItemTranslationServiceBinding inflate(LayoutInflater l,ViewGroup p,boolean attach){return new ItemTranslationServiceBinding();}}
+  record ProviderOption<T>(T service,boolean enabled,boolean isReady){}
+  static class SubtitleTranslationSetting {
+    enum Service{A(1),B(2),C(3);final int label;Service(int n){label=n;}}
+    static List<ProviderOption<Service>> choices;
+    static List<ProviderOption<Service>> getOptions(){return choices;}
+    static boolean usesConfiguredOrder(){return false;}static List<Service> saved=List.of();static void putPriority(List<Service> p){saved=p;}
+  }
+  enum AudioTranslationService{A(1),B(2);final int label;AudioTranslationService(int n){label=n;}}
+  static class AudioTranslationSetting{
+    static List<ProviderOption<AudioTranslationService>> getOptions(){return List.of(new ProviderOption<>(AudioTranslationService.A,true,true));}
+    static boolean usesConfiguredOrder(){return false;}static void putPriority(List<AudioTranslationService> l){}
+  }
+  static class SubtitleServiceSetting{
+    enum Service{A(1),B(2);final int label;Service(int n){label=n;}}
+    static List<ProviderOption<Service>> getOptions(){return List.of(new ProviderOption<>(Service.A,true,true),new ProviderOption<>(Service.B,true,true));}
+  }
+  @@ADAPTER@@
+  static class Fixture{
+    static final SubtitleTranslationSetting.Service A=SubtitleTranslationSetting.Service.A,B=SubtitleTranslationSetting.Service.B,C=SubtitleTranslationSetting.Service.C;
+    final TranslationServiceAdapter<SubtitleTranslationSetting.Service> adapter;
+    final TranslationServiceAdapter.ViewHolder h;int clicks,sorts;SubtitleTranslationSetting.Service opened;
+    Fixture(){set(A,B,C);SubtitleTranslationSetting.saved=List.of();adapter=TranslationServiceAdapter.subtitles(ch->{clicks++;opened=ch;},ad->sorts++);h=adapter.onCreateViewHolder(new ViewGroup(),0);bind(0);}
+    void set(SubtitleTranslationSetting.Service... services){SubtitleTranslationSetting.choices=Arrays.stream(services).map(s->new ProviderOption<>(s,true,true)).toList();}
+    void bind(int r){h.position=r;h.adapter=adapter;adapter.onBindViewHolder(h,r);}
+    void status(int r){h.position=r;adapter.onBindViewHolder(h,r,List.of(TranslationServiceAdapter.STATUS));}
+    View row(){return h.itemView;}
+  }
+  interface Check{boolean run();}
+  static int total,passed;static List<String> failures=new ArrayList<>();
+  static void verify(String n,Check c){total++;try{if(c.run()){passed++;return;}}catch(RuntimeException e){}failures.add(n);}
+  public static void main(String[] args){
+    verify("current_service_click",()->{Fixture f=new Fixture();f.row().click();return f.clicks==1&&f.opened==Fixture.A;});
+    verify("normal_sort_and_confirm",()->{Fixture f=new Fixture();boolean held=f.row().hold();int pos=f.adapter.moveSelection(1);f.adapter.finishMove(true);return held&&f.sorts==1&&pos==1&&SubtitleTranslationSetting.saved.equals(List.of(Fixture.B,Fixture.A,Fixture.C));});
+    verify("old_queued_click_rebind",()->{Fixture f=new Fixture();f.row().postClick();f.bind(1);f.row().flush();return f.clicks==0;});
+    verify("old_queued_hold_rebind",()->{Fixture f=new Fixture();f.row().postHold();f.bind(1);f.row().flush();return f.sorts==0;});
+    verify("old_direct_listener_after_rebind",()->{Fixture f=new Fixture();Click old=f.row().click;f.bind(1);old.onClick(f.row());return f.clicks==0;});
+    verify("current_click_after_rebind",()->{Fixture f=new Fixture();f.bind(1);f.row().click();return f.clicks==1&&f.opened==Fixture.B;});
+    verify("removed_service_hold",()->{Fixture f=new Fixture();f.set(Fixture.B,Fixture.C);f.adapter.reloadOrder();f.row().hold();return f.sorts==0;});
+    verify("removed_service_click",()->{Fixture f=new Fixture();f.set(Fixture.B,Fixture.C);f.adapter.reloadOrder();f.row().click();return f.clicks==0;});
+    verify("status_payload_correct_service",()->{Fixture f=new Fixture();f.status(1);f.row().click();return f.clicks==1&&f.opened==Fixture.B&&f.h.binding.serviceName.label==Fixture.B.label;});
+    verify("same_service_status_preserves_input",()->{Fixture f=new Fixture();f.row().postClick();f.status(0);f.row().flush();return f.clicks==1&&f.opened==Fixture.A;});
+    verify("moved_real_row_keeps_identity",()->{Fixture f=new Fixture();f.adapter.moveItem(0,1);f.h.position=1;f.row().click();return f.clicks==1&&f.opened==Fixture.A;});
+    verify("moved_wrong_row_refused",()->{Fixture f=new Fixture();f.adapter.moveItem(0,1);f.row().click();return f.clicks==0;});
+    verify("recycle_retires_old_listener",()->{Fixture f=new Fixture();Click old=f.row().click;f.adapter.onViewRecycled(f.h);old.onClick(f.row());return f.clicks==0;});
+    verify("detach_cancels_pending",()->{Fixture f=new Fixture();f.row().postClick();f.adapter.onViewDetachedFromWindow(f.h);f.row().attached=false;f.row().attached=true;f.row().flush();return f.clicks==0;});
+    verify("reattached_current_row_works",()->{Fixture f=new Fixture();f.adapter.onViewDetachedFromWindow(f.h);f.row().attached=false;f.row().attached=true;f.row().click();return f.clicks==1&&f.opened==Fixture.A;});
+    verify("hidden_disabled_row",()->{Fixture f=new Fixture();f.row().shown=false;f.row().click();f.row().shown=true;f.row().enabled=false;f.row().click();return f.clicks==0;});
+    verify("foreign_adapter_refused",()->{Fixture f=new Fixture();Fixture g=new Fixture();f.h.adapter=g.adapter;f.row().click();return f.clicks==0;});
+    verify("ordinary_subtitle_provider",()->{List<SubtitleServiceSetting.Service> opened=new ArrayList<>();var a=TranslationServiceAdapter.subtitleSources(opened::add);var h=a.onCreateViewHolder(new ViewGroup(),0);h.adapter=a;h.position=1;a.onBindViewHolder(h,1);h.itemView.click();return opened.equals(List.of(SubtitleServiceSetting.Service.B))&&h.itemView.longClick==null;});
+    System.out.println("TV_TRANSLATION_ROW_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));if(passed!=total)System.exit(2);
+  }
+}

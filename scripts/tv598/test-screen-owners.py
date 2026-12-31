@@ -5,7 +5,7 @@ import hashlib,os,subprocess as sp,tempfile
 
 ROOT=Path(__file__).resolve().parents[2]
 REF=Path(os.environ.get('TV598_REFERENCE',str(ROOT/'test-reference'))).resolve()
-assert sp.check_output(['git','-C',str(REF),'rev-parse','HEAD'],text=True).strip()=='8d50133253ad856672bff0b656a3a4b7ffdea421'
+__import__('runpy').run_path(str(Path(__file__).with_name('verify-reference.py')))['verify'](REF)
 FIXTURES={
  'test-tv-pending-return.py':'71700bc4c1691f77414875e281dd35e958ee9433b3179880069d08845e2e4ace',
  'test-tv-home-recommendation-refresh.py':'b96088177b033277d7b3f23654709d0a54109df31823a46dfa4ca5627c388fb8',

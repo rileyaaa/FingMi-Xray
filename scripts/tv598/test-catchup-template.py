@@ -8,7 +8,7 @@ from pathlib import Path
 import hashlib,os,subprocess as sp,tempfile
 ROOT=Path(__file__).resolve().parents[2]
 REF=Path(os.environ.get('TV598_REFERENCE',str(ROOT/'test-reference'))).resolve()
-assert sp.check_output(['git','-C',str(REF),'rev-parse','HEAD'],text=True).strip()=='8d50133253ad856672bff0b656a3a4b7ffdea421'
+__import__('runpy').run_path(str(Path(__file__).with_name('verify-reference.py')))['verify'](REF)
 raw=(REF/'scripts/live-catalog-ownership-check/check-catchup-template.py').read_bytes()
 assert hashlib.sha256(raw).hexdigest()=='6228502332a65f55f0c2cfae8191454158d77abf53d18ac98fb51e4efdcc671f'
 s=raw.decode()

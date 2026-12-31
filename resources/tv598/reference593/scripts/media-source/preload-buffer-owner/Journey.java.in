@@ -1,0 +1,166 @@
+import java.util.*;
+import java.util.function.*;
+public class Journey {
+    @interface Nullable {}
+    static class C { @interface TrackType {} static final int TRACK_TYPE_AUDIO=1,TRACK_TYPE_VIDEO=2; }
+    enum DecoderMode {AUTO, SOFTWARE}
+    static final int RESIZE_MODE_FILL=1, RESIZE_MODE_FIT=2, RESIZE_MODE_ZOOM=3;
+    static class MpvUtil {static boolean checkInstalled(){return RuntimeModule.installed;}}
+    static class RuntimeModule { static boolean installed=true; static final RuntimeModule MPV=new RuntimeModule(); boolean isInstalled(){return installed;} }
+    static class OutputSetting { static boolean isTunnel(){return false;} static final int RENDER_SURFACE=0; static void putRender(int r){} }
+    static class Prefers {
+        static final Map<String,Object> map=new HashMap<>();
+        static int getInt(String k,int d){return (int)map.getOrDefault(k,d);}
+        static int getInt(String k){return getInt(k,0);}
+        static boolean getBoolean(String k,boolean d){return (boolean)map.getOrDefault(k,d);}
+        static boolean getBoolean(String k){return getBoolean(k,false);}
+        static String getString(String k){return (String)map.getOrDefault(k,"");}
+        static void put(String k,Object v){map.put(k,v);}
+    }
+    @@PreloadSetting@@
+    @@PlayerSetting@@
+    static class R {static class id {static final int output=1,mpvConf=2,buffer=3,ua=4,background=5,adblock=6;}static class string{static final int player_preload_time_value=7,player_preload_threads_value=8;}static class array{static final int select_engine=9;}}
+    static class android {static class R {static class color {static final int transparent=0;}}}
+    static class ResUtil {static String[] getStringArray(int id){return new String[]{"EXO","MPV"};}}
+    static class Setting {static String getSwitch(boolean v){return v?"ON":"OFF";}static boolean isAdblock(){return false;}}
+    static class FileUtil {static String byteCountToDisplaySize(long n){return Long.toString(n);}}
+    interface DialogInterface {}
+    static class LayoutInflater {}
+    static class Intent {Intent(Activity a,Class<?> k){}}
+    static class Bundle {Map<String,Integer> map=new HashMap<>();void putInt(String k,int n){map.put(k,n);}int getInt(String k){return map.getOrDefault(k,0);}}
+    static class Event {final boolean enter;Event(boolean b){enter=b;}}
+    interface Click {void onClick(View v);}
+    interface Key {boolean onKey(View v,int k,Event e);}
+    interface Change {void onChange(Slider s,float value,boolean user);}
+    static class View {
+        static final int VISIBLE=0,GONE=8;boolean shown=true,enabled=true,attached=true,focusedWindow=true,pressed;
+        Click click;Key key;ArrayDeque<Runnable> queue=new ArrayDeque<>();
+        boolean isShown(){return shown;}boolean isEnabled(){return enabled;}boolean isAttachedToWindow(){return attached;}boolean hasWindowFocus(){return focusedWindow;}
+        void setVisibility(int v){shown=v==VISIBLE;}void setPressed(boolean b){pressed=b;}
+        void cancelPendingInputEvents(){queue.clear();}void requestFocus(){}
+        void setNextFocusDownId(int i){}void setNextFocusUpId(int i){}
+        void setOnClickListener(Click c){click=c;}void setOnKeyListener(Key k){key=k;}
+        void click(){if(click!=null)click.onClick(this);}void queuedClick(){queue.add(this::click);}void flush(){while(!queue.isEmpty())queue.remove().run();}
+    }
+    static class Text extends View {String text="";void setText(String v){text=v;}}
+    static class Slider extends View {
+        Change change;float val;
+        void addOnChangeListener(Change c){change=c;}void setValueTo(float v){}void setValueFrom(float v){}void setStepSize(float v){}
+        void setLabelFormatter(Function<Float,String> f){}void submit(float v,boolean user){val=v;if(change!=null)change.onChange(this,v,user);}
+        void queuedChange(float v){queue.add(()->submit(v,true));}
+        boolean enter(){return key.onKey(this,23,new Event(true));}
+    }
+    static class KeyUtil{static boolean isEnterKey(Event e){return e.enter;}}
+    static class SliderUtil{static void setValue(Slider s,float v){s.submit(v,false);}static float snap(Slider s,float v){return v;}}
+    interface ViewBinding {View getRoot();}
+    static class ActivitySettingPreloadBinding implements ViewBinding {
+        final View preload=new View(),preloadNext=new View(),preloadDecoder=new View(),preloadSize=new View(),preloadTime=new View(),preloadThread=new View();
+        final Text preloadText=new Text(),preloadNextText=new Text(),preloadDecoderText=new Text(),preloadSizeText=new Text(),preloadTimeText=new Text(),preloadThreadText=new Text();
+        public View getRoot(){return preload;}static ActivitySettingPreloadBinding inflate(LayoutInflater f){return new ActivitySettingPreloadBinding();}
+    }
+    static class ActivitySettingPlayerBinding {
+        final View engine=new View(),buffer=new View(),background=new View(),adblock=new View(),mpvConf=new View(),ua=new View();
+        final Text engineText=new Text(),bufferText=new Text(),backgroundText=new Text(),adblockText=new Text();
+    }
+    static class DialogBufferBinding implements ViewBinding {final Slider slider=new Slider();public View getRoot(){return slider;}static DialogBufferBinding inflate(LayoutInflater l){return new DialogBufferBinding();}}
+    static class DialogSpeedBinding implements ViewBinding {final Slider slider=new Slider();public View getRoot(){return slider;}static DialogSpeedBinding inflate(LayoutInflater l){return new DialogSpeedBinding();}}
+    static class MaterialAlertDialogBuilder{MaterialAlertDialogBuilder setView(View view){return this;}}
+    static class Fragment {
+        boolean added=true,removing,detached;
+        boolean isAdded(){return added;}boolean isRemoving(){return removing;}boolean isDetached(){return detached;}
+    }
+    static class Activity {boolean finishing,destroyed;void startActivity(Intent i){}boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}boolean hasWindowFocus(){return true;}}
+    static class FragmentActivity extends Activity {final FragmentManager fm=new FragmentManager(this);FragmentManager getSupportFragmentManager(){return fm;}}
+    static class FragmentManager {
+        final FragmentActivity activity;boolean saved,destroyed;List<Fragment> fragments=new ArrayList<>();Queue<Runnable> pending=new ArrayDeque<>();
+        FragmentManager(FragmentActivity a){activity=a;}boolean isDestroyed(){return destroyed;}boolean isStateSaved(){return saved;}
+        List<Fragment> getFragments(){return List.copyOf(fragments);}FragmentTransaction beginTransaction(){return new FragmentTransaction(this);}
+        void enqueue(DialogFragment f,Runnable after){if(saved||destroyed)throw new IllegalStateException();pending.add(()->{fragments.add(f);f.manager=this;((BaseAlertDialog)f).attach(activity);after.run();});}
+        void flush(){while(!pending.isEmpty())pending.remove().run();}
+    }
+    static class FragmentTransaction {
+        final FragmentManager manager;Runnable onCommit=()->{};FragmentTransaction(FragmentManager m){manager=m;}
+        FragmentTransaction runOnCommit(Runnable action){onCommit=action;return this;}
+    }
+    static class DialogFragment extends Fragment {
+        FragmentManager manager;
+        void show(FragmentManager fm,String tag){fm.enqueue(this,()->{});}
+        void show(FragmentTransaction ft,String tag){ft.manager.enqueue(this,ft.onCommit);}
+    }
+    static class BaseActivity extends FragmentActivity {
+        protected ViewBinding getBinding(){return null;}protected void initView(Bundle b){}protected void initEvent(){}protected void onResume(){}protected void onPause(){}public void onWindowFocusChanged(boolean hasFocus){}
+        LayoutInflater getLayoutInflater(){return new LayoutInflater();}String getString(int id,Object... args){return Arrays.toString(args);}
+    }
+    static class Window{final View decor=new View();View getDecorView(){return decor;}void setBackgroundDrawableResource(int n){}}
+    static class Dialog implements DialogInterface {boolean showing;final Window window=new Window();boolean isShowing(){return showing;}Window getWindow(){return window;}}
+    static abstract class BaseAlertDialog extends DialogFragment {
+        FragmentActivity activity;Fragment parent;Dialog dialog;Bundle args;
+        FragmentActivity getActivity(){return activity;}Fragment getParentFragment(){return parent;}Dialog getDialog(){return dialog;}
+        boolean isStateSaved(){return manager!=null&&manager.saved;}
+        void setArguments(Bundle args){this.args=args;}Bundle requireArguments(){return args;}
+        LayoutInflater getLayoutInflater(){return new LayoutInflater();}MaterialAlertDialogBuilder builder(){return new MaterialAlertDialogBuilder();}
+        String getString(int id,Object... args){return Arrays.toString(args);}
+        protected abstract ViewBinding getBinding();protected abstract MaterialAlertDialogBuilder getBuilder();
+        protected void initView(){}protected void initEvent(){}
+        void attach(FragmentActivity a){activity=a;dialog=new Dialog();getBuilder();initView();initEvent();onStart();}
+        public void onStart(){dialog.showing=true;}public void onStop(){dialog.showing=false;}public void onCancel(DialogInterface d){}
+        public void onDismiss(DialogInterface d){if(d==dialog){dialog.showing=false;if(manager!=null)manager.fragments.remove(this);}}
+        void dismiss(){onDismiss(dialog);}
+    }
+    interface BufferListener {void setBuffer(int value);}
+    static class SettingPlayerActivity extends BaseActivity implements BufferListener {
+        ActivitySettingPlayerBinding mBinding=new ActivitySettingPlayerBinding();String[] engine;boolean returnToBackground;boolean engineRowResumed;
+        @@PLAYER_METHODS@@
+    }
+    @@SettingPreloadActivity@@
+    @@TvPreferenceDialogOwner@@
+    @@TvPlaybackSheetLaunch@@
+    @@BufferDialog@@
+    @@PreloadDialog@@
+    static int passed,total;static final List<String> failures=new ArrayList<>();
+    static void verify(String id,Supplier<Boolean> proof){total++;Prefers.map.clear();RuntimeModule.installed=true;try{if(proof.get()){passed++;return;}}catch(RuntimeException e){}failures.add(id);}
+    static SettingPreloadActivity preload(){SettingPreloadActivity a=new SettingPreloadActivity();a.getBinding();a.initView(null);a.initEvent();return a;}
+    static SettingPlayerActivity player(){SettingPlayerActivity a=new SettingPlayerActivity();a.onResume();return a;}
+    static <T extends BaseAlertDialog> T dialog(FragmentActivity a,Class<T> k){a.fm.flush();return k.cast(a.fm.fragments.getFirst());}
+    static void enable(){PreloadSetting.putEnabled(true);PreloadSetting.putNextEpisodeEnabled(true);}
+    public static void main(String[] args){
+        verify("normal_enable_next_decoder",()->{var a=preload();a.mBinding.preload.click();a.mBinding.preloadNext.click();a.mBinding.preloadDecoder.click();return PreloadSetting.isEnabled()&&PreloadSetting.isNextEpisodeEnabled()&&!PreloadSetting.isDecoderPrewarmingEnabled()&&a.mBinding.preloadDecoder.isShown();});
+        verify("queued_next_after_master_off",()->{enable();var a=preload();a.mBinding.preloadNext.queuedClick();a.mBinding.preload.click();a.mBinding.preloadNext.flush();return !PreloadSetting.isEnabled()&&PreloadSetting.isNextEpisodeEnabled();});
+        verify("queued_decoder_after_next_off",()->{enable();var a=preload();a.mBinding.preloadDecoder.queuedClick();a.mBinding.preloadNext.click();a.mBinding.preloadDecoder.flush();return !PreloadSetting.isNextEpisodeEnabled()&&PreloadSetting.isDecoderPrewarmingEnabled();});
+        verify("queued_size_after_disable",()->{enable();var a=preload();a.mBinding.preloadSize.queuedClick();a.mBinding.preload.click();a.mBinding.preloadSize.flush();return a.fm.pending.isEmpty();});
+        verify("master_disabled_detached",()->{var a=preload();a.mBinding.preload.attached=false;a.mBinding.preload.click();return !PreloadSetting.isEnabled();});
+        verify("master_disabled_covered",()->{var a=preload();a.mBinding.preload.focusedWindow=false;a.mBinding.preload.click();return !PreloadSetting.isEnabled();});
+        verify("mpv_time_only",()->{enable();PlayerSetting.putEngine(1);var a=preload();a.mBinding.preloadNext.click();a.mBinding.preloadDecoder.click();a.mBinding.preloadThread.click();return PreloadSetting.isNextEpisodeEnabled()&&PreloadSetting.isDecoderPrewarmingEnabled()&&a.fm.pending.isEmpty()&&a.mBinding.preloadTime.isShown();});
+        verify("mpv_time_write",()->{enable();PlayerSetting.putEngine(1);var a=preload();a.mBinding.preloadTime.click();var d=dialog(a,PreloadDialog.class);d.binding.slider.submit(60,true);return PreloadSetting.getTimeSeconds()==60;});
+        verify("exo_next_size_time_threads",()->{enable();var a=preload();a.mBinding.preloadSize.click();var d=dialog(a,PreloadDialog.class);d.binding.slider.submit(512,true);d.dismiss();a.mBinding.preloadThread.click();d=dialog(a,PreloadDialog.class);d.binding.slider.submit(5,true);d.dismiss();a.mBinding.preloadTime.click();d=dialog(a,PreloadDialog.class);d.binding.slider.submit(80,true);return PreloadSetting.getSizeMb()==512&&PreloadSetting.getThreads()==5&&PreloadSetting.getTimeSeconds()==80;});
+        verify("old_size_after_engine_change",()->{enable();var a=preload();a.mBinding.preloadSize.click();var d=dialog(a,PreloadDialog.class);PlayerSetting.putEngine(1);d.binding.slider.submit(1024,true);return PreloadSetting.getSizeMb()==128;});
+        verify("old_time_after_master_off",()->{enable();var a=preload();a.mBinding.preloadTime.click();var d=dialog(a,PreloadDialog.class);PreloadSetting.putEnabled(false);d.binding.slider.submit(60,true);return PreloadSetting.getTimeSeconds()==120;});
+        verify("preserve_subordinates_on_engine_round_trip",()->{enable();PreloadSetting.putThreads(7);PreloadSetting.putSizeMb(512);var a=preload();PlayerSetting.putEngine(1);a.onResume();a.setPreload(PreloadDialog.THREADS,3);a.setPreload(PreloadDialog.SIZE,256);PlayerSetting.putEngine(0);a.onResume();return PreloadSetting.getThreads()==7&&PreloadSetting.getSizeMb()==512&&a.mBinding.preloadThread.isShown();});
+        verify("preload_duplicate_before_fragment_commit",()->{enable();var a=preload();a.mBinding.preloadThread.click();a.mBinding.preloadThread.click();a.fm.flush();return a.fm.fragments.size()==1;});
+        verify("preload_cross_option_before_commit",()->{enable();var a=preload();a.mBinding.preloadThread.click();a.mBinding.preloadSize.click();var d=dialog(a,PreloadDialog.class);return a.fm.fragments.size()==1&&d.type==PreloadDialog.THREADS;});
+        verify("preload_duplicate_after_commit_and_reopen",()->{enable();var a=preload();a.mBinding.preloadThread.click();var d=dialog(a,PreloadDialog.class);a.mBinding.preloadSize.click();a.fm.flush();if(a.fm.fragments.size()!=1)return false;d.dismiss();a.mBinding.preloadTime.click();return dialog(a,PreloadDialog.class).type==PreloadDialog.TIME;});
+        verify("preload_covered_window_no_write",()->{enable();var a=preload();a.mBinding.preloadSize.click();var d=dialog(a,PreloadDialog.class);d.dialog.window.decor.focusedWindow=false;d.binding.slider.submit(512,true);return PreloadSetting.getSizeMb()==128;});
+        verify("preload_detached_slider_no_write",()->{enable();var a=preload();a.mBinding.preloadSize.click();var d=dialog(a,PreloadDialog.class);d.binding.slider.attached=false;d.binding.slider.submit(512,true);return PreloadSetting.getSizeMb()==128;});
+        verify("preload_covered_enter_no_dismiss",()->{enable();var a=preload();a.mBinding.preloadSize.click();var d=dialog(a,PreloadDialog.class);d.dialog.window.decor.focusedWindow=false;d.binding.slider.enter();return d.dialog.showing;});
+        verify("preload_stop_cancel_old_change",()->{enable();var a=preload();a.mBinding.preloadSize.click();var d=dialog(a,PreloadDialog.class);d.binding.slider.queuedChange(512);d.onStop();d.onStart();d.binding.slider.flush();return PreloadSetting.getSizeMb()==128;});
+        verify("preload_state_saved_no_launch",()->{enable();var a=preload();a.fm.saved=true;try{a.mBinding.preloadSize.click();}catch(IllegalStateException e){return false;}return a.fm.pending.isEmpty();});
+        verify("buffer_exo_normal",()->{var a=player();a.onBuffer(a.mBinding.buffer);var d=dialog(a,BufferDialog.class);d.binding.slider.submit(7,true);return PlayerSetting.getBuffer()==7&&a.mBinding.bufferText.text.equals("7")&&d.binding.slider.enter()&&!d.dialog.showing;});
+        verify("buffer_mpv_hidden_queued_open",()->{var a=player();PlayerSetting.putEngine(1);a.onResume();a.onBuffer(a.mBinding.buffer);return a.fm.pending.isEmpty()&&!a.mBinding.buffer.isShown();});
+        verify("buffer_mpv_late_callback_preserves",()->{var a=player();a.onBuffer(a.mBinding.buffer);var d=dialog(a,BufferDialog.class);d.binding.slider.submit(4,true);PlayerSetting.putEngine(1);d.binding.slider.submit(9,true);return PlayerSetting.getBuffer()==4;});
+        verify("buffer_rapid_duplicate",()->{var a=player();a.onBuffer(a.mBinding.buffer);a.onBuffer(a.mBinding.buffer);a.fm.flush();return a.fm.fragments.size()==1;});
+        verify("buffer_reopen_after_close",()->{var a=player();a.onBuffer(a.mBinding.buffer);var d=dialog(a,BufferDialog.class);d.dismiss();a.onBuffer(a.mBinding.buffer);var d2=dialog(a,BufferDialog.class);return d!=d2&&a.fm.fragments.size()==1;});
+        verify("buffer_covered_window_no_write",()->{var a=player();a.onBuffer(a.mBinding.buffer);var d=dialog(a,BufferDialog.class);d.dialog.window.decor.focusedWindow=false;d.binding.slider.submit(8,true);return PlayerSetting.getBuffer()==1;});
+        verify("buffer_detached_slider_no_write",()->{var a=player();a.onBuffer(a.mBinding.buffer);var d=dialog(a,BufferDialog.class);d.binding.slider.attached=false;d.binding.slider.submit(8,true);return PlayerSetting.getBuffer()==1;});
+        verify("buffer_state_saved_no_launch",()->{var a=player();a.fm.saved=true;try{a.onBuffer(a.mBinding.buffer);}catch(IllegalStateException e){return false;}return a.fm.pending.isEmpty();});
+        verify("buffer_finishing_no_launch",()->{var a=player();a.finishing=true;a.onBuffer(a.mBinding.buffer);return a.fm.pending.isEmpty();});
+        verify("buffer_programmatic_no_write",()->{var a=player();a.onBuffer(a.mBinding.buffer);var d=dialog(a,BufferDialog.class);d.binding.slider.submit(8,false);return PlayerSetting.getBuffer()==1;});
+        verify("buffer_stop_cancel_pending",()->{var a=player();a.onBuffer(a.mBinding.buffer);var d=dialog(a,BufferDialog.class);d.binding.slider.queuedChange(8);d.onStop();d.onStart();d.binding.slider.flush();return PlayerSetting.getBuffer()==1;});
+        verify("preload_queue_off_before_start_then_reopen",()->{enable();var a=preload();a.mBinding.preloadSize.click();a.mBinding.preload.click();a.fm.flush();if(!a.fm.fragments.isEmpty())return false;a.mBinding.preload.click();a.mBinding.preloadTime.click();return dialog(a,PreloadDialog.class).type==PreloadDialog.TIME;});
+        verify("buffer_queue_engine_change_before_start_then_reopen",()->{var a=player();a.onBuffer(a.mBinding.buffer);a.setEngine(a.mBinding.engine);a.fm.flush();if(!a.fm.fragments.isEmpty()||!PlayerSetting.isMpv())return false;a.setEngine(a.mBinding.engine);a.onBuffer(a.mBinding.buffer);return dialog(a,BufferDialog.class).dialog.showing;});
+        verify("preload_restart_after_disable_closes_old_modal",()->{enable();var a=preload();a.mBinding.preloadSize.click();var d=dialog(a,PreloadDialog.class);d.onStop();PreloadSetting.putEnabled(false);d.onStart();return !d.dialog.showing&&a.fm.fragments.isEmpty()&&PreloadSetting.getSizeMb()==128;});
+        verify("buffer_restart_after_mpv_change_closes_old_modal",()->{var a=player();a.onBuffer(a.mBinding.buffer);var d=dialog(a,BufferDialog.class);d.onStop();a.setEngine(a.mBinding.engine);d.onStart();return !d.dialog.showing&&a.fm.fragments.isEmpty()&&PlayerSetting.getBuffer()==1;});
+        verify("valid_child_dialog_writes_when_parent_window_unfocused",()->{enable();var a=preload();a.mBinding.preloadTime.click();var d=dialog(a,PreloadDialog.class);a.mBinding.preloadTime.focusedWindow=false;d.binding.slider.submit(50,true);return PreloadSetting.getTimeSeconds()==50;});
+        System.out.println("TV_PRELOAD_BUFFER_OWNER "+passed+"/"+total+" FAILURES "+String.join(",",failures));
+        if(passed!=total)System.exit(2);
+    }
+}

@@ -1,0 +1,100 @@
+import android.content.*;
+import android.os.*;
+import androidx.media3.common.Player;
+import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.dlna.*;
+import com.fongmi.android.tv.player.*;
+import com.fongmi.android.tv.service.*;
+import com.fongmi.android.tv.ui.activity.*;
+public class Case {
+ static final String A="http://127.0.0.1/a",B="http://127.0.0.1/b",C="http://127.0.0.1/c";
+ static int pass,test;
+ static DLNARendererService svc; static DLNAAvTransportImpl av;
+ static PlaybackService playerService;static PlayerManager first;
+ static Object owner;
+ static void check(String n,boolean yes){test++;if(yes)pass++;System.out.println(n+" "+(yes?"PASS":"FAIL"));}
+ static void selected(String uri)throws Exception{av.setAVTransportURI(null,uri,"");App.flush();}
+ static void init(){App.reset();svc=new DLNARendererService();av=svc.fixtureTransport();owner=new Object();first=new PlayerManager(A);playerService=new PlaybackService(first);}
+ static void prepare(Object o,String uri){@PREPARE@}
+ static void connect(ServiceConnection conn,PlaybackService p){conn.onServiceConnected(new ComponentName(),p.new LocalBinder());}
+ static void active()throws Exception{init();selected(A);svc.activateDlna(owner,A);prepare(owner,A);connect(svc.last,playerService);App.flush();}
+ static void remotePlay()throws Exception{av.play(null,"1");App.flush();}
+ static void remotePause(){av.pause(null);App.flush();}
+ static void remoteSeek()throws Exception{av.seek(null,"REL_TIME","00:00:08");App.flush();}
+ static CastAction next(Object o,String u){return @NEXT@;}
+ static void error(Object o,String u){@ERROR@}
+ public static void main(String[] args)throws Exception{
+  active();ServiceConnection old=svc.last;old.onServiceDisconnected(new ComponentName());
+  boolean retained=av.isCurrentURI(A)&&av.isDlnaActive()&&av.state().equals("TRANSITIONING")&&!av.ownsPlayer()&&playerService.callbacks.size()==0;
+  check("TEMPORARY_DISCONNECT_RETAINS_MEDIA",retained);
+
+  active();old=svc.last;old.onServiceDisconnected(new ComponentName());
+  int launches=av.launches, calls=first.plays;boolean accepted=true;
+  try{remotePlay();remotePause();remoteSeek();}catch(AVTransportException ex){accepted=false;}
+  boolean noDuplicate=av.launches==launches&&first.plays==calls&&first.seeks==0;
+  connect(old,playerService);App.flush();
+  check("SAME_PLAYER_PENDING_CONTROLS",accepted&&noDuplicate&&av.ownsPlayer()&&first.seeks==1&&first.position==8000&&first.pauses==1&&playerService.callbacks.size()==1);
+
+  active();old=svc.last;old.onServiceDisconnected(new ComponentName());
+  PlaybackService replacement=new PlaybackService(new PlayerManager(A));
+  connect(old,replacement);App.flush();int count=replacement.manager.plays;
+  remotePause();boolean unrelated=!av.ownsPlayer()&&replacement.manager.pauses==0;
+  prepare(new Object(),A);boolean oldOwner=!av.ownsPlayer();
+  prepare(owner,A);App.flush();
+  check("NEW_PLAYER_NEEDS_ACTUAL_CAST_OWNER",unrelated&&oldOwner&&av.ownsPlayer()&&replacement.manager.pauses==1&&replacement.manager.plays==count);
+
+  active();old=svc.last;int add=playerService.callbacks.size(),listeners=first.player.listeners.size();
+  connect(old,playerService);
+  check("DUPLICATE_CALLBACK_NOT_REGISTERED_TWICE",add==1&&listeners==1&&playerService.callbacks.size()==1&&first.player.listeners.size()==1);
+
+  active();old=svc.last;old.onBindingDied(new ComponentName());ServiceConnection fresh=svc.last;
+  if(fresh!=old)connect(fresh,playerService);
+  old.onServiceDisconnected(new ComponentName());
+  check("DEAD_BINDING_REPLACED_ONCE_STALE_IGNORED",fresh!=old&&svc.binds==2&&svc.unbinds==1&&av.ownsPlayer()&&playerService.callbacks.size()==1);
+
+  active();old=svc.last;old.onBindingDied(new ComponentName());fresh=svc.last;
+  if(fresh!=old){connect(fresh,playerService);fresh.onBindingDied(new ComponentName());}
+  check("REPEATED_BINDING_DEATH_STOPS",fresh!=old&&svc.binds==2&&svc.unbinds==2&&!av.isCurrentURI(A)&&playerService.callbacks.isEmpty());
+
+  init();selected(A);svc.accept=false;svc.activateDlna(owner,A);
+  check("FALSE_BIND_RELEASES_TRACKING",svc.binds==1&&svc.unbinds==1&&!av.isCurrentURI(A)&&!av.isDlnaActive());
+
+  init();selected(A);svc.activateDlna(owner,A);svc.last.onNullBinding(new ComponentName());
+  check("NULL_BINDING_TERMINAL",svc.unbinds==1&&!av.isCurrentURI(A)&&!av.isDlnaActive());
+
+  active();old=svc.last;selected(B);int newer=av.launches;old.onBindingDied(new ComponentName());App.flush();
+  check("INCOMING_REPLACEMENT_NOT_RESET",av.isCurrentURI(B)&&av.launches==newer&&svc.unbinds==1);
+
+  active();Object stale=owner;owner=new Object();svc.activateDlna(owner,A);prepare(owner,A);av.setNextAVTransportURI(null,B,"");CastAction result=next(stale,A);
+  check("STALE_CAST_CANNOT_CONSUME_NEXT",result==null&&av.hasNext()&&next(owner,A)!=null&&av.isCurrentURI(B));
+
+  active();stale=owner;owner=new Object();svc.activateDlna(owner,A);prepare(owner,A);
+  String before=av.state();error(stale,A);
+  check("STALE_CAST_CANNOT_PUBLISH_ERROR",av.state().equals(before));
+
+  active();svc.deactivateDlna(owner,A);old=svc.last;old.onServiceConnected(new ComponentName(),playerService.new LocalBinder());
+  check("EXPLICIT_EXIT_RETIRES",!av.isCurrentURI(A)&&svc.unbinds==1&&playerService.callbacks.size()==0);
+
+  active();old=svc.last;old.onServiceDisconnected(new ComponentName());selected(B);selected(A);
+  Object newerOwner=new Object();svc.activateDlna(newerOwner,A);connect(old,playerService);
+  check("A_B_A_NO_OLD_PREPARED",!av.ownsPlayer()&&av.isCurrentURI(A));
+
+  init();selected(A);svc.activateDlna(owner,A);boolean threw=false;
+  try{svc.last.onServiceConnected(new ComponentName(),new Binder());}catch(ClassCastException bad){threw=true;}
+  check("WRONG_LOCAL_BINDER_STOPS",!threw&&svc.unbinds==1&&!av.isCurrentURI(A));
+
+  init();selected(A);CastActivity page=new CastActivity();page.fakePlayer=new PlayerManager(A);page.key(A);page.accept=false;page.enter();
+  check("CAST_BIND_FALSE_RELEASES_TRACKING",page.unbinds==1);
+
+  init();selected(A);page=new CastActivity();page.fakePlayer=new PlayerManager(B);page.key(A);page.enter();
+  page.last.onServiceConnected(new ComponentName(),svc.new LocalBinder());
+  connect(svc.last,playerService);
+  check("CAST_WRONG_MEDIA_NOT_PREPARED",!av.ownsPlayer());
+
+  init();selected(A);page=new CastActivity();page.fakePlayer=new PlayerManager(A);page.key(A);page.enter();
+  page.last.onNullBinding(new ComponentName());
+  check("CAST_NULL_RELEASES",page.unbinds==1);
+
+  System.out.println("CAST_BINDING_OWNER "+pass+"/"+test);
+ }
+}

@@ -1,0 +1,155 @@
+import java.util.*;
+import java.util.stream.*;
+import java.nio.charset.StandardCharsets;
+import java.security.*;
+public class LiveBookmarks {
+    @interface NonNull{} @interface Nullable{}
+    static class TextUtils {static boolean isEmpty(String s){return s==null||s.isEmpty();}}
+    static class R {static class string {static final int keep_add=1,keep_del=2,error_empty=3,keep_change_failed=4;}}
+    static class Notify {static int last,calls;static void show(int id){last=id;calls++;}}
+    @@HELPER@@
+    static class Keep {
+        String key,siteName;int type;
+        static final LinkedHashMap<String,Keep> saved=new LinkedHashMap<>();
+        static boolean exist(String key){return saved.containsKey(key)&&saved.get(key).type==1;}
+        static void delete(String key){if(exist(key))saved.remove(key);}
+        static List<Keep> getLive(){return saved.values().stream().filter(k->k.type==1).toList();}
+        void save(){saved.put(key,this);}
+        @@KEEP@@
+    }
+    static class Channel {
+        String name,number;List<String> urls;Group group;int index;
+        Object manualPlaybackScope,favoritePlaybackScope;List<Channel> favoriteOwners;boolean selected;
+        Channel(String name,String number,String... urls){this.name=name;this.number=number;this.urls=new ArrayList<>(List.of(urls));}
+        static Channel create(Channel c){return new Channel(c.name,c.number,c.getUrls().toArray(String[]::new));}
+        void setUrls(List<String> urls){this.urls=urls;}
+        void copyMetadata(Channel c){name=c.name;number=c.number;}
+        void setIndex(int index){this.index=index;}
+        Group getGroup(){return group;}
+        @@CHANNEL@@
+    }
+    static class Group {
+        List<Channel> channel;String name,pass;boolean keep;int position=-1;
+        Group(String name,boolean keep,Channel... rows){this.name=name;this.keep=keep;channel=new ArrayList<>(List.of(rows));for(Channel c:rows)c.group=this;}
+        @@GROUP@@
+    }
+    static class LiveConfig {
+        static LiveConfig get(){return new LiveConfig();}
+        @@CONFIG@@
+    }
+    static class ChannelAdapter {
+        List<Channel> rows=List.of();int getItemCount(){return rows.size();}Channel get(int i){return rows.get(i);}
+        void addAll(List<Channel> items){rows=new ArrayList<>(items);}
+        void setSelected(Channel c){for(Channel row:rows)row.setSelected(row==c);}
+    }
+    static class GroupAdapter {
+        final List<Group> groups;GroupAdapter(List<Group> list){groups=list;}
+        List<Group> unmodifiableList(){return groups;}int getItemCount(){return groups.size();}Group get(int i){return groups.get(i);}
+    }
+    static class RefreshEvent {
+        static Runnable refresh;
+        static void keep(){refresh.run();}
+    }
+    static class RowView{int cursor=-1;boolean focused=true;boolean hasFocus(){return focused;}int getSelectedPosition(){return cursor;}void setSelectedPosition(int n){cursor=n;}void requestFocus(){focused=true;}}
+    static class Binding{final RowView channel=new RowView(),group=new RowView();}
+    static class Screen {
+        final Binding mBinding=new Binding();
+        final GroupAdapter mGroupAdapter;final ChannelAdapter mChannelAdapter=new ChannelAdapter();
+        Group mGroup;Channel mChannel;
+        boolean isFinishing(){return false;}boolean isDestroyed(){return false;}
+        Screen(Group... groups){mGroupAdapter=new GroupAdapter(List.of(groups));RefreshEvent.refresh=this::reload;}
+        Group keep(){return mGroupAdapter.groups.get(0);}
+        void reload(){refreshKeeps();for(Channel x:keep().getChannel())x.group=keep();}
+        void select(Group g){mGroup=g;mChannelAdapter.addAll(g.getChannel());mBinding.channel.cursor=g.getPosition();}
+        void choose(Channel c){select(c.group);mChannel=c;mGroup.setPosition(mChannelAdapter.rows.indexOf(c));mBinding.channel.cursor=mGroup.getPosition();}
+        @@SCREEN@@
+        @@CALLBACK@@
+    }
+    static int pass,total;static final List<String> failures=new ArrayList<>();
+    static void test(String label,Runnable test){total++;try{test.run();pass++;System.out.println("PASS "+label);}catch(RuntimeException|AssertionError e){failures.add(label);System.out.println("FAIL "+label+" "+e.getMessage());}}
+    static void need(boolean test,String why){if(!test)throw new AssertionError(why);}
+    static Channel channel(String n,String num,String... lines){return new Channel(n,num,lines);}
+    static Group group(String n,Channel... rows){return new Group(n,false,rows);}
+    static Screen make(Group... groups){Keep.saved.clear();Notify.calls=Notify.last=0;List<Group> all=new ArrayList<>();all.add(new Group("Keep",true));all.addAll(List.of(groups));Screen s=new Screen(all.toArray(Group[]::new));s.reload();return s;}
+    static List<Channel> rows(Screen s){return s.keep().getChannel();}
+    static Channel unnamed(String num,String line){return channel("",num,line);}
+    static void addLegacy(String key){Keep k=new Keep();k.setType(1);k.setKey(key);k.save();}
+    static boolean line(Channel c,String s){return c.getUrls().contains(s);}
+    public static void main(String[] args){
+        test("ordinary long OK selects exactly one numbered unnamed station",()->{
+            Channel a=unnamed("001","fixture:a"),b=unnamed("002","fixture:b");Screen s=make(group("A",a,b));s.select(a.group);
+            need(s.onLongClick(a),"normal action refused");need(rows(s).size()==1&&line(rows(s).get(0),"fixture:a"),"a single action mapped "+rows(s).size()+" stations");
+            need(Keep.getLive().size()==1&&!Keep.getLive().get(0).getKey().isEmpty(),"blank global bookmark");
+            need(!Keep.getLive().get(0).getKey().contains("fixture:a"),"raw line stored as bookmark key");
+        });
+        test("independent numbered stations can each be saved and removed",()->{
+            Channel a=unnamed("001","fixture:a"),b=unnamed("002","fixture:b");Screen s=make(group("A",a,b));s.select(a.group);
+            s.onLongClick(a);s.onLongClick(b);need(rows(s).size()==2&&Keep.getLive().size()==2,"second station toggled first");
+            s.select(s.keep());Channel first=rows(s).stream().filter(c->line(c,"fixture:a")).findFirst().orElseThrow();
+            s.onLongClick(first);need(rows(s).size()==1&&line(rows(s).get(0),"fixture:b")&&Keep.getLive().size()==1,"remove did not preserve second");
+        });
+        test("anonymous match follows exact station after ordinary numbering changes",()->{
+            Channel a=unnamed("001","fixture:a"),b=unnamed("002","fixture:b");Group g=group("A",a,b);Screen s=make(g);s.select(g);s.onLongClick(a);
+            g.channel.clear();g.channel.add(unnamed("001","fixture:new"));g.channel.add(unnamed("004","fixture:a"));s.reload();
+            need(rows(s).size()==1&&rows(s).get(0).getNumber().equals("004")&&line(rows(s).get(0),"fixture:a"),"number shift chose unrelated station");
+        });
+        test("normal named same-title channels still merge across ordinary groups",()->{
+            Channel a=channel("Station","001","fixture:a"),b=channel("Station","002","fixture:b");Screen s=make(group("A",a),group("B",b));s.select(a.group);s.onLongClick(a);
+            need(rows(s).size()==1&&rows(s).get(0).getUrls().size()==2&&Keep.exist("Station"),"named global favorite changed");
+        });
+        test("named and unnamed with same number do not merge their lines",()->{
+            Channel a=channel("Named","001","fixture:a"),b=unnamed("001","fixture:b");Screen s=make(group("A",a),group("B",b));s.select(a.group);s.onLongClick(a);s.select(b.group);s.onLongClick(b);
+            need(rows(s).size()==2,"different station identities merged");
+            need(rows(s).stream().allMatch(c->c.getUrls().size()==1),"another station line was appended");
+        });
+        test("two anonymous channels with same explicit number do not merge",()->{
+            Channel a=unnamed("009","fixture:a"),b=unnamed("009","fixture:b");Screen s=make(group("A",a),group("B",b));s.select(a.group);s.onLongClick(a);s.select(b.group);s.onLongClick(b);
+            need(rows(s).size()==2&&rows(s).stream().allMatch(c->c.getUrls().size()==1),"number collision merged bookmarks");
+        });
+        test("ambiguous legacy empty-name bookmark is not guessed on reload",()->{
+            Screen s=make(group("A",unnamed("001","fixture:a"),unnamed("002","fixture:b")));addLegacy("");s.reload();
+            need(rows(s).isEmpty()&&Keep.exist(""),"legacy blank mapped multiple stations or was destroyed");
+        });
+        test("unresolvable duplicate anonymous descriptors are not added by guess",()->{
+            Channel a=unnamed("001","fixture:same"),b=unnamed("002","fixture:same");Screen s=make(group("A",a),group("B",b));s.select(a.group);s.onLongClick(a);
+            need(rows(s).isEmpty()&&Keep.getLive().isEmpty(),"ambiguous exact descriptors added");
+        });
+        test("playing channel keep state and explicit command share same identity",()->{
+            Channel a=unnamed("020","fixture:a"),b=unnamed("021","fixture:b");Screen s=make(group("A",a,b));s.choose(a);need(!s.isKept(),"unexpected active state");
+            s.onKeep();need(s.isKept(),"state omitted selected anonymous station");s.choose(b);need(!s.isKept(),"other anonymous station shares state");
+            s.onKeep();need(s.isKept()&&Keep.getLive().size()==2,"normal keep command toggled unrelated");
+        });
+        test("old ordinary named record still reloads and can be removed",()->{
+            Channel a=channel("Named","007","fixture:a");Screen s=make(group("A",a));addLegacy("Named");s.reload();
+            need(rows(s).size()==1&&line(rows(s).get(0),"fixture:a"),"legacy named cannot restore");
+            s.select(a.group);s.onLongClick(a);need(rows(s).isEmpty()&&Keep.getLive().isEmpty(),"legacy named cannot remove");
+        });
+        test("ordinary same-number favorite rebuild retains current and focused station",()->{
+            Channel a=unnamed("009","fixture:a"),b=unnamed("009","fixture:b"); Screen s=make(group("A",a),group("B",b));
+            s.select(a.group);s.onLongClick(a);s.select(b.group);s.onLongClick(b);
+            need(rows(s).size()==2,"setup distinct favorites unavailable");
+            s.select(s.keep());Channel old=rows(s).get(1);s.mChannel=old;s.keep().setPosition(1);s.mBinding.channel.cursor=1;s.reload();
+            need(s.keep().getPosition()==1&&s.mBinding.channel.cursor==1&&line(rows(s).get(1),"fixture:b")
+                    &&rows(s).get(1).selected&&!rows(s).get(0).selected,"same-number rebuild selected another row");
+        });
+        test("same station line order can change and keeps stable anonymous identity",()->{
+            Channel a=channel("","003","fixture:one","fixture:two");Group g=group("A",a);Screen s=make(g);
+            s.select(g);s.onLongClick(a);g.channel.clear();g.channel.add(channel("","019","fixture:two","fixture:one"));s.reload();
+            need(rows(s).size()==1&&rows(s).get(0).getNumber().equals("019"),"ordinary line reorder lost station");
+        });
+        test("a later ambiguous match retains saved data without selecting either",()->{
+            Channel a=unnamed("001","fixture:a");Group g=group("A",a),other=group("B");Screen s=make(g,other);
+            s.select(g);s.onLongClick(a);Channel duplicate=unnamed("002","fixture:a");duplicate.group=other;other.channel.add(duplicate);s.reload();
+            need(rows(s).isEmpty()&&Keep.getLive().size()==1,"ambiguous reload guessed or removed saved data");
+            s.select(other);s.onLongClick(duplicate);need(Notify.last==R.string.keep_change_failed&&Keep.getLive().size()==1,"ambiguous long OK did not refuse");
+            other.channel.clear();s.reload();need(rows(s).size()==1&&line(rows(s).get(0),"fixture:a"),"unique station could not recover");
+        });
+        test("a versioned stored key must not be mistaken for a real station name",()->{
+            Channel a=unnamed("001","fixture:a");Screen s=make(group("A",a));s.select(a.group);s.onLongClick(a);
+            String key=Keep.getLive().get(0).getKey();Channel named=channel(key,"002","fixture:named");named.group=a.group;a.group.channel.add(named);s.select(a.group);s.reload();
+            need(rows(s).size()==1&&line(rows(s).get(0),"fixture:a"),"named station matched anonymous record");
+            s.onLongClick(named);need(Notify.last==R.string.keep_change_failed&&Keep.getLive().size()==1,"name collision removed different kind");
+        });
+        System.out.println("TV_LIVE_ANONYMOUS_BOOKMARKS "+pass+"/"+total+" not_android=true");if(pass!=total)System.exit(2);
+    }
+}

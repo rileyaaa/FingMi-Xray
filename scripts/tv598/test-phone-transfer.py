@@ -5,7 +5,7 @@ import hashlib,os,subprocess as sp,tempfile,urllib.request
 
 ROOT=Path(__file__).resolve().parents[2]
 REF=Path(os.environ.get('TV598_REFERENCE',str(ROOT/'test-reference'))).resolve()
-assert sp.check_output(['git','-C',str(REF),'rev-parse','HEAD'],text=True).strip()=='8d50133253ad856672bff0b656a3a4b7ffdea421'
+__import__('runpy').run_path(str(Path(__file__).with_name('verify-reference.py')))['verify'](REF)
 URL='https://repo.maven.apache.org/maven2/org/nanohttpd/nanohttpd/2.3.1/nanohttpd-2.3.1.jar'
 raw=urllib.request.urlopen(URL,timeout=30).read(51212)
 assert len(raw)==51211 and hashlib.sha256(raw).hexdigest()=='de864c47818157141a24c9acb36df0c47d7bf15b7ff48c90610f3eb4e5df0e58'

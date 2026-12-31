@@ -3,7 +3,7 @@
 from pathlib import Path
 import os,subprocess,tempfile
 R=Path(__file__).resolve().parents[2];ref=Path(os.environ.get('TV598_REFERENCE',R/'test-reference')).resolve()
-assert subprocess.check_output(['git','-C',str(ref),'rev-parse','HEAD'],text=True).strip()=='8d50133253ad856672bff0b656a3a4b7ffdea421'
+__import__('runpy').run_path(str(Path(__file__).with_name('verify-reference.py')))['verify'](ref)
 files=sorted((ref/'scripts/standby-recovery-check/framework-fixture').rglob('*.java'))
 files+=[R/'tv/overrides/tv-extension/src/main/java/com/fingmi593/policy'/(name+'.java')for name in ('NetworkObservation','ScreenWake','WarmResume')]
 source=R/'tv/overrides/app/src/leanback/java/com/fingmi593/tv/TvNetworkRecovery.java';actual=source.read_text()

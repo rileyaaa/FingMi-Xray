@@ -9,7 +9,7 @@ import os,re,subprocess as sp,tempfile
 
 ROOT=Path(__file__).resolve().parents[2]
 REF=Path(os.environ.get('TV598_REFERENCE',str(ROOT/'test-reference'))).resolve()
-assert sp.check_output(['git','-C',str(REF),'rev-parse','HEAD'],text=True).strip()=='8d50133253ad856672bff0b656a3a4b7ffdea421'
+__import__('runpy').run_path(str(Path(__file__).with_name('verify-reference.py')))['verify'](REF)
 HERE=REF/'scripts/standby-recovery-check'
 plan=re.findall(r'for v in ([0-9 ]+); do\n  for scenario in ([a-z0-9 -]+); do\n',(HERE/'replay.sh').read_text())
 assert len(plan)==2 and [p[0] for p in plan]==['24 37','28 30']

@@ -4,7 +4,7 @@ from pathlib import Path
 import hashlib,os,subprocess as sp,tempfile
 ROOT=Path(__file__).resolve().parents[2]
 REF=Path(os.environ.get('TV598_REFERENCE',str(ROOT/'test-reference'))).resolve()
-assert sp.check_output(['git','-C',str(REF),'rev-parse','HEAD'],text=True).strip()=='8d50133253ad856672bff0b656a3a4b7ffdea421'
+__import__('runpy').run_path(str(Path(__file__).with_name('verify-reference.py')))['verify'](REF)
 name='test-tv-output-preference-ownership.py'
 raw=(REF/'scripts/media-source'/name).read_bytes()
 assert hashlib.sha256(raw).hexdigest()=='544cf3c95da2e291cc41313317f63c09d3a37abd3eb47c6579038bd5371c357e'

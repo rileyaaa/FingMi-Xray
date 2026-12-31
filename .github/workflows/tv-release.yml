@@ -1,0 +1,154 @@
+name: TV formal signed release
+'on':
+  push:
+    branches:
+    - release
+    paths:
+    - .github/release-request.json
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Publish a new v5.9.8-xray.1 release from release, never replace existing tag
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: tv-formal-release
+  cancel-in-progress: false
+jobs:
+  build-release:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release' && (github.event_name == 'push' || inputs.confirm == true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+    - &id001
+      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      with:
+        persist-credentials: false
+        path: current
+    - &id002
+      name: Restore independent reference baseline
+      run: python3 -I -B current/scripts/tv598/prepare-reference.py reference
+    - name: Compile non-debuggable release APKs, no signing credentials
+      run: bash current/scripts/tv598/build-tv.sh release
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: tv-formal-unsigned
+        path: ${{ runner.temp }}/tv598-unsigned/
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0
+  sign:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release' && (github.event_name == 'push' || inputs.confirm == true)
+    needs: build-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+    - *id001
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: tv-formal-unsigned
+        path: ${{ runner.temp }}/tv598-unsigned
+    - name: Sign exact APKs in disposable private directory and verify existing certificate
+      env:
+        ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      run: |-
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B current/scripts/tv598/package-release-apks.py sign "$RUNNER_TEMP/tv598-unsigned" "$ANDROID_HOME" "$RUNNER_TEMP/tv598-signed"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: tv-formal-signed
+        path: ${{ runner.temp }}/tv598-signed/
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0
+  production-smoke:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release' && (github.event_name == 'push' || inputs.confirm == true)
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        lane:
+        - settings-ui
+        - media
+    steps:
+    - *id001
+    - *id002
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: tv-formal-signed
+        path: ${{ runner.temp }}/tv598-pair
+    - name: Exact production APK install, normal TV controls and actual media
+      env:
+        APK_SOURCE: ${{ github.sha }}
+        LANE: ${{ matrix.lane }}
+        TV598_RELEASE_SMOKE: '1'
+      run: |-
+        set -euo pipefail
+        python3 -I -B current/scripts/tv598/verify-built-pair.py "$RUNNER_TEMP/tv598-pair" "$APK_SOURCE"
+        bash current/scripts/tv598/run-android-lane.sh "$LANE"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      if: always()
+      with:
+        name: tv-formal-smoke-${{ matrix.lane }}
+        path: |-
+          ${{ runner.temp }}/tv598-avd/*results/
+          ${{ runner.temp }}/tv598-avd/environment.json
+          ${{ runner.temp }}/tv598-pair/APK_MANIFEST.json
+        if-no-files-found: warn
+        retention-days: 14
+  preserve-563:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release' && (github.event_name == 'push' || inputs.confirm == true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - *id001
+    - name: Verify both protected tags, releases and download all four old APKs
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python3 -I -B current/scripts/tv598/verify-retained-563.py "$RUNNER_TEMP/retained-563"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: verified-563-preservation
+        path: ${{ runner.temp }}/retained-563/retained-563.json
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0
+  publish:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release' && (github.event_name == 'push' || inputs.confirm == true)
+    needs:
+    - production-smoke
+    - preserve-563
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write
+      actions: read
+    steps:
+    - *id001
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: tv-formal-signed
+        path: ${{ runner.temp }}/tv598-signed
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: verified-563-preservation
+        path: ${{ runner.temp }}/retained-563
+    - name: Publish only this newly signed and tested release; verify all downloads
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python3 -I -B current/scripts/tv598/publish-formal-release.py "$RUNNER_TEMP/tv598-signed" "$RUNNER_TEMP/formal-publication" "$RUNNER_TEMP/retained-563" current/docs
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: formal-publication-receipt
+        path: ${{ runner.temp }}/formal-publication/PUBLICATION.json
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0

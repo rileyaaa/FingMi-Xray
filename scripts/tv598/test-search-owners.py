@@ -4,7 +4,7 @@ from pathlib import Path
 import ast,hashlib,json,os,re,subprocess as sp,tempfile
 ROOT=Path(__file__).resolve().parents[2]
 REF=Path(os.environ.get('TV598_REFERENCE',str(ROOT/'test-reference'))).resolve()
-assert sp.check_output(['git','-C',str(REF),'rev-parse','HEAD'],text=True).strip()=='8d50133253ad856672bff0b656a3a4b7ffdea421'
+__import__('runpy').run_path(str(Path(__file__).with_name('verify-reference.py')))['verify'](REF)
 raw=(REF/'scripts/media-source/v09-local/test-product.py').read_bytes()
 assert hashlib.sha256(raw).hexdigest()=='f05314ba5a3d808f574c1220472d3efb174021bda2726c58c1766635ab9aa690'
 s=raw.decode();node=next(n for n in ast.parse(s).body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='PIN' for t in n.targets))
