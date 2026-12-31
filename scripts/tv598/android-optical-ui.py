@@ -127,7 +127,10 @@ def direct_controls(old,a,images,server,case):
 def run(a):
  assert os.getuid()!=0 and Path('/dev/kvm').is_char_device()
  env=json.loads((a.root/'environment.json').read_text());assert os.readlink('/proc/self/ns/net')!=env['host_netns'] and {n for _,n in socket.if_nameindex()}=={'lo'}
- plan=json.loads((Path(__file__).resolve().parents[2]/'.ac/tv598-optical-ui.json').read_text());manifest=json.loads((a.pair/'APK_MANIFEST.json').read_text());assert manifest['source_commit']==a.source==plan['source_commit'] and manifest['package']==P
+ plan=json.loads((Path(__file__).resolve().parents[2]/'.ac/tv598-optical-ui.json').read_text());manifest=json.loads((a.pair/'APK_MANIFEST.json').read_text());assert manifest['source_commit']==a.source and manifest['package']==P
+ current=sp.check_output(['git','-C',str(Path(__file__).resolve().parents[2]),'rev-parse','HEAD'],text=True).strip()
+ # A historical explicitly pinned package or the exact package built by this checkout.
+ assert a.source in (plan['source_commit'],current),'APK_PRODUCT_SOURCE_NOT_CURRENT_OR_PINNED'
  fixture=json.loads((a.root/'OPTICAL_INPUTS.json').read_text());assert fixture['state']=='AUTHORED_CLEAR_UDF_SINGLE_M2TS_TITLE';iso=a.root/'optical-fixture/clear.iso';stamp=fixture['files']['clear.iso'];assert iso.stat().st_size==stamp['size'] and M['digest'](iso)==stamp['sha256']
  old=M['helpers'](a.reference);old['sdk_tools'](a.root,a.sdk);output=a.root/'optical-results';output.mkdir(exist_ok=False)
  report={'source_commit':a.source,'package':P,'scope':'Original exact TV APK, normal external VIEW to clear authored UDF ISO, actual range reads, advancing frames/time and pause/resume/exit; not protected optical/Xray, DVD, chapters, edition switching, real Blu-ray menus or physical TV.','fixture':fixture,'results':[]}

@@ -82,7 +82,10 @@ def journey(old,a,server,images,case):
 def run(a):
  assert os.getuid()!=0 and Path('/dev/kvm').is_char_device()
  env=json.loads((a.root/'environment.json').read_text());assert os.readlink('/proc/self/ns/net')!=env['host_netns'] and {n for _,n in socket.if_nameindex()}=={'lo'}
- plan=json.loads((Path(__file__).resolve().parents[2]/'.ac/tv598-dlna-ui.json').read_text());manifest=json.loads((a.pair/'APK_MANIFEST.json').read_text());assert manifest['source_commit']==a.source==plan['source_commit'] and manifest['package']==P
+ plan=json.loads((Path(__file__).resolve().parents[2]/'.ac/tv598-dlna-ui.json').read_text());manifest=json.loads((a.pair/'APK_MANIFEST.json').read_text());assert manifest['source_commit']==a.source and manifest['package']==P
+ current=sp.check_output(['git','-C',str(Path(__file__).resolve().parents[2]),'rev-parse','HEAD'],text=True).strip()
+ # A historical explicitly pinned package or the exact package built by this checkout.
+ assert a.source in (plan['source_commit'],current),'APK_PRODUCT_SOURCE_NOT_CURRENT_OR_PINNED'
  fi=json.loads((a.root/'MEDIA_INPUTS.json').read_text());clip=a.root/'synthetic-media/clip.mp4';assert M['digest'](clip)==fi['files']['clip.mp4']['sha256'];data=clip.read_bytes()
  helper=a.root/'upnp-probe';h=json.loads((helper/'INPUT.json').read_text());dex=helper/'dex/classes.dex';assert M['digest'](dex)==h['dex_sha256']
  old=M['helpers'](a.reference);old['sdk_tools'](a.root,a.sdk);out=a.root/'dlna-results';out.mkdir(exist_ok=False)
