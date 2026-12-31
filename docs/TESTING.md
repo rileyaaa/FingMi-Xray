@@ -1,5 +1,25 @@
 # TV 598 测试与交付状态
 
+## 新正式发布与实际下载（v5.9.8-xray.1）
+
+**正式版已发布**：[GitHub Release](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.9.8-xray.1)，Tag指向 `9e219d213efa134bcc976bec01043972a7e752cd`。正式源码采用初始完整验收树的TV实现；签名、非debug版本和正确回退横幅是正式构建独立处理。没有升级组件或改手机。包名 `com.fongmi.android.tv`、版本码598001、版本名 `v5.9.8-xray.1`。
+
+| 正式APK | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| arm64-v8a | 109284113 | `39bceacb67769f0052bcaaf2c3d4f11ae3271458a9e5e4b36c15e4dc5608e9d4` |
+| armeabi-v7a | 103492399 | `85198e8598a499de72912a0b835013655677468570d8bbea4080f5fb40b21cc1` |
+
+使用当前仓库Secrets，双版正式公开证书 `ee334ac47b9c7cb99dddf5bab39afb051918769472f52a274b4f1883c262dd4a`。与旧560/563签名不同，用户明确同意；首次不能覆盖旧版，务必先备份再自行决定卸载安装，今后同证书可覆盖更新。正式发布前草稿所有附件完整回读，发布后两份APK再次下载校核；另从公开下载地址匿名重新下载，两份大小、SHA均一致。[正式发布与双包身份收据](../tv/release-evidence/9e219d2/release.json)。560保底两APK及Tag/Release完整保留。
+
+**正式APK独立实测**（官方Android11转译，非海信）：
+- 双ABI普通入口、Home、遥控返回、后台/待机唤醒、普通设置持久化和四种QR退出/失效路径，全过。[准确正式包设置收据](../tv/release-evidence/9e219d2/production-settings.json)。
+- 32/64位 EXO MP4/HLS/DASH/MKV、MPV MP4/MKV 共12组，真实请求、出画、进度、暂停/继续、退出与清理均通过。[准确正式包媒体收据](../tv/release-evidence/9e219d2/production-media.json)。
+- 同一正式源码另生成独立测试包，统一CI 52987503844的host、两架构原生、分享格式及5项 Android（媒体、直播、字幕、光碟、设置）全过：[媒体](../tv/release-evidence/9e219d2/candidate-media.json)、[直播](../tv/release-evidence/9e219d2/candidate-live.json)、[字幕](../tv/release-evidence/9e219d2/candidate-subtitle.json)、[光碟](../tv/release-evidence/9e219d2/candidate-optical.json)、[设置](../tv/release-evidence/9e219d2/candidate-settings.json)、[原生x86](../tv/release-evidence/9e219d2/host-native-x86.json)、[原生ARM64](../tv/release-evidence/9e219d2/host-native-arm64.json)、[分享格式](../tv/release-evidence/9e219d2/host-share.json)。
+
+此前f44b候选原包的27条普通、MuMu12原包Xray/分享和代理生命周期是下述独立历史证据；正式包普通实际运行另过，不把历史所有27条挪算新签名包全部实测。海信真实硬件、所有私有节点/来源/服务、全部竞态及长期稳定性仍未被这些测试代替。
+
+按用户授权，旧Actions历史将清理；本仓库保存完整关键JSON收据，历史编号仅作为方法和身份索引。
+
 ## 本轮候选交付：f44b60f，按已核实范围收口
 
 - 同一对32/64位安装包完整编成、签名并核对，**27/27条普通验收的完整收据已核实**，不是借用旧包结果。[当前验收清单](../tv/current-candidate-regression.json)、[精确包身份](../tv/history/package-f44b-verified.json)。
@@ -13,7 +33,7 @@
 
 ## 当前候选身份
 
-- 产品源码：`f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad`；[构建52924217209](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924217209)成功。
+- 产品源码：`f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad`；构建52924217209（历史CI编号，记录见保留收据）成功。
 - artifact `18311759133`；ZIP114737610字节；SHA-256 `66c52b0257acadfed91aaa11071c5d3f39c2ba12b235d7588d2ea090872f37ea`。
 - 包名 `com.fongmi.android.tv.tv598test`，显示 **FongMi-Xray 598 Test**，598 / 5.9.8-tv-test。与旧正式版、手机版数据分开。
 - 每版15个原生库，14个与4aa0完全相同，只重编已审查的当前分享解析桥接库。核心仍26.11.9；没有改密码算法、降低组件版本或放宽证书验证来迁就测试环境。
@@ -26,38 +46,38 @@
 
 ## 新包整轮验收：27/27条已核对
 
-原4aa0的27条完整收据在[旧包归档](../tv/history/regression-4aa0-closed.json)。新包每条都需实际请求、画面/进度、清理及精确安装包身份，不能只看CI绿色或代码静态检查。
+原4aa0的27条完整收据在[旧包归档](https://github.com/rileyaaa/FingMi-Xray/blob/9e219d213efa134bcc976bec01043972a7e752cd/tv/history/regression-4aa0-closed.json)。新包每条都需实际请求、画面/进度、清理及精确安装包身份，不能只看CI绿色或代码静态检查。
 
 <!-- CURRENT_PAIR_TABLE_START -->
 | f44b60f同包验收 | 核对状态 | 本轮运行 |
 | --- | --- | --- |
-| Android11双版普通格式播放 | 完整收据核对通过 | [52924906006](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906006) |
-| Android9的32位普通格式播放 | 完整收据核对通过 | [52924906069](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906069) |
-| 普通片库选集与顺倒序播放 | 完整收据核对通过 | [52924905991](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924905991) |
-| 直播导入与遥控换台 | 完整收据核对通过 | [52924906136](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906136) |
-| 同名音轨区分、切换和重开 | 完整收据核对通过 | [52924906238](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906238) |
-| 节目表精确行与同日重开 | 完整收据核对通过 | [52924906178](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906178) |
-| 跨站同名、慢详情与搜索回覆 | 完整收据核对通过 | [52924906051](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906051) |
-| 空页后正常按键重试 | 完整收据核对通过 | [52924906143](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906143) |
-| 本机来源、权限与备份还原 | 完整收据核对通过 | [52924906057](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906057) |
-| 关闭后台播放后暂停及返回 | 完整收据核对通过 | [52924906066](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906066) |
-| 设置保存和二维码窗口关闭 | 完整收据核对通过 | [52924906032](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906032) |
-| 待机后网络回覆与有限重试 | 完整收据核对通过 | [52924906306](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906306) |
-| 动图、坏图保留、静态替换 | 完整收据核对通过 | [52924906149](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906149) |
-| 倍速、字幕偏移和重设 | 完整收据核对通过 | [52924906045](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906045) |
-| 字幕选择、关闭、恢复的实际画面 | 完整收据核对通过 | [52924906076](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906076) |
-| 短字幕正常退出后续播出字 | 完整收据核对通过 | [52924906203](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906203) |
-| 收藏与历史保存、取消、删除 | 完整收据核对通过 | [52924906021](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906021) |
-| 第一集自然结束后正确下一集 | 完整收据核对通过 | [52924906005](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906005) |
-| 无名直播分别收藏及冷启保留 | 完整收据核对通过 | [52924906154](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906154) |
-| 外部正常调用与返回原进度 | 完整收据核对通过 | [52924906129](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906129) |
-| 坏来源保留、好来源更换及再拒绝 | 完整收据核对通过 | [52924906036](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906036) |
-| 屏幕键盘编辑与英文/注音 | 完整收据核对通过 | [52924906052](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906052) |
-| 多层返回、同值筛选和空页恢复 | 完整收据核对通过 | [52924906105](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906105) |
-| 播放按钮新增、执行、重开和删除 | 完整收据核对通过 | [52924906043](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906043) |
-| 网页遥控与过期播放命令拒绝 | 完整收据核对通过 | [52924906086](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906086) |
-| 节目回看模板、实际播放和返回直播 | 完整收据核对通过 | [52924906065](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906065) |
-| 隔离环境普通投放协议及原投放画面 | 完整收据核对通过 | [52924906071](https://github.com/rileyaaa/FingMi-Xray/actions/runs/52924906071) |
+| Android11双版普通格式播放 | 完整收据核对通过 | [52924906006 收据](../tv/evidence/f44b60f/media.json) |
+| Android9的32位普通格式播放 | 完整收据核对通过 | [52924906069 收据](../tv/evidence/f44b60f/media9.json) |
+| 普通片库选集与顺倒序播放 | 完整收据核对通过 | [52924905991 收据](../tv/evidence/f44b60f/vod-playback.json) |
+| 直播导入与遥控换台 | 完整收据核对通过 | [52924906136 收据](../tv/evidence/f44b60f/live-playback.json) |
+| 同名音轨区分、切换和重开 | 完整收据核对通过 | [52924906238 收据](../tv/evidence/f44b60f/track-ui.json) |
+| 节目表精确行与同日重开 | 完整收据核对通过 | [52924906178 收据](../tv/evidence/f44b60f/guide-ui.json) |
+| 跨站同名、慢详情与搜索回覆 | 完整收据核对通过 | [52924906051 收据](../tv/evidence/f44b60f/catalog-ui.json) |
+| 空页后正常按键重试 | 完整收据核对通过 | [52924906143 收据](../tv/evidence/f44b60f/search-retry.json) |
+| 本机来源、权限与备份还原 | 完整收据核对通过 | [52924906057 收据](../tv/evidence/f44b60f/storage-ui.json) |
+| 关闭后台播放后暂停及返回 | 完整收据核对通过 | [52924906066 收据](../tv/evidence/f44b60f/background-ui.json) |
+| 设置保存和二维码窗口关闭 | 完整收据核对通过 | [52924906032 收据](../tv/evidence/f44b60f/settings-ui.json) |
+| 待机后网络回覆与有限重试 | 完整收据核对通过 | [52924906306 收据](../tv/evidence/f44b60f/home-recovery.json) |
+| 动图、坏图保留、静态替换 | 完整收据核对通过 | [52924906149 收据](../tv/evidence/f44b60f/wallpaper-ui.json) |
+| 倍速、字幕偏移和重设 | 完整收据核对通过 | [52924906045 收据](../tv/evidence/f44b60f/controls-ui.json) |
+| 字幕选择、关闭、恢复的实际画面 | 完整收据核对通过 | [52924906076 收据](../tv/evidence/f44b60f/subtitle-ui.json) |
+| 短字幕正常退出后续播出字 | 完整收据核对通过 | [52924906203 收据](../tv/evidence/f44b60f/subtitle-resume-ui.json) |
+| 收藏与历史保存、取消、删除 | 完整收据核对通过 | [52924906021 收据](../tv/evidence/f44b60f/library-ui.json) |
+| 第一集自然结束后正确下一集 | 完整收据核对通过 | [52924906005 收据](../tv/evidence/f44b60f/autonext-ui.json) |
+| 无名直播分别收藏及冷启保留 | 完整收据核对通过 | [52924906154 收据](../tv/evidence/f44b60f/live-library-ui.json) |
+| 外部正常调用与返回原进度 | 完整收据核对通过 | [52924906129 收据](../tv/evidence/f44b60f/external-return-ui.json) |
+| 坏来源保留、好来源更换及再拒绝 | 完整收据核对通过 | [52924906036 收据](../tv/evidence/f44b60f/live-source-ui.json) |
+| 屏幕键盘编辑与英文/注音 | 完整收据核对通过 | [52924906052 收据](../tv/evidence/f44b60f/keyboard.json) |
+| 多层返回、同值筛选和空页恢复 | 完整收据核对通过 | [52924906105 收据](../tv/evidence/f44b60f/folder-ui.json) |
+| 播放按钮新增、执行、重开和删除 | 完整收据核对通过 | [52924906043 收据](../tv/evidence/f44b60f/buttons-ui.json) |
+| 网页遥控与过期播放命令拒绝 | 完整收据核对通过 | [52924906086 收据](../tv/evidence/f44b60f/remote-ui.json) |
+| 节目回看模板、实际播放和返回直播 | 完整收据核对通过 | [52924906065 收据](../tv/evidence/f44b60f/catchup-ui.json) |
+| 隔离环境普通投放协议及原投放画面 | 完整收据核对通过 | [52924906071 收据](../tv/evidence/f44b60f/dlna-ui.json) |
 
 不是旧包通过自动延续；只有下载并核对本轮完整收据后才改为通过。
 <!-- CURRENT_PAIR_TABLE_END -->
@@ -84,6 +104,6 @@
 
 ## 源码、旧证据和边界
 
-- 本包精确源码是f44b60f。最新文档提交可能更新，但文档更新不是重新编译APK。[交付说明](TV598_HANDOFF.md)、[功能逐项表](FEATURE_PARITY.md)、[版本对照](DEPENDENCY_VERSIONS.md)。
-- [收口前完整历史快照](archive/TV598_TESTING_BEFORE_F44B_CLOSEOUT.md)保留逐轮成功、失败与测具修正；[4aa0完整27条](../tv/history/regression-4aa0-closed.json)、[14215历史](TESTING-14215-HISTORY.md)都不挪作新包通过。
-- 旧分支和手机输入保持不动，Freestyle保持暂停；没有正式Release/Tag，也未替换旧发版ZIP。最终仅交付测试APK、对应源码/材料、完整文档和摘要。
+- 本包精确源码是f44b60f。最新文档提交可能更新，但文档更新不是重新编译APK。[正式版构建说明](RELEASE_BUILD.md)、[功能逐项表](FEATURE_PARITY.md)、[版本对照](DEPENDENCY_VERSIONS.md)。
+- [收口前完整历史快照](https://github.com/rileyaaa/FingMi-Xray/blob/9e219d213efa134bcc976bec01043972a7e752cd/docs/archive/TV598_TESTING_BEFORE_F44B_CLOSEOUT.md)保留逐轮成功、失败与测具修正；[4aa0完整27条](https://github.com/rileyaaa/FingMi-Xray/blob/9e219d213efa134bcc976bec01043972a7e752cd/tv/history/regression-4aa0-closed.json)、[14215历史](https://github.com/rileyaaa/FingMi-Xray/blob/9e219d213efa134bcc976bec01043972a7e752cd/docs/TESTING-14215-HISTORY.md)都不挪作新包通过。
+- 候选阶段旧分支和手机输入保持不动、Freestyle暂停、未正式发版；之后用户授权独立release分支正式发版及保留560的仓库收口。手机与Freestyle边界保持。

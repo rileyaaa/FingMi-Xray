@@ -1,0 +1,121 @@
+{
+  "artifact": {
+    "id": 18339780561,
+    "size": 13669,
+    "sha256": "91304f0824b5aea7d965f627852033b9e1bba07d618f2eac432f42dd99b7c2f4"
+  },
+  "receipt": {
+    "checks": [
+      {
+        "address": "93.184.216.34",
+        "fixture_control": true,
+        "expected_product_success": true,
+        "actual_product_success": true,
+        "product_http_hits": 1
+      },
+      {
+        "address": "2001:4860:4860::8888",
+        "fixture_control": true,
+        "expected_product_success": true,
+        "actual_product_success": true,
+        "product_http_hits": 1
+      },
+      {
+        "address": "127.0.0.1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "192.0.2.1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "192.88.99.1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "::ffff:127.0.0.1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "64:ff9b::1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "1fff:ffff::1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "2001::1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "2001:1ff:ffff::1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "2002::1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "2002:ffff::1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "4000::1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "8000::1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      },
+      {
+        "address": "fec0::1",
+        "fixture_control": true,
+        "expected_product_success": false,
+        "actual_product_success": false,
+        "product_http_hits": 0
+      }
+    ],
+    "fixture_node_loopback": true,
+    "public_network_not_needed": true,
+    "scope": "Exact production Go Start/Stop on native Linux; authenticated HTTP proxy and owned VLESS/raw fixture. No JNI/Android/DNS/other protocol/Hisense result; all destinations redirect only to authored local HTTP.",
+    "state": "PASS_HOST_LOOPBACK_ONLY_NOT_ANDROID_OR_DNS",
+    "wrong_local_authentication_rejected": true
+  }
+}

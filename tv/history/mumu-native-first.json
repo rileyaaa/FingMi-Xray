@@ -1,6 +1,0 @@
-{
-  "run": 52901742240,
-  "driver": "813ce0e8502e2f8e342101cff2817a396b2cf929",
-  "state": "WORKFLOW_REJECTED_BEFORE_ANY_JOB_OR_NATIVE_TEST",
-  "failure": "GitHub job-level env does not expose runner.temp. Corrected by initializing existing runner paths inside a step and passing via GITHUB_ENV. No product or MuMu failure asserted."
-}

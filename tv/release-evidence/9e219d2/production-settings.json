@@ -1,0 +1,173 @@
+{
+  "artifact": {
+    "id": 18340022370,
+    "size": 6915,
+    "sha256": "dffd9faff013bb83d4f9b20cd8d9ca22044599256bfe4c2fd059adc361051228"
+  },
+  "receipt": {
+    "source_commit": "9e219d213efa134bcc976bec01043972a7e752cd",
+    "package": "com.fongmi.android.tv",
+    "environment": "API30 x86_64 official libndk_translation, not physical TV",
+    "journey": "settings-ui",
+    "permissions": "runtime/storage pregranted by ADB; first-install permission UX not covered",
+    "reference_helpers": {
+      "commit": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+      "sha256": "1fe214993350eb34200d70ab5f85f9e9fc91f4055f248b62840a1accd98e2214"
+    },
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "sha256": "39bceacb67769f0052bcaaf2c3d4f11ae3271458a9e5e4b36c15e4dc5608e9d4",
+        "installation": "PASS",
+        "entry": "PASS",
+        "settings_ui": "PASS",
+        "settings_ui_cases": [
+          {
+            "id": "BACKGROUND_PERSISTENCE",
+            "state": "PASS",
+            "scope": "ordinary setting toggles and survives force-stop/reopen; not active-media background behavior"
+          },
+          {
+            "id": "QR_SHARE_BACK",
+            "state": "PASS",
+            "kind": "SHARE",
+            "exit": "BACK",
+            "scope": "actual QR ready and disabled confirmation, then window dismissal; no handset upload, token request, stored secret or Core test"
+          },
+          {
+            "id": "QR_RULES_HOME",
+            "state": "PASS",
+            "kind": "RULES",
+            "exit": "HOME",
+            "scope": "actual QR ready and disabled confirmation, then window dismissal; no handset upload, token request, stored secret or Core test"
+          },
+          {
+            "id": "QR_SHARE_SLEEP",
+            "state": "PASS",
+            "kind": "SHARE",
+            "exit": "SLEEP",
+            "scope": "actual QR ready and disabled confirmation, then window dismissal; no handset upload, token request, stored secret or Core test"
+          },
+          {
+            "id": "QR_RULES_EXPIRE",
+            "state": "PASS",
+            "kind": "RULES",
+            "exit": "EXPIRE",
+            "scope": "actual QR ready and disabled confirmation, then window dismissal; no handset upload, token request, stored secret or Core test"
+          }
+        ],
+        "test_app_cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "sha256": "85198e8598a499de72912a0b835013655677468570d8bbea4080f5fb40b21cc1",
+        "installation": "PASS",
+        "entry": "PASS",
+        "settings_ui": "PASS",
+        "settings_ui_cases": [
+          {
+            "id": "BACKGROUND_PERSISTENCE",
+            "state": "PASS",
+            "scope": "ordinary setting toggles and survives force-stop/reopen; not active-media background behavior"
+          },
+          {
+            "id": "QR_SHARE_BACK",
+            "state": "PASS",
+            "kind": "SHARE",
+            "exit": "BACK",
+            "scope": "actual QR ready and disabled confirmation, then window dismissal; no handset upload, token request, stored secret or Core test"
+          },
+          {
+            "id": "QR_RULES_HOME",
+            "state": "PASS",
+            "kind": "RULES",
+            "exit": "HOME",
+            "scope": "actual QR ready and disabled confirmation, then window dismissal; no handset upload, token request, stored secret or Core test"
+          },
+          {
+            "id": "QR_SHARE_SLEEP",
+            "state": "PASS",
+            "kind": "SHARE",
+            "exit": "SLEEP",
+            "scope": "actual QR ready and disabled confirmation, then window dismissal; no handset upload, token request, stored secret or Core test"
+          },
+          {
+            "id": "QR_RULES_EXPIRE",
+            "state": "PASS",
+            "kind": "RULES",
+            "exit": "EXPIRE",
+            "scope": "actual QR ready and disabled confirmation, then window dismissal; no handset upload, token request, stored secret or Core test"
+          }
+        ],
+        "test_app_cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  },
+  "apk_manifest": {
+    "state": "SECRETS_SIGNED_PRODUCTION_PAIR_NOT_YET_ANDROID_SMOKE_OR_PUBLISHED",
+    "source_commit": "9e219d213efa134bcc976bec01043972a7e752cd",
+    "package": "com.fongmi.android.tv",
+    "versionName": "v5.9.8-xray.1",
+    "versionCode": 598001,
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FongMi-Xray-TV-v5.9.8-xray.1-arm64-v8a.apk",
+        "size": 109284113,
+        "sha256": "39bceacb67769f0052bcaaf2c3d4f11ae3271458a9e5e4b36c15e4dc5608e9d4",
+        "native_libraries": 15,
+        "native_sha256": {
+          "lib/arm64-v8a/libass.so": "359551020f23cf330d6fc540cec0f45ead34469faf267aa9607d3a5290b67fad",
+          "lib/arm64-v8a/libavif_android.so": "278211a4aa0fe5034aef8ef9717736242b3b6868708dcd1e1b6d941c5f05150c",
+          "lib/arm64-v8a/libc++_shared.so": "7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
+          "lib/arm64-v8a/libffmpeg.so": "7dfad593fedfb9156f16884cc3f1878d2746f0214056c6e11146cc345f9924f8",
+          "lib/arm64-v8a/libffmpegJNI.so": "89baf64b264463ab30aa4c93c2b81707ac639df2167df9385970d6bbfc585f29",
+          "lib/arm64-v8a/libfingmi593-caption.so": "609d2a667cfdf4098594f216125aad861c1104dc3dc76cdbf5d3a32d91f86595",
+          "lib/arm64-v8a/libfingmi593-disc.so": "37bcf8a36987a84e0b3a5c67a8a6369c561ce13045fd19add6e05dc9b2cd245d",
+          "lib/arm64-v8a/libfingmi593-open-session.so": "aac3b723ee4978b55c183380d9748d3bdeabc5abfe56911b1fa76d2272fb0494",
+          "lib/arm64-v8a/libfingmi593-udfread.so": "59582791d60a451a293297c618f2f198a9cd485627bb3277b6b111a7078525a0",
+          "lib/arm64-v8a/libfingmi593-video.so": "bfa9e376ef02d2cf6cb9065a35e71809f5e4db6f6abb7e0999831372fe9753b9",
+          "lib/arm64-v8a/libgojni.so": "456d5ed68bd6a586e8c176ad46554e67d67ec6bd78e20471f675030ae7f48575",
+          "lib/arm64-v8a/libmpv.so": "c11c3e3e3966db2e5ef13902e809d8a2c6f6843c8cac413fea844d6da7b05ce9",
+          "lib/arm64-v8a/libpl_droidsonroids_gif.so": "00c6391d5223c7619ff6ca5fd2ff04688e507f5f7c4ec3f5ebab397d50e15d0b",
+          "lib/arm64-v8a/libplacebo.so": "528c94399dd9f08c3b157d3902fd4314ec2da4c3d575296ae3b95bcf48070f2f",
+          "lib/arm64-v8a/librtmp-jni.so": "cb5bab6a7f36432bf224bb751634aa22f85eda2c8d28c494e5e84e85bbc84ac4"
+        },
+        "signer_sha256": "ee334ac47b9c7cb99dddf5bab39afb051918769472f52a274b4f1883c262dd4a"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FongMi-Xray-TV-v5.9.8-xray.1-armeabi-v7a.apk",
+        "size": 103492399,
+        "sha256": "85198e8598a499de72912a0b835013655677468570d8bbea4080f5fb40b21cc1",
+        "native_libraries": 15,
+        "native_sha256": {
+          "lib/armeabi-v7a/libass.so": "02a23059ca6e9e82e187275fcf895d8033bd5a03fb0e08a0eca85b95e3b62ce0",
+          "lib/armeabi-v7a/libavif_android.so": "83d0a97055eece4ee47a340504eae7cf8185522f64b0353507839ebf59da8946",
+          "lib/armeabi-v7a/libc++_shared.so": "2ee592c9ba3372da027384deb1070def5ae76f3ea2246bd447360faa73ac22f4",
+          "lib/armeabi-v7a/libffmpeg.so": "d726a75419b91752c4c3081914bb8c99ed19c5213a461af0c2920a5ea56393ba",
+          "lib/armeabi-v7a/libffmpegJNI.so": "ce5978582e197dbf55c8389596385152046e9aacfd29c09ef96509825183b9d2",
+          "lib/armeabi-v7a/libfingmi593-caption.so": "c83b84a88587db0d47425a96532a7bd8a5372870a4ea9ae405a522634d09b31d",
+          "lib/armeabi-v7a/libfingmi593-disc.so": "cbd93d710eae3edb84ff5f691a4decd3abe4095a9d51f30e4245451fa44f1ce0",
+          "lib/armeabi-v7a/libfingmi593-open-session.so": "1817165acfd2fa3bbde83967b6a8f6c31aeca08d0964ebe5df062de9de748e65",
+          "lib/armeabi-v7a/libfingmi593-udfread.so": "2c99e4a3e230aebd7f743a33fae67ad1a9b376101e0389c0f75fe022f2e1e8ad",
+          "lib/armeabi-v7a/libfingmi593-video.so": "9a10c458c773cfc1425d0ad6ffceea923635cb9123e843e5ecb1207ac10d7776",
+          "lib/armeabi-v7a/libgojni.so": "908f02bf6d15cd8b2ba30ac399f82f95ef717c0fcc2c83f6512f1cdd8b2e3646",
+          "lib/armeabi-v7a/libmpv.so": "0fb31f6da0cd66c308cdb8a3fb31a17b9bc2c5001596e22a7cbd7437dd220927",
+          "lib/armeabi-v7a/libpl_droidsonroids_gif.so": "e852d08e06c9f0243c3a15b23db59144a8a356a758442e4488adb614bb59cdcd",
+          "lib/armeabi-v7a/libplacebo.so": "8063d0112bf93da744af6dbede9e6914cc5d5f4b1a0b1d9de5d3f76c65d98845",
+          "lib/armeabi-v7a/librtmp-jni.so": "c359b0b37d80b83660147dab69c35b0d92e4b3f7a35900d0bf2f3ed740428b82"
+        },
+        "signer_sha256": "ee334ac47b9c7cb99dddf5bab39afb051918769472f52a274b4f1883c262dd4a"
+      }
+    ]
+  }
+}

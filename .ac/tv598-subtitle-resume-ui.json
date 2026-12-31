@@ -1,18 +1,10 @@
 {
   "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
-  "artifact_id": 18311759133,
-  "artifact_size": 114737610,
-  "artifact_sha256": "66c52b0257acadfed91aaa11071c5d3f39c2ba12b235d7588d2ea090872f37ea",
-  "build_run": 52924217209,
-  "purpose": "Same current APK normal MPV exit/reopen and actual resumed one-second subtitle cues, both ABIs; separate from original long-cue fresh-start acceptance",
-  "driver_revision": "Initial and resumed journeys retain exact same pixel/readback criteria, separate screenshots, same process and observed later persisted position. No product fields, setters, hidden entry, injected seek or JDWP; no claim that unindexed long cues are fixed.",
   "mode": "subtitle-ui",
   "subtitle_fixture": "subtitles-periodic.mkv",
   "subtitle_resume": true,
   "engines": [
     "MPV"
   ],
-  "verification_revision": "ordinary-short-cue-v4-own-window-readiness-before-keys",
-  "same_package_regression": "f44b_STRICT_SHARE_AND_AUTOMATIC_PCM_FRESH_FULL_REGRESSION_20261231",
-  "candidate_rule": "Exact newly builtf44b pair; no4aa0/14215/0940 pass transfer."
+  "verification_revision": "ordinary-short-cue-v4-own-window-readiness-before-keys"
 }

@@ -1,0 +1,617 @@
+{
+  "artifact": {
+    "id": 18338923763,
+    "size": 7858892,
+    "sha256": "1df62d7feb1ab6b43ed6b8117bbf213c50c8be603c8cb337c59bac7490463d72"
+  },
+  "receipt": {
+    "source_commit": "9e219d213efa134bcc976bec01043972a7e752cd",
+    "package": "com.fongmi.android.tv.tv598test",
+    "mode": "subtitle-ui",
+    "environment": "API30 official x86_64 ARM translation, not physical TV",
+    "results": [
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "MKV",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10539
+            ],
+            "session_samples": [
+              [
+                3,
+                10539
+              ],
+              [
+                3,
+                16545
+              ]
+            ],
+            "changed_sample_bytes": 9650,
+            "subtitle_ui": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "selected": [
+                    1
+                  ]
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                },
+                {
+                  "selected": []
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                }
+              ],
+              "scope": "normal duplicate subtitle sheet, numbered rows, select/reopen/disable readback and same paused rendered cue; no external provider or dual-subtitle claim",
+              "pause_checkpoints": [
+                {
+                  "step": "START",
+                  "sample": [
+                    2,
+                    17050
+                  ]
+                },
+                {
+                  "step": "OPEN_FIRST",
+                  "sample": [
+                    2,
+                    17050
+                  ]
+                },
+                {
+                  "step": "CHOOSE_FIRST",
+                  "sample": [
+                    2,
+                    17050
+                  ]
+                },
+                {
+                  "step": "REOPEN_FIRST",
+                  "sample": [
+                    2,
+                    17050
+                  ]
+                },
+                {
+                  "step": "CHOOSE_SECOND",
+                  "sample": [
+                    2,
+                    17050
+                  ]
+                },
+                {
+                  "step": "REOPEN_SECOND",
+                  "sample": [
+                    2,
+                    17050
+                  ]
+                },
+                {
+                  "step": "BACK_SECOND",
+                  "sample": [
+                    2,
+                    17050
+                  ]
+                }
+              ],
+              "labels": [
+                "1 · English",
+                "2 · English"
+              ],
+              "captures": [
+                {
+                  "label": "enabled",
+                  "position_ms": 17050,
+                  "png_sha256": "eae08eff0a586bdcc9b91ee00e201088bf754af6f6346d81141d56aa754148f3"
+                },
+                {
+                  "label": "disabled",
+                  "position_ms": 17050,
+                  "png_sha256": "2cfe0adc801d5c72c03dce53caeab00c718d183252d2346fbf6e5c30b759eb73"
+                },
+                {
+                  "label": "restored",
+                  "position_ms": 17050,
+                  "png_sha256": "d267612ffee5db383e838c24fe848860ced9ba92e9f2db95b0195ea56b1b14ef"
+                }
+              ],
+              "pixel_change": {
+                "top_bytes": 0,
+                "cue_bytes": 10902,
+                "restored_cue_diff_bytes": 0,
+                "restored_top_diff_bytes": 0
+              }
+            },
+            "position_ms": [
+              10539,
+              16545
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10106
+            ],
+            "session_samples": [
+              [
+                3,
+                10106
+              ],
+              [
+                3,
+                13190
+              ]
+            ],
+            "changed_sample_bytes": 10164,
+            "subtitle_ui": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "selected": [
+                    1
+                  ]
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                },
+                {
+                  "selected": []
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                }
+              ],
+              "scope": "normal duplicate subtitle sheet, numbered rows, select/reopen/disable readback and same paused rendered cue; no external provider or dual-subtitle claim",
+              "pause_checkpoints": [
+                {
+                  "step": "START",
+                  "sample": [
+                    2,
+                    15606
+                  ]
+                },
+                {
+                  "step": "OPEN_FIRST",
+                  "sample": [
+                    2,
+                    15606
+                  ]
+                },
+                {
+                  "step": "CHOOSE_FIRST",
+                  "sample": [
+                    2,
+                    15606
+                  ]
+                },
+                {
+                  "step": "REOPEN_FIRST",
+                  "sample": [
+                    2,
+                    15606
+                  ]
+                },
+                {
+                  "step": "CHOOSE_SECOND",
+                  "sample": [
+                    2,
+                    15606
+                  ]
+                },
+                {
+                  "step": "REOPEN_SECOND",
+                  "sample": [
+                    2,
+                    15606
+                  ]
+                },
+                {
+                  "step": "BACK_SECOND",
+                  "sample": [
+                    2,
+                    15606
+                  ]
+                }
+              ],
+              "labels": [
+                "1 · English",
+                "2 · English"
+              ],
+              "captures": [
+                {
+                  "label": "enabled",
+                  "position_ms": 15606,
+                  "png_sha256": "6a57500e73643ca5a196ecbdd7126b6679bc84fcbfa208d87ae0977fa33b065b"
+                },
+                {
+                  "label": "disabled",
+                  "position_ms": 15606,
+                  "png_sha256": "fa7632ae08710dc60f9080dbb6f1484d7a13e35d8faac9798307004e7ea565d1"
+                },
+                {
+                  "label": "restored",
+                  "position_ms": 15606,
+                  "png_sha256": "02d102e0394477cb118bab2f2dc56a3abd19b0e633fb26e0c4ce2b2b2cebf333"
+                }
+              ],
+              "pixel_change": {
+                "top_bytes": 0,
+                "cue_bytes": 13386,
+                "restored_cue_diff_bytes": 0,
+                "restored_top_diff_bytes": 0
+              }
+            },
+            "position_ms": [
+              10106,
+              13190
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "MKV",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10549
+            ],
+            "session_samples": [
+              [
+                3,
+                10549
+              ],
+              [
+                3,
+                13547
+              ]
+            ],
+            "changed_sample_bytes": 11637,
+            "subtitle_ui": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "selected": [
+                    1
+                  ]
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                },
+                {
+                  "selected": []
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                }
+              ],
+              "scope": "normal duplicate subtitle sheet, numbered rows, select/reopen/disable readback and same paused rendered cue; no external provider or dual-subtitle claim",
+              "pause_checkpoints": [
+                {
+                  "step": "START",
+                  "sample": [
+                    2,
+                    15046
+                  ]
+                },
+                {
+                  "step": "OPEN_FIRST",
+                  "sample": [
+                    2,
+                    15046
+                  ]
+                },
+                {
+                  "step": "CHOOSE_FIRST",
+                  "sample": [
+                    2,
+                    15046
+                  ]
+                },
+                {
+                  "step": "REOPEN_FIRST",
+                  "sample": [
+                    2,
+                    15046
+                  ]
+                },
+                {
+                  "step": "CHOOSE_SECOND",
+                  "sample": [
+                    2,
+                    15046
+                  ]
+                },
+                {
+                  "step": "REOPEN_SECOND",
+                  "sample": [
+                    2,
+                    15046
+                  ]
+                },
+                {
+                  "step": "BACK_SECOND",
+                  "sample": [
+                    2,
+                    15046
+                  ]
+                }
+              ],
+              "labels": [
+                "1 · English",
+                "2 · English"
+              ],
+              "captures": [
+                {
+                  "label": "enabled",
+                  "position_ms": 15046,
+                  "png_sha256": "8dc93c1598e8b4bfdab3db1d89620318636ef096559ba7c47f14d183d85f65ae"
+                },
+                {
+                  "label": "disabled",
+                  "position_ms": 15046,
+                  "png_sha256": "16b5b4491fad8bbae7b176e857f3a3d19e37624b1238d2d171ef4cbc5030cdd1"
+                },
+                {
+                  "label": "restored",
+                  "position_ms": 15046,
+                  "png_sha256": "bb5a476252d15c951422bf48d009b8ddad95a33466a58e9c2ef240962ed945e0"
+                }
+              ],
+              "pixel_change": {
+                "top_bytes": 0,
+                "cue_bytes": 10901,
+                "restored_cue_diff_bytes": 0,
+                "restored_top_diff_bytes": 0
+              }
+            },
+            "position_ms": [
+              10549,
+              13547
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11440
+            ],
+            "session_samples": [
+              [
+                3,
+                11440
+              ],
+              [
+                3,
+                14606
+              ]
+            ],
+            "changed_sample_bytes": 11856,
+            "subtitle_ui": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "selected": [
+                    1
+                  ]
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                },
+                {
+                  "selected": []
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                }
+              ],
+              "scope": "normal duplicate subtitle sheet, numbered rows, select/reopen/disable readback and same paused rendered cue; no external provider or dual-subtitle claim",
+              "pause_checkpoints": [
+                {
+                  "step": "START",
+                  "sample": [
+                    2,
+                    16606
+                  ]
+                },
+                {
+                  "step": "OPEN_FIRST",
+                  "sample": [
+                    2,
+                    16606
+                  ]
+                },
+                {
+                  "step": "CHOOSE_FIRST",
+                  "sample": [
+                    2,
+                    16606
+                  ]
+                },
+                {
+                  "step": "REOPEN_FIRST",
+                  "sample": [
+                    2,
+                    16606
+                  ]
+                },
+                {
+                  "step": "CHOOSE_SECOND",
+                  "sample": [
+                    2,
+                    16606
+                  ]
+                },
+                {
+                  "step": "REOPEN_SECOND",
+                  "sample": [
+                    2,
+                    16606
+                  ]
+                },
+                {
+                  "step": "BACK_SECOND",
+                  "sample": [
+                    2,
+                    16606
+                  ]
+                }
+              ],
+              "labels": [
+                "1 · English",
+                "2 · English"
+              ],
+              "captures": [
+                {
+                  "label": "enabled",
+                  "position_ms": 16606,
+                  "png_sha256": "9483492dfcc4e652b61a4f634102f7380484e72825321a16f871ce147ee1702c"
+                },
+                {
+                  "label": "disabled",
+                  "position_ms": 16606,
+                  "png_sha256": "3014c2c422a766609c5ea133665e6e21dffb6867f083055f9d196787bf5ec2ff"
+                },
+                {
+                  "label": "restored",
+                  "position_ms": 16606,
+                  "png_sha256": "c23c350d5763196f4bb8d4d4b602a6678c8c7aaeefb682244ea620dc47f4ceb3"
+                }
+              ],
+              "pixel_change": {
+                "top_bytes": 0,
+                "cue_bytes": 13380,
+                "restored_cue_diff_bytes": 0,
+                "restored_top_diff_bytes": 0
+              }
+            },
+            "position_ms": [
+              11440,
+              14606
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "subtitle_fixture": "subtitles.mkv",
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "menu_driver": {
+      "package": "org.fingmi.tv598uiautomation",
+      "sha256": "4a5689e6c422ae2472ec1fe28d857df2ffc056cd1bd77ad3f486b38c776a32f9",
+      "scope": "ordinary accessibility reads and remote keys, own target package; no app field or method hooks"
+    },
+    "menu_driver_cleanup": true
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "9e219d213efa134bcc976bec01043972a7e752cd",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "5b6b4ff574e143f44bd44afb5f009309ef8ab3ec52c3825bfe59cc5d8eaeea54",
+        "native_libraries": 15,
+        "signer_sha256": "d052191f1a322f3294e3a8cd89a45cf9ec9eefc41327ad1bec0f0fb62d0cd527"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "3e66fbbd92180984b3fbdfc155c07da6184ff6dcd4f270f120dcb5b6b4501aa2",
+        "native_libraries": 15,
+        "signer_sha256": "d052191f1a322f3294e3a8cd89a45cf9ec9eefc41327ad1bec0f0fb62d0cd527"
+      }
+    ]
+  }
+}

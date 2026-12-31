@@ -1,12 +1,4 @@
 {
   "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
-  "artifact_id": 18311759133,
-  "artifact_size": 114737610,
-  "artifact_sha256": "66c52b0257acadfed91aaa11071c5d3f39c2ba12b235d7588d2ea090872f37ea",
-  "build_run": 52924217209,
-  "purpose": "Ordinary speed preset/reopen/reset and selected subtitle offset one-step/reopen/reset plus current fixed tab reset IDs, both ABIs EXO/MPV; no rendered time-alignment claim",
-  "driver_revision": "Sixth: actual fifth-run screenshot shows slider but after normal touch the following remote key restores focus to Reset, so offset remains zero. Navigate ordinary DPAD_DOWN using observed Reset/Offset-tab focus; no injected focus. Still require real +100ms readback, reopen and reset.",
-  "mode": "controls-ui",
-  "same_package_regression": "f44b_STRICT_SHARE_AND_AUTOMATIC_PCM_FRESH_FULL_REGRESSION_20261231",
-  "candidate_rule": "Exact newly builtf44b pair; no4aa0/14215/0940 pass transfer."
+  "mode": "controls-ui"
 }

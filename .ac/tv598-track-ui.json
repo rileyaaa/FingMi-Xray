@@ -1,13 +1,4 @@
 {
   "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
-  "artifact_id": 18311759133,
-  "artifact_size": 114737610,
-  "artifact_sha256": "66c52b0257acadfed91aaa11071c5d3f39c2ba12b235d7588d2ea090872f37ea",
-  "build_run": 52924217209,
-  "purpose": "Actual normal duplicate-audio labels and changing selection readback on both engines/ABIs; prior selection recorded, no audible sound or subtitles",
-  "fixture_tool": "Ubuntu authenticated package when FFmpeg is absent; tool version recorded, not an APK dependency",
-  "driver_revision": "Preserve new-package first failure. Reuse ordinary own-package live accessibility/remote keys for the actual small audio action; no full-screen-video misclassification, no criteria weakening or product changes.",
-  "mode": "track-ui",
-  "same_package_regression": "f44b_STRICT_SHARE_AND_AUTOMATIC_PCM_FRESH_FULL_REGRESSION_20261231",
-  "candidate_rule": "Exact newly builtf44b pair; no4aa0/14215/0940 pass transfer."
+  "mode": "track-ui"
 }

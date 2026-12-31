@@ -1,1 +1,0 @@
-Rebuild the same locked Go graph after client share-format adapters: v2rayN VMess transport/trust fields, legacy Shadowrocket-shaped VMess, SS v2ray-plugin disabled mux and escaped paths. No cipher/runtime algorithm or dependency version changes. New artifact must retain exact matching source and get new Android acceptance.

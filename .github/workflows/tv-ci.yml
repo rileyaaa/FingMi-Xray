@@ -7,6 +7,7 @@ name: TV automated verification
     - docs/**
     - README.md
     - .github/release-request.json
+    - .github/cleanup-request.json
   workflow_dispatch:
     inputs:
       full:
@@ -179,6 +180,7 @@ jobs:
         python3 -I -B scripts/tv598/restore-build-inputs.py "$RUNNER_TEMP/tv598-verified-durable-inputs"
         python3 -I -B scripts/tv598/test-apk-staging.py
         python3 -I -B scripts/tv598/test-recorded-evidence.py
+        python3 -I -B scripts/tv598/test-formal-recorded-evidence.py
         python3 -I -B scripts/tv598/test-current-native-receipts.py
         python3 -I -B scripts/tv598/test-mumu-jdwp-threads.py
         python3 -I -B scripts/tv598/test-output-mode.py

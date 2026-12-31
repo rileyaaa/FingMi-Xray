@@ -90,7 +90,7 @@ def check_ledger(path):
  return ledger,len(files)
 
 def main():
- paths=sorted((R/'tv/history').glob('regression-*-closed.json'))+[R/'tv/current-candidate-regression.json']
+ paths=[R/'tv/current-candidate-regression.json']
  roots=set();sources=set();count=0;current=0
  for p in paths:
   ledger,n=check_ledger(p)
@@ -108,5 +108,5 @@ def main():
    try:check_receipt(lane,bad,m,history)
    except AssertionError:pass
    else:raise AssertionError('TAMPERED_RECEIPT_ACCEPTED')
- print('TV598_RECORDED_REAL_RECEIPTS',count,'historical+current;',current,'current; five wrong-identity/failure controls rejected; not a new Android run')
+ print('TV598_RECORDED_REAL_RECEIPTS',count,'retained;',current,'current; five wrong-identity/failure controls rejected; not a new Android run')
 if __name__=='__main__':main()

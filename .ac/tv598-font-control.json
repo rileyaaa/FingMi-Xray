@@ -1,9 +1,0 @@
-{
-  "source_commit": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
-  "artifact_id": 18243947604,
-  "artifact_size": 114708424,
-  "artifact_sha256": "082f0b0f2df6486c534edb56ba983f68af441a6da8603742bc038eaf0fde0718",
-  "build_run": 52757345600,
-  "purpose": "Separate no-permission font diagnostic using exact native libraries and current default font source; not TV acceptance",
-  "driver_revision": "Twelfth independent control: same 30s start/native callback/Texture/default cache as eleventh, only use separate authored one-second-cue fixture. Preserve missing unindexed58.5s cue result; distinguish normal resumed caption support from an over-preroll long cue. Not TV acceptance; product unchanged."
-}

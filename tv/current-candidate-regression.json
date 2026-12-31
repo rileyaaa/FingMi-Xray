@@ -419,7 +419,7 @@
     "Private authorized endpoints could not be reached through local egress before authentication; no successful private-node test claimed and no credentials in delivery."
   ],
   "boundaries": "No old branch writes, Mobile unchanged, Freestyle paused, no Release/Tag/redistributed system image.",
-  "predecessor_ledger": "tv/history/regression-4aa0-closed.json",
+  "predecessor_ledger": "https://github.com/rileyaaa/FingMi-Xray/blob/9e219d213efa134bcc976bec01043972a7e752cd/tv/history/regression-4aa0-closed.json",
   "additional_blocked_checks": {
     "google_original_native9": {
       "state": "ENTRY_PASS_NATIVE_DRAFT_UNAVAILABLE",

@@ -1,5 +1,9 @@
 # TV 5.9.8 自訂功能對照
 
+## 正式版与本表的关系
+
+当前已发正式 `v5.9.8-xray.1`，源码标签`9e219d2`，产品实现仍为f44b验收TREE的TV逻辑；独立正式包的两架构普通入口、设置/二维码、12组普通媒体验收已通过，另同源测试包5条复验和主机检查通过。[正式版证据](TESTING.md)。本表的27条和MuMu12 Xray细项为此前精确候选包实际结论，不能当作全部正式APK或实机通过。旧560为用户保留的黄金回退。
+
 ## 本轮候选交付：f44b60f，按已核实范围收口
 
 - 同一对32/64位安装包完整编成、签名并核对，**27/27条普通验收的完整收据已核实**，不是借用旧包结果。[当前验收清单](../tv/current-candidate-regression.json)、[精确包身份](../tv/history/package-f44b-verified.json)。
@@ -33,7 +37,7 @@
 - 563/590 已有而 593 未保留的自訂行為，仍須獨立核對，不以 593 現況自動刪除需求。
 - 上游已有功能、上游新增/取消及歷史一般 bug 修補，與我方必保新增分開。未證明等價的項目不能標為「上游原生已涵蓋」。
 - 手機版來源不改；TV 需要的共用類差異採隔離 TV 建置輸入，不把 TV 新邏輯灌進 Mobile。
-- 舊分支唯讀、Freestyle 暫停、不建立 Release/Tag、不替換既有發版 ZIP。
+- 候選重建期間舊分支唯讀、Freestyle暫停、不建立正式Release/Tag；其後按使用者明確授權在release正式發版與保留560的收口。手機及Freestyle邊界不變。
 
 ## 我方自訂功能與當前驗證狀態
 
@@ -146,8 +150,8 @@
 
 [HISENSE_TV_CHECKLIST.md](HISENSE_TV_CHECKLIST.md) 提供当前候选包的逐步操作清单。本轮同包可测验收和限制已分别落盘，APK/摘要/签名与安装说明匹配；不建立Release/Tag、不替換舊ZIP、不啟用Freestyle。
 
-本輪換包前對照完整保留於 [14215整輪收據前快照](archive/TV598_FEATURE_PRE_14215_ACCEPTANCE.md)。舊逐輪研究、失敗與修復過程完整保留在 [歷史紀錄](archive/TV598_FEATURE_REVIEW_PROGRESS.md)，其中“尚待編譯”等是當時狀態，不是現在結論。
+本輪換包前對照完整保留於 [14215整輪收據前快照](https://github.com/rileyaaa/FingMi-Xray/blob/9e219d213efa134bcc976bec01043972a7e752cd/docs/archive/TV598_FEATURE_PRE_14215_ACCEPTANCE.md)。舊逐輪研究、失敗與修復過程完整保留在 [歷史紀錄](https://github.com/rileyaaa/FingMi-Xray/blob/9e219d213efa134bcc976bec01043972a7e752cd/docs/archive/TV598_FEATURE_REVIEW_PROGRESS.md)，其中“尚待編譯”等是當時狀態，不是現在結論。
 
 ## 593原69项验收索引仍完整保留
 
-[逐项历史索引](archive/TV598_593_LEGACY_ACCEPTANCE_INDEX.md)保留原ID、上游/自订分类、旧包结果和未验证范围。它不是69个独立自订功能，也不挪算当前包通过；本页上表列当前自订功能状态，TESTING列本次精确包收据。
+[逐项历史索引](https://github.com/rileyaaa/FingMi-Xray/blob/9e219d213efa134bcc976bec01043972a7e752cd/docs/archive/TV598_593_LEGACY_ACCEPTANCE_INDEX.md)保留原ID、上游/自订分类、旧包结果和未验证范围。它不是69个独立自订功能，也不挪算当前包通过；本页上表列当前自订功能状态，TESTING列本次精确包收据。

@@ -1,0 +1,606 @@
+{
+  "artifact": {
+    "id": 18339804221,
+    "size": 7523827,
+    "sha256": "463a5f3c157e1849befedc7965714a96644e9c7742318bb3842c7aee63575206"
+  },
+  "receipt": {
+    "source_commit": "9e219d213efa134bcc976bec01043972a7e752cd",
+    "package": "com.fongmi.android.tv.tv598test",
+    "mode": "default-output",
+    "environment": "API30 official x86_64 ARM translation, not physical TV",
+    "results": [
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "MP4",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10434
+            ],
+            "session_samples": [
+              [
+                3,
+                10434
+              ],
+              [
+                3,
+                16444
+              ]
+            ],
+            "changed_sample_bytes": 8985,
+            "position_ms": [
+              10434,
+              16444
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "HLS",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              13013
+            ],
+            "session_samples": [
+              [
+                3,
+                13013
+              ],
+              [
+                3,
+                16021
+              ]
+            ],
+            "changed_sample_bytes": 10647,
+            "position_ms": [
+              13013,
+              16021
+            ],
+            "requested_paths": [
+              "/index.m3u8",
+              "/s00.ts",
+              "/s01.ts",
+              "/s02.ts",
+              "/s03.ts",
+              "/s04.ts",
+              "/s05.ts",
+              "/s06.ts",
+              "/s07.ts",
+              "/s08.ts",
+              "/s09.ts",
+              "/s10.ts",
+              "/s11.ts",
+              "/s12.ts",
+              "/s13.ts",
+              "/s14.ts",
+              "/s15.ts",
+              "/s16.ts",
+              "/s17.ts",
+              "/s18.ts",
+              "/s19.ts"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "DASH",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              6959
+            ],
+            "session_samples": [
+              [
+                3,
+                6959
+              ],
+              [
+                3,
+                16024
+              ]
+            ],
+            "changed_sample_bytes": 11325,
+            "position_ms": [
+              6959,
+              16024
+            ],
+            "requested_paths": [
+              "/i0.m4s",
+              "/i1.m4s",
+              "/m0-01.m4s",
+              "/m0-02.m4s",
+              "/m0-03.m4s",
+              "/m0-04.m4s",
+              "/m0-05.m4s",
+              "/m0-06.m4s",
+              "/m0-07.m4s",
+              "/m0-08.m4s",
+              "/m0-09.m4s",
+              "/m0-10.m4s",
+              "/m0-11.m4s",
+              "/m0-12.m4s",
+              "/m0-13.m4s",
+              "/m0-14.m4s",
+              "/m0-15.m4s",
+              "/m0-16.m4s",
+              "/m0-17.m4s",
+              "/m0-18.m4s",
+              "/m0-19.m4s",
+              "/m0-20.m4s",
+              "/m1-01.m4s",
+              "/m1-02.m4s",
+              "/m1-03.m4s",
+              "/m1-04.m4s",
+              "/m1-05.m4s",
+              "/m1-06.m4s",
+              "/m1-07.m4s",
+              "/m1-08.m4s",
+              "/m1-09.m4s",
+              "/m1-10.m4s",
+              "/m1-11.m4s",
+              "/m1-12.m4s",
+              "/m1-13.m4s",
+              "/m1-14.m4s",
+              "/m1-15.m4s",
+              "/m1-16.m4s",
+              "/m1-17.m4s",
+              "/m1-18.m4s",
+              "/m1-19.m4s",
+              "/m1-20.m4s",
+              "/manifest.mpd"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11626
+            ],
+            "session_samples": [
+              [
+                3,
+                11626
+              ],
+              [
+                3,
+                14628
+              ]
+            ],
+            "changed_sample_bytes": 8947,
+            "position_ms": [
+              11626,
+              14628
+            ],
+            "requested_paths": [
+              "/tracks.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MP4",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10833
+            ],
+            "session_samples": [
+              [
+                3,
+                10833
+              ],
+              [
+                3,
+                13917
+              ]
+            ],
+            "changed_sample_bytes": 8869,
+            "position_ms": [
+              10833,
+              13917
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10940
+            ],
+            "session_samples": [
+              [
+                3,
+                10940
+              ],
+              [
+                3,
+                13773
+              ]
+            ],
+            "changed_sample_bytes": 7346,
+            "position_ms": [
+              10940,
+              13773
+            ],
+            "requested_paths": [
+              "/tracks.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "MP4",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10438
+            ],
+            "session_samples": [
+              [
+                3,
+                10438
+              ],
+              [
+                3,
+                13443
+              ]
+            ],
+            "changed_sample_bytes": 8767,
+            "position_ms": [
+              10438,
+              13443
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "HLS",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              2538
+            ],
+            "session_samples": [
+              [
+                3,
+                2538
+              ],
+              [
+                3,
+                13022
+              ]
+            ],
+            "changed_sample_bytes": 7318,
+            "position_ms": [
+              2538,
+              13022
+            ],
+            "requested_paths": [
+              "/index.m3u8",
+              "/s00.ts",
+              "/s01.ts",
+              "/s02.ts",
+              "/s03.ts",
+              "/s04.ts",
+              "/s05.ts",
+              "/s06.ts",
+              "/s07.ts",
+              "/s08.ts",
+              "/s09.ts",
+              "/s10.ts",
+              "/s11.ts",
+              "/s12.ts",
+              "/s13.ts",
+              "/s14.ts",
+              "/s15.ts",
+              "/s16.ts",
+              "/s17.ts",
+              "/s18.ts",
+              "/s19.ts"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "DASH",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              2483
+            ],
+            "session_samples": [
+              [
+                3,
+                2483
+              ],
+              [
+                3,
+                13021
+              ]
+            ],
+            "changed_sample_bytes": 9326,
+            "position_ms": [
+              2483,
+              13021
+            ],
+            "requested_paths": [
+              "/i0.m4s",
+              "/i1.m4s",
+              "/m0-01.m4s",
+              "/m0-02.m4s",
+              "/m0-03.m4s",
+              "/m0-04.m4s",
+              "/m0-05.m4s",
+              "/m0-06.m4s",
+              "/m0-07.m4s",
+              "/m0-08.m4s",
+              "/m0-09.m4s",
+              "/m0-10.m4s",
+              "/m0-11.m4s",
+              "/m0-12.m4s",
+              "/m0-13.m4s",
+              "/m0-14.m4s",
+              "/m0-15.m4s",
+              "/m0-16.m4s",
+              "/m0-17.m4s",
+              "/m0-18.m4s",
+              "/m0-19.m4s",
+              "/m0-20.m4s",
+              "/m1-01.m4s",
+              "/m1-02.m4s",
+              "/m1-03.m4s",
+              "/m1-04.m4s",
+              "/m1-05.m4s",
+              "/m1-06.m4s",
+              "/m1-07.m4s",
+              "/m1-08.m4s",
+              "/m1-09.m4s",
+              "/m1-10.m4s",
+              "/m1-11.m4s",
+              "/m1-12.m4s",
+              "/m1-13.m4s",
+              "/m1-14.m4s",
+              "/m1-15.m4s",
+              "/m1-16.m4s",
+              "/m1-17.m4s",
+              "/m1-18.m4s",
+              "/m1-19.m4s",
+              "/m1-20.m4s",
+              "/manifest.mpd"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10688
+            ],
+            "session_samples": [
+              [
+                3,
+                10688
+              ],
+              [
+                3,
+                13689
+              ]
+            ],
+            "changed_sample_bytes": 13357,
+            "position_ms": [
+              10688,
+              13689
+            ],
+            "requested_paths": [
+              "/tracks.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MP4",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11917
+            ],
+            "session_samples": [
+              [
+                3,
+                11917
+              ],
+              [
+                3,
+                15000
+              ]
+            ],
+            "changed_sample_bytes": 9370,
+            "position_ms": [
+              11917,
+              15000
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              12023
+            ],
+            "session_samples": [
+              [
+                3,
+                12023
+              ],
+              [
+                3,
+                14940
+              ]
+            ],
+            "changed_sample_bytes": 10225,
+            "position_ms": [
+              12023,
+              14940
+            ],
+            "requested_paths": [
+              "/tracks.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "9e219d213efa134bcc976bec01043972a7e752cd",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "5b6b4ff574e143f44bd44afb5f009309ef8ab3ec52c3825bfe59cc5d8eaeea54",
+        "native_libraries": 15,
+        "signer_sha256": "d052191f1a322f3294e3a8cd89a45cf9ec9eefc41327ad1bec0f0fb62d0cd527"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "3e66fbbd92180984b3fbdfc155c07da6184ff6dcd4f270f120dcb5b6b4501aa2",
+        "native_libraries": 15,
+        "signer_sha256": "d052191f1a322f3294e3a8cd89a45cf9ec9eefc41327ad1bec0f0fb62d0cd527"
+      }
+    ]
+  }
+}

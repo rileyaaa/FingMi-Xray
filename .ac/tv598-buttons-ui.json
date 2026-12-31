@@ -1,13 +1,4 @@
 {
   "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
-  "artifact_id": 18311759133,
-  "artifact_size": 114737610,
-  "artifact_sha256": "66c52b0257acadfed91aaa11071c5d3f39c2ba12b235d7588d2ea090872f37ea",
-  "build_run": 52924217209,
-  "purpose": "Ordinary EXO/MPV command-button add, exact readback, play/pause effect, reopen and delete on both ABIs; no generic Lua claim",
-  "fixture_tool": "Ubuntu authenticated package when FFmpeg is absent; tool version recorded, not an APK dependency",
-  "driver_revision": "Preserve second four progress failures. Observe actual player position with read-only public /remote plus changing video pixels and unchanged item identity; retain dumpsys MediaSession anchors as comparison, not a guaranteed live clock. No HTTP control commands; same add/readback/delete gates.",
-  "mode": "buttons-ui",
-  "same_package_regression": "f44b_STRICT_SHARE_AND_AUTOMATIC_PCM_FRESH_FULL_REGRESSION_20261231",
-  "candidate_rule": "Exact newly builtf44b pair; no4aa0/14215/0940 pass transfer."
+  "mode": "buttons-ui"
 }
