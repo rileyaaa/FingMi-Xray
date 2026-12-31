@@ -4,7 +4,7 @@ from pathlib import Path
 import os,json,hashlib,time,urllib.request,urllib.error,subprocess,sys,re
 repo='rileyaaa/FingMi-Xray';branch='release';keep_tags={'v5.6.0-xray.5','v5.9.8-xray.1'};keep_ids={378882577,505524896};old_branches={'FingMi-Xray_5.6.3-xray.2','FingMi-Xray_5.9.0-adapted','FingMi-Xray_5.9.3-clean','tv598-root-preparation','tv-598-clean'};old_tags={'v5.6.3-xray.1','v5.6.3-xray.2','v5.9.0-xray.1-test'};old_release_ids={423776816,458382979,471115539}
 assert os.environ['GITHUB_REPOSITORY']==repo and os.environ['GITHUB_REF']=='refs/heads/release';root=Path(__file__).resolve().parents[2];out=Path(sys.argv[1]);out.mkdir(exist_ok=False);run_id=int(os.environ['GITHUB_RUN_ID']);token=os.environ['GH_TOKEN'];base='https://api.github.com/repos/'+repo;request=json.loads((root/'.github/cleanup-request.json').read_text());e=json.loads((root/'tv/release-evidence/9e219d2/release.json').read_text());p=e['publication'];m=e['formal_apk_manifest'];assert p['state']=='PUBLISHED_AND_BOTH_APKS_REDOWNLOADED_VERIFIED'and e['public_anonymous_download_both_verified'] and p['retained_560'] and p['release_id']==505524896 and e['source_commit']=='9e219d213efa134bcc976bec01043972a7e752cd';assert request['target_branch']==branch and set(request['keep_tags'])==keep_tags and set(request['keep_release_ids'])==keep_ids and request['formal_source']==e['source_commit']
-receipt={'state':'GATES_NOT_YET_VERIFIED','protected':{'branch':branch,'tags':sorted(keep_tags),'release_ids':sorted(keep_ids),'new_apk_source':e['source_commit']},'deleted':{'branches':[],'releases':[],'tags':[],'actions_runs':[]},'active_runs_excluded':[],'rate_limit_wait_seconds':0,'cleanup_run':run_id}
+receipt={'state':'GATES_NOT_YET_VERIFIED','protected':{'branch':branch,'tags':sorted(keep_tags),'release_ids':sorted(keep_ids),'new_apk_source':e['source_commit']},'deleted':{'branches':[],'releases':[],'tags':[],'actions_runs':[]},'already_absent_actions_runs':[],'active_runs_excluded':[],'rate_limit_wait_seconds':0,'cleanup_run':run_id}
 def save():(out/'repository-cleanup-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
 def api(path,method='GET',allow404=False):
  assert (path=='' or path.startswith('/')) and not path.startswith('//')
@@ -12,19 +12,23 @@ def api(path,method='GET',allow404=False):
   req=urllib.request.Request(base+path,method=method,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'FingMi-TV-owner-authorized-cleanup'})
   try:
    with urllib.request.urlopen(req,timeout=45) as r:
-    b=r.read();return json.loads(b) if b else None
+    b=r.read()
+    if method=='DELETE':time.sleep(1)
+    return json.loads(b) if b else None
   except urllib.error.HTTPError as err:
-   if err.code==404 and allow404:return None
+   if err.code==404 and allow404:return {'already_absent':True} if method=='DELETE'else None
    remaining=err.headers.get('X-RateLimit-Remaining');retry=err.headers.get('Retry-After')
-   if err.code in (403,429)and (remaining=='0' or retry):
-    delay=int(retry)if retry else max(5,int(err.headers['X-RateLimit-Reset'])-int(time.time())+5);assert 0<delay<=3700,'RATE_LIMIT_DELAY_EXCESSIVE';receipt['rate_limit_wait_seconds']+=delay;save();print('GitHub requested rate-limit wait',delay,'seconds',flush=True);time.sleep(delay);continue
+   secondary=err.code in (403,429)and b'secondary rate limit' in err.read(4096).lower()
+   if err.code in (403,429)and (remaining=='0' or retry or secondary):
+    delay=int(retry)if retry else max(5,int(err.headers['X-RateLimit-Reset'])-int(time.time())+5) if remaining=='0'else 60;assert 0<delay<=3700,'RATE_LIMIT_DELAY_EXCESSIVE';receipt['rate_limit_wait_seconds']+=delay;save();print('GitHub requested rate-limit wait',delay,'seconds',flush=True);time.sleep(delay);continue
    if err.code>=500 and method=='GET':time.sleep(min(60,5*(attempt+1)));continue
    # No blind retry of potentially completed destructive requests.
    raise RuntimeError(method+' '+path+' HTTP '+str(err.code))from None
   except (TimeoutError,urllib.error.URLError):
    if method=='GET':time.sleep(min(60,5*(attempt+1)));continue
    # Uncertain DELETE outcome: check exact target, never assume or repeat.
-   if api(path,allow404=True)is None:return None
+   check_path=path.replace('/git/refs/','/git/ref/',1) if path.startswith('/git/refs/')else path
+   if api(check_path,allow404=True)is None:return {'already_absent':True}
    raise RuntimeError('DELETE outcome uncertain, target still present: '+path)from None
  raise RuntimeError('GitHub request retries exhausted: '+method+' '+path)
 def pages(path,array=None):
@@ -61,14 +65,18 @@ try:
  for rid in sorted(old_release_ids):
   assert rid not in keep_ids;api('/releases/'+str(rid),method='DELETE');receipt['deleted']['releases'].append(rid);save()
  for tag in sorted(old_tags):
-  assert tag not in keep_tags;api('/git/refs/tags/'+quote(tag,safe=''),method='DELETE');receipt['deleted']['tags'].append(tag);save()
+  assert tag not in keep_tags
+  if api('/git/ref/tags/'+quote(tag,safe=''),allow404=True)is not None:api('/git/refs/tags/'+quote(tag,safe=''),method='DELETE');receipt['deleted']['tags'].append(tag)
+  else:receipt.setdefault('already_absent_tags',[]).append(tag)
+  save()
  assert {x['name']for x in pages('/branches')}=={branch};assert {x['id']for x in pages('/releases')}==keep_ids;assert {x['ref'].removeprefix('refs/tags/')for x in api('/git/matching-refs/tags/')}==keep_tags;verify_keep_metadata()
  # Snapshot each pass before deleting; this avoids offset pagination skipping records.
  for _ in range(4):
   runs=pages('/actions/runs','workflow_runs');completed=sorted({x['id']for x in runs if x['id']!=run_id and x['status']=='completed'});receipt['active_runs_excluded']=[{'id':x['id'],'status':x['status']}for x in runs if x['id']==run_id or x['status']!='completed'];save()
   if not completed:break
   for i,rid in enumerate(completed):
-   assert rid!=run_id;api('/actions/runs/'+str(rid),method='DELETE',allow404=True);receipt['deleted']['actions_runs'].append(rid)
+   assert rid!=run_id;result=api('/actions/runs/'+str(rid),method='DELETE',allow404=True)
+   (receipt['already_absent_actions_runs'] if result=={'already_absent':True}else receipt['deleted']['actions_runs']).append(rid)
    if i%20==0:save()
  else:raise RuntimeError('Unexpected new completed runs kept appearing')
  runs=pages('/actions/runs','workflow_runs');assert not any(x['status']=='completed'and x['id']!=run_id for x in runs),'COMPLETED_ACTIONS_RUNS_REMAIN';receipt['remaining_actions_runs']=[{'id':x['id'],'status':x['status']}for x in runs];receipt['state']='AUTHORIZED_CLEANUP_COMPLETE';receipt['actual_counts']={k:len(v)for k,v in receipt['deleted'].items()};receipt['final_branches']=[branch];receipt['final_release_ids']=sorted(keep_ids);receipt['final_tags']=sorted(keep_tags);save();print(json.dumps({k:receipt[k]for k in ['state','actual_counts','remaining_actions_runs','rate_limit_wait_seconds']},indent=2),flush=True)

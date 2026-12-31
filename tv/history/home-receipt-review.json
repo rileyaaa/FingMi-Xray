@@ -1,0 +1,60 @@
+{
+  "state": "CURRENT_HOST_DUAL_ABI_BUILD_AND_API30_ARM64_LONG_STANDBY_HTTP_PASS",
+  "current": [
+    {
+      "path": "tv/overrides/app/src/leanback/java/com/fingmi593/tv/TvNetworkRecovery.java",
+      "sha256": "92d34886ed8a3108f6499917dbb60ca3b08e2d9b3034e92c97001919710ac697"
+    },
+    {
+      "path": "tv/overrides/app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java",
+      "sha256": "41f9d9cd69b97f9629ed2cc8d56f9f840c48dd677dd235ab4b1ba4af119b6047"
+    },
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/api/SiteApi.java",
+      "sha256": "78a3526de5a67fa098a4b950880fe5e2457aeaa385014d7366c41b531672634e"
+    },
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/model/SiteViewModel.java",
+      "sha256": "1964ebb2525e54bcdedcae28e0cd44af7349815ad0c394488409d5f92c7e9605"
+    }
+  ],
+  "decision": "Restore the 590 user-visible successful-Home-receipt contract using the current per-resumed-owner adapter, not the old global recovery singleton. A request start is no longer success. Exact async token, owner and ticket must still match; stale and duplicate replies cannot consume another attempt. Up to three bounded foreground attempts; 35-second completion deadline covers the 30-second RESULT task and suppressed replacement callbacks. TV config-retry callback also requires its original config URL and resumed owner.",
+  "evidence": {
+    "adapter": "test-home-receipt.py: 24 inert SDK24/30/37 scenarios; three deliberate early-success, stale-success and missing-timeout mutations rejected",
+    "http": "test-home-response.py: 27 checks with 21 real localhost HTTP requests, actual current request/parse methods and pinned upstream Gson/OkHttp/SimpleXML; inert Site/Result/Spider values; bad HTTP, blank, null, malformed JSON/XML, error result and crashed/empty spider cannot confirm success; removed-status negative rejected",
+    "task": "test-home-task.py: actual refresh/ownership methods, inert task delivery/value fixtures; exact profile/site before dispatch and delivery, failed requests and changed publication cannot confirm; removed-owner negative rejected",
+    "retained": "276 existing Android-adapter host scenarios / 2240 assertions remained passing",
+    "android": {
+      "state": "API30_ARM64_ORDINARY_LONG_STANDBY_HOME_HTTP_PASS",
+      "source_commit": "eaae9e5bdc8e12f41ab0ff66ca1357f12f3879dd",
+      "driver_commit": "c9d9bef05e50b082972ed496f8e50fcbd9ed0502",
+      "run": 52750536834,
+      "job": 163266079174,
+      "artifact_id": 18240104440,
+      "artifact_sha256": "1ad928a1c30ce2bdf259717f827944dfd0c4ff0cf607c5f792af1845a882df46",
+      "apk_sha256": "d61b2a0c081366872764844f5e7ea6608b407bbdb34a46da983ce15cf2649fd7",
+      "scope": "API30 ARM64, ordinary 92-second sleep/wake per cycle; actual HTTP 503 then 200 updates card, three 503 responses stop and retain prior card, later wake 200 updates card. Same process/window; no Home HTTP while asleep; seven-second quiet period after bounded failures.",
+      "not_claimed": [
+        "short unobserved sleep/wake",
+        "WiFi or DNS/DoH replacement",
+        "native provider loading or stuck plugin Android integration",
+        "physical Hisense standby",
+        "native Core route"
+      ],
+      "prior_attempt": {
+        "run": 52749606360,
+        "state": "FAIL_EXPECTED_HTTP_NOT_OBSERVED_AFTER_2_SECOND_SLEEP",
+        "meaning": "Short unobserved sleep did not establish a recovery-trigger event; not accepted and not sufficient to diagnose a product failure."
+      }
+    }
+  },
+  "not_claimed": [
+    "actual Android WiFi or DNS/DoH replacement",
+    "short unobserved standby",
+    "native provider or Python/QuickJS completion",
+    "Android stuck-loader retirement integration (real-thread host tests pass separately)",
+    "physical Hisense standby or Core routing"
+  ],
+  "build_run": 52748978581,
+  "build_source": "eaae9e5bdc8e12f41ab0ff66ca1357f12f3879dd"
+}
