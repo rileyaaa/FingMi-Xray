@@ -22,3 +22,9 @@
 - 正式Release 505524896，Tag `v5.9.8-xray.1`，产品提交 `9e219d213efa134bcc976bec01043972a7e752cd`；[下载](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.9.8-xray.1)。
 - 同一对正式签名APK的实际双架构入口、设置/QR与12组媒体全部核对；同源统一测试与源级主机测试亦通过。草稿所有附件下载核对、正式APK下载及匿名公网再下载均通过；[正式身份、SHA与收据](../tv/release-evidence/9e219d2/release.json)。
 - 当前正式发布的两个APK不再变动；后续文档精简是新提交，不冒称重新构建该Tag。未来发布新版本应先修改正式版本/保护清单和显式发布请求，不会自动替换现有Tag。
+
+## 仓库收口完成
+
+最终默认且唯一分支 `release`，保留 `v5.6.0-xray.5`（长期稳定回退）和 `v5.9.8-xray.1` 两个原Tag/Release。按用户确认的三条前提，精简后二次统一CI 52992314890的10项作业全部通过；实际删除5条多余分支、3个旧Release、3个旧Tag、1031条已完成Actions记录。一次性清理任务在清理时仍运行，按用户例外保留自己的记录。详情见[完整清理收据](../tv/release-evidence/9e219d2/repository-cleanup-receipt.json)。删除其他分支及Tag后，560两份原APK由匿名公网再下载及SHA核对均正常，[收据](../tv/release-evidence/9e219d2/post-cleanup-560.json)。新正式版原APK与Tag未被改动。
+
+当前活跃工作流只保留 `tv-ci.yml` 与 `tv-release.yml`；临时一次性收口入口已移除。普通推送执行主机/原生/分享及5条代表Android路径，手动完整模式选择全部28条；旧候选27条及本次正式原包真实收据已在仓库JSON留存，不依赖旧Actions页面。清理不表示删除所有Git对象或擦除旧公开提交的历史内容。
