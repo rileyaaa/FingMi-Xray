@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Ordinary TV document chooser requests and real temporary directory entries.
+// No actual Android permissions, user files, browser, provider or playback.
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Build;
+import android.os.Environment;
+import android.os.storage.StorageManager;
+import android.os.storage.StorageVolume;
+import android.view.ViewGroup;
+import com.fongmi.android.tv.databinding.ActivityFileBinding;
+import com.fongmi.android.tv.ui.activity.FileActivity;
+import com.fongmi.android.tv.ui.adapter.FileAdapter;
+import com.fongmi.android.tv.utils.PermissionUtil;
+import com.github.catvod.utils.Path;
+import java.io.File;
+import java.nio.file.Files;
+import java.util.*;
+
+class FileMimePickerHarness {
+ static int pass,total;
+ static File temp;
+ interface Test{void run()throws Exception;}
+ static void expect(boolean ok,String what){if(!ok)throw new AssertionError(what);}
+ static void test(String name,Test t)throws Exception {
+  total++;temp=Files.createTempDirectory("picker-mime-").toFile();
+  Path.ROOT=new File(temp,"primary");expect(Path.ROOT.mkdir(),"root");
+  PermissionUtil.reset();Build.VERSION.SDK_INT=30;Environment.allowed=true;Environment.denied.clear();StorageManager.instance=new StorageManager();
+  try{t.run();pass++;}catch(AssertionError|RuntimeException e){System.out.println("MIME_FAIL "+name+" "+e.getMessage());}
+  finally{try(var paths=Files.walk(temp.toPath())){for(var p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
+ }
+ static File file(String path)throws Exception {File f=new File(Path.ROOT,path);Files.writeString(f.toPath(),"synthetic fixture");return f;}
+ static File folder(String path)throws Exception {File f=new File(Path.ROOT,path);Files.createDirectories(f.toPath());return f;}
+ static Intent request(String base,String... extras) {Intent i=new Intent().setType(base);if(extras!=null)i.putExtra(Intent.EXTRA_MIME_TYPES,extras);return i;}
+ static FileActivity show(Intent i,Bundle b){FileActivity a=new FileActivity();a.fixtureIntent(i);a.fixtureStart(b);return a;}
+ static ActivityFileBinding binding(FileActivity a){return (ActivityFileBinding)a.view;}
+ @SuppressWarnings("unchecked") static List<File> rows(FileActivity a)throws Exception {
+  var field=FileActivity.class.getDeclaredField("entries");field.setAccessible(true);return (List<File>)field.get(a);
+ }
+ static List<String> names(FileActivity a)throws Exception{return rows(a).stream().map(File::getName).toList();}
+ static void only(FileActivity a,String... names)throws Exception{
+  expect(new HashSet<>(names(a)).equals(Set.of(names)), "rows "+names(a));
+  expect(((FileAdapter)binding(a).recycler.adapter).getItemCount()==names.length,"adapter count");
+  expect(binding(a).progressLayout.count==names.length,"progress count");
+ }
+ static void select(FileActivity a,String name)throws Exception {
+  var r=rows(a);int i=-1;for(int n=0;n<r.size();n++)if(r.get(n).getName().equals(name)){i=n;break;}
+  expect(i>=0,"missing "+name);
+  FileAdapter ad=(FileAdapter)binding(a).recycler.adapter;
+  var holder=ad.onCreateViewHolder(new ViewGroup(),0);holder.row=i;ad.onBindViewHolder(holder,i);holder.view().performClick();
+ }
+ static void picked(FileActivity a,File f){
+  expect(a.isFinishing()&&a.resultCode==FileActivity.RESULT_OK&&a.result.getData().file().equals(f),"normal selected URI");
+ }
+ static String selected(FileActivity a)throws Exception{
+  int index=binding(a).recycler.getSelectedPosition();var rows=rows(a);return index>=0&&index<rows.size()?rows.get(index).getName():null;
+ }
+ public static void main(String[] ignored)throws Exception{
+  test("legacy_no_filter_all_entries",()->{folder("A");file("film.mp4");file("config.json");file("unknown");var a=show(new Intent(),null);only(a,"A","film.mp4","config.json","unknown");expect(PermissionUtil.calls==1,"permission path");});
+  test("primary_mime_restricted",()->{folder("photos.mp4");File png=file("image.PNG");file("film.mp4");file("loose");var a=show(request("image/*",(String[])null),null);only(a,"photos.mp4","image.PNG");select(a,"image.PNG");picked(a,png);});
+  test("normal_font_selector_union",()->{folder("Fonts");file("actual.TTF");file("many.ttc");file("book.otf");file("opaque");file("film.mp4");file("poster.jpg");file("notes.txt");file("archive.zip");var a=show(request("*/*","font/*","application/x-font-ttf","application/x-font-opentype","application/octet-stream"),null);only(a,"Fonts","actual.TTF","many.ttc","book.otf","opaque");});
+  test("actual_danmaku_text_request",()->{file("danmaku.XML");file("notes.txt");file("list.json");file("film.mp4");file("poster.jpg");file("archive.zip");file("unknown");var a=show(request("*/*","text/*"),null);only(a,"danmaku.XML","notes.txt","list.json");});
+  test("actual_external_track_union",()->{file("one.SRT");file("two.ass");file("three.vtt");file("four.ttml");file("speech.mka");file("song.aac");file("opaque");file("notes.txt");file("film.mp4");file("poster.jpg");file("font.ttf");file("archive.zip");var a=show(request("*/*","application/x-subrip","text/x-ssa","text/vtt","application/ttml+xml","audio/*","text/*","application/octet-stream"),null);only(a,"one.SRT","two.ass","three.vtt","four.ttml","speech.mka","song.aac","opaque","notes.txt");});
+  test("exact_mime_not_whole_family",()->{file("photo.jpg");file("art.png");file("song.mp3");var a=show(request("*/*","image/jpeg"),null);only(a,"photo.jpg");});
+  test("named_extensions_and_mime_web_accept",()->{file("picture.JPG");file("image.png");file("audio.mp3");file("video.mp4");file("image.jpg.exe");var a=show(request("*/*",".jpg, image/png"),null);only(a,"picture.JPG","image.png");});
+  test("empty_accepts_normal_open_wildcard",()->{folder("D");file("film.mp4");file("unknown");var a=show(request("*/*",""),null);only(a,"D","film.mp4","unknown");});
+  test("explicit_wildcard_union_keeps_all",()->{file("film.mp4");file("notes.txt");file("unknown");var a=show(request("text/plain","text/plain","*/*"),null);only(a,"film.mp4","notes.txt","unknown");});
+  test("blank_alternatives_use_primary",()->{file("song.mp3");file("image.png");var a=show(request("audio/*","   ",""),null);only(a,"song.mp3");});
+  test("malformed_does_not_widen_valid_filter",()->{file("movie.mp4");file("photo.png");var a=show(request("*/*","not a type", "IMAGE/PNG; charset=utf-8"),null);only(a,"photo.png");});
+  test("unknown_octet_not_every_file",()->{file("opaque");file("unknown.extzz");file("movie.mp4");file("notes.txt");var a=show(request("*/*","application/octet-stream"),null);only(a,"opaque","unknown.extzz");});
+  test("directory_navigation_and_back_filtered",()->{folder("D");file("D/movie.mp4");file("D/note.txt");folder("Other");file("root.mp4");file("root.txt");var a=show(request("*/*","video/*"),null);only(a,"D","Other","root.mp4");select(a,"D");only(a,"movie.mp4");a.fixtureBack();only(a,"D","Other","root.mp4");expect("D".equals(selected(a)),"return folder focus");});
+  test("wrong_type_cannot_be_returned",()->{File bad=file("movie.mp4");File good=file("text.txt");var a=show(request("*/*","text/*"),null);a.onItemClick(bad,false);expect(a.result==null&&!a.isFinishing(),"hidden file returned");select(a,"text.txt");picked(a,good);});
+  test("fresh_empty_filter_has_normal_empty_state",()->{file("movie.mp4");file("poster.jpg");var a=show(request("*/*","font/*"),null);only(a);expect(a.result==null&&!a.isFinishing(),"empty picker finishes");});
+  test("removable_volume_preserved_and_filtered",()->{File usb=new File(temp,"usb");expect(usb.mkdir(),"usb root");Files.writeString(new File(usb,"movie.mp4").toPath(),"synthetic");Files.writeString(new File(usb,"poster.jpg").toPath(),"synthetic");StorageManager.instance.volumes.add(new StorageVolume(usb,"USB1","USB",false,true,Environment.MEDIA_MOUNTED));var a=show(request("*/*","video/*"),null);only(a,"usb");select(a,"usb");only(a,"movie.mp4");});
+  test("saved_directory_and_identity_remain_filtered",()->{folder("D");file("D/1.mp4");File old=file("D/space 名 %.MKV");file("D/file.txt");Intent i=request("*/*","video/*");var a=show(i,null);select(a,"D");int row=names(a).indexOf(old.getName());binding(a).recycler.setSelectedPosition(row);Bundle saved=a.fixtureSave();var b=show(i,saved);only(b,"1.mp4",old.getName());expect(old.getName().equals(selected(b)),"restored file focus");select(b,old.getName());picked(b,old);});
+  test("changed_request_after_recreation_cannot_select_old_type",()->{folder("D");file("D/film.mp4");file("D/note.txt");var a=show(request("*/*","video/*"),null);select(a,"D");Bundle state=a.fixtureSave();var b=show(request("*/*","text/*"),state);only(b,"note.txt");expect("note.txt".equals(selected(b)),"focus on eligible row");});
+  test("compound_extension_exact_suffix",()->{file("pkg.TAR.GZ");file("other.gz");file("pkg.tar.gz.exe");file("pkg.tar");file("pkg.notar.gz");var a=show(request("*/*",".tar.gz"),null);only(a,"pkg.TAR.GZ");});
+  test("malformed_only_does_not_become_wildcard",()->{file("movie.mp4");folder("D");var a=show(request("*/*","bad accept","./../../file"),null);only(a,"D");});
+  test("literal_dot_filename",()->{File f=file(".sample");file("sample");file("file.sample.bak");var a=show(request("*/*",".sample"),null);only(a,".sample");select(a,".sample");picked(a,f);});
+  test("explicit_unicode_extension",()->{file("影片.字幕");file("影片.txt");var a=show(request("*/*",".字幕"),null);only(a,"影片.字幕");});
+  test("literal_punctuation_in_extension",()->{file("片.自%訂");file("片.自訂");file("片.自%訂.bak");var a=show(request("*/*",".自%訂"),null);only(a,"片.自%訂");});
+  System.out.println("TV_FILE_MIME_REQUEST "+pass+"/"+total);if(pass!=total)System.exit(2);
+ }
+}

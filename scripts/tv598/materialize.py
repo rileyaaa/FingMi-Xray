@@ -64,6 +64,19 @@ def main():
         dest = target.joinpath(*rel.parts)
         dest.parent.mkdir(parents=True, exist_ok=True)
         data = path.read_bytes()
+        if args.release and str(rel) == "app/src/leanback/res/values/tv_banner.xml":
+            # Release lint correctly refuses a mipmap-typed alias to @drawable.
+            # Supply the exact existing fallback image as a real mipmap instead;
+            # leave the API26 adaptive banner and upstream/mobile files unchanged.
+            assert b'<item type="mipmap" name="ic_banner">@drawable/ic_banner</item>' in data
+            image = target / "app/src/leanback/res/drawable/ic_banner.png"
+            assert sha(image.read_bytes()) == "dbd18a62b92452a3b1c8fcdd5edbcf43b88927c747c6a1297575e956cea7e7af"
+            mipmap = target / "app/src/leanback/res/mipmap/ic_banner.png"
+            assert not mipmap.exists() and not dest.exists()
+            mipmap.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(image, mipmap)
+            applied[str(mipmap.relative_to(target))] = sha(image.read_bytes())
+            continue
         dest.write_bytes(data)
         applied[str(rel)] = sha(data)
     deleted = []

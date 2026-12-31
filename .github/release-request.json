@@ -2,5 +2,6 @@
   "tag": "v5.9.8-xray.1",
   "source_snapshot": "bdd75f9007ea55ff8f95f08a9a836c921f1ba4cf",
   "user_authorized": "Formal dual-ABI TV release; retain both 563 tags/releases; no cleanup in publish workflow",
-  "revision": 1
+  "revision": 2,
+  "reason": "Release vital lint found fallback mipmap alias type mismatch; use exact original PNG as proper mipmap in isolated formal build; add one omitted legacy host test-only fixture."
 }
