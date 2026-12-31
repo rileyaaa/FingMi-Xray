@@ -1,0 +1,109 @@
+import androidx.media3.common.C;
+import androidx.media3.common.SeekPosition;
+import androidx.media3.common.SeekPosition.Mode;
+import androidx.media3.common.audio.Pcm16AudioBuffers;
+import androidx.media3.common.audio.Pcm16MonoConverter;
+import androidx.media3.common.text.SubtitleContent;
+import java.util.List;
+import java.util.ArrayList;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
+public final class CompatibilityValuesTest {
+    private static int checks;
+    private static void eq(long expected, long actual) {
+        checks++;
+        if (expected != actual) throw new AssertionError(checks + ": " + expected + " != " + actual);
+    }
+    private static void bad(Runnable action) {
+        checks++;
+        try { action.run(); } catch (IllegalArgumentException expected) { return; }
+        throw new AssertionError(checks + ": accepted invalid input");
+    }
+    public static void main(String[] args) {
+        eq(15, SeekPosition.offsetMs(10, 100, 5));
+        eq(0, SeekPosition.offsetMs(10, 100, -20));
+        eq(100, SeekPosition.offsetMs(90, 100, 20));
+        eq(Long.MAX_VALUE, SeekPosition.offsetMs(Long.MAX_VALUE - 1, C.TIME_UNSET, 20));
+        eq(0, SeekPosition.offsetMs(0, C.TIME_UNSET, Long.MIN_VALUE));
+        eq(C.TIME_UNSET, SeekPosition.offsetMs(C.TIME_UNSET, 100, 1));
+        eq(50, SeekPosition.resolveMs(1, 200, Mode.ABSOLUTE_PERCENT, 25));
+        eq(60, SeekPosition.resolveMs(10, 200, Mode.RELATIVE_PERCENT, 25));
+        eq(0, SeekPosition.resolveMs(10, 200, Mode.RELATIVE_PERCENT, -50));
+        eq(200, SeekPosition.resolveMs(10, 200, Mode.ABSOLUTE_PERCENT, 150));
+        eq(12, SeekPosition.resolveMs(10, 200, Mode.ABSOLUTE, 11.5));
+        eq(22, SeekPosition.resolveMs(10, 200, Mode.RELATIVE, 11.5));
+        eq(40, SeekPosition.resolveMs(C.TIME_UNSET, 200, Mode.ABSOLUTE, 40));
+        eq(C.TIME_UNSET, SeekPosition.resolveMs(C.TIME_UNSET, 200, Mode.RELATIVE, 1));
+        eq(C.TIME_UNSET, SeekPosition.resolveMs(0, C.TIME_UNSET, Mode.ABSOLUTE_PERCENT, 10));
+        eq(C.TIME_UNSET, SeekPosition.resolveMs(0, 0, Mode.RELATIVE_PERCENT, 10));
+        eq(C.TIME_UNSET, SeekPosition.resolveMs(0, 10, Mode.ABSOLUTE, Double.NaN));
+        eq(C.TIME_UNSET, SeekPosition.resolveMs(0, 10, Mode.ABSOLUTE, Double.POSITIVE_INFINITY));
+        eq(C.TIME_UNSET, SeekPosition.resolveMs(0, 10, null, 1));
+        eq(Long.MAX_VALUE, SeekPosition.resolveMs(0, C.TIME_UNSET, Mode.ABSOLUTE, Double.MAX_VALUE));
+        eq(100, SeekPosition.resolveMs(0, 100, Mode.ABSOLUTE_PERCENT, Double.MAX_VALUE));
+        eq(0, SeekPosition.resolveMs(0, 100, Mode.ABSOLUTE, -1));
+
+        ByteBuffer stereo = ByteBuffer.allocate(20).order(ByteOrder.LITTLE_ENDIAN);
+        stereo.putShort((short) 99).putShort((short) 99);
+        stereo.putShort((short) 32767).putShort((short) 32767);
+        stereo.putShort((short) -32768).putShort((short) -32768);
+        stereo.putShort((short) 100).putShort((short) -100);
+        stereo.putShort((short) 300).putShort((short) 100);
+        stereo.flip(); stereo.position(4);
+        ByteBuffer mono = Pcm16AudioBuffers.downmixStereo(stereo, 1000);
+        eq(4, stereo.position()); eq(20, stereo.limit()); eq(8, mono.remaining());
+        eq(32767, mono.getShort()); eq(-32768, mono.getShort()); eq(0, mono.getShort()); eq(200, mono.getShort());
+        ByteBuffer middle = Pcm16AudioBuffers.slice(stereo, 1000, 2, 1, 3);
+        eq(8, middle.remaining()); eq(-32768, middle.getShort()); eq(-32768, middle.getShort());
+        eq(0, Pcm16AudioBuffers.slice(stereo, 1000, 2, 99, Long.MAX_VALUE).remaining());
+        eq(12, Pcm16AudioBuffers.slice(stereo, 1000, 2, 1, Long.MAX_VALUE).remaining());
+        eq(0, Pcm16AudioBuffers.slice(stereo, Integer.MAX_VALUE, 2, Long.MAX_VALUE, Long.MAX_VALUE).remaining());
+        eq(16, Pcm16AudioBuffers.slice(stereo, 1000, 2, 0, Long.MAX_VALUE).remaining());
+        eq(4, stereo.position()); eq(20, stereo.limit());
+        ByteBuffer readonly = Pcm16AudioBuffers.slice(stereo.asReadOnlyBuffer(), 1000, 2, 0, 1);
+        eq(1, readonly.isReadOnly() ? 1 : 0);
+        bad(() -> Pcm16AudioBuffers.downmixStereo(ByteBuffer.allocate(3), 1000));
+        bad(() -> Pcm16AudioBuffers.downmixStereo(ByteBuffer.allocate(4), 0));
+        bad(() -> Pcm16AudioBuffers.slice(stereo, 1000, 0, 0, 1));
+        bad(() -> Pcm16AudioBuffers.slice(stereo, 1000, Integer.MAX_VALUE, 0, 1));
+        bad(() -> Pcm16AudioBuffers.slice(stereo, 1000, 2, -1, 2));
+        bad(() -> Pcm16AudioBuffers.slice(stereo, 1000, 2, 2, 1));
+        bad(() -> Pcm16AudioBuffers.slice(ByteBuffer.allocate(5), 1000, 2, 0, 1));
+        eq(0, Pcm16AudioBuffers.downmixStereo(ByteBuffer.allocate(0), 1000).remaining());
+        ByteBuffer interleaved = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
+        interleaved.putShort((short) -32768).putShort((short) -32768).putShort((short) 32767).putShort((short) -32767).flip();
+        float[] floats = new float[3];
+        Pcm16MonoConverter.mixToFloat(interleaved, 2, floats, 2);
+        eq(8, interleaved.position()); eq(-1, (long) floats[0]); eq(0, (long) floats[1]);
+        bad(() -> Pcm16MonoConverter.mixToFloat(interleaved, 0, floats, 0));
+        bad(() -> Pcm16MonoConverter.mixToFloat(interleaved, 2, floats, 1));
+        bad(() -> Pcm16MonoConverter.mixToFloat(interleaved, 2, floats, 4));
+
+        var captions = new SubtitleContent(List.of(
+            new SubtitleContent.Entry(100, 200, "same", false),
+            new SubtitleContent.Entry(300, 400, "same", false),
+            new SubtitleContent.Entry(500, C.TIME_UNSET, "open", false),
+            new SubtitleContent.Entry(600, 700, "image", true),
+            new SubtitleContent.Entry(800, 900, "", false)), SubtitleContent.State.PARTIAL);
+        eq(0, captions.getCurrentTextIndex(100, "same"));
+        eq(C.INDEX_UNSET, captions.getCurrentTextIndex(200, "same"));
+        eq(1, captions.getCurrentTextIndex(350, "same"));
+        eq(C.INDEX_UNSET, captions.getCurrentTextIndex(350, "different"));
+        eq(2, captions.getCurrentTextIndex(599, "open"));
+        eq(C.INDEX_UNSET, captions.getCurrentTextIndex(600, "open"));
+        eq(C.INDEX_UNSET, captions.getCurrentTextIndex(650, "image"));
+        eq(C.INDEX_UNSET, captions.getCurrentTextIndex(850, ""));
+        eq(C.INDEX_UNSET, captions.getCurrentTextIndex(C.TIME_UNSET, "same"));
+        var visited = new ArrayList<Integer>();
+        captions.visitUpcomingTextIndices(100, 600, i -> { visited.add(i); return true; });
+        eq(2, visited.size()); eq(1, visited.get(0)); eq(2, visited.get(1));
+        visited.clear();
+        captions.visitUpcomingTextIndices(0, 900, i -> { visited.add(i); return false; });
+        eq(1, visited.size()); eq(0, visited.get(0));
+        visited.clear();
+        captions.visitUpcomingTextIndices(500, 100, i -> { visited.add(i); return true; });
+        eq(0, visited.size());
+        System.out.println("TV598_SEEK_PCM_SUBTITLE_HOST " + checks + " checks passed; not Android");
+    }
+}

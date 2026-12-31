@@ -1,0 +1,51 @@
+{
+  "state": "REVIEWED_590_RESOLVER_SOURCE_SCOPE_HOST_AND_EAA_BUILD_PASS_ANDROID_PENDING",
+  "old_projection_commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+  "old_projection_path": "migration/foreground-recovery.py",
+  "reviewed_rows": [
+    "app/src/main/java/com/fongmi/android/tv/player/extractor/Strm.java",
+    "app/src/main/java/com/fongmi/android/tv/player/extractor/Source.java",
+    "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlayRequest.java",
+    "app/src/main/java/com/fongmi/android/tv/playback/live/LiveDataSource.java"
+  ],
+  "current": [
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/player/extractor/Source.java",
+      "sha256": "2b2a34f0b143bc3555a48d29089ef584ba11dd7b7a965c041c84f9ea034e33f2"
+    },
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/api/LiveApi.java",
+      "sha256": "7ebd29f570e320e339d7f8b53d90ab43728b5cbc2e831bd090d12bc46a18ced0"
+    },
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/playback/live/LivePlayRequest.java",
+      "sha256": "26f2e3e7f4b6ca04475ce74915e219f9f47e460347d1c13cdd35270cbc0cce46"
+    },
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/model/LiveViewModel.java",
+      "sha256": "9875d69bd15dd5e70356cbbaab80771d3ddb554233df58546342a47f4559789f"
+    }
+  ],
+  "decisions": [
+    "Retain upstream 598 Source sequence/stop/cancellation and resolved episode mechanics; the only Source additions are an explicit protected argument and pre-extractor gate. Existing public calls default to ordinary behavior.",
+    "Remote STRM uses the installed owned route and current pointer lease, rather than injecting a shared global resolver client. Local STRM content is read locally, never through a network proxy.",
+    "The old Source wrapper allowed a pure WebView URL handoff, but could not establish protected browser transport. Do not silently restore an automatic direct browser fallback. Explicit protected browser/push/provider resolution is refused before work. Ordinary unprotected behavior is unchanged.",
+    "590 source snapshot and unsupported LiveDataSource default are replaced by source/line/provider-owned LivePlayRequest and instance-scoped LiveViewModel admission tickets."
+  ],
+  "host_evidence": {
+    "actual_source_dispatch": 44,
+    "negative_controls": [
+      "remove pre-extractor gate",
+      "lose protected flag on selected resolved episode"
+    ],
+    "live_api_propagation": "20 actual replay/admission checks include protected non-pointer argument and ordinary false argument; provider/extractor boundaries are inert."
+  },
+  "limits": [
+    "No actual provider/network/native/Android/Hisense integration claim",
+    "Local ContentResolver permissions and protected media playback remain runtime-unverified",
+    "Do not infer all resolver families are supported through Xray",
+    "No dependency downgrade, old branch mutation or mobile input edit"
+  ],
+  "build_run": 52748978581,
+  "build_source": "eaae9e5bdc8e12f41ab0ff66ca1357f12f3879dd"
+}

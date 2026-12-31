@@ -1,0 +1,479 @@
+{
+  "artifact": {
+    "lane": "keyboard",
+    "run": 52907977249,
+    "artifact_id": 18307197752,
+    "artifact_size": 10272,
+    "artifact_sha256": "76baea26a8e4d0e227c9d9dde16ee5b7df3729b4d1d08e095832adc89957af91"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "6d687f3bd25eef499e3a6860a0d20a11d9434bb40c2f3013662410342d335077",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "e269ac988950e6f4276ea0934bc208b66d036108d2bb5e5b96f11a8e980a3719",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 x86_64 official libndk_translation, not physical TV",
+    "journey": "keyboard",
+    "permissions": "runtime/storage pregranted by ADB; first-install permission UX not covered",
+    "reference_helpers": {
+      "commit": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+      "sha256": "1fe214993350eb34200d70ab5f85f9e9fc91f4055f248b62840a1accd98e2214"
+    },
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "sha256": "6d687f3bd25eef499e3a6860a0d20a11d9434bb40c2f3013662410342d335077",
+        "installation": "PASS",
+        "entry": "PASS",
+        "keyboard_ui": "PASS",
+        "keyboard_ui_case": {
+          "state": "PASS",
+          "steps": [
+            {
+              "id": "EMPTY_ENTRY",
+              "length": 0,
+              "state": "PASS"
+            },
+            {
+              "id": "TYPE_A",
+              "length": 1,
+              "state": "PASS"
+            },
+            {
+              "id": "TYPE_B",
+              "length": 2,
+              "state": "PASS"
+            },
+            {
+              "id": "TYPE_C",
+              "length": 3,
+              "state": "PASS"
+            },
+            {
+              "id": "INSERT_AT_CURSOR",
+              "length": 4,
+              "state": "PASS"
+            },
+            {
+              "id": "DELETE_AT_CURSOR",
+              "length": 3,
+              "state": "PASS"
+            },
+            {
+              "id": "MOVE_RIGHT_INSERT",
+              "length": 4,
+              "state": "PASS"
+            },
+            {
+              "id": "LONG_CLEAR",
+              "length": 0,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_1",
+              "length": 1,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_2",
+              "length": 2,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_3",
+              "length": 3,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_4",
+              "length": 4,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_5",
+              "length": 5,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_6",
+              "length": 6,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_7",
+              "length": 7,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_8",
+              "length": 8,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_9",
+              "length": 9,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_10",
+              "length": 10,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_11",
+              "length": 11,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_12",
+              "length": 12,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_13",
+              "length": 13,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_14",
+              "length": 14,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_15",
+              "length": 15,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_16",
+              "length": 16,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_17",
+              "length": 17,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_18",
+              "length": 18,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_19",
+              "length": 19,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_20",
+              "length": 20,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_REJECT_21",
+              "length": 20,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_DELETE",
+              "length": 19,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_REPLACE",
+              "length": 20,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_CLEAR",
+              "length": 0,
+              "state": "PASS"
+            },
+            {
+              "id": "ZHUYIN_LAYOUT",
+              "length": 0,
+              "state": "PASS"
+            },
+            {
+              "id": "ZHUYIN_TYPE_1",
+              "length": 1,
+              "state": "PASS"
+            },
+            {
+              "id": "ZHUYIN_TYPE_2",
+              "length": 2,
+              "state": "PASS"
+            },
+            {
+              "id": "ZHUYIN_CURSOR_DELETE",
+              "length": 1,
+              "state": "PASS"
+            },
+            {
+              "id": "ZHUYIN_CLEAR",
+              "length": 0,
+              "state": "PASS"
+            },
+            {
+              "id": "ENGLISH_RESTORED",
+              "length": 0,
+              "state": "PASS"
+            }
+          ],
+          "scope": "normal remote visible keyboard input/cursor/cap/Zhuyin and ordinary long-touch clear; not remote-held clear, grapheme/voice/IME/stale callback",
+          "last_observation": {
+            "checkpoint": "ENGLISH_RESTORED",
+            "expected_length": 0,
+            "actual_length": 0,
+            "focus": "ICON5",
+            "exact_value_matches": true
+          }
+        },
+        "test_app_cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "sha256": "e269ac988950e6f4276ea0934bc208b66d036108d2bb5e5b96f11a8e980a3719",
+        "installation": "PASS",
+        "entry": "PASS",
+        "keyboard_ui": "PASS",
+        "keyboard_ui_case": {
+          "state": "PASS",
+          "steps": [
+            {
+              "id": "EMPTY_ENTRY",
+              "length": 0,
+              "state": "PASS"
+            },
+            {
+              "id": "TYPE_A",
+              "length": 1,
+              "state": "PASS"
+            },
+            {
+              "id": "TYPE_B",
+              "length": 2,
+              "state": "PASS"
+            },
+            {
+              "id": "TYPE_C",
+              "length": 3,
+              "state": "PASS"
+            },
+            {
+              "id": "INSERT_AT_CURSOR",
+              "length": 4,
+              "state": "PASS"
+            },
+            {
+              "id": "DELETE_AT_CURSOR",
+              "length": 3,
+              "state": "PASS"
+            },
+            {
+              "id": "MOVE_RIGHT_INSERT",
+              "length": 4,
+              "state": "PASS"
+            },
+            {
+              "id": "LONG_CLEAR",
+              "length": 0,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_1",
+              "length": 1,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_2",
+              "length": 2,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_3",
+              "length": 3,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_4",
+              "length": 4,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_5",
+              "length": 5,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_6",
+              "length": 6,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_7",
+              "length": 7,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_8",
+              "length": 8,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_9",
+              "length": 9,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_10",
+              "length": 10,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_11",
+              "length": 11,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_12",
+              "length": 12,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_13",
+              "length": 13,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_14",
+              "length": 14,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_15",
+              "length": 15,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_16",
+              "length": 16,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_17",
+              "length": 17,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_18",
+              "length": 18,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_19",
+              "length": 19,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_FILL_20",
+              "length": 20,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_REJECT_21",
+              "length": 20,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_DELETE",
+              "length": 19,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_REPLACE",
+              "length": 20,
+              "state": "PASS"
+            },
+            {
+              "id": "CAP_CLEAR",
+              "length": 0,
+              "state": "PASS"
+            },
+            {
+              "id": "ZHUYIN_LAYOUT",
+              "length": 0,
+              "state": "PASS"
+            },
+            {
+              "id": "ZHUYIN_TYPE_1",
+              "length": 1,
+              "state": "PASS"
+            },
+            {
+              "id": "ZHUYIN_TYPE_2",
+              "length": 2,
+              "state": "PASS"
+            },
+            {
+              "id": "ZHUYIN_CURSOR_DELETE",
+              "length": 1,
+              "state": "PASS"
+            },
+            {
+              "id": "ZHUYIN_CLEAR",
+              "length": 0,
+              "state": "PASS"
+            },
+            {
+              "id": "ENGLISH_RESTORED",
+              "length": 0,
+              "state": "PASS"
+            }
+          ],
+          "scope": "normal remote visible keyboard input/cursor/cap/Zhuyin and ordinary long-touch clear; not remote-held clear, grapheme/voice/IME/stale callback",
+          "last_observation": {
+            "checkpoint": "ENGLISH_RESTORED",
+            "expected_length": 0,
+            "actual_length": 0,
+            "focus": "ICON5",
+            "exact_value_matches": true
+          }
+        },
+        "test_app_cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  }
+}

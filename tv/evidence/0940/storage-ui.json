@@ -1,0 +1,78 @@
+{
+  "artifact": {
+    "lane": "storage-ui",
+    "run": 52781888684,
+    "artifact_id": 18255415271,
+    "artifact_size": 6047,
+    "artifact_sha256": "d5f932d5ecf040f7d44ee8454408ddb8f45544366ee5356c5d2a872a8e63afbd"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "ee38027559dfea4aa2a5704d4268bff526fd62f5aa33075472f2672851d879ee",
+        "native_libraries": 15,
+        "signer_sha256": "9a6a97a68763c3042c27bae82aea7861386d1e0d358f2097564d45eecc859247"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "f38a299cc914ca209f517104f61b85cd2491db883ef526c05447dd0a0d1721fa",
+        "native_libraries": 15,
+        "signer_sha256": "9a6a97a68763c3042c27bae82aea7861386d1e0d358f2097564d45eecc859247"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 x86_64 official libndk_translation, not physical TV",
+    "journey": "storage",
+    "permissions": "runtime permissions pregranted; manage-files permission is granted and revoked by ordinary system UI",
+    "reference_helpers": {
+      "commit": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+      "sha256": "1fe214993350eb34200d70ab5f85f9e9fc91f4055f248b62840a1accd98e2214"
+    },
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "sha256": "f38a299cc914ca209f517104f61b85cd2491db883ef526c05447dd0a0d1721fa",
+        "installation": "PASS",
+        "entry": "PASS",
+        "storage_ui": "PASS",
+        "storage_ui_case": {
+          "state": "PASS",
+          "phases": [
+            "A05_SITE_ONE_COLD_READBACK",
+            "A05_SITE_TWO_COLD_READBACK",
+            "A05_GOOD_BACKUP_CREATED",
+            "A05_RESTORE_COLD_READBACK",
+            "A05_BAD_BACKUP_RETAINS_RESTORED_STATE"
+          ],
+          "scope": "fresh test app; ordinary local picker, Android manage-files permission grant/revoke, two sites cold readback, backup and successful/malformed restore; no personal backup or Core",
+          "latest_observation": "STORAGE_PERMISSION_UI_OFF"
+        },
+        "test_app_cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  },
+  "scope": "Exact historical successful run and declared observations only; no other UI/hardware acceptance implied"
+}

@@ -1,0 +1,346 @@
+{
+  "state": "ALL_34_ORIGINALLY_NONCONFLICTING_CHANGED_UPSTREAM_INPUTS_REVIEWED",
+  "scope": "These are the 34 automatic three-way merges, not all source paths or all product behavior. Reviewed complete custom593-projected to current diffs and retained current upstream adaptations; specific Android claims remain in TESTING.",
+  "rows": [
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingPlayerActivity.java",
+      "official593_blob": "b2de7035a609807bc12077bbf7e8675424082d54",
+      "custom593_blob": "aab6c5aaad885889512708d56e90fb277cf6669c",
+      "official598_blob": "298c94ebb60183cb9a4047aed4fe0ba326f62300",
+      "current_sha256": "3c320a57068e6ac339f3d1859c55009e99e62eabd674fb8b9f914fc520114c0b",
+      "prior_to_current_diff_sha256": "27e113d9011fb1c273beb368997088cba4a1e147e76902a9df69e4b384b45ed7",
+      "decision": "Keep current-row settings owner; upstream adds reverse focus edges for output/preload/danmaku below engine or MPV configuration.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingPreloadActivity.java",
+      "official593_blob": "9428b364e415eee38ac1433df6bb44f0245b11c2",
+      "custom593_blob": "9da5234f507d93ad6176edca2e38380d432f75ff",
+      "official598_blob": "9103b5f6d71f7e1c446987992dad86b79539d8e1",
+      "current_sha256": "15285ab7a97160fe91c9ed4d9c81fd8fdec12700a4c13f0417db3ae1fc5ff18a",
+      "prior_to_current_diff_sha256": "d377740f39a747a67b69010211159731ba4eb41ae9d20423834a71c1c1e7deb4",
+      "decision": "Keep preload preference owner; follow upstream visibility of next-episode switch for MPV, while decoder and size controls remain EXO-specific. This does not claim native MPV decoder preloading.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TranslationServicesActivity.java",
+      "official593_blob": "d9d48c38b2b24533b2cf315f4d9c2dab6cd190fb",
+      "custom593_blob": "934a042a6392fb32ae194424003d732ed2e9373a",
+      "official598_blob": "a8c311ffedbecffe5191a8b0b0da33e5a4984001",
+      "current_sha256": "d62a37355c179e7c3336ba06d152fef4dce5b59844603d9d73314b8ebe3296e6",
+      "prior_to_current_diff_sha256": "7c2f89fba45abd057ac0d7e8bedd0138456e003e1f242b93704d149c9037d961",
+      "decision": "Keep service sort/focus ownership; remove only obsolete toolbar-padding override and unused import to follow current common layout.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/res/layout/dialog_subtitle_setting.xml",
+      "official593_blob": "7f39eeef102e544694ea8531ae7bb2df476bb2d4",
+      "custom593_blob": "d72884eba9b73a56bfd314b6a13320e9916edecb",
+      "official598_blob": "dc155dca014d3c9b26d7dd31a2a23111da2b8a2f",
+      "current_sha256": "7b039b6d8e9f6b25057bba70ea3b721cf247ce6a8b4182eae3b2a72a52ce260b",
+      "prior_to_current_diff_sha256": "371458a5ad5316a042bcbd5fe4e6efa4100a910b8340184d2ce70e283782622d",
+      "decision": "Keep four subtitle tabs and stable reset controls; replace upstream old equal-weight toggle group with current PlaybackSettingTabs and current sizing.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/SiteApi.java",
+      "official593_blob": "854bc33b689f8654dda3eb81d6a9c5121facb1ec",
+      "custom593_blob": "4453c7ad4662eccb4307b0ad62601fc429294ad5",
+      "official598_blob": "97cbe37da491c8f22408f2f34f3fa8082e26ddcd",
+      "current_sha256": "78a3526de5a67fa098a4b950880fe5e2457aeaa385014d7366c41b531672634e",
+      "prior_to_current_diff_sha256": "f4a96e58bc92a98bbcd9398d618e8ef35353bf458bef437a68f5b602c784502b",
+      "decision": "Keep source-owned request/delivery and custom confirmed Home recovery; retain upstream quality-aware preload/NewPipe, SMB auth extraction and playback-report binding. Confirmed recovery accepts a real successful response, not request dispatch.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Catchup.java",
+      "official593_blob": "bf52eaa9f9fc4b9a4ed6ab016cd98024e9be4db9",
+      "custom593_blob": "e72ddc89374673d44ea6db54b0df70445409d5d7",
+      "official598_blob": "6b42cce699c1fb968f629ffee0b7ccacfbd98acd",
+      "current_sha256": "d58f318764c084d8822fb57463f0095293abee60cc33ee440888d0430794791f",
+      "prior_to_current_diff_sha256": "590dc7fc9df043cd9867a4365bc57471556ae3c01784882b9afc641d70e0124f",
+      "decision": "Keep custom catch-up interpolation; follow upstream per-provider day count, safe integer parsing, major/minor merge and invalid-regex handling. Current catch-up 27 host checks exist.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Url.java",
+      "official593_blob": "77b6583bdded7fde73ce3c310376847a9868eb56",
+      "custom593_blob": "a2237e2be1d90ce95815dc5e4c07f209aae3c779",
+      "official598_blob": "2cea8b4510c9aa0491216f9cd3c6199cf6cfb864",
+      "current_sha256": "d6acc6025c0a9baea8cb7dcfa72582c8384ce182b5886402b5de6e8d539d9f98",
+      "prior_to_current_diff_sha256": "1b34f8a18672f2175278e6c66e24cf62b67b6d312fff87ef13b44047bb3e6af0",
+      "decision": "Keep source value selection; add upstream identity-keyed SMB credential capture and stripped visible URL instead of restoring credentials in strings.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/VodBrowse.java",
+      "official593_blob": "51dbe441f71ca030387396d93fcf8b48eba72054",
+      "custom593_blob": "5a010f5d84337cd7a47975c64eb52c943d2f6534",
+      "official598_blob": "e0172f47d5f4b5999d20264c751f964a8c9f7009",
+      "current_sha256": "4191b07df0a112c890641d9966055f47a9d7657f3eb87788e5d3394f6a271d27",
+      "prior_to_current_diff_sha256": "37fe4571e71f65b1c2d60f4bc63dc56b49da0ecf22e1696efc75dd2504e29b2b",
+      "decision": "Keep custom catalog generation/selection fences; follow upstream fallback away from flags blocked by missing NewPipe and reject empty selected flags.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java",
+      "official593_blob": "c27c5b9d976f5a32baf4be782cc12801fb053db1",
+      "custom593_blob": "963e847d3e1ad8c1f7c1d5298b10427491ec4bb3",
+      "official598_blob": "ab230043685ca907513bf75c5ba795ab12ea8b6a",
+      "current_sha256": "a4990993c1bfa805851fb84a236487713fce2950379c0b3ecf2f6b4be80e544f",
+      "prior_to_current_diff_sha256": "67e50949775b72bace01f45857caee0ea36b90a0980337f8c53952d451a19d8e",
+      "decision": "Keep module request owner; add upstream NewPipe module check; BD-J label only confirms signed package, not disc Java execution.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/VideoViewModel.java",
+      "official593_blob": "8018783f5ee396567e87f47edeeb03c7c17f5a0a",
+      "custom593_blob": "2885044ef4053361446545693724b67b5f3aa7da",
+      "official598_blob": "d1c33bca8340a76a7d4984f580f7a184835a3eaf",
+      "current_sha256": "739ea98f12d658bc824bf32d0a88ea93faad2d9dbe8ad722b367cee14f818d16",
+      "prior_to_current_diff_sha256": "0f8005c664ace19f8847b26002a0084efa655f7353975c4ec0331b8815d2ad16",
+      "decision": "Keep VideoViewModel request generation; pass current quality position into upstream preload API.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackHost.java",
+      "official593_blob": "27324f628850fbd43403955ca4a7879ae9dc7942",
+      "custom593_blob": "73497a1f77be41b4ee39fe6fb607b737069da5f1",
+      "official598_blob": "5addb0eaa54090b9a0a1c5bb83f47084ab5196fe",
+      "current_sha256": "ff26641e0e3759f8e94b1a2526ab018b0ab9c7e59561d8f1b22e6b0ff6a313f8",
+      "prior_to_current_diff_sha256": "0d1c6008869cb107fe772fb69fcf0c1bdc023dab89e786e4630086d8ad9f1914",
+      "decision": "Keep current live host ownership contract; adopt upstream guide hiding and retry flag method signatures rather than old callbacks.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackMedia.java",
+      "official593_blob": "ef24f6c0f881b9ddb26d160a7943930f96086128",
+      "custom593_blob": "8017067dd83280f62f4998edcb8cdeee40fa2ca7",
+      "official598_blob": "d4bd4bbb10f9eb32f33e76994a3ff5017e70de02",
+      "current_sha256": "35200135ffbce1e8add4afe442b184f4b3b301021be14097f10b999b20483e50",
+      "prior_to_current_diff_sha256": "2eff43d877b796da2014b452234004497480bb3d79bf7a261eed9883fe38b88c",
+      "decision": "Keep request-owned playback metadata; follow upstream source-returned title when available.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackState.java",
+      "official593_blob": "1ea9b25765716c0e3a700806a723706c4627e273",
+      "custom593_blob": "dc239333c177b1f947b13e6e782665111e83f58d",
+      "official598_blob": "e8b8f2179c9677ccac67c70996bf528962420476",
+      "current_sha256": "b9eb21b59d4ba8ae8cc886f2e03579ef01a601edcce7fb1d3c4fd2397af8f349",
+      "prior_to_current_diff_sha256": "5cebc3a8437372209ac21698ab2b8c558f8308fbba70a1a72ffc4eae049c7193",
+      "decision": "Keep pending/playing request identity and expansion; incorporate upstream request-scoped direct-quality selection and preload-state signal.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+      "official593_blob": "f5ea968a08e713b77d300195ad7c6e165deb2af7",
+      "custom593_blob": "5db8b3a2abacfd5b1f9380b5cf52e1d484edaa0a",
+      "official598_blob": "79a42ad8e72f23a69bb0320514af08037403ca1d",
+      "current_sha256": "70220457dc1d607c81fd92ea0cc3cf63fda24773cb5a2cadaf6412669d3bc8de",
+      "prior_to_current_diff_sha256": "7702e384fafe02318bfbb74974dc9c9b0e22dfcc63f012e3c0f79ba2c9282791",
+      "decision": "Keep custom subtitle scope; adopt current Media3 primary-result and combined secondary-selection APIs, preserving auto/manual distinction.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleTranslation.java",
+      "official593_blob": "ddc3b36bc04ec138ca4ea3af2018ca456be6d5ac",
+      "custom593_blob": "09a044b57fb7a4aa3b5e072ef1281cb359c2ff9b",
+      "official598_blob": "bc80c856c858302de1a2c041889119e042ebde0b",
+      "current_sha256": "ba846db7300b2d2f067a8cc77bee4193dce53ddb4482dd410e1b5add0e8b12ee",
+      "prior_to_current_diff_sha256": "0017b2bf312a3776bddeaa5b399b6174d5e1f4e0434b3d970470f5de442c6fac",
+      "decision": "Keep cancellation and subtitle playback identity; follow current charset decoding and supported-text/bitmap loader capability rather than the old MIME list.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/server/Nano.java",
+      "official593_blob": "78e26fbddc63a33ecef162e7b970e5785b7cfd14",
+      "custom593_blob": "e503515fdef718ea900b79c40d92188dc06bf539",
+      "official598_blob": "e8284b340c659028f7d62180156ed8cd9c2213b7",
+      "current_sha256": "b6ecaf7c310b39f9771198df44152ce6ed7e19bc835f86a269b45148a0637b87",
+      "prior_to_current_diff_sha256": "18e38330407d8e0358ab2121d2417a2794e5e8833a29ee06293cd093691b5969",
+      "decision": "Keep TV one-time draft route and scoped remote controls; upstream Screenshot process remains as current upstream functionality, not a newly claimed custom feature.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/server/process/Action.java",
+      "official593_blob": "6077c0e7d4a1324938782004d5c059afb5ff4d2d",
+      "custom593_blob": "5c332466750deea65c39dfde25820df2cf5835c6",
+      "official598_blob": "6c09ae83ebd5c218facf7a27295afc281229c190",
+      "current_sha256": "278e78d972c33872951949f34e9be96020f3f5bd5735389fa01d03b86c8f96c3",
+      "prior_to_current_diff_sha256": "c8867a2fd5d329b20b53bbd3c9ec0e86913a269a9da83768622e70d8e8bacdc3",
+      "decision": "Keep existing scoped seek/status; additional current action dispatch captures exact remote-media key and service, rejecting queued commands after replacement.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+      "official593_blob": "d1baff7bba540fd1a2bc24377771f789c0375699",
+      "custom593_blob": "9dcb9a16060927b40cf1d7a25b0ace839c986f81",
+      "official598_blob": "e86f6e0cd7ca98aa5c36aad003dc9e4dc0b170a2",
+      "current_sha256": "ea5a5f734bc54c753f3d46d6517e4ef14bc44ee5e86966c7e6308c224ae5f053",
+      "prior_to_current_diff_sha256": "14a0c0f1858314fd0c9414038f582c64dac58893c6ab0306c9d5146cddb36d3a",
+      "decision": "Keep TV preference write ownership; follow upstream per-engine audio/video decoder modes and preferred-decoder-name state. Do not restore old MPV-only video-key assumption.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/SubtitleServiceSetting.java",
+      "official593_blob": "252655b399b5a3121e605438d449291a45ff1e09",
+      "custom593_blob": "1909aac0703441818aaa1bbbf989af53d808bb57",
+      "official598_blob": "a783dcb9e5178774ffb4619f4609f54eaaac4d07",
+      "current_sha256": "cf4c85dc324f13935db1823b56f640698cd3273d74cfe843fdd7cfbd5a1cd3df",
+      "prior_to_current_diff_sha256": "8f7fe74b26e38e14aeec71ca22415eadd6c8116ecc527a2255f2d0f42546411a",
+      "decision": "Keep source-owned service settings; follow current localized ordering, optional edited-token semantics and token validation. Unedited saved values are not cleared.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/custom/BrowserScripts.java",
+      "official593_blob": "ff0da4ade8f240c88277d6a82bd4a7f0c6c0f9cf",
+      "custom593_blob": "c3f73a91ddb90a76f32694506f705614f880b62c",
+      "official598_blob": "51701f601834d4f29e506507279a4c9759856fb4",
+      "current_sha256": "de56f75e30ea10bae4f3fbaeb31fbec63b13047f5c620482146376f912d67020",
+      "prior_to_current_diff_sha256": "91ba241d00bb70864957587e5120160ec420bb916c4bf610df8bced9dd616c91",
+      "decision": "Keep browser page/load ownership; follow upstream extra playWhenReady field and distinguish actual buffered playing from requested playback.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/custom/BrowserWebView.java",
+      "official593_blob": "cedb6c9090f1e56788e33d31c8b77ccb3bbf05cd",
+      "custom593_blob": "5154bb877dfa8b68c330f86142e8cd00501ebde4",
+      "official598_blob": "ab519aa2d9b5ca1dcda31ded94d3eb9a0303c131",
+      "current_sha256": "506032b19c776dcd408f2a6aa963c23c1485d95eb7820a39d917c6f12f750284",
+      "prior_to_current_diff_sha256": "2e5522638a71fe654f2734d69bf7bcafd7c2b4c6b74caa42a64e3702ea165138",
+      "decision": "Keep TV document generation and scoped browser callbacks; decode upstream extended playback sample, reset playWhenReady on deactivation, publish changes even if other state matches.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/custom/CustomWallView.java",
+      "official593_blob": "a36952b43711617b1b6ae22b570fd6d10923e01c",
+      "custom593_blob": "b32c6cf9274f3215adff5b5d03ee673a2d173410",
+      "official598_blob": "7e0ca70856991ee4472d554cdc737202e4e3ed58",
+      "current_sha256": "a157c76eba4214ae47a72d12b5309d157b0d3a59c0912aa11842f688a41eb466",
+      "prior_to_current_diff_sha256": "eadbd534d65805fcb5460ba6594b7715d8b99b4f103f00226446ec4533c0795b",
+      "decision": "Keep current wallpaper source owner; follow upstream image-MIME fallback instead of forcing an image through video playback.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/AudioSettingDialog.java",
+      "official593_blob": "c0a659a946f2501270cb138c3bcc162e0e6469dd",
+      "custom593_blob": "1d6e4f48c75352885b264daedcd0ca1e673139ea",
+      "official598_blob": "dbe746ea461dee180d2da7733f734f6b7a19265a",
+      "current_sha256": "4d521f316f401491f79902b9503ad696ca5ef3dbe8ba7dcfa8d4edeb472b20e5",
+      "prior_to_current_diff_sha256": "18cd49f57ac858fab2cda5bc5e43a9a0680941ed2d520adcdc687aab49d16821",
+      "decision": "Keep audio dialog exact playback guard; follow upstream half-height flag and shared side-sheet width instead of stale screen-based dimensions.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSearchDialog.java",
+      "official593_blob": "21f9f4c7f8a1ba47db92eaa43a8224636206764d",
+      "custom593_blob": "4262dd5b8b0c53e8a78fb5243cf682c932ffea61",
+      "official598_blob": "8716de3844e2e1c27aa5f45053c7b7b553c8a582",
+      "current_sha256": "b92d2a28e21f7dcdbfbff34151dc7de40a25431defb32f7bf0e888f33ac1f4b0",
+      "prior_to_current_diff_sha256": "b8f0639fe515a11d2871ca8b6e2793da941e267996579cbdaddf6aa9517d9076",
+      "decision": "Keep danmaku search source/row owner; adopt upstream boolean side-sheet API.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSettingDialog.java",
+      "official593_blob": "d3b2a63ce57f50e9389ced5521c4c2d1d1776b4d",
+      "custom593_blob": "7e3f788bfd07bae4d7540910e6a9738d2ccb9acd",
+      "official598_blob": "df52066d4b11a37db68752aacf8a03891fab0351",
+      "current_sha256": "425a5bc9d4fa91b3b09edc77baa78d5048d472e268c9e9fbc1e3001d94cb5d80",
+      "prior_to_current_diff_sha256": "d394512c936dffc5bed12e5ff47bbf569c7d32094b0515b88ed6b70d2e178440",
+      "decision": "Keep danmaku setting control ownership; adopt upstream half-height and shared side-sheet sizing.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentDialog.java",
+      "official593_blob": "b8989e0dacedb2bb5c1980d7a5d9324e3ba456ad",
+      "custom593_blob": "e1f7e7c775a46ac50a9b9d23989272f51865501e",
+      "official598_blob": "afb0b7f3b33d17d7c2ce0efef4b54b745bf5e9d6",
+      "current_sha256": "6241455aca791e4200bd8d35e0bc6b34a8560a05336c18e76dc8aab11c0f339d",
+      "prior_to_current_diff_sha256": "148e881cd511b57bbce640f03bf797ff689f768045fbf50fdf6b9663e416b9ba",
+      "decision": "Keep content dialog lease and rejected-selection lifetime; adopt upstream half-height and inherited side-sheet sizing.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+      "official593_blob": "eecf356bc57ddc7fe6d5193f23c33220011fcee7",
+      "custom593_blob": "1ca2e1466118e59f609ea7660ad9668d85246c1e",
+      "official598_blob": "4fd92675105468e55a5f4c3c921ec1cb0545b360",
+      "current_sha256": "aa0acfb6a451d07a749095c56f337dee3dbdde35948fb8f29e464033d3101f4f",
+      "prior_to_current_diff_sha256": "2dc806f5978b6836168d238a3cc8f05e616308efd5a9737d2b63284a097f132a",
+      "decision": "Keep content item/track owner; use upstream null-safe TrackSelectionMatcher rather than old local first-index helper.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SpeedSettingDialog.java",
+      "official593_blob": "837a1d09bd0cb36647acdd6daa6b1fb55665c10c",
+      "custom593_blob": "d7f06017a7a41800d78ab599192dc7d7ff46730e",
+      "official598_blob": "6e52746ab96444e47054e59122ef367cdadee4db",
+      "current_sha256": "97cafdedfbd8f6bfe6ed9c5e8cc9ede6bfa28674480cb5654629712744ed7401",
+      "prior_to_current_diff_sha256": "a0860b0ef0b6d150d7ec9e0dd429613f4ced087630be2229d8e0d2a5e8201577",
+      "decision": "Keep speed playback owner; size current sheet from its actual host view and half-height policy, not global display size.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSearchDialog.java",
+      "official593_blob": "21deb258290f4329307c02581cebaad8d40bbac1",
+      "custom593_blob": "f1e572a3b9a88aa58bfab5fa491cf6112dd1e75c",
+      "official598_blob": "c5ef2218aee83531049caf74dc16dbfdfc695116",
+      "current_sha256": "b85d7916f03f0a2f0dd211fc2055d7059be1a8ceead30f44ac973f5d828595fe",
+      "prior_to_current_diff_sha256": "ab6dcfeb222d41f7632d2f17a7efcb095bc5355fb8eac2ce3a4136d00d2df581",
+      "decision": "Keep subtitle search source/pager ownership; use current side-sheet API and unified key/back goBack path. 44 current pagination host checks exist.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSettingDialog.java",
+      "official593_blob": "a4c4d6699f18481170d77bec3f696a642f2d9dfc",
+      "custom593_blob": "8a1f10b3b3f6a2981c98e6a1b2a97b5cf2485540",
+      "official598_blob": "21bbc55d14cfce859c055c27fe5efd686b67a9bd",
+      "current_sha256": "ea928e439144fc3011efff4f21d4d1c7427fe8739cfedd8be97cb47f0f735aee",
+      "prior_to_current_diff_sha256": "9a1c0f71c51da7ffe7c2e228c5e9fda0c653e0bcd0697a0987ac69841a44796f",
+      "decision": "Keep subtitle dialog exact playback guard and stale-view retirement; adopt current shared sizing/half-height API.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSettingPanel.java",
+      "official593_blob": "985db18c2c3feac451ebee0e490d65876fc1263d",
+      "custom593_blob": "09f4d595104656f508ec8e03fda1ed29856fb431",
+      "official598_blob": "552d2279c8ed5d7e1b705816904cddac47c3ad76",
+      "current_sha256": "9311a94114be39ca8c5951680c3f6ce3ebca370cbcfb38feed73398215f0bdce",
+      "prior_to_current_diff_sha256": "5e6460eb5c888567ab4c19caca22721c150d32df3f976169c772646aaae63f6a",
+      "decision": "Keep fixed reset button/secondary selection owner; follow current null-safe track matching and MEDIA3_CUES codec type for bitmap subtitle recognition.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/VideoSettingDialog.java",
+      "official593_blob": "38b6f819da7d5216a3c0500022b4ebe7934fd5c1",
+      "custom593_blob": "c6a6d2ee972ed9fea06a5ab7ddfcb4ce9a8fea74",
+      "official598_blob": "e1ef865456f30123e8f407b40ef91c2cd38a8d8a",
+      "current_sha256": "c6fdcbf492633f8781a9baaafe905bda7d76d4477aeb95ea4fbb8d5014dead6d",
+      "prior_to_current_diff_sha256": "5780016abbe948d4ff314d62cc52b72e20e4b472ecd8da6d0c00270fc7a38646",
+      "decision": "Keep video settings exact playback guard; adopt current shared sizing/half-height API.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/UrlUtil.java",
+      "official593_blob": "241c68eaf2622a405c7dad1ce3d04806a182ec0f",
+      "custom593_blob": "29a98b960b23da0705c46c267af00738fff2d76d",
+      "official598_blob": "c72246e0515e53efa9844e6481e7c6f6d4670731",
+      "current_sha256": "17ea090d40f82a9e9177635f53693d82f4a22857e346558509752a4bb0fa9943",
+      "prior_to_current_diff_sha256": "1249ba00df9b68aee80adde1dfba5957ddca062829b4ac94a1f15c0583de0142",
+      "decision": "Keep scoped URL consumption; use upstream provider Proxy URL resolver rather than restoring hard-coded local /proxy routing.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/ProxyRedirectInterceptor.java",
+      "official593_blob": "4eed9293f994771f9856337839d8a70bf1b78b1c",
+      "custom593_blob": "bf378453ee73167cf4627408da34a5bf4faa56ad",
+      "official598_blob": "0b6c83fabb60da23c08eede2a5e39fb1dd0d6861",
+      "current_sha256": "ef9d8479620cad8f2838b1118929b5ad520b38577fa3cd0aa2eaef54cc2a97ef",
+      "prior_to_current_diff_sha256": "d75b7a660a017e65c2ed9dc6c4f3e2b953a6913208cbfbdb6304becc30fca66f",
+      "decision": "Keep owner-aware redirect auth handling; follow upstream preservation of SEARCH bodies alongside PROPFIND/QUERY.",
+      "level": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    }
+  ]
+}

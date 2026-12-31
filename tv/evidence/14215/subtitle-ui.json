@@ -1,0 +1,619 @@
+{
+  "artifact": {
+    "lane": "subtitle-ui",
+    "run": 52888125726,
+    "artifact_id": 18298038381,
+    "artifact_size": 7952687,
+    "artifact_sha256": "d01c2a7fb01f4dc6e0a730ae8c48b85d2c3fbb7b02392766c8f906c77dc67ea1"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "50d7c568dc7952d8999e81a262f38727c4620e235df70e99adb2cba5d2cb3312",
+        "native_libraries": 15,
+        "signer_sha256": "ca914c347243084b6392d2a80a3cec6fbcad892537d1d3f95ff0b51c136b5a3b"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "32ef1e21f6ede12a17366b0502c9cb1a87283a580389cd5253a7c73146416d1d",
+        "native_libraries": 15,
+        "signer_sha256": "ca914c347243084b6392d2a80a3cec6fbcad892537d1d3f95ff0b51c136b5a3b"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+    "package": "com.fongmi.android.tv.tv598test",
+    "mode": "subtitle-ui",
+    "environment": "API30 official x86_64 ARM translation, not physical TV",
+    "results": [
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "MKV",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10534
+            ],
+            "session_samples": [
+              [
+                3,
+                10534
+              ],
+              [
+                3,
+                13535
+              ]
+            ],
+            "changed_sample_bytes": 10282,
+            "subtitle_ui": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "selected": [
+                    1
+                  ]
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                },
+                {
+                  "selected": []
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                }
+              ],
+              "scope": "normal duplicate subtitle sheet, numbered rows, select/reopen/disable readback and same paused rendered cue; no external provider or dual-subtitle claim",
+              "pause_checkpoints": [
+                {
+                  "step": "START",
+                  "sample": [
+                    2,
+                    16330
+                  ]
+                },
+                {
+                  "step": "OPEN_FIRST",
+                  "sample": [
+                    2,
+                    16330
+                  ]
+                },
+                {
+                  "step": "CHOOSE_FIRST",
+                  "sample": [
+                    2,
+                    16330
+                  ]
+                },
+                {
+                  "step": "REOPEN_FIRST",
+                  "sample": [
+                    2,
+                    16330
+                  ]
+                },
+                {
+                  "step": "CHOOSE_SECOND",
+                  "sample": [
+                    2,
+                    16330
+                  ]
+                },
+                {
+                  "step": "REOPEN_SECOND",
+                  "sample": [
+                    2,
+                    16330
+                  ]
+                },
+                {
+                  "step": "BACK_SECOND",
+                  "sample": [
+                    2,
+                    16330
+                  ]
+                }
+              ],
+              "labels": [
+                "1 · English",
+                "2 · English"
+              ],
+              "captures": [
+                {
+                  "label": "enabled",
+                  "position_ms": 16330,
+                  "png_sha256": "f6deb01b535573aa97d3928135254d25a6d1f68e7f4a0dd617c17ae8658c11cd"
+                },
+                {
+                  "label": "disabled",
+                  "position_ms": 16330,
+                  "png_sha256": "1532bf74115dc3d54d16076f31b810255f789d9732125d57bd8fa7d523daedea"
+                },
+                {
+                  "label": "restored",
+                  "position_ms": 16330,
+                  "png_sha256": "f15085a5d4869511378345f9ff5395aaacd38619c479b07ecb45d1c0ad99fb5f"
+                }
+              ],
+              "pixel_change": {
+                "top_bytes": 0,
+                "cue_bytes": 10902,
+                "restored_cue_diff_bytes": 0,
+                "restored_top_diff_bytes": 0
+              }
+            },
+            "position_ms": [
+              10534,
+              13535
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10273
+            ],
+            "session_samples": [
+              [
+                3,
+                10273
+              ],
+              [
+                3,
+                13273
+              ]
+            ],
+            "changed_sample_bytes": 10184,
+            "subtitle_ui": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "selected": [
+                    1
+                  ]
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                },
+                {
+                  "selected": []
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                }
+              ],
+              "scope": "normal duplicate subtitle sheet, numbered rows, select/reopen/disable readback and same paused rendered cue; no external provider or dual-subtitle claim",
+              "pause_checkpoints": [
+                {
+                  "step": "START",
+                  "sample": [
+                    2,
+                    15106
+                  ]
+                },
+                {
+                  "step": "OPEN_FIRST",
+                  "sample": [
+                    2,
+                    15106
+                  ]
+                },
+                {
+                  "step": "CHOOSE_FIRST",
+                  "sample": [
+                    2,
+                    15106
+                  ]
+                },
+                {
+                  "step": "REOPEN_FIRST",
+                  "sample": [
+                    2,
+                    15106
+                  ]
+                },
+                {
+                  "step": "CHOOSE_SECOND",
+                  "sample": [
+                    2,
+                    15106
+                  ]
+                },
+                {
+                  "step": "REOPEN_SECOND",
+                  "sample": [
+                    2,
+                    15106
+                  ]
+                },
+                {
+                  "step": "BACK_SECOND",
+                  "sample": [
+                    2,
+                    15106
+                  ]
+                }
+              ],
+              "labels": [
+                "1 · English",
+                "2 · English"
+              ],
+              "captures": [
+                {
+                  "label": "enabled",
+                  "position_ms": 15106,
+                  "png_sha256": "ea96e601fdae6331f4702b96cef57b71be3b9c9425bd347129c2ff5a47f334e7"
+                },
+                {
+                  "label": "disabled",
+                  "position_ms": 15106,
+                  "png_sha256": "a1f273002994399d68bac7eb075efa581448c53f0afcb0b61931db96305eee65"
+                },
+                {
+                  "label": "restored",
+                  "position_ms": 15106,
+                  "png_sha256": "aa6fa927418ebf7140e49c7bd2da91648e40404cb056df23612102bcf48bb532"
+                }
+              ],
+              "pixel_change": {
+                "top_bytes": 0,
+                "cue_bytes": 13386,
+                "restored_cue_diff_bytes": 0,
+                "restored_top_diff_bytes": 0
+              }
+            },
+            "position_ms": [
+              10273,
+              13273
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "MKV",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10576
+            ],
+            "session_samples": [
+              [
+                3,
+                10576
+              ],
+              [
+                3,
+                14734
+              ]
+            ],
+            "changed_sample_bytes": 9580,
+            "subtitle_ui": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "selected": [
+                    1
+                  ]
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                },
+                {
+                  "selected": []
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                }
+              ],
+              "scope": "normal duplicate subtitle sheet, numbered rows, select/reopen/disable readback and same paused rendered cue; no external provider or dual-subtitle claim",
+              "pause_checkpoints": [
+                {
+                  "step": "START",
+                  "sample": [
+                    2,
+                    15201
+                  ]
+                },
+                {
+                  "step": "OPEN_FIRST",
+                  "sample": [
+                    2,
+                    15201
+                  ]
+                },
+                {
+                  "step": "CHOOSE_FIRST",
+                  "sample": [
+                    2,
+                    15201
+                  ]
+                },
+                {
+                  "step": "REOPEN_FIRST",
+                  "sample": [
+                    2,
+                    15201
+                  ]
+                },
+                {
+                  "step": "CHOOSE_SECOND",
+                  "sample": [
+                    2,
+                    15201
+                  ]
+                },
+                {
+                  "step": "REOPEN_SECOND",
+                  "sample": [
+                    2,
+                    15201
+                  ]
+                },
+                {
+                  "step": "BACK_SECOND",
+                  "sample": [
+                    2,
+                    15201
+                  ]
+                }
+              ],
+              "labels": [
+                "1 · English",
+                "2 · English"
+              ],
+              "captures": [
+                {
+                  "label": "enabled",
+                  "position_ms": 15201,
+                  "png_sha256": "0a2efe99a51483629b71b1f858fac3256da8e3629e41bb533f60c7a2f1afde62"
+                },
+                {
+                  "label": "disabled",
+                  "position_ms": 15201,
+                  "png_sha256": "2925d374859d059cae402a4b87993e49e6bbcdac984fad610dbab27cc27ba3cb"
+                },
+                {
+                  "label": "restored",
+                  "position_ms": 15201,
+                  "png_sha256": "e238cc4794cbb1cce0f30609b8206208a4dd828cc539b3e192cf3bef739f99b7"
+                }
+              ],
+              "pixel_change": {
+                "top_bytes": 0,
+                "cue_bytes": 10901,
+                "restored_cue_diff_bytes": 0,
+                "restored_top_diff_bytes": 0
+              }
+            },
+            "position_ms": [
+              10576,
+              14734
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11606
+            ],
+            "session_samples": [
+              [
+                3,
+                11606
+              ],
+              [
+                3,
+                14690
+              ]
+            ],
+            "changed_sample_bytes": 12436,
+            "subtitle_ui": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "selected": [
+                    1
+                  ]
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                },
+                {
+                  "selected": []
+                },
+                {
+                  "selected": [
+                    0
+                  ]
+                }
+              ],
+              "scope": "normal duplicate subtitle sheet, numbered rows, select/reopen/disable readback and same paused rendered cue; no external provider or dual-subtitle claim",
+              "pause_checkpoints": [
+                {
+                  "step": "START",
+                  "sample": [
+                    2,
+                    16773
+                  ]
+                },
+                {
+                  "step": "OPEN_FIRST",
+                  "sample": [
+                    2,
+                    16773
+                  ]
+                },
+                {
+                  "step": "CHOOSE_FIRST",
+                  "sample": [
+                    2,
+                    16773
+                  ]
+                },
+                {
+                  "step": "REOPEN_FIRST",
+                  "sample": [
+                    2,
+                    16773
+                  ]
+                },
+                {
+                  "step": "CHOOSE_SECOND",
+                  "sample": [
+                    2,
+                    16773
+                  ]
+                },
+                {
+                  "step": "REOPEN_SECOND",
+                  "sample": [
+                    2,
+                    16773
+                  ]
+                },
+                {
+                  "step": "BACK_SECOND",
+                  "sample": [
+                    2,
+                    16773
+                  ]
+                }
+              ],
+              "labels": [
+                "1 · English",
+                "2 · English"
+              ],
+              "captures": [
+                {
+                  "label": "enabled",
+                  "position_ms": 16773,
+                  "png_sha256": "b521d13bf1dae91756868c2b357e7b54d1de9474d2c670a1edab4954d9a1e48b"
+                },
+                {
+                  "label": "disabled",
+                  "position_ms": 16773,
+                  "png_sha256": "35be70b8d337320db1bf8f0b556920a020118c2a7409fb3c02bb9d8945c277f4"
+                },
+                {
+                  "label": "restored",
+                  "position_ms": 16773,
+                  "png_sha256": "fb1a8d35dde31c340c67949ec3fb166ec6a18e5fdef743e764a7bc85c1621591"
+                }
+              ],
+              "pixel_change": {
+                "top_bytes": 0,
+                "cue_bytes": 13380,
+                "restored_cue_diff_bytes": 0,
+                "restored_top_diff_bytes": 0
+              }
+            },
+            "position_ms": [
+              11606,
+              14690
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "subtitle_fixture": "subtitles.mkv",
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "menu_driver": {
+      "package": "org.fingmi.tv598uiautomation",
+      "sha256": "3bff3d67e081241ae2ef6005bee7664281b4c9f7d461a261f4dc6c371052f31f",
+      "scope": "ordinary accessibility reads and remote keys, own target package; no app field or method hooks"
+    },
+    "menu_driver_cleanup": true
+  }
+}

@@ -1,0 +1,315 @@
+{
+  "state": "PASS_BOTH_NATIVE_LINUX_HOSTS_OWNED_DNS_NOT_ANDROID_OR_PUBLIC_RESOLVER",
+  "driver": "6c6a004377310c75b5f881c0878445f701bba41b",
+  "run": 52913514758,
+  "product_source": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+  "exact_product_go_sources": [
+    {
+      "path": "tv/overrides/native-bridge/bridge/compat.go",
+      "sha256": "0328f56b7f8e7d0cf26cc8988ca1e5ec3bbd1543b12d6303175108dc8502f0a8"
+    },
+    {
+      "path": "tv/overrides/native-bridge/bridge/library.go",
+      "sha256": "775f8153d8f8cb8fb48405c97ff2c3fd87db411bbc19a8aaff1b09d959daae0e"
+    },
+    {
+      "path": "tv/overrides/native-bridge/go.mod",
+      "sha256": "c48047602ed8d91063695a73937795e5f2a51ececae7b0e62e405db56c38b2ce"
+    },
+    {
+      "path": "tv/overrides/native-bridge/go.sum",
+      "sha256": "3198a338fcb513672142280ff0366a1518133ad9e09a5fa2b6634b8e95082440"
+    },
+    {
+      "path": "tv/overrides/native-bridge/tools.go",
+      "sha256": "8ff7dcca14b518375becf0ebdd4fe9393eaa5f1f16029d26aebc0e9a547ca026"
+    }
+  ],
+  "results": [
+    {
+      "artifact_id": 18309375002,
+      "artifact_size": 12357,
+      "artifact_sha256": "d11564ddbc4cfb35ffa9037ad0477e92d2b5247b5fb2f0896854d47aafb4cda4",
+      "toolchain": "go version go1.27.5 linux/amd64",
+      "literal_receipt": {
+        "checks": [
+          {
+            "address": "93.184.216.34",
+            "fixture_control": true,
+            "expected_product_success": true,
+            "actual_product_success": true,
+            "product_http_hits": 1
+          },
+          {
+            "address": "2001:4860:4860::8888",
+            "fixture_control": true,
+            "expected_product_success": true,
+            "actual_product_success": true,
+            "product_http_hits": 1
+          },
+          {
+            "address": "127.0.0.1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "192.0.2.1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "192.88.99.1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "::ffff:127.0.0.1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "64:ff9b::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "1fff:ffff::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "2001::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "2001:1ff:ffff::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "2002::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "2002:ffff::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "4000::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "8000::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "fec0::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          }
+        ],
+        "fixture_node_loopback": true,
+        "public_network_not_needed": true,
+        "scope": "Exact production Go Start/Stop on native Linux; authenticated HTTP proxy and owned VLESS/raw fixture. No JNI/Android/DNS/other protocol/Hisense result; all destinations redirect only to authored local HTTP.",
+        "state": "PASS_HOST_LOOPBACK_ONLY_NOT_ANDROID_OR_DNS",
+        "wrong_local_authentication_rejected": true
+      },
+      "dns_receipt": {
+        "checks": [
+          {
+            "actual_product_success": true,
+            "expected_product_success": true,
+            "fixture_control": true,
+            "name": "public.fixture.invalid",
+            "owned_resolver_queries": 4,
+            "product_http_hits": 1
+          },
+          {
+            "actual_product_success": false,
+            "expected_product_success": false,
+            "fixture_control": true,
+            "name": "private.fixture.invalid",
+            "owned_resolver_queries": 4,
+            "product_http_hits": 0
+          }
+        ],
+        "scope": "Unmodified production Start on native host, fixed resolver destinations routed through owned VLESS node to authored TCP DNS. Public answer reaches authored HTTP; private answers must not. HTTPS resolver attempts blocked normally; no certificate override or public network. Not Android/JNI, actual public resolver or all DNS behaviors.",
+        "state": "PASS_HOST_OWNED_DNS_FALLBACK_ONLY_NOT_ANDROID"
+      }
+    },
+    {
+      "artifact_id": 18307698429,
+      "artifact_size": 12357,
+      "artifact_sha256": "63e2c1595208a73a1da68ee2da7b546ce2dfd7d2b53af649201d51b87cc8e6e0",
+      "toolchain": "go version go1.27.5 linux/arm64",
+      "literal_receipt": {
+        "checks": [
+          {
+            "address": "93.184.216.34",
+            "fixture_control": true,
+            "expected_product_success": true,
+            "actual_product_success": true,
+            "product_http_hits": 1
+          },
+          {
+            "address": "2001:4860:4860::8888",
+            "fixture_control": true,
+            "expected_product_success": true,
+            "actual_product_success": true,
+            "product_http_hits": 1
+          },
+          {
+            "address": "127.0.0.1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "192.0.2.1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "192.88.99.1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "::ffff:127.0.0.1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "64:ff9b::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "1fff:ffff::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "2001::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "2001:1ff:ffff::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "2002::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "2002:ffff::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "4000::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "8000::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          },
+          {
+            "address": "fec0::1",
+            "fixture_control": true,
+            "expected_product_success": false,
+            "actual_product_success": false,
+            "product_http_hits": 0
+          }
+        ],
+        "fixture_node_loopback": true,
+        "public_network_not_needed": true,
+        "scope": "Exact production Go Start/Stop on native Linux; authenticated HTTP proxy and owned VLESS/raw fixture. No JNI/Android/DNS/other protocol/Hisense result; all destinations redirect only to authored local HTTP.",
+        "state": "PASS_HOST_LOOPBACK_ONLY_NOT_ANDROID_OR_DNS",
+        "wrong_local_authentication_rejected": true
+      },
+      "dns_receipt": {
+        "checks": [
+          {
+            "actual_product_success": true,
+            "expected_product_success": true,
+            "fixture_control": true,
+            "name": "public.fixture.invalid",
+            "owned_resolver_queries": 4,
+            "product_http_hits": 1
+          },
+          {
+            "actual_product_success": false,
+            "expected_product_success": false,
+            "fixture_control": true,
+            "name": "private.fixture.invalid",
+            "owned_resolver_queries": 4,
+            "product_http_hits": 0
+          }
+        ],
+        "scope": "Unmodified production Start on native host, fixed resolver destinations routed through owned VLESS node to authored TCP DNS. Public answer reaches authored HTTP; private answers must not. HTTPS resolver attempts blocked normally; no certificate override or public network. Not Android/JNI, actual public resolver or all DNS behaviors.",
+        "state": "PASS_HOST_OWNED_DNS_FALLBACK_ONLY_NOT_ANDROID"
+      }
+    }
+  ],
+  "scope": "Both original-source host binaries pass15 literal cases+wrong local password and2 actual selected-node TCP DNS fallback cases. HTTPS resolver attempts are rejected normally by fixture, no insecure TLS override. No Internet forwarding or Android/JNI/Hisense claim."
+}

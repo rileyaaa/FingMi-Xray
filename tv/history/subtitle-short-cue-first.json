@@ -1,0 +1,27 @@
+{
+  "state": "FAIL_VERIFIED_RECEIPT",
+  "scope": "BothABI MPV initial plus normal exit/reopen, persisted later position and actual one-second cues; separate long-cue limitation remains.",
+  "run": 52784247403,
+  "driver": "b7778b73346277f4c5ee49e1c5375be2b7e36b99",
+  "artifact_id": 18254662863,
+  "artifact_size": 5059061,
+  "artifact_sha256": "2c12736f68593ffbee893c52379a1150ddc90cc62b24f4420f1fa744d9322e84",
+  "local_zip_verified": true,
+  "observed_abis": [
+    "armeabi-v7a",
+    "arm64-v8a"
+  ],
+  "failures": [
+    "/0/cases/0:FAIL",
+    "/0/cases/0/subtitle_ui:STARTED",
+    "/0/cases/0/failure:UI_AUTOMATION_KEY_NOT_WITNESSED",
+    "/0/cases/1:FAIL",
+    "/0/cases/1/failure:SUBTITLE_RESUME_PROCESS",
+    "/1/cases/0:FAIL",
+    "/1/cases/0/subtitle_ui:STARTED",
+    "/1/cases/0/subtitle_ui/resume_diagnostic:OBSERVED_NOT_ACCEPTANCE",
+    "/1/cases/0/failure:SUBTITLE_RENDERED_CUE_CHANGE_UNWITNESSED",
+    "/1/cases/1:FAIL",
+    "/1/cases/1/failure:SUBTITLE_RESUME_PROCESS"
+  ]
+}

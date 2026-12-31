@@ -1,0 +1,75 @@
+<resources>
+
+    <dimen name="service_dialog_title_spacing">16dp</dimen>
+    <dimen name="service_dialog_first_field_spacing">12dp</dimen>
+
+    <style name="ToolbarTextAppearance" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/white</item>
+    </style>
+
+    <style name="ThemeOverlay.TranslationServiceModel" parent="ThemeOverlay.Material3.AutoCompleteTextView.OutlinedBox">
+        <item name="colorSurface">?attr/colorSurfaceContainerHigh</item>
+    </style>
+
+    <style name="TranslationServiceTabs" parent="Widget.Material3.TabLayout.OnSurface">
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+
+    <style name="PlaybackSettingTab" parent="PlaybackDialogTab">
+        <item name="android:minWidth">48dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+    </style>
+
+    <style name="SettingsRowProgress" parent="SettingsRowProgress.Base" />
+
+    <style name="SettingsRowProgress.Base" parent="Widget.Material3Expressive.CircularProgressIndicator.Wavy">
+        <item name="android:indeterminate">true</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="indicatorColor">@color/white</item>
+        <item name="indicatorSize">24dp</item>
+        <item name="trackThickness">2dp</item>
+        <item name="wavelength">8dp</item>
+    </style>
+
+    <style name="Control.Script" parent="Control" />
+
+    <style name="Vod">
+        <item name="cornerFamily">rounded</item>
+    </style>
+
+    <style name="Vod.Grid">
+        <item name="cornerSizeTopLeft">8dp</item>
+        <item name="cornerSizeTopRight">8dp</item>
+    </style>
+
+    <style name="Vod.Grid.Large">
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <style name="Vod.Circle">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <style name="Vod.List">
+        <item name="cornerSizeTopLeft">8dp</item>
+        <item name="cornerSizeBottomLeft">8dp</item>
+    </style>
+
+    <style name="Player">
+        <item name="resize_mode">fit</item>
+        <item name="use_artwork">true</item>
+        <item name="use_controller">false</item>
+    </style>
+
+    <style name="Player.Vod">
+        <item name="keep_content_on_player_reset">false</item>
+    </style>
+
+    <style name="Player.Live">
+        <item name="keep_content_on_player_reset">true</item>
+    </style>
+
+</resources>

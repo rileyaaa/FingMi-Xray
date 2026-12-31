@@ -1,0 +1,66 @@
+name: TV598 client share format compatibility (offline)
+"on":
+  workflow_dispatch:
+  push:
+    branches: [tv-598-clean]
+    paths: ['scripts/tv598/share-format-compat_test.go.in', '.github/workflows/tv598-share-compat.yml', '.ac/tv598-share-compat.json', 'tv/overrides/native-bridge/**']
+permissions:
+  contents: read
+jobs:
+  offline-share-formats:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/tv-598-clean'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Stage unchanged current native source and locked toolchain
+        env:
+          GOENV: "off"
+          GOWORK: "off"
+          GOTOOLCHAIN: go1.27.5
+          GOPROXY: https://proxy.golang.org
+          GOSUMDB: sum.golang.org
+          GOVCS: "*:off"
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/share-compat" "$RUNNER_TEMP/share-compat-evidence"
+          cp -a tv/overrides/native-bridge/. "$RUNNER_TEMP/share-compat/"
+          cp scripts/tv598/share-format-compat_test.go.in "$RUNNER_TEMP/share-compat/bridge/client_share_format_test.go"
+          cd "$RUNNER_TEMP/share-compat"
+          go mod download
+          go list -mod=readonly -m -json all > "$RUNNER_TEMP/share-compat-evidence/modules.json"
+          go mod verify
+          cmp go.mod "$GITHUB_WORKSPACE/tv/overrides/native-bridge/go.mod"
+          cmp go.sum "$GITHUB_WORKSPACE/tv/overrides/native-bridge/go.sum"
+          go version > "$RUNNER_TEMP/share-compat-evidence/toolchain.txt"
+          sha256sum bridge/library.go go.mod go.sum > "$RUNNER_TEMP/share-compat-evidence/source.sha256"
+          gofmt -w bridge/compat.go bridge/client_share_format_test.go
+          cp bridge/compat.go bridge/client_share_format_test.go "$RUNNER_TEMP/share-compat-evidence/"
+          GOPROXY=off go test -mod=readonly -c -o "$RUNNER_TEMP/share-compat-test" ./bridge
+      - name: Check exact current parser and native schema without network access
+        run: |
+          set -euo pipefail
+          sudo -n /usr/bin/systemd-run --quiet --wait --pipe --collect --service-type=exec \
+            "--unit=tv598-share-compat-$GITHUB_RUN_ID-${{ matrix.runner }}" \
+            "--uid=$(id -u)" "--gid=$(id -g)" "--working-directory=$RUNNER_TEMP/share-compat/bridge" \
+            -p PrivateNetwork=yes -p NoNewPrivileges=yes -p PrivateTmp=yes \
+            -p RuntimeMaxSec=120 -p TimeoutStopSec=10 \
+            -- /usr/bin/env "TV598_SHARE_RECEIPT=$RUNNER_TEMP/share-compat-evidence/receipt.json" \
+            "$RUNNER_TEMP/share-compat-test" -test.v -test.run '^Test(ClientShareFormatProjection|Shares|Invalid)$' -test.timeout 110s \
+            2>&1 | tee "$RUNNER_TEMP/share-compat-evidence/runtime.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tv598-share-compat-${{ matrix.runner }}-${{ github.sha }}
+          path: ${{ runner.temp }}/share-compat-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retire owned temporary unit
+        if: always()
+        run: sudo -n systemctl stop "tv598-share-compat-$GITHUB_RUN_ID-${{ matrix.runner }}.service" || true

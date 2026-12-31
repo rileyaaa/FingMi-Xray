@@ -1,0 +1,450 @@
+{
+  "artifact": {
+    "lane": "autonext-ui",
+    "run": 52924906005,
+    "artifact_id": 18313507498,
+    "artifact_size": 2973528,
+    "artifact_sha256": "e0bc391972fe71cadeef7783bd7e39664f271f728393d5c486d2a75629396a4e"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 translated, not physical TV",
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "id": "NORMAL_AUTONEXT_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "HOME_SOURCE_MENU",
+              "HOME_VOD_FOCUS",
+              "CATALOG_OPEN",
+              "CATEGORY_RESPONSE",
+              "CATEGORY_EXACT_CARD",
+              "CATEGORY_CARD_FOCUS",
+              "DETAIL_OPEN",
+              "DETAIL_RESPONSE",
+              "NATURAL_END_ADVANCED_TO_CORRECT_SECOND"
+            ],
+            "output_setting": "Surface",
+            "automatic_next": {
+              "state": "PASS",
+              "first_positions_ms": [
+                968,
+                1088,
+                2718,
+                3839,
+                5459,
+                7039,
+                8144,
+                9764,
+                11245,
+                12855,
+                14429,
+                15999,
+                17613,
+                19204,
+                20774,
+                22372,
+                23972,
+                25601,
+                27181,
+                28769,
+                30339,
+                31929,
+                33509,
+                35094,
+                36684,
+                38276,
+                39856,
+                41434,
+                43024,
+                44650,
+                46249,
+                47849,
+                49452,
+                51022,
+                52604,
+                54194,
+                55784,
+                57384,
+                58954
+              ],
+              "scope": "one normal unmodified 60-second first episode reaches its end, then correct second episode actually plays; no injected seek, fake completion callback or explicit next key",
+              "second_position_ms": 200,
+              "second_path": "/atlas-ep02.mkv",
+              "same_pid": true
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11710
+            ],
+            "session_samples": [
+              [
+                3,
+                11710
+              ],
+              [
+                3,
+                14722
+              ]
+            ],
+            "changed_sample_bytes": 12257,
+            "kind": "NORMAL_AUTONEXT_MKV",
+            "position_ms": [
+              11710,
+              14722
+            ],
+            "requested_paths": [
+              "/atlas-ep01.mp4",
+              "/atlas-ep02.mkv"
+            ],
+            "scope": "Normal first episode natural completion, actual correct second MKV title/request/progress/frames and pause/resume/exit; not canceled preload, changed source or reversed autoadvance."
+          },
+          {
+            "id": "NORMAL_AUTONEXT_PLAYBACK",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "phases": [
+              "HOME_SOURCE_MENU",
+              "HOME_VOD_FOCUS",
+              "CATALOG_OPEN",
+              "CATEGORY_RESPONSE",
+              "CATEGORY_EXACT_CARD",
+              "CATEGORY_CARD_FOCUS",
+              "DETAIL_OPEN",
+              "DETAIL_RESPONSE",
+              "NATURAL_END_ADVANCED_TO_CORRECT_SECOND"
+            ],
+            "output_setting": "Texture",
+            "automatic_next": {
+              "state": "PASS",
+              "first_positions_ms": [
+                426,
+                496,
+                2066,
+                1818,
+                3398,
+                4882,
+                6462,
+                8124,
+                9714,
+                11208,
+                12778,
+                14441,
+                16021,
+                17432,
+                19185,
+                20755,
+                22261,
+                23841,
+                25503,
+                27083,
+                28586,
+                30166,
+                31830,
+                33420,
+                34925,
+                36515,
+                38177,
+                39757,
+                41263,
+                42843,
+                44505,
+                46085,
+                47580,
+                49264,
+                50834,
+                52348,
+                53928,
+                55601,
+                57191,
+                58735
+              ],
+              "scope": "one normal unmodified 60-second first episode reaches its end, then correct second episode actually plays; no injected seek, fake completion callback or explicit next key",
+              "second_position_ms": 707,
+              "second_path": "/atlas-ep02.mkv",
+              "same_pid": true
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10023
+            ],
+            "session_samples": [
+              [
+                3,
+                10023
+              ],
+              [
+                3,
+                13106
+              ]
+            ],
+            "changed_sample_bytes": 5060,
+            "kind": "NORMAL_AUTONEXT_MKV",
+            "position_ms": [
+              10023,
+              13106
+            ],
+            "requested_paths": [
+              "/atlas-ep01.mp4",
+              "/atlas-ep02.mkv"
+            ],
+            "scope": "Normal first episode natural completion, actual correct second MKV title/request/progress/frames and pause/resume/exit; not canceled preload, changed source or reversed autoadvance."
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "id": "NORMAL_AUTONEXT_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "HOME_SOURCE_MENU",
+              "HOME_VOD_FOCUS",
+              "CATALOG_OPEN",
+              "CATEGORY_RESPONSE",
+              "CATEGORY_EXACT_CARD",
+              "CATEGORY_CARD_FOCUS",
+              "DETAIL_OPEN",
+              "DETAIL_RESPONSE",
+              "NATURAL_END_ADVANCED_TO_CORRECT_SECOND"
+            ],
+            "output_setting": "Surface",
+            "automatic_next": {
+              "state": "PASS",
+              "first_positions_ms": [
+                919,
+                1019,
+                2629,
+                4018,
+                5618,
+                7228,
+                8805,
+                10375,
+                11947,
+                11914,
+                13484,
+                14029,
+                15599,
+                17179,
+                18789,
+                20376,
+                21966,
+                23549,
+                25129,
+                26710,
+                28300,
+                29904,
+                31474,
+                33053,
+                34653,
+                36235,
+                37831,
+                39391,
+                40965,
+                42565,
+                44133,
+                45723,
+                47331,
+                48931,
+                50515,
+                52105,
+                53701,
+                55281,
+                56859,
+                58429,
+                59984
+              ],
+              "scope": "one normal unmodified 60-second first episode reaches its end, then correct second episode actually plays; no injected seek, fake completion callback or explicit next key",
+              "second_position_ms": 907,
+              "second_path": "/atlas-ep02.mkv",
+              "same_pid": true
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11808
+            ],
+            "session_samples": [
+              [
+                3,
+                11808
+              ],
+              [
+                3,
+                15698
+              ]
+            ],
+            "changed_sample_bytes": 4595,
+            "kind": "NORMAL_AUTONEXT_MKV",
+            "position_ms": [
+              11808,
+              15698
+            ],
+            "requested_paths": [
+              "/atlas-ep01.mp4",
+              "/atlas-ep02.mkv"
+            ],
+            "scope": "Normal first episode natural completion, actual correct second MKV title/request/progress/frames and pause/resume/exit; not canceled preload, changed source or reversed autoadvance."
+          },
+          {
+            "id": "NORMAL_AUTONEXT_PLAYBACK",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "phases": [
+              "HOME_SOURCE_MENU",
+              "HOME_VOD_FOCUS",
+              "CATALOG_OPEN",
+              "CATEGORY_RESPONSE",
+              "CATEGORY_EXACT_CARD",
+              "CATEGORY_CARD_FOCUS",
+              "DETAIL_OPEN",
+              "DETAIL_RESPONSE",
+              "NATURAL_END_ADVANCED_TO_CORRECT_SECOND"
+            ],
+            "output_setting": "Texture",
+            "automatic_next": {
+              "state": "PASS",
+              "first_positions_ms": [
+                468,
+                548,
+                2148,
+                3478,
+                5058,
+                6803,
+                8383,
+                9970,
+                11550,
+                13208,
+                14778,
+                16304,
+                17884,
+                19460,
+                21121,
+                22701,
+                24111,
+                25701,
+                27364,
+                28944,
+                30615,
+                32205,
+                33612,
+                35192,
+                36855,
+                38435,
+                40104,
+                41694,
+                43178,
+                44758,
+                46335,
+                47915,
+                49587,
+                51166,
+                52756,
+                54252,
+                55832,
+                57503,
+                59073
+              ],
+              "scope": "one normal unmodified 60-second first episode reaches its end, then correct second episode actually plays; no injected seek, fake completion callback or explicit next key",
+              "second_position_ms": 734,
+              "second_path": "/atlas-ep02.mkv",
+              "same_pid": true
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              12023
+            ],
+            "session_samples": [
+              [
+                3,
+                12023
+              ],
+              [
+                3,
+                14940
+              ]
+            ],
+            "changed_sample_bytes": 2760,
+            "kind": "NORMAL_AUTONEXT_MKV",
+            "position_ms": [
+              12023,
+              14940
+            ],
+            "requested_paths": [
+              "/atlas-ep01.mp4",
+              "/atlas-ep02.mkv"
+            ],
+            "scope": "Normal first episode natural completion, actual correct second MKV title/request/progress/frames and pause/resume/exit; not canceled preload, changed source or reversed autoadvance."
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  }
+}

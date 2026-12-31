@@ -1,0 +1,69 @@
+name: TV 598 C-only advertised CPU capability control
+"on":
+  workflow_dispatch:
+  push:
+    branches: [tv-598-clean]
+    paths: ['.ac/tv598-register-control']
+permissions:
+  contents: read
+concurrency:
+  group: tv598-register-control
+  cancel-in-progress: false
+jobs:
+  register-control:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/tv-598-clean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          path: current
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          path: reference
+          ref: 8d50133253ad856672bff0b656a3a4b7ffdea421
+      - name: Build independent permissionless C JNI probes with installed tools
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          python3 -I -B current/scripts/tv598/build-register-control.py "$ANDROID_HOME" "$RUNNER_TEMP/register-control-apks"
+      - name: Prepare official API30 image without new license acceptance
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          python3 -I -B -u current/scripts/tv598/android-entry-test.py prepare \
+            "$RUNNER_TEMP/bridge-control-avd" "$ANDROID_HOME" "$GITHUB_WORKSPACE/reference"
+      - name: Observe native control and translated capability reads without networking
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ "$(stat -c %G /dev/kvm)" = kvm ]; then extra+=(-p SupplementaryGroups=kvm); fi
+          sudo -n /usr/bin/systemd-run --quiet --wait --pipe --collect --service-type=exec \
+            "--unit=tv598-register-control-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            "--uid=$(id -u)" "--gid=$(id -g)" "--working-directory=$RUNNER_TEMP/bridge-control-avd" \
+            -p PrivateNetwork=yes -p NoNewPrivileges=yes -p PrivateTmp=yes \
+            -p RuntimeMaxSec=900 -p TimeoutStopSec=15 "${extra[@]}" \
+            -- /usr/bin/python3 -I -B -u "$GITHUB_WORKSPACE/current/scripts/tv598/android-register-control.py" \
+            "$RUNNER_TEMP/bridge-control-avd" "$ANDROID_HOME" "$GITHUB_WORKSPACE/reference" "$RUNNER_TEMP/register-control-apks"
+      - name: Preserve diagnostic evidence and corresponding source only, not another TV APK
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tv598-register-control-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/bridge-control-avd/register-results/
+            ${{ runner.temp }}/bridge-control-avd/environment.json
+            ${{ runner.temp }}/register-control-apks/CONTROL.json
+            current/scripts/tv598/RegisterControl.java
+            current/scripts/tv598/register-control.c
+            current/scripts/tv598/build-register-control.py
+            current/scripts/tv598/android-register-control.py
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retire the disposable control unit
+        if: always()
+        run: sudo -n systemctl stop "tv598-register-control-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.service" || true

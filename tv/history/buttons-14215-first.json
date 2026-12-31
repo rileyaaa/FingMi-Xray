@@ -1,0 +1,175 @@
+{
+  "state": "FAIL_FIRST_FORM_BLANKNESS_NOT_WITNESSED",
+  "run": 52891110262,
+  "driver": "0f12e8ac39f8ce937fd8e813bcf5028947aa2118",
+  "artifact_id": 18299637357,
+  "artifact_size": 2957997,
+  "artifact_sha256": "d268c439c4e973a31e48febbfe4fea63c3ca28cded6528cacc22518b301413ac",
+  "receipt": {
+    "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+    "package": "com.fongmi.android.tv.tv598test",
+    "mode": "buttons-ui",
+    "environment": "API30 official x86_64 ARM translation, not physical TV",
+    "results": [
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "MP4",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "FAIL",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10459
+            ],
+            "session_samples": [
+              [
+                3,
+                10459
+              ],
+              [
+                3,
+                13459
+              ]
+            ],
+            "changed_sample_bytes": 12073,
+            "buttons_ui": {
+              "state": "STARTED",
+              "checks": [],
+              "scope": "normal add command and exact form text, two actual pause/play changes, close/reopen saved item and delete; not generic Lua, auto-load, process-death or every command"
+            },
+            "failure": "BUTTONS_FORM_NOT_EMPTY"
+          },
+          {
+            "kind": "MP4",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "FAIL",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11000
+            ],
+            "session_samples": [
+              [
+                3,
+                11000
+              ],
+              [
+                3,
+                14083
+              ]
+            ],
+            "changed_sample_bytes": 12816,
+            "buttons_ui": {
+              "state": "STARTED",
+              "checks": [],
+              "scope": "normal add command and exact form text, two actual pause/play changes, close/reopen saved item and delete; not generic Lua, auto-load, process-death or every command"
+            },
+            "failure": "BUTTONS_FORM_NOT_EMPTY"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "MP4",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "FAIL",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10440
+            ],
+            "session_samples": [
+              [
+                3,
+                10440
+              ],
+              [
+                3,
+                13442
+              ]
+            ],
+            "changed_sample_bytes": 10262,
+            "buttons_ui": {
+              "state": "STARTED",
+              "checks": [],
+              "scope": "normal add command and exact form text, two actual pause/play changes, close/reopen saved item and delete; not generic Lua, auto-load, process-death or every command"
+            },
+            "failure": "BUTTONS_FORM_NOT_EMPTY"
+          },
+          {
+            "kind": "MP4",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "FAIL",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11000
+            ],
+            "session_samples": [
+              [
+                3,
+                11000
+              ],
+              [
+                3,
+                13000
+              ]
+            ],
+            "changed_sample_bytes": 10480,
+            "buttons_ui": {
+              "state": "STARTED",
+              "checks": [],
+              "scope": "normal add command and exact form text, two actual pause/play changes, close/reopen saved item and delete; not generic Lua, auto-load, process-death or every command"
+            },
+            "failure": "BUTTONS_FORM_NOT_EMPTY"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "menu_driver": {
+      "package": "org.fingmi.tv598uiautomation",
+      "sha256": "1ad8ed784f19271fc6d898fce53fe4f8d213412fe11ef0aeb0a25bfe2245ed97",
+      "scope": "ordinary accessibility reads and remote keys, own target package; no app field or method hooks"
+    },
+    "menu_driver_cleanup": true
+  },
+  "meaning": "All four cases reached the normal new command form, but strict empty text assertion failed before typing. No add/action/save pass. Form hint versus value must be distinguished; do not clear or inject preferences to pass."
+}

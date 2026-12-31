@@ -1,0 +1,8 @@
+{
+  "state": "FIXTURE_BUILD_CACHE_INCOMPLETE_NOT_ANDROID_FAILURE",
+  "driver_commit": "5641ef93a6408ae65719a000719e81ead9b9bd0e",
+  "run_id": 52907346720,
+  "job_id": 163796214167,
+  "failure": "Windows fixture preparation disabled the module proxy before loading all pinned transitive go.mod metadata. gopkg.in/yaml.v2@v2.2.2 metadata was absent. No binary or Android test ran.",
+  "correction": "Load the readonly full locked graph online before switching the build/verification offline, matching the already successful native producer intake. Never change go.mod/go.sum or dependency versions."
+}

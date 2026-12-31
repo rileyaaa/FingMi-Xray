@@ -1,0 +1,1 @@
+Second C-only control compares libc getauxval with this process raw auxv AT_HWCAP only; guarded identification reads in fresh processes, redacted owned crash reason. No Go/product/image patches.

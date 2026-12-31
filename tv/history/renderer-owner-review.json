@@ -1,0 +1,52 @@
+{
+  "state": "CURRENT_SOURCE_HOST_PASS_NOT_ANDROID",
+  "decision": "Retain bounded foreground renderer ownership, stale receiver/permission refusal and exact cast request replacement. Cast receiver connection uses a captured local variable before clearing fields; follow upstream598 foreground start gate, not old unconditional launches.",
+  "counts": {
+    "renderer_api24": 44,
+    "renderer_api33": 44,
+    "renderer_api37": 49,
+    "cast_replacement": 37
+  },
+  "scope": "Current full TvRendererLifecycle and selected actual lifecycle, service and transport methods against inert fixtures. Same-URI new cast, late delivery, cancellation and bounded deferred requests preserved.",
+  "not_claimed": [
+    "real DLNA discovery/network",
+    "Android service/permission behavior",
+    "base PlaybackActivity control-renewal behavior",
+    "cast audio/video rendering"
+  ],
+  "fixture_changes": [
+    "guard recognizes current captured-local unbind sequence",
+    "include actual current canLaunchCast method with inert foreground App/SDK doubles",
+    "setPlaybackIntent base facade only updates inert Intent; does not claim base renewal test"
+  ],
+  "sources": [
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvRendererLifecycle.java",
+      "current_sha256": "88c1672191804bd30fb85b0171f7b96850fa5241396bd48b34e27c9ce7525e44"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/base/BaseActivity.java",
+      "current_sha256": "2acc682cd39dab565f56456e4cdd11acd7632aa4cc314d9fb00a25cbb6261a0e"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java",
+      "current_sha256": "a778a4285306787cc1edfa5513fe2c2a1e432862456965899f9a525dd90ed135"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/CastActivity.java",
+      "current_sha256": "f75d45549e15c51a2803fb40c459776a5083449592b7c48ac37d5e79ec1a160f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/service/DLNARendererService.java",
+      "current_sha256": "bdba3558778cfd5ccd9e2deb83ca6b151fd3b1a2720d761bac03ba9d660b83ca"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/DLNAAvTransportImpl.java",
+      "current_sha256": "f6cc079b846476574457a74cbde0b3c6ca880993e66e21127646c33fc4042eab"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/TvCastLaunch.java",
+      "current_sha256": "e907e5c6a0236b32179441ee5545e28d152d00b6cc410fd14dfa13180d4e0668"
+    }
+  ]
+}

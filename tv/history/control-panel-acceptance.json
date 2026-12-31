@@ -1,0 +1,72 @@
+{
+  "state": "PASS_API30_BOTH_ABIS_EXO_AND_MPV_ORDINARY_SPEED_OFFSET_RESET",
+  "product": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+  "first_run": 52758970449,
+  "driver": "cc2551edc30659027429b6ce01b993ed105d8e85",
+  "artifact_id": 18245315696,
+  "artifact_sha256": "c43df3a36faaf24c4a5e174484739392ec14123d424a3cc861114af189bae963",
+  "first_failures": [
+    "arm64 EXO CONTROLS_TARGET_SPEED",
+    "arm64 MPV CONTROLS_ACTIVATION_FOCUS",
+    "v7 EXO CONTROLS_ACTIVATION_FOCUS",
+    "v7 MPV CONTROLS_TARGET_SPEED"
+  ],
+  "scope": "Speed preset/reopen/reset, single subtitle offset step/reopen/reset and fixed tab reset identity; not actual timing/audio or stale callback injection",
+  "decision": "The ordinary playback menu auto-hides, so multiple separate dumps plus a tap can miss its target. Navigate each current remote focus with one dump per key, as in the already passing audio-track driver.",
+  "second_run": {
+    "run": 52760459185,
+    "driver": "b84c77ae102fd91a740af16d237365cca12c612a",
+    "product": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+    "artifact_id": 18245932205,
+    "artifact_size": 3117338,
+    "artifact_sha256": "55ee1d12270df7857f2a74884e60d5b7e4d81d321fdba9c5cb75e7ac0b7e77b4",
+    "local_zip_verified": true,
+    "verified_subscope": "Both ABIs EXO/MPV: normal speed dialog selects 1.5, reopening reads 1.5, reset reads 1.0. Same process/Video owner, all test apps cleaned. Not audio-rate perception.",
+    "failure": "All four whole cases fail SUBTITLE_ACTION_NOT_REACHED after the speed checks; no subtitle offset or fixed-tab pass."
+  },
+  "third_run": {
+    "run": 52763215215,
+    "driver": "bff8495993e06524bab06d4c922d4dded0d88b44",
+    "product": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+    "artifact_id": 18246512302,
+    "artifact_size": 3130158,
+    "artifact_sha256": "961d9e624890d92ad722617d276780c4ac98b33aa0e03a0bfb8171746c0dc4ee",
+    "state": "THREE_CASES_REACHED_OFFSET_PANEL_BUT_TEST_SLIDER_ID_NOT_FOUND_ONE_MENU_FOCUS_FAILURE",
+    "evidence": "Completed job logs; no offset step/reset pass is asserted. Current normal Material accessibility thumb matching and bounded failure diagnostics added."
+  },
+  "fourth_run": {
+    "run": 52765442423,
+    "driver": "ad8fabbcab1527ff5c2b54b5dc8382440e059b8d",
+    "product": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+    "artifact_id": 18248187483,
+    "artifact_size": 4008698,
+    "artifact_sha256": "e669a290ac06bc5bae432ee60fedcef31b33ed959b8d56af3b7b68a913db752c",
+    "local_zip_verified": true,
+    "state": "FOUR_CASES_SPEED_AND_ADJUST_OFFSET_FIXED_RESET_ID_PASS_TEST_THUMB_MISSING",
+    "evidence": "All four actual dumps contain current timeOffset/title/value +0.000s but omit the Material thumb; inspected PNG shows active slider. Fifth test uses normal tap bounded by those current row coordinates and still requires actual accepted +100ms readback/reopen/reset. No product workaround."
+  },
+  "fifth_run": {
+    "run": 52768483515,
+    "driver": "5e79dcd6216699b93e3e837657f6ee3c9a7e0996",
+    "artifact_id": 18248609786,
+    "artifact_size": 4003692,
+    "artifact_sha256": "c0c7ccc34154c49ce0a29b0f0af441316edc04da3bb7b6bf41fcce16dffabece",
+    "local_zip_verified": true,
+    "state": "FOUR_SPEED_REOPEN_RESET_PASS_OFFSET_REMOTE_STEP_UNWITNESSED",
+    "observed": "All four screenshots/receipts still zero offset, Reset has actual focus after touch then Right. Actual EXO screenshot viewed; thumb visible but no accessible child in dump. No offset acceptance claim.",
+    "cleanup": true
+  },
+  "sixth_run": {
+    "state": "PASS_API30_BOTH_ABIS_EXO_AND_MPV_ORDINARY_SPEED_OFFSET_RESET",
+    "run": 52771235620,
+    "driver": "ad736b4aa6c70e065ed580ec12fcf17ff53579b4",
+    "product": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+    "artifact_id": 18250202734,
+    "artifact_size": 3112407,
+    "artifact_sha256": "239123c41e0da45b085d54a6798b4cb42277ba956872138562835c25043936b9",
+    "local_zip_verified": true,
+    "test_app_cleanup": true,
+    "scope": "All four: ordinary 1.5 speed, reopen1.5, reset1.0; subtitle +0.100s accepted, reopen+0.100s, reset0; four tab reset identities; same paused process/Video owner.",
+    "limits": "Not audible speed or subtitle audio/video timing, dual offset, stale callback injection or physical TV."
+  }
+}

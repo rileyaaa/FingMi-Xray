@@ -1,0 +1,254 @@
+{
+  "schema": 1,
+  "source": "https://github.com/androidx/media",
+  "version": "1.11.1",
+  "commit": "8c6678b657ede1e7883fc164ef73ed483c7796c3",
+  "files": [
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/MediaDescription.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/MediaDescription.java",
+      "blob": "29a9349bcbf8aef38a8adf70fa61070229941845"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpDataChannel.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtpDataChannel.java",
+      "blob": "e14e486f2af3963319d0e4c9eb819e84cdb5f44b"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpDataLoadable.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtpDataLoadable.java",
+      "blob": "a31b3fab0715c6639b1d85dd0b109555cf338901"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpExtractor.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtpExtractor.java",
+      "blob": "d796102d0a302e5600bf657f4b236dccbb1d4977"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpPacket.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtpPacket.java",
+      "blob": "a5cc488b465ae1d978a5ba7075ffce6a9e5aeade"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpPacketReorderingQueue.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtpPacketReorderingQueue.java",
+      "blob": "d745dbc402da3e6c906b69957660fc41b8bebf36"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpPayloadFormat.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtpPayloadFormat.java",
+      "blob": "a2fcad9b39380cbc74727c3242305ee08dd5732e"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpUtils.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtpUtils.java",
+      "blob": "b3933e2f7d1a6bb67fcd2937bfbfcb6f94c68705"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspAuthenticationInfo.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspAuthenticationInfo.java",
+      "blob": "e9924a1122bb61578be0c08ab3e06bbef85de141"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspClient.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspClient.java",
+      "blob": "e2d412012e24d4f3a85094e2f67d03bb30c714ba"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspDescribeResponse.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspDescribeResponse.java",
+      "blob": "515f1f1c67dc43c346e62307638d103881a6eb44"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspHeaders.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspHeaders.java",
+      "blob": "3060cf7a293c7dad99dceeaf628d2bb1b30ef06a"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspMediaPeriod.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspMediaPeriod.java",
+      "blob": "587b005408732f87e50a96f1805376ef46ef62cf"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspMediaSource.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspMediaSource.java",
+      "blob": "f66e68777959404fc138969cbc275916ccecc11b"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspMediaTrack.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspMediaTrack.java",
+      "blob": "fc96910886f1e7d8ebbacc1006819d9a82a1709d"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspMessageChannel.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspMessageChannel.java",
+      "blob": "3bdfab528c7cd393b2912b5c331173eb7bfcfc5d"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspMessageUtil.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspMessageUtil.java",
+      "blob": "a4e5829ba72ae976d8773b38e123744f6ffe8b2e"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspOptionsResponse.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspOptionsResponse.java",
+      "blob": "822cd724042854669f5ca29f4ad279dba9d134dc"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspPlayResponse.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspPlayResponse.java",
+      "blob": "f74f9d834ef43de1a75ba26e98599f83964025f3"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspRequest.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspRequest.java",
+      "blob": "ad5f0fa47b85000a7aeb359ac08fe0b5f66a8080"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspResponse.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspResponse.java",
+      "blob": "ab437e533071ff4095867362450f143881aea6c7"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspSessionTiming.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspSessionTiming.java",
+      "blob": "24e96da658a6e3e52743be9e2f0af3d7bbf67597"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspSetupResponse.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspSetupResponse.java",
+      "blob": "45cc68837c8e222d124fa793134f02e96586d1fd"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspTrackTiming.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/RtspTrackTiming.java",
+      "blob": "3c8c781dc3ae43d25c8eae818fb3ecbac26fd3fc"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/SessionDescription.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/SessionDescription.java",
+      "blob": "96d5d69ac439a1c00623308c1c4c8b0b3c4f6f7e"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/SessionDescriptionParser.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/SessionDescriptionParser.java",
+      "blob": "fd90f28d8276a57cf4161d153d6a3bc5600cc813"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/TransferRtpDataChannel.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/TransferRtpDataChannel.java",
+      "blob": "a8b440a58b07e44936f10350d459c34c29d71d77"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/TransferRtpDataChannelFactory.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/TransferRtpDataChannelFactory.java",
+      "blob": "b9a11b289c044e7e97958bea5dde8e7ef2e7a7bc"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/UdpDataSourceRtpDataChannel.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/UdpDataSourceRtpDataChannel.java",
+      "blob": "1c69978314977353f2e19b6e107dd48b0ac9b6e7"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/UdpDataSourceRtpDataChannelFactory.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/UdpDataSourceRtpDataChannelFactory.java",
+      "blob": "ac5203460acd389e2ea7a4fda02dcd70a53594fc"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/package-info.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/package-info.java",
+      "blob": "ba6f47edb4d9cc700bb0e75c8e66987b5907524b"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/DefaultRtpPayloadReaderFactory.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/DefaultRtpPayloadReaderFactory.java",
+      "blob": "9c4d825ebdfd6d72aa53405e98bc93161f285290"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpAacReader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpAacReader.java",
+      "blob": "6650e155923efb6e638466d380de162dfc719d1f"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpAc3Reader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpAc3Reader.java",
+      "blob": "43e626ed628c1a7dc5f3a7f53597f4bc0444df00"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpAmrReader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpAmrReader.java",
+      "blob": "df6ce813c202d85d1694d746d5f6151f72c89fa1"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpH263Reader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpH263Reader.java",
+      "blob": "bcbf0a8e21b375c8661d7e6d21a16613638b8e47"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpH264Reader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpH264Reader.java",
+      "blob": "3a792d374d1c9115cd54730fae707e3e154474da"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpH265Reader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpH265Reader.java",
+      "blob": "bef5e5cb0ef9153f267a2c85ed1f180a90bc6ab7"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpMp4aReader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpMp4aReader.java",
+      "blob": "f6e23b4979c5c4115069becfce29873dadd2215d"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpMpeg4Reader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpMpeg4Reader.java",
+      "blob": "ac1359f7ec5048b40fe21888ba73725a21214456"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpOpusReader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpOpusReader.java",
+      "blob": "3643a9da16fe41204118c25b3750f94240dcf5d8"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpPayloadReader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpPayloadReader.java",
+      "blob": "ca314fafccc1b460cd17d07af6a01f90ad031eec"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpPcmReader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpPcmReader.java",
+      "blob": "c01329d06263390103c911e776836b1973d44847"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpReaderUtils.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpReaderUtils.java",
+      "blob": "b8a09096f1a8d948234a4f0f762c030ed13c40bb"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpVp8Reader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpVp8Reader.java",
+      "blob": "2af7d610bb5132f6648ce0a3c9b7a90f4f206daa"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpVp9Reader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpVp9Reader.java",
+      "blob": "229880a436789882904b968cbe1d64a50ed969b5"
+    },
+    {
+      "source": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/package-info.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/rtsp/reader/package-info.java",
+      "blob": "c7762eb988bad5bab21ee6fcd494913c235cb396"
+    }
+  ],
+  "modified": [
+    "RtspMediaSource.java",
+    "RtspMediaPeriod.java",
+    "RtspClient.java",
+    "RtspSessionTiming.java"
+  ],
+  "addition": "TvRtspRange.java",
+  "purpose": "Keep stock 1.11.1 transport while explicitly carrying and validating per-item UTC/NPT catch-up ranges; no private common.MediaItem fork or silent ignored range.",
+  "license": "Apache-2.0, original file notices retained",
+  "validation": "PENDING_REAL_COMPILE_HOST_AND_ANDROID",
+  "binary_rule": "No media3-exoplayer-rtsp Maven binary is included in the isolated TV projection; all 47 upstream files compile from source."
+}

@@ -1,0 +1,217 @@
+{
+  "state": "ALL_11_EAA_BASELINE_LANES_PASS_NOT_FINAL_SUBTITLE_OR_WALLPAPER_ACCEPTANCE",
+  "product_source": "eaae9e5bdc8e12f41ab0ff66ca1357f12f3879dd",
+  "artifact": {
+    "source_commit": "eaae9e5bdc8e12f41ab0ff66ca1357f12f3879dd",
+    "artifact_id": 18240646177,
+    "artifact_size": 114707082,
+    "artifact_sha256": "72067c11ba6e4b81d764b29d39917310fe6601a8f2b626ec50e84a64b8c493ac",
+    "build_run": 52748978581
+  },
+  "product_source_comparison_to": "495a495f98e12c7b90efc1cac632e999618d4f84",
+  "unchanged_compared_paths": [
+    "app",
+    "catvod",
+    "tv-extension",
+    "native-bridge",
+    "tv/overrides",
+    "media3",
+    "compat",
+    "build.gradle",
+    "settings.gradle",
+    "gradle.properties",
+    "scripts/tv598/materialize.py",
+    "scripts/tv598/prepare-inputs.py",
+    "scripts/tv598/package-test-apks.py"
+  ],
+  "lanes": {
+    "background-ui": {
+      "state": "PASS_EXACT_EAA_PRODUCT_RECEIPT_VERIFIED",
+      "run": 52755136999,
+      "artifact_id": 18241639772,
+      "artifact_size": 6438811,
+      "artifact_sha256": "c848e2278ead8f081a529dc9185e32fa0b2ec2f195c64cfbab80efa079ef097c",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "armeabi-v7a",
+        "arm64-v8a"
+      ]
+    },
+    "catalog-ui": {
+      "state": "PASS_EXACT_EAA_PRODUCT_RECEIPT_VERIFIED",
+      "run": 52755137042,
+      "artifact_id": 18241454796,
+      "artifact_size": 5997,
+      "artifact_sha256": "23d090ca7fcda158eef5db4d73261f095d002eb425bb70675d286dbd16f74f85",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a"
+      ]
+    },
+    "guide-ui": {
+      "state": "PASS_EXACT_EAA_PRODUCT_RECEIPT_VERIFIED",
+      "run": 52755137030,
+      "artifact_id": 18243271743,
+      "artifact_size": 1525890,
+      "artifact_sha256": "6d501279dc848ba1d51b1beca15df24691889a16144af7fa537a18129db17251",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "armeabi-v7a",
+        "arm64-v8a"
+      ]
+    },
+    "live-playback": {
+      "state": "PASS_EXACT_EAA_PRODUCT_RECEIPT_VERIFIED",
+      "run": 52755137024,
+      "artifact_id": 18243481215,
+      "artifact_size": 7061420,
+      "artifact_sha256": "32aa10a2dc935007c855873c0bdb704a6c5025bc22a908c68936bef4380a71fd",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "armeabi-v7a",
+        "arm64-v8a"
+      ]
+    },
+    "media": {
+      "state": "PASS_EXACT_EAA_PRODUCT_RECEIPT_VERIFIED",
+      "run": 52755137020,
+      "artifact_id": 18242538241,
+      "artifact_size": 7527221,
+      "artifact_sha256": "ecdb3b84b300ac7be8301d3889b2168f61df1a7ee0cbcb0a15ab45d028c3c55c",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "armeabi-v7a",
+        "arm64-v8a"
+      ]
+    },
+    "media9": {
+      "state": "PASS_EXACT_EAA_PRODUCT_RECEIPT_VERIFIED",
+      "run": 52755137001,
+      "artifact_id": 18242822676,
+      "artifact_size": 2489603,
+      "artifact_sha256": "5a20bcaa869f313e26b39738cc312071736896d71cb4d39cd8ed7b0fb03c93ae",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "armeabi-v7a"
+      ]
+    },
+    "search-retry": {
+      "state": "PASS_EXACT_EAA_PRODUCT_RECEIPT_VERIFIED",
+      "run": 52755137027,
+      "artifact_id": 18242552387,
+      "artifact_size": 6154,
+      "artifact_sha256": "e51d287aee80fa023395a3f4d084f241284c568f9e4b47e5cd36816cb6feef00",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a"
+      ]
+    },
+    "settings-ui": {
+      "state": "PASS_EXACT_EAA_PRODUCT_RECEIPT_VERIFIED",
+      "run": 52755136997,
+      "artifact_id": 18242658640,
+      "artifact_size": 6184,
+      "artifact_sha256": "8661e377d5f4e74d777499c714a99097be9d531f28907319f5206151610b0db7",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "armeabi-v7a",
+        "arm64-v8a"
+      ]
+    },
+    "storage-ui": {
+      "state": "PASS_EXACT_EAA_PRODUCT_RECEIPT_VERIFIED",
+      "run": 52755137015,
+      "artifact_id": 18243331801,
+      "artifact_size": 6059,
+      "artifact_sha256": "6d3ac8e2c9348a35757219369056ceb13f7bf5c8d7491c9b9a84c95e8df7de61",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a"
+      ]
+    },
+    "track-ui": {
+      "state": "PASS_EXACT_EAA_PRODUCT_RECEIPT_VERIFIED",
+      "run": 52755137031,
+      "artifact_id": 18243466786,
+      "artifact_size": 3004348,
+      "artifact_sha256": "3f443b36070faf74a004cf9a4921bfa25630cf7e108c89a3a6bae549eb9adc85",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "armeabi-v7a",
+        "arm64-v8a"
+      ]
+    },
+    "vod-playback": {
+      "state": "PASS_EXACT_EAA_PRODUCT_RECEIPT_VERIFIED",
+      "run": 52755136975,
+      "artifact_id": 18244401453,
+      "artifact_size": 3066357,
+      "artifact_sha256": "40766e2a31c82bd31f2df549b91b6f4f52fcad4b00693654fae760ad261196d7",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "armeabi-v7a",
+        "arm64-v8a"
+      ]
+    }
+  },
+  "already_same_product": {
+    "home_recovery": 52750536834
+  },
+  "additional_lanes_in_progress": [
+    "wallpaper-ui",
+    "subtitle-ui"
+  ],
+  "limits": "Existing ordinary lane scopes only. Does not convert host-only, unavailable native ARM or physical-TV features to passed.",
+  "newer_candidate": {
+    "source_commit": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+    "build_run": 52757345600,
+    "state": "DUAL_ABI_BUILD_PASS_WALLPAPER_AND_CONTROLS_PASS_MPV_SUBTITLE_UNRESOLVED",
+    "changed_product_input": "MpvSubtitleOptions OS font fallback only",
+    "reason": "New subtitle journey found MPV selection without visible cues; ordinary eaa successes do not close this failure.",
+    "artifact": {
+      "source_commit": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+      "artifact_id": 18243947604,
+      "artifact_size": 114708424,
+      "artifact_sha256": "082f0b0f2df6486c534edb56ba983f68af441a6da8603742bc038eaf0fde0718",
+      "build_run": 52757345600
+    },
+    "additional_verified_lanes": {
+      "wallpaper-ui": {
+        "state": "PASS_API30_ARM64_ORDINARY_WALLPAPER_ABC_ACTUAL_PIXELS",
+        "run": 52759731180,
+        "driver": "b045b6b7460d7f009b79ff93f548c0c019e7b504",
+        "product": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+        "artifact_id": 18244657559,
+        "artifact_size": 500831,
+        "artifact_sha256": "87d0c5f2a2ab415c9d3ed889bf26f4e91841c95da21eaa0fe3cff07f15125a09",
+        "local_zip_verified": true,
+        "phases": [
+          "A06_WALL_ANIMATED_ORIGINAL",
+          "A06_WALL_INVALID_RESPONSE_RETAINS_ANIMATION",
+          "A06_WALL_VALID_ALTERNATE_NORMAL_EXIT"
+        ],
+        "test_app_cleanup": true,
+        "scope": "Ordinary Settings and complete authored HTTP responses: original GIF motion, invalid response produces same-process normal error and preserves animation, valid static replacement and same owned Home normal exit. All four samples in every phase meet unchanged colour/ownership/time checks after bounded current-layout/Toast-format adaptation.",
+        "limits": [
+          "ARM64 API30 translation only, not physical TV",
+          "Video wallpaper and standby lifecycle not covered",
+          "Runtime/storage pregranted; first-install permission UX not covered",
+          "No retroactive pass assigned to the first seven failed runs"
+        ]
+      },
+      "controls-ui": {
+        "state": "PASS_API30_BOTH_ABIS_EXO_AND_MPV_ORDINARY_SPEED_OFFSET_RESET",
+        "run": 52771235620,
+        "driver": "ad736b4aa6c70e065ed580ec12fcf17ff53579b4",
+        "product": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+        "artifact_id": 18250202734,
+        "artifact_size": 3112407,
+        "artifact_sha256": "239123c41e0da45b085d54a6798b4cb42277ba956872138562835c25043936b9",
+        "local_zip_verified": true,
+        "test_app_cleanup": true,
+        "scope": "All four: ordinary 1.5 speed, reopen1.5, reset1.0; subtitle +0.100s accepted, reopen+0.100s, reset0; four tab reset identities; same paused process/Video owner.",
+        "limits": "Not audible speed or subtitle audio/video timing, dual offset, stale callback injection or physical TV."
+      }
+    }
+  }
+}

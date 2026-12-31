@@ -1,0 +1,63 @@
+{
+  "run": 52900313873,
+  "driver": "73aa28faf725e9cbc3a5aa23f750a7ef4b1bc091",
+  "artifact_id": 18302961984,
+  "artifact_size": 1424,
+  "artifact_sha256": "f0d8fadf9240d2e50279f72878099c3b894b4ee81d1c732291d3181ca19b87e4",
+  "receipts": {
+    "windows-emulator-feasibility.json": {
+      "osArchitecture": "Arm64",
+      "state": "CAPABILITY_OBSERVATION_ONLY_NOT_EMULATOR_OR_APP_PASS",
+      "scope": "Determine whether the existing hosted Windows runner is a plausible vendor-emulator route; WMI flags alone are not proof of actual MuMu compatibility",
+      "optionalFeatures": [
+        {
+          "name": "HypervisorPlatform",
+          "state": "Disabled"
+        },
+        {
+          "name": "VirtualMachinePlatform",
+          "state": "Enabled"
+        },
+        {
+          "name": "Microsoft-Hyper-V-All",
+          "state": "Enabled"
+        }
+      ],
+      "unchanged": "No emulator download/install, no guest started, no drivers/Hyper-V/security settings changed, no personal machine or Freestyle accessed",
+      "cpuid": {},
+      "image": "win11-vs2026-arm64",
+      "observedUtc": "2026-12-31T04:19:33.3976397Z",
+      "processArchitecture": "Arm64",
+      "processors": [
+        {
+          "Name": "Cobalt 100",
+          "NumberOfCores": 4,
+          "NumberOfLogicalProcessors": 4,
+          "VMMonitorModeExtensions": false,
+          "VirtualizationFirmwareEnabled": false,
+          "SecondLevelAddressTranslationExtensions": false
+        }
+      ],
+      "imageVersion": "20261213.244.1",
+      "host": {
+        "HypervisorPresent": true
+      }
+    },
+    "windows-whp-capability.json": {
+      "partitionCleanup": "NOT_CREATED",
+      "sources": [
+        "https://learn.microsoft.com/en-us/virtualization/api/hypervisor-platform/funcs/whvgetcapability",
+        "https://learn.microsoft.com/en-us/virtualization/api/hypervisor-platform/funcs/whvpartitionpropertydatatypes",
+        "https://learn.microsoft.com/en-us/virtualization/api/hypervisor-platform/funcs/whvsetuppartition"
+      ],
+      "capabilityHResult": "0x00000000",
+      "imageVersion": "20261213.244.1",
+      "observedUtc": "2026-12-31T04:19:36.6903019Z",
+      "hypervisorPresent": false,
+      "state": "WHP_CAPABILITY_ONLY_NOT_MUMU_OR_ANDROID_OR_APP_PASS",
+      "bytesWritten": 4,
+      "image": "win11-vs2026-arm64",
+      "scope": "Query the installed Microsoft API; if advertised, create/configure/delete one empty partition. No guest memory, vCPU, guest execution, software download/install, feature/security/driver changes, personal device or Freestyle access."
+    }
+  }
+}

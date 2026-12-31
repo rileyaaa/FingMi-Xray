@@ -1,0 +1,47 @@
+{
+  "state": "REVIEWED_CURRENT_METHODS_HOST_ONLY_NOT_ANDROID",
+  "decision": "Retain request/document ownership and accepted-result restoration; do not replace with globally retained intents or eagerly execute a late callback. Preserve stable Home row identity only for semantically unchanged catalogues.",
+  "origin": "593 custom ownership helpers; not a claim that external playback or Home catalogue was invented by this fork. 590 absence is raw-tree evidence only, not projection completeness.",
+  "raw_tree_helper_absence": {
+    "563": [
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvExternalResultOwner.java",
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvForwardedPlaybackOwner.java",
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvHomeFocus.java",
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvRecommendationUpdate.java"
+    ],
+    "590": [
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvExternalResultOwner.java",
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvForwardedPlaybackOwner.java",
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvHomeFocus.java",
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvRecommendationUpdate.java"
+    ],
+    "593_official": [
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvExternalResultOwner.java",
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvForwardedPlaybackOwner.java",
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvHomeFocus.java",
+      "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvRecommendationUpdate.java"
+    ]
+  },
+  "current_sources": {
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java": "a97bb183e9d7051018224d5366ad99026582775f0cb1480fe7bb4a24515336c6",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java": "a778a4285306787cc1edfa5513fe2c2a1e432862456965899f9a525dd90ed135",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvExternalResultOwner.java": "8a157ff9d232892e86bd29b71afe69ae2ed4fce2068aeedc7faf3ff3e209636f",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvForwardedPlaybackOwner.java": "582be91fe87ef79b5805c71dc0ad3903b0923283ae4f289db7e1648436b63639",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvHomeFocus.java": "27efc802d0ac9f64af51bb3e023c679fa69cfe1a549186602c66366041929b45",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvRecommendationUpdate.java": "b3e497a8a1eec575dc4dd99a46f0e4792ba660c3d7f854332604cbf904de9fcb",
+    "app/src/main/java/com/fongmi/android/tv/playback/PlaybackIntent.java": "54a1a4b92567a2c9724e583f228d47c05ff740d8640522280708802f3d517b50",
+    "app/src/main/java/com/fongmi/android/tv/playback/ExternalPlayback.java": "06de685a6abfb99e2a2823999bccd6f50bba4c89de3e0efc3b9f9443a714ea69"
+  },
+  "tests": {
+    "repeated_recreation_and_invalid_input": 16,
+    "actual_external_return_methods": 58,
+    "actual_forwarded_home_ingress": 21,
+    "actual_home_recommendation_refresh": 22
+  },
+  "test_driver": "scripts/tv598/test-screen-owners.py",
+  "limits": [
+    "No external Android player or real Activity recreation",
+    "No real Leanback rendering or remote-control timing",
+    "Old source code is not used as the tested product"
+  ]
+}

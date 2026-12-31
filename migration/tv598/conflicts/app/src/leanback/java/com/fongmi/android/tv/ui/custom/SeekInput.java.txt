@@ -1,0 +1,174 @@
+package com.fongmi.android.tv.ui.custom;
+
+import android.content.Context;
+import android.view.KeyEvent;
+
+import androidx.media3.ui.SeekKeyDispatcher;
+
+import com.fongmi.android.tv.Constant;
+
+public abstract class SeekInput<T extends SeekInput.Listener> extends BaseInput<T> {
+
+    private static final int SEEK_COMMIT_DELAY_MS = 250;
+
+<<<<<<< official-598
+    private final SeekKeyDispatcher seekKeys;
+||||||| official-593
+    private final Runnable seekCommit = this::commitSeek;
+    private int seekKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+    private int seekKeyDeviceId;
+    private long seekKeyDownTime;
+    private boolean seekPending;
+=======
+    private final Runnable seekCommit = this::commitSeek;
+    private int seekKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+    private int seekKeyDeviceId;
+    private long seekKeyDownTime;
+    private boolean seekKeyCanSeek;
+    private boolean seekPending;
+>>>>>>> custom-593-tv
+
+    protected SeekInput(Context context, T listener) {
+        super(context, listener);
+        seekKeys = new SeekKeyDispatcher(Constant.INTERVAL_SEEK, SEEK_COMMIT_DELAY_MS, listener, this::onSeekUnavailable);
+    }
+
+    public final boolean hasPendingSeek() {
+        return seekPending;
+    }
+
+    public final void cancelSeek() {
+        seekKeys.cancel();
+    }
+
+    protected final boolean onSeekKey(KeyEvent event) {
+<<<<<<< official-598
+        return seekKeys.dispatch(event);
+||||||| official-593
+        if (!KeyUtil.isLeftKey(event) && !KeyUtil.isRightKey(event)) {
+            if (KeyUtil.isActionDown(event)) cancelSeek();
+            return false;
+        }
+        if (KeyUtil.isActionDown(event)) onSeekKeyDown(event);
+        else if (KeyUtil.isActionUp(event)) onSeekKeyUp(event);
+        return true;
+    }
+
+    private void onSeekKeyDown(KeyEvent event) {
+        if (event.getRepeatCount() == 0) {
+            seekKeyCode = event.getKeyCode();
+            seekKeyDeviceId = event.getDeviceId();
+            seekKeyDownTime = event.getDownTime();
+        }
+        if (!ownsSeekKey(event)) return;
+        if (listener.canSeek()) {
+            App.removeCallbacks(seekCommit);
+            seekPending = true;
+            listener.onSeeking(offsetSeekTime(KeyUtil.isLeftKey(event) ? -Constant.INTERVAL_SEEK : Constant.INTERVAL_SEEK));
+        } else {
+            cancelPendingSeek();
+        }
+    }
+
+    private void onSeekKeyUp(KeyEvent event) {
+        if (!ownsSeekKey(event)) return;
+        seekKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+        if (event.isCanceled()) {
+            cancelSeek();
+        } else if (!listener.canSeek()) {
+            cancelSeek();
+            onSeekUnavailable(event);
+        } else if (seekPending) {
+            App.post(seekCommit, SEEK_COMMIT_DELAY_MS);
+        }
+    }
+
+    private boolean ownsSeekKey(KeyEvent event) {
+        return seekKeyCode == event.getKeyCode() && seekKeyDeviceId == event.getDeviceId() && seekKeyDownTime == event.getDownTime();
+    }
+
+    private void commitSeek() {
+        if (!listener.canSeek()) {
+            cancelSeek();
+            return;
+        }
+        long time = consumeSeekTime();
+        if (time == 0) {
+            cancelSeek();
+        } else {
+            seekPending = false;
+            listener.onSeekEnd(time);
+        }
+=======
+        if (!KeyUtil.isLeftKey(event) && !KeyUtil.isRightKey(event)) {
+            if (KeyUtil.isActionDown(event)) cancelSeek();
+            return false;
+        }
+        if (KeyUtil.isActionDown(event)) onSeekKeyDown(event);
+        else if (KeyUtil.isActionUp(event)) onSeekKeyUp(event);
+        return true;
+    }
+
+    private void onSeekKeyDown(KeyEvent event) {
+        boolean firstDown = event.getRepeatCount() == 0;
+        if (firstDown) {
+            seekKeyCode = event.getKeyCode();
+            seekKeyDeviceId = event.getDeviceId();
+            seekKeyDownTime = event.getDownTime();
+        }
+        if (!ownsSeekKey(event)) return;
+        boolean canSeek = listener.canSeek();
+        if (firstDown) seekKeyCanSeek = canSeek;
+        else if (canSeek != seekKeyCanSeek) {
+            cancelSeek();
+            return;
+        }
+        if (canSeek) {
+            App.removeCallbacks(seekCommit);
+            seekPending = true;
+            listener.onSeeking(offsetSeekTime(KeyUtil.isLeftKey(event) ? -Constant.INTERVAL_SEEK : Constant.INTERVAL_SEEK));
+        } else {
+            cancelPendingSeek();
+        }
+    }
+
+    private void onSeekKeyUp(KeyEvent event) {
+        if (!ownsSeekKey(event)) return;
+        seekKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+        // Holding a key can outlast a timeline update. Do not convert a
+        // previewed seek into a line switch on release (or the reverse).
+        if (event.isCanceled() || listener.canSeek() != seekKeyCanSeek) {
+            cancelSeek();
+        } else if (!seekKeyCanSeek) {
+            cancelSeek();
+            onSeekUnavailable(event);
+        } else if (seekPending) {
+            App.post(seekCommit, SEEK_COMMIT_DELAY_MS);
+        }
+    }
+
+    private boolean ownsSeekKey(KeyEvent event) {
+        return seekKeyCode == event.getKeyCode() && seekKeyDeviceId == event.getDeviceId() && seekKeyDownTime == event.getDownTime();
+    }
+
+    private void commitSeek() {
+        if (!listener.canSeek()) {
+            cancelSeek();
+            return;
+        }
+        long time = consumeSeekTime();
+        if (time == 0) {
+            cancelSeek();
+        } else {
+            seekPending = false;
+            listener.onSeekEnd(time);
+        }
+>>>>>>> custom-593-tv
+    }
+
+    protected void onSeekUnavailable(KeyEvent event) {
+    }
+
+    public interface Listener extends BaseInput.Listener, SeekKeyDispatcher.Listener {
+    }
+}

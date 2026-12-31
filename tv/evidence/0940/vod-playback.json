@@ -1,0 +1,2048 @@
+{
+  "artifact": {
+    "lane": "vod-playback",
+    "run": 52781888595,
+    "artifact_id": 18255445508,
+    "artifact_size": 3078091,
+    "artifact_sha256": "ca99506aa91d90dd76a02a8a38c6d6c6ea399086532380704c2e1c72650ce3de"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "ee38027559dfea4aa2a5704d4268bff526fd62f5aa33075472f2672851d879ee",
+        "native_libraries": 15,
+        "signer_sha256": "9a6a97a68763c3042c27bae82aea7861386d1e0d358f2097564d45eecc859247"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "f38a299cc914ca209f517104f61b85cd2491db883ef526c05447dd0a0d1721fa",
+        "native_libraries": 15,
+        "signer_sha256": "9a6a97a68763c3042c27bae82aea7861386d1e0d358f2097564d45eecc859247"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 translated, not physical TV",
+    "results": [
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "id": "NORMAL_VOD_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "HOME_SOURCE_MENU",
+              "HOME_VOD_FOCUS",
+              "CATALOG_OPEN",
+              "CATEGORY_RESPONSE",
+              "CATEGORY_EXACT_CARD",
+              "CATEGORY_CARD_FOCUS",
+              "DETAIL_OPEN",
+              "DETAIL_RESPONSE",
+              "DETAIL_FLAG_FOCUS",
+              "PLAY_REVERSE",
+              "PLAY_FORWARD",
+              "SORT_REVERSE",
+              "SORT_FORWARD",
+              "EPISODE_TWO_PLAYING"
+            ],
+            "output_setting": "Surface",
+            "episode_controls": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "action": "PLAY_REVERSE",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "←"
+                },
+                {
+                  "action": "PLAY_FORWARD",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "→"
+                },
+                {
+                  "action": "SORT_REVERSE",
+                  "order": [
+                    "Atlas Episode Three",
+                    "Atlas Episode Two",
+                    "Atlas Episode One"
+                  ],
+                  "direction": "→"
+                },
+                {
+                  "action": "SORT_FORWARD",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "→"
+                }
+              ],
+              "focus_samples": [
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode One",
+                    [
+                      32,
+                      434,
+                      234,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Atlas Episode One",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "true",
+                      "bounds": "[32,434][234,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode One",
+                    [
+                      32,
+                      434,
+                      234,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Atlas Episode One",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "true",
+                      "bounds": "[32,434][234,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                }
+              ],
+              "selected_episode": "Atlas Episode Two",
+              "media_path": "/atlas-ep02.mkv",
+              "position_ms": 66,
+              "scope": "four exact order/direction transitions, one ordinary remote episode activation, fresh MKV request and exact MediaSession episode title; frames measured separately"
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10858
+            ],
+            "session_samples": [
+              [
+                3,
+                10858
+              ],
+              [
+                3,
+                13865
+              ]
+            ],
+            "changed_sample_bytes": 12046,
+            "kind": "NORMAL_VOD_EPISODE_MKV",
+            "position_ms": [
+              10858,
+              13865
+            ],
+            "requested_paths": [
+              "/atlas-ep01.mp4",
+              "/atlas-ep02.mkv"
+            ],
+            "scope": "normal config, Home catalog, category/card, detail, four order/direction transitions and explicit episode-two MKV selection, actual requests/title/moving frames/time/pause/resume/exit; no automatic next episode, collection/history, proxy or physical TV claim"
+          },
+          {
+            "id": "NORMAL_VOD_PLAYBACK",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "phases": [
+              "HOME_SOURCE_MENU",
+              "HOME_VOD_FOCUS",
+              "CATALOG_OPEN",
+              "CATEGORY_RESPONSE",
+              "CATEGORY_EXACT_CARD",
+              "CATEGORY_CARD_FOCUS",
+              "DETAIL_OPEN",
+              "DETAIL_RESPONSE",
+              "DETAIL_FLAG_FOCUS",
+              "PLAY_REVERSE",
+              "PLAY_FORWARD",
+              "SORT_REVERSE",
+              "SORT_FORWARD",
+              "EPISODE_TWO_PLAYING"
+            ],
+            "output_setting": "Texture",
+            "episode_controls": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "action": "PLAY_REVERSE",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "←"
+                },
+                {
+                  "action": "PLAY_FORWARD",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "→"
+                },
+                {
+                  "action": "SORT_REVERSE",
+                  "order": [
+                    "Atlas Episode Three",
+                    "Atlas Episode Two",
+                    "Atlas Episode One"
+                  ],
+                  "direction": "→"
+                },
+                {
+                  "action": "SORT_FORWARD",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "→"
+                }
+              ],
+              "focus_samples": [
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode One",
+                    [
+                      32,
+                      434,
+                      234,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Atlas Episode One",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "true",
+                      "bounds": "[32,434][234,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode One",
+                    [
+                      32,
+                      434,
+                      234,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Atlas Episode One",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "true",
+                      "bounds": "[32,434][234,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                }
+              ],
+              "selected_episode": "Atlas Episode Two",
+              "media_path": "/atlas-ep02.mkv",
+              "position_ms": 150,
+              "scope": "four exact order/direction transitions, one ordinary remote episode activation, fresh MKV request and exact MediaSession episode title; frames measured separately"
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11940
+            ],
+            "session_samples": [
+              [
+                3,
+                11940
+              ],
+              [
+                3,
+                14940
+              ]
+            ],
+            "changed_sample_bytes": 6632,
+            "kind": "NORMAL_VOD_EPISODE_MKV",
+            "position_ms": [
+              11940,
+              14940
+            ],
+            "requested_paths": [
+              "/atlas-ep01.mp4",
+              "/atlas-ep02.mkv"
+            ],
+            "scope": "normal config, Home catalog, category/card, detail, four order/direction transitions and explicit episode-two MKV selection, actual requests/title/moving frames/time/pause/resume/exit; no automatic next episode, collection/history, proxy or physical TV claim"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "id": "NORMAL_VOD_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "HOME_SOURCE_MENU",
+              "HOME_VOD_FOCUS",
+              "CATALOG_OPEN",
+              "CATEGORY_RESPONSE",
+              "CATEGORY_EXACT_CARD",
+              "CATEGORY_CARD_FOCUS",
+              "DETAIL_OPEN",
+              "DETAIL_RESPONSE",
+              "DETAIL_FLAG_FOCUS",
+              "PLAY_REVERSE",
+              "PLAY_FORWARD",
+              "SORT_REVERSE",
+              "SORT_FORWARD",
+              "EPISODE_TWO_PLAYING"
+            ],
+            "output_setting": "Surface",
+            "episode_controls": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "action": "PLAY_REVERSE",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "←"
+                },
+                {
+                  "action": "PLAY_FORWARD",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "→"
+                },
+                {
+                  "action": "SORT_REVERSE",
+                  "order": [
+                    "Atlas Episode Three",
+                    "Atlas Episode Two",
+                    "Atlas Episode One"
+                  ],
+                  "direction": "→"
+                },
+                {
+                  "action": "SORT_FORWARD",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "→"
+                }
+              ],
+              "focus_samples": [
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode One",
+                    [
+                      32,
+                      434,
+                      234,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Atlas Episode One",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "true",
+                      "bounds": "[32,434][234,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode One",
+                    [
+                      32,
+                      434,
+                      234,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Atlas Episode One",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "true",
+                      "bounds": "[32,434][234,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                }
+              ],
+              "selected_episode": "Atlas Episode Two",
+              "media_path": "/atlas-ep02.mkv",
+              "position_ms": 418,
+              "scope": "four exact order/direction transitions, one ordinary remote episode activation, fresh MKV request and exact MediaSession episode title; frames measured separately"
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11821
+            ],
+            "session_samples": [
+              [
+                3,
+                11821
+              ],
+              [
+                3,
+                14084
+              ]
+            ],
+            "changed_sample_bytes": 10067,
+            "kind": "NORMAL_VOD_EPISODE_MKV",
+            "position_ms": [
+              11821,
+              14084
+            ],
+            "requested_paths": [
+              "/atlas-ep01.mp4",
+              "/atlas-ep02.mkv"
+            ],
+            "scope": "normal config, Home catalog, category/card, detail, four order/direction transitions and explicit episode-two MKV selection, actual requests/title/moving frames/time/pause/resume/exit; no automatic next episode, collection/history, proxy or physical TV claim"
+          },
+          {
+            "id": "NORMAL_VOD_PLAYBACK",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "phases": [
+              "HOME_SOURCE_MENU",
+              "HOME_VOD_FOCUS",
+              "CATALOG_OPEN",
+              "CATEGORY_RESPONSE",
+              "CATEGORY_EXACT_CARD",
+              "CATEGORY_CARD_FOCUS",
+              "DETAIL_OPEN",
+              "DETAIL_RESPONSE",
+              "DETAIL_FLAG_FOCUS",
+              "PLAY_REVERSE",
+              "PLAY_FORWARD",
+              "SORT_REVERSE",
+              "SORT_FORWARD",
+              "EPISODE_TWO_PLAYING"
+            ],
+            "output_setting": "Texture",
+            "episode_controls": {
+              "state": "PASS",
+              "changes": [
+                {
+                  "action": "PLAY_REVERSE",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "←"
+                },
+                {
+                  "action": "PLAY_FORWARD",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "→"
+                },
+                {
+                  "action": "SORT_REVERSE",
+                  "order": [
+                    "Atlas Episode Three",
+                    "Atlas Episode Two",
+                    "Atlas Episode One"
+                  ],
+                  "direction": "→"
+                },
+                {
+                  "action": "SORT_FORWARD",
+                  "order": [
+                    "Atlas Episode One",
+                    "Atlas Episode Two",
+                    "Atlas Episode Three"
+                  ],
+                  "direction": "→"
+                }
+              ],
+              "focus_samples": [
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "array",
+                    "Reverse",
+                    [
+                      32,
+                      504,
+                      138,
+                      553
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Reverse",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[32,504][138,553]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode One",
+                    [
+                      32,
+                      434,
+                      234,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Atlas Episode One",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "true",
+                      "bounds": "[32,434][234,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode One",
+                    [
+                      32,
+                      434,
+                      234,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "0",
+                      "text": "Atlas Episode One",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "true",
+                      "bounds": "[32,434][234,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                },
+                {
+                  "recognized": [
+                    "episode",
+                    "Atlas Episode Two",
+                    [
+                      244,
+                      434,
+                      450,
+                      483
+                    ]
+                  ],
+                  "focused": [
+                    {
+                      "index": "1",
+                      "text": "Atlas Episode Two",
+                      "resource-id": "com.fongmi.android.tv.tv598test:id/text",
+                      "class": "android.widget.TextView",
+                      "package": "com.fongmi.android.tv.tv598test",
+                      "content-desc": "",
+                      "checkable": "false",
+                      "checked": "false",
+                      "clickable": "true",
+                      "enabled": "true",
+                      "focusable": "true",
+                      "focused": "true",
+                      "scrollable": "false",
+                      "long-clickable": "false",
+                      "password": "false",
+                      "selected": "false",
+                      "bounds": "[244,434][450,483]"
+                    }
+                  ]
+                }
+              ],
+              "selected_episode": "Atlas Episode Two",
+              "media_path": "/atlas-ep02.mkv",
+              "position_ms": 165,
+              "scope": "four exact order/direction transitions, one ordinary remote episode activation, fresh MKV request and exact MediaSession episode title; frames measured separately"
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11940
+            ],
+            "session_samples": [
+              [
+                3,
+                11940
+              ],
+              [
+                3,
+                15023
+              ]
+            ],
+            "changed_sample_bytes": 6635,
+            "kind": "NORMAL_VOD_EPISODE_MKV",
+            "position_ms": [
+              11940,
+              15023
+            ],
+            "requested_paths": [
+              "/atlas-ep01.mp4",
+              "/atlas-ep02.mkv"
+            ],
+            "scope": "normal config, Home catalog, category/card, detail, four order/direction transitions and explicit episode-two MKV selection, actual requests/title/moving frames/time/pause/resume/exit; no automatic next episode, collection/history, proxy or physical TV claim"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  },
+  "scope": "Exact historical successful run and declared observations only; no other UI/hardware acceptance implied"
+}

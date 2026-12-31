@@ -1,0 +1,59 @@
+name: TV 598 owned bridge host contracts
+"on":
+  workflow_dispatch:
+  push:
+    branches: [tv-598-clean]
+    paths:
+      - 'tv/overrides/native-bridge/**'
+      - '.github/workflows/tv598-bridge.yml'
+permissions:
+  contents: read
+jobs:
+  bridge-host:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/tv-598-clean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Verify the locked module graph and run offline configuration contracts
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          source="$GITHUB_WORKSPACE/tv/overrides/native-bridge"
+          mkdir "$RUNNER_TEMP/bridge-intake" "$RUNNER_TEMP/bridge-tests"
+          cp "$source/go.mod" "$source/go.sum" "$RUNNER_TEMP/bridge-intake/"
+          cp -a "$source/." "$RUNNER_TEMP/bridge-tests/"
+          export GOENV=off GOWORK=off GOFLAGS=''
+          export GOMODCACHE="$RUNNER_TEMP/bridge-modcache" GOCACHE="$RUNNER_TEMP/bridge-gocache"
+          export GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org GOVCS='*:off'
+          export GOPRIVATE= GONOPROXY= GONOSUMDB= GOINSECURE=
+          unset GOROOT
+          cd "$RUNNER_TEMP/bridge-intake"
+          goroot=$(GOTOOLCHAIN=go1.27.5 go env GOROOT)
+          export PATH="$goroot/bin:$PATH" GOTOOLCHAIN=local
+          test "$(go version)" = 'go version go1.27.5 linux/amd64'
+          mapfile -t pinned < <(awk '$2 !~ /\/go\.mod$/ {print $1 "@" $2}' go.sum)
+          go mod download "${pinned[@]}"
+          go list -mod=readonly -m -json all > "$RUNNER_TEMP/bridge-modules.json"
+          GOPROXY=off go mod verify
+          cmp go.mod "$source/go.mod"
+          cmp go.sum "$source/go.sum"
+          cd "$RUNNER_TEMP/bridge-tests"
+          export GOPROXY=off
+          go test -p=2 -mod=readonly -buildvcs=false -count=1 -timeout=4m -v ./bridge \
+            2>&1 | tee "$RUNNER_TEMP/tv598-bridge-host.log"
+          cmp go.mod "$source/go.mod"
+          cmp go.sum "$source/go.sum"
+          echo TV598_BRIDGE_HOST_ONLY_NOT_ANDROID_OR_REBUILT_AAR
+      - name: Preserve test evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tv598-bridge-host-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/tv598-bridge-host.log
+            ${{ runner.temp }}/bridge-modules.json
+          retention-days: 14
+          if-no-files-found: warn

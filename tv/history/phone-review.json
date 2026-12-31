@@ -1,0 +1,35 @@
+{
+  "state": "RETAIN_AFTER_REVIEW_HOST_ONLY_NOT_HANDSET_ACCEPTANCE",
+  "legacy": {
+    "generation": "563",
+    "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+    "path": "app/src/main/java/com/fongmi/android/tv/server/process/Action.java",
+    "sha256": "cc6656e55e9a6ca84d1202d512fadbc6fd898cfba9fee5cba7e04d25e6161483"
+  },
+  "current": [
+    {
+      "path": "tv/overrides/app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PhonePage.java",
+      "sha256": "ce88b5490a96382fed2dce684b057e5e6358027797b1bcf3ec606e9732bcb2f6"
+    },
+    {
+      "path": "tv/overrides/app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PhoneTransfer.java",
+      "sha256": "c973ee029d22780575d05cffee39b1af005773e0e5b7919c777deef9f348a6d8"
+    },
+    {
+      "path": "tv/overrides/app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPhoneInput.java",
+      "sha256": "16fde2074f9c24322091210d6dc645842ca2f50b6bbfd20f11f0c30ee8862701"
+    },
+    {
+      "path": "tv/overrides/tv-extension/src/main/java/com/fingmi593/policy/PhoneDraft.java",
+      "sha256": "8317b2216ede5ba09e138d1afce2b6f40c8f8a90c060f5b1c233ab7fec1491a6"
+    }
+  ],
+  "decision": "Retain the 593 TV-opened short-lived QR draft receiver instead of restoring the 563 standing /action node/rule import. TV confirmation fills draft only; saving remains a distinct action.",
+  "reason": "Explicit editor ownership, single-use token, three-minute total deadline, same local subnet, no cookie/storage, no current saved credentials exposed. HTTP is explicitly unencrypted, so trusted LAN remains required.",
+  "user_visible_difference": "An older phone page cannot submit Xray inputs through the standing remote endpoint; open the current TV transfer dialog and scan its fresh QR, confirm on TV, then save. This 593 boundary is intentionally retained, not a new silent removal.",
+  "host_result": {
+    "assertions": 673,
+    "fixtures": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+    "scope": "real current PhoneTransfer/PhonePage/PhoneDraft with NanoHTTPD 2.3.1 and fake sockets/sessions; no real listener or phone"
+  }
+}

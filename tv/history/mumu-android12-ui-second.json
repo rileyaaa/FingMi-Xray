@@ -1,0 +1,13 @@
+{
+  "state": "OFFICIAL_ANDROID12_INSTALL_SYNTAX_OBSERVED_NOT_INSTALLED",
+  "driver": "6d7205d64cb90b5fa733e87aefe46196b9abc9c3",
+  "run_id": 52907676967,
+  "artifact_id": 18306656283,
+  "artifact_size": 8588633,
+  "artifact_sha256": "806c0c8a1d082bea6a6170a71f7d6947e9180253640e9906ef2617c441e2eb4c",
+  "new_device_dialog_opened": true,
+  "premium_trial_not_accepted": true,
+  "official_cli_help": "main engine install [--version <version>] [--extra <extra>] [--debug]",
+  "next_scope": "Install version12 only using observed --version; no extra/debug flags. Capture new prompts without accepting.",
+  "android_tests": "None in this observation. No new Android15 acceptance."
+}

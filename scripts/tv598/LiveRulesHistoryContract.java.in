@@ -1,0 +1,39 @@
+package com.fingmi593.policy;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+/** Golden aliases are sourced from the three pinned custom generations, not provider endpoints. */
+public final class LiveRulesHistoryContract {
+ static int checks,aliases;
+ static void check(boolean yes,String reason){checks++;if(!yes)throw new AssertionError(reason);}
+ public static void main(String[] args)throws Exception {
+  var enabled=new ChannelRules("","",true);
+  var disabled=new ChannelRules("","",false);
+  var custom=new ChannelRules("My Group","Other*",true);
+  try(var input=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8))){
+   for(String row;(row=input.readLine())!=null;){
+    String alias=new String(Base64.getDecoder().decode(row),StandardCharsets.UTF_8);aliases++;
+    check(enabled.decide("",alias,"",false).builtIn(),"channel alias omitted");
+    check(enabled.decide("","",alias,false).builtIn(),"display alias omitted");
+    check(enabled.decide("", "\u00a0"+alias.toUpperCase(Locale.ROOT)+"\u3000","",false).builtIn(),"case or Unicode trim differs");
+    check(enabled.decide("", "\uFEFF"+alias,"",false).builtIn(),"593 BOM normalization lost");
+    check(!disabled.decide("",alias,alias,false).selected(),"catalog must remain opt-in");
+    check(!enabled.decide(alias,"not a station","not a station",false).selected(),"catalog must not expand to region/group");
+    check(!enabled.decide("",alias,alias,true).selected(),"catch-up not selected by catalog");
+    check(custom.decide("other",alias,"",false).builtIn(),"custom inputs must not replace catalog");
+    check(!enabled.decide("",alias+" unofficial suffix","",false).selected(),"catalog remains exact");
+   }
+  }
+  check(aliases==300,"golden catalog size");
+  check(custom.decide("My Group","unlisted","",false).customGroup(),"custom group union");
+  check(custom.decide("unlisted","OtherStation","",false).customChannel(),"custom channel union");
+  var separators=new ChannelRules("one，two\nthree\rfour,five","News*",false);
+  for(String group:List.of("one","two","three","four","five"))check(separators.decide(group,"","",false).selected(),"separator lost");
+  check(separators.decide("unlisted","newstation","",false).selected(),"wildcard and case");
+  check(!new ChannelRules("[ab]","",false).decide("a","","",false).selected(),"regex is literal");
+  check(!new ChannelRules("*","*",true).decide("one","two","three",true).selected(),"catch-up also excludes custom rules");
+  System.out.println("TV598_LIVE_RULES_HISTORY "+aliases+" historical aliases; "+checks+" checks; policy only, NOT Android routing");
+ }
+}

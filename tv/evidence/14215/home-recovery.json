@@ -1,0 +1,113 @@
+{
+  "artifact": {
+    "lane": "home-recovery",
+    "run": 52888125760,
+    "artifact_id": 18298971039,
+    "artifact_size": 6354,
+    "artifact_sha256": "a7dcbfafb846bfa7e37ee4c77e1710fb80e9ecb6e186f2ea29ee7708ae437388"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "50d7c568dc7952d8999e81a262f38727c4620e235df70e99adb2cba5d2cb3312",
+        "native_libraries": 15,
+        "signer_sha256": "ca914c347243084b6392d2a80a3cec6fbcad892537d1d3f95ff0b51c136b5a3b"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "32ef1e21f6ede12a17366b0502c9cb1a87283a580389cd5253a7c73146416d1d",
+        "native_libraries": 15,
+        "signer_sha256": "ca914c347243084b6392d2a80a3cec6fbcad892537d1d3f95ff0b51c136b5a3b"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 x86_64 official libndk_translation, not physical TV",
+    "journey": "home-recovery",
+    "permissions": "runtime/storage pregranted by ADB; first-install permission UX not covered",
+    "reference_helpers": {
+      "commit": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+      "sha256": "1fe214993350eb34200d70ab5f85f9e9fc91f4055f248b62840a1accd98e2214"
+    },
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "sha256": "32ef1e21f6ede12a17366b0502c9cb1a87283a580389cd5253a7c73146416d1d",
+        "installation": "PASS",
+        "entry": "PASS",
+        "home_recovery_ui": "PASS",
+        "home_recovery_case": {
+          "state": "PASS",
+          "cycles": [
+            {
+              "mode": "fail-once",
+              "state": "PASS",
+              "observed_responses": [
+                503,
+                200
+              ],
+              "responses": [
+                503,
+                200
+              ],
+              "card": "Recovery Card Two",
+              "same_process_window": true
+            },
+            {
+              "mode": "failed",
+              "state": "PASS",
+              "observed_responses": [
+                503,
+                503,
+                503
+              ],
+              "responses": [
+                503,
+                503,
+                503
+              ],
+              "card": "Recovery Card Two",
+              "same_process_window": true
+            },
+            {
+              "mode": "restored",
+              "state": "PASS",
+              "observed_responses": [
+                200
+              ],
+              "responses": [
+                200
+              ],
+              "card": "Recovery Card Three",
+              "same_process_window": true
+            }
+          ],
+          "scope": "actual Home request responses after ordinary >90-second sleep/wake: failed request followed by success, three bounded failures retaining prior cards, later wake retries and updates same Home owner. Not WiFi replacement, DNS/DoH sockets, custom spider code or Hisense standby."
+        },
+        "test_app_cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  }
+}

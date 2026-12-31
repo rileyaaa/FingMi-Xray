@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package bridge
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func TestClientShareFormatProjection(t *testing.T) {
+	const id = "11111111-2222-4333-8444-555555555555"
+	const host = "share-fixture.invalid"
+	pin := strings.Repeat("ab", 32)
+	jsonLink := func(extra doc) string {
+		d := doc{"v": 2, "ps": "synthetic client share", "add": host, "port": 443, "id": id, "aid": 0, "scy": "auto", "net": "ws", "type": "none", "host": "ws.share-fixture.invalid", "path": "/path?part=1+2", "tls": "tls", "sni": "tls.share-fixture.invalid"}
+		for k, v := range extra {
+			d[k] = v
+		}
+		b, _ := json.Marshal(d)
+		return "vmess://" + base64.StdEncoding.EncodeToString(b)
+	}
+	rocket := func(authority, query string) string {
+		return "vmess://" + base64.RawURLEncoding.EncodeToString([]byte(authority)) + "?" + query
+	}
+	type fixture struct {
+		id, link string
+		want     doc
+		trust    bool
+	}
+	list := []fixture{
+		{"v2rayn-json-ws-numeric-fields", jsonLink(nil), doc{"protocol": "vmess", "streamSettings.network": "ws", "streamSettings.tlsSettings.serverName": "tls.share-fixture.invalid", "streamSettings.wsSettings.path": "/path?part=1+2"}, false},
+		{"v2rayn-json-xhttp-mode", jsonLink(doc{"net": "xhttp", "type": "stream-one"}), doc{"streamSettings.network": "xhttp", "streamSettings.xhttpSettings.mode": "stream-one"}, false},
+		{"v2rayn-json-grpc-multi", jsonLink(doc{"net": "grpc", "type": "multi", "path": "svc", "host": "grpc.share-fixture.invalid"}), doc{"streamSettings.grpcSettings.multiMode": true, "streamSettings.grpcSettings.serviceName": "svc", "streamSettings.grpcSettings.authority": "grpc.share-fixture.invalid"}, false},
+		{"v2rayn-json-insecure-needs-explicit-trust", jsonLink(doc{"insecure": "1"}), nil, true},
+		{"v2rayn-json-pin-preserved", jsonLink(doc{"pcs": pin}), doc{"streamSettings.tlsSettings.pinnedPeerCertSha256": pin}, false},
+		{"shadowrocket-legacy-raw", rocket("auto:"+id+"@"+host+":443", "remarks=synthetic&obfs=none&tls=0"), doc{"protocol": "vmess", "settings.address": host}, false},
+		{"shadowrocket-legacy-ws-tls", rocket("aes-128-gcm:"+id+"@"+host+":443", "remarks=synthetic&obfs=websocket&obfsParam=ws.share-fixture.invalid&path=%2Fmedia%3Fq%3D1%2B2&tls=1&peer=tls.share-fixture.invalid"), doc{"protocol": "vmess", "streamSettings.network": "ws", "streamSettings.security": "tls", "streamSettings.wsSettings.path": "/media?q=1+2", "streamSettings.tlsSettings.serverName": "tls.share-fixture.invalid"}, false},
+		{"shadowrocket-legacy-ipv6", rocket("auto:"+id+"@[2001:db8::31]:443", "obfs=none&tls=0"), doc{"protocol": "vmess", "settings.address": "2001:db8::31"}, false},
+		{"standard-vless", "vless://" + id + "@" + host + ":443?encryption=none&security=tls&sni=tls.share-fixture.invalid&type=ws&host=ws.share-fixture.invalid&path=%2Fmedia", doc{"protocol": "vless", "streamSettings.network": "ws"}, false},
+		{"standard-trojan", "trojan://synthetic%2Bp%2541ss@" + host + ":443?security=tls&sni=tls.share-fixture.invalid", doc{"protocol": "trojan", "settings.password": "synthetic+p%41ss"}, false},
+		{"standard-shadowsocks-sip002", "ss://" + base64.RawURLEncoding.EncodeToString([]byte("aes-128-gcm:synthetic+p%41ss")) + "@" + host + ":443", doc{"protocol": "shadowsocks", "settings.password": "synthetic+p%41ss"}, false},
+		{"v2rayn-shadowsocks-websocket-plugin", "ss://" + base64.RawURLEncoding.EncodeToString([]byte("aes-128-gcm:synthetic")) + "@" + host + ":443?plugin=v2ray-plugin%3Bmode%3Dwebsocket%3Bhost%3Dws.share-fixture.invalid%3Bpath%3D%2Fmedia%3Btls%3Bmux%3D0%3B", doc{"protocol": "shadowsocks", "streamSettings.network": "ws", "streamSettings.security": "tls"}, false},
+		{"v2rayn-json-verify-peer-name", jsonLink(doc{"vcn": "cert.share-fixture.invalid"}), doc{"streamSettings.tlsSettings.verifyPeerCertByName": "cert.share-fixture.invalid"}, false},
+		{"v2rayn-json-insecure-bool", jsonLink(doc{"insecure": true}), nil, true},
+		{"v2rayn-json-label", jsonLink(nil) + "#display%20label", doc{"protocol": "vmess"}, false},
+		{"shadowrocket-explicit-trust", rocket("auto:"+id+"@"+host+":443", "obfs=none&tls=1&allowInsecure=1"), nil, true},
+		{"standard-hysteria2", "hysteria2://synthetic%2Bpassword@" + host + ":443?sni=tls.share-fixture.invalid", doc{"protocol": "hysteria", "streamSettings.hysteriaSettings.auth": "synthetic+password"}, false},
+	}
+	pluginLink := func(plugin string) string {
+		return "ss://" + base64.RawURLEncoding.EncodeToString([]byte("aes-128-gcm:synthetic")) + "@" + host + ":443?plugin=" + url.QueryEscape(plugin)
+	}
+	list = append(list, fixture{"v2rayn-plugin-escaped-path", pluginLink(`v2ray-plugin;mode=websocket;host=ws.share-fixture.invalid;path=/media?q\=1\,2\\three;tls;mux=0`), doc{"streamSettings.wsSettings.path": `/media?q=1,2\three`}, false})
+	list = append(list, fixture{"v2rayn-plugin-explicit-trust", pluginLink("v2ray-plugin;mode=websocket;tls;mux=0") + "&insecure=1", nil, true})
+	var rows []doc
+	for _, c := range list {
+		row := doc{"id": c.id, "state": "PASS"}
+		failed := []string{}
+		if c.trust {
+			needed, e := NeedsCertificateTrust(c.link, "")
+			if e != nil || !needed {
+				failed = append(failed, "explicit-trust-not-preserved")
+			}
+			if _, e := convertLink(c.link, "", false); !errors.Is(e, trustNeeded) {
+				failed = append(failed, "unenrolled-runtime-not-rejected")
+			}
+		} else {
+			got, e := convertLink(c.link, "", false)
+			if e != nil {
+				failed = append(failed, "conversion-rejected")
+			} else {
+				for path, want := range c.want {
+					var v any = got
+					for _, key := range strings.Split(path, ".") {
+						v = object(v)[key]
+					}
+					if path == "streamSettings.xhttpSettings.mode" && v == nil {
+						v = object(object(got["streamSettings"])["splithttpSettings"])["mode"]
+					}
+					if path == "streamSettings.network" && want == "xhttp" && v == "splithttp" {
+						v = "xhttp"
+					}
+					if path == "settings.address" {
+						if actual, ok := v.(string); ok {
+							v = strings.Trim(actual, "[]")
+						}
+						if expected, ok := want.(string); ok {
+							want = strings.Trim(expected, "[]")
+						}
+					}
+					if !reflect.DeepEqual(v, want) {
+						failed = append(failed, "field-not-preserved:"+path)
+					}
+				}
+				if e := Check(c.link, ""); e != nil {
+					failed = append(failed, "core-schema-rejected")
+				}
+			}
+		}
+		if len(failed) > 0 {
+			row["state"] = "FAIL"
+			row["failed_checks"] = failed
+			t.Errorf("%s: %s", c.id, strings.Join(failed, ","))
+		}
+		rows = append(rows, row)
+	}
+	// Negative controls are malformed / unsupported synthetic links, not any
+	// attack on cryptographic algorithms. They must fail before runtime creation.
+	encodedJSON := func(text string) string { return "vmess://" + base64.StdEncoding.EncodeToString([]byte(text)) }
+	badCases := map[string]string{
+		"duplicate-json-security":     encodedJSON(`{"v":2,"add":"share-fixture.invalid","port":443,"id":"` + id + `","net":"ws","tls":"tls","insecure":"0","insecure":"1"}`),
+		"json-security-object":        jsonLink(doc{"insecure": doc{"value": true}}),
+		"json-bad-pin":                jsonLink(doc{"pcs": "bad"}),
+		"json-bad-flag":               jsonLink(doc{"insecure": "maybe"}),
+		"json-ambiguous-query":        jsonLink(nil) + "?insecure=1",
+		"json-trailing-object":        encodedJSON(`{"add":"share-fixture.invalid","port":443,"id":"` + id + `"}{}`),
+		"json-control-path":           jsonLink(doc{"path": "/one\n/two"}),
+		"json-old-alter-id":           jsonLink(doc{"aid": 64}),
+		"rocket-duplicate-flag":       rocket("auto:"+id+"@"+host+":443", "tls=0&tls=1"),
+		"rocket-invalid-flag":         rocket("auto:"+id+"@"+host+":443", "tls=maybe"),
+		"rocket-invalid-port":         rocket("auto:"+id+"@"+host+":0", "tls=0"),
+		"rocket-unknown-obfs":         rocket("auto:"+id+"@"+host+":443", "obfs=unknown"),
+		"rocket-conflicting-name":     rocket("auto:"+id+"@"+host+":443", "tls=1&sni=one.invalid&peer=two.invalid"),
+		"rocket-unknown-security":     rocket("auto:"+id+"@"+host+":443", "security=reality"),
+		"rocket-unknown-query":        rocket("auto:"+id+"@"+host+":443", "other=required"),
+		"rocket-invalid-utf8":         "vmess://" + base64.RawURLEncoding.EncodeToString([]byte{255, 254}),
+		"plugin-enabled-mux":          pluginLink("v2ray-plugin;mode=websocket;mux=8"),
+		"plugin-unknown-CA":           pluginLink("v2ray-plugin;mode=websocket;tls;certRaw=synthetic"),
+		"plugin-duplicate-mode":       pluginLink("v2ray-plugin;mode=websocket;mode=quic"),
+		"plugin-invalid-escape":       pluginLink(`v2ray-plugin;mode=websocket;path=/one\z`),
+		"plugin-trailing-escape":      pluginLink(`v2ray-plugin;mode=websocket;path=/one\`),
+		"plugin-value-for-flag":       pluginLink("v2ray-plugin;mode=websocket;tls=0"),
+		"plugin-conflicting-security": pluginLink("v2ray-plugin;mode=websocket;tls") + "&security=none",
+		"plugin-duplicate-host":       pluginLink("v2ray-plugin;mode=websocket;host=one.invalid;host=two.invalid"),
+		"internal-client-backup":      "v2rayn://vmess/eyJhIjoxfQ==",
+		"subscription-url":            "https://share-fixture.invalid/private-subscription",
+	}
+	for id, link := range badCases {
+		row := doc{"id": "reject-" + id, "state": "PASS"}
+		if Check(link, "") == nil {
+			row["state"] = "FAIL"
+			row["failed_checks"] = []string{"invalid-or-unsupported-accepted"}
+			t.Errorf("negative fixture %s accepted", id)
+		}
+		rows = append(rows, row)
+	}
+	path := os.Getenv("TV598_SHARE_RECEIPT")
+	if path == "" {
+		t.Fatal("owned evidence path required")
+	}
+	data, _ := json.MarshalIndent(doc{"state": "OFFLINE_FORMAT_OBSERVATION_NOT_CLIENT_EXPORT_OR_ANDROID_OR_CONNECTION_PASS", "cases": rows, "scope": "Synthetic single-node standard shares. v2rayN exporter source pinned; legacy Shadowrocket-shaped VMess corroborated by v2fly parser source, not a current iOS app export. No server is contacted, no cipher/security implementation is changed."}, "", "  ")
+	if err := os.WriteFile(path, append(data, '\n'), 0600); err != nil {
+		t.Fatal("receipt write")
+	}
+}

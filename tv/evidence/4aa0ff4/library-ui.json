@@ -1,0 +1,173 @@
+{
+  "artifact": {
+    "lane": "library-ui",
+    "run": 52907977513,
+    "artifact_id": 18307875124,
+    "artifact_size": 13069,
+    "artifact_sha256": "5f0e849619889d37e5785f0ad5b89ef875df8b5e77d2b61d5e53552a37a40629"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "6d687f3bd25eef499e3a6860a0d20a11d9434bb40c2f3013662410342d335077",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "e269ac988950e6f4276ea0934bc208b66d036108d2bb5e5b96f11a8e980a3719",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 translated, not physical TV",
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "id": "NORMAL_LIBRARY_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "HOME_SOURCE_MENU",
+              "HOME_VOD_FOCUS",
+              "CATALOG_OPEN",
+              "CATEGORY_RESPONSE",
+              "CATEGORY_EXACT_CARD",
+              "CATEGORY_CARD_FOCUS",
+              "DETAIL_OPEN",
+              "DETAIL_RESPONSE",
+              "FAVORITE_SAVED",
+              "HISTORY_VISIBLE",
+              "FAVORITE_LIST_READBACK",
+              "FAVORITE_COLD_PERSISTENCE",
+              "FAVORITE_REOPENS_CORRECT_DETAIL",
+              "FAVORITE_REMOVED",
+              "FAVORITE_REMOVED_HISTORY_UNCHANGED",
+              "HISTORY_DELETED_RECOMMENDATION_RETAINED",
+              "COLD_ABSENCE_AND_NORMAL_HOME"
+            ],
+            "output_setting": "Surface",
+            "library_ui": {
+              "state": "PASS",
+              "checks": [
+                "FAVORITE_SAVED",
+                "HISTORY_VISIBLE",
+                "FAVORITE_LIST_READBACK",
+                "FAVORITE_COLD_PERSISTENCE",
+                "FAVORITE_REOPENS_CORRECT_DETAIL",
+                "FAVORITE_REMOVED",
+                "FAVORITE_REMOVED_HISTORY_UNCHANGED",
+                "HISTORY_DELETED_RECOMMENDATION_RETAINED",
+                "COLD_ABSENCE_AND_NORMAL_HOME"
+              ],
+              "scope": "one authored source/item, favorite save/cold reopen/play/remove and Home history deletion/cold absence; no same-name collision, forced stale callback or cross-source restore claim",
+              "reopen_request": {
+                "new_detail_body": true,
+                "new_first_episode_request": true,
+                "exact_title_episode": true,
+                "position_ms": 1167
+              },
+              "history_remote_focus_before_hold": true,
+              "delete_row_focus_before_center": true,
+              "history_absence_observation": {
+                "history_cards": 0,
+                "recommendation_cards": 1,
+                "same_title_cards": 1,
+                "delete_cards": 0
+              }
+            },
+            "scope": "one authored source/item, favorite save/cold reopen/play/remove and Home history deletion/cold absence; no same-name collision, forced stale callback or cross-source restore claim"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "id": "NORMAL_LIBRARY_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "HOME_SOURCE_MENU",
+              "HOME_VOD_FOCUS",
+              "CATALOG_OPEN",
+              "CATEGORY_RESPONSE",
+              "CATEGORY_EXACT_CARD",
+              "CATEGORY_CARD_FOCUS",
+              "DETAIL_OPEN",
+              "DETAIL_RESPONSE",
+              "FAVORITE_SAVED",
+              "HISTORY_VISIBLE",
+              "FAVORITE_LIST_READBACK",
+              "FAVORITE_COLD_PERSISTENCE",
+              "FAVORITE_REOPENS_CORRECT_DETAIL",
+              "FAVORITE_REMOVED",
+              "FAVORITE_REMOVED_HISTORY_UNCHANGED",
+              "HISTORY_DELETED_RECOMMENDATION_RETAINED",
+              "COLD_ABSENCE_AND_NORMAL_HOME"
+            ],
+            "output_setting": "Surface",
+            "library_ui": {
+              "state": "PASS",
+              "checks": [
+                "FAVORITE_SAVED",
+                "HISTORY_VISIBLE",
+                "FAVORITE_LIST_READBACK",
+                "FAVORITE_COLD_PERSISTENCE",
+                "FAVORITE_REOPENS_CORRECT_DETAIL",
+                "FAVORITE_REMOVED",
+                "FAVORITE_REMOVED_HISTORY_UNCHANGED",
+                "HISTORY_DELETED_RECOMMENDATION_RETAINED",
+                "COLD_ABSENCE_AND_NORMAL_HOME"
+              ],
+              "scope": "one authored source/item, favorite save/cold reopen/play/remove and Home history deletion/cold absence; no same-name collision, forced stale callback or cross-source restore claim",
+              "reopen_request": {
+                "new_detail_body": true,
+                "new_first_episode_request": true,
+                "exact_title_episode": true,
+                "position_ms": 1236
+              },
+              "history_remote_focus_before_hold": true,
+              "delete_row_focus_before_center": true,
+              "history_absence_observation": {
+                "history_cards": 0,
+                "recommendation_cards": 1,
+                "same_title_cards": 1,
+                "delete_cards": 0
+              }
+            },
+            "scope": "one authored source/item, favorite save/cold reopen/play/remove and Home history deletion/cold absence; no same-name collision, forced stale callback or cross-source restore claim"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  }
+}

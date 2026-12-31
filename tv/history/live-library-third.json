@@ -1,0 +1,15 @@
+{
+  "state": "FAIL_VERIFIED_RECEIPT",
+  "scope": "BothABI EXO normal live nameless favorites and same-name provider Keep, cold persistence and one removal; no product change",
+  "run": 52885084235,
+  "driver": "6555054e1b92e6bc6b5b5cf14e7bef02095dd50a",
+  "artifact_id": 18297621017,
+  "artifact_size": 1999984,
+  "artifact_sha256": "7f062d1674e3bac7039834853b01e786ec9b67350a3a8b497d92378536ad4236",
+  "local_zip_verified": true,
+  "observed_abis": [
+    "armeabi-v7a",
+    "arm64-v8a"
+  ],
+  "observed": "Both ABIs actually saved and separately read back blank-name channels 202 and 203 through ordinary long touch. Next provider-group witness failed at GROUP_3; drawer was absent by slow post-failure diagnostics. No cold/removal/full-pass claim. Add ordinary TAB focus input inside witnessed group pane to refresh the normal key timer, preserve fast observed rows on failure, no product code/timer change."
+}

@@ -1,0 +1,40 @@
+{
+  "state": "OFFICIAL_SOURCE_BASELINE_RECHECK_598_UNCHANGED",
+  "checked_utc_date": "2026-12-31",
+  "method": "Read-only official repository branch refs and app/build.gradle version values; no branch writes or APK-as-source inference.",
+  "branches": {
+    "fongmi": {
+      "head": "230763ca99d8f99d25f7674d6845210d01cbd397",
+      "app_gradle_blob": "b6da228721727a3a3b82bd477ea844865809c416",
+      "versionCode": 598,
+      "versionName": "5.9.8"
+    },
+    "release": {
+      "head": "633bc82a93d427edf70b757cb5c1183e7459c039",
+      "app_gradle_blob": "38ea1a550fc5494091b5a994b88f5bd2ce585e16",
+      "versionCode": 598,
+      "versionName": "5.9.8"
+    }
+  },
+  "conclusion": "Chosen official fongmi source head remains the same230763c baseline. No5.9.9 source baseline observed on the checked official branches.",
+  "latest_readonly_ref_check": {
+    "checked_utc": "2026-12-31T11:18:15Z",
+    "method": "git ls-remote of official FongMi/TV, exact two previously inspected branch heads unchanged",
+    "refs": {
+      "fongmi": "230763ca99d8f99d25f7674d6845210d01cbd397",
+      "release": "633bc82a93d427edf70b757cb5c1183e7459c039"
+    },
+    "result": "UNCHANGED_OFFICIAL_598_SOURCE_NO_NEW_599_SOURCE_ON_CHECKED_BRANCHES"
+  },
+  "delivery_ref_recheck": {
+    "checked_utc_date": "2026-12-31",
+    "official_fongmi": "230763ca99d8f99d25f7674d6845210d01cbd397",
+    "official_release": "633bc82a93d427edf70b757cb5c1183e7459c039",
+    "old_readonly_branches": {
+      "FingMi-Xray_5.6.3-xray.2": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "FingMi-Xray_5.9.0-adapted": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "FingMi-Xray_5.9.3-clean": "8d50133253ad856672bff0b656a3a4b7ffdea421"
+    },
+    "method": "Read-only git ls-remote; official and old reference heads still match recorded source inventory. No branch writes."
+  }
+}

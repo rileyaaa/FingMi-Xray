@@ -1,0 +1,14 @@
+{
+  "state": "FAIL_VERIFIED_RECEIPT",
+  "run": 52885468679,
+  "driver": "19478cfe413dd045f43c42f83b29ae920635d468",
+  "artifact_id": 18296673647,
+  "artifact_size": 1568394,
+  "artifact_sha256": "659f15ca634606752d958b3ec8556fd652d8614b1d1bc1f1bfd4683104d81b91",
+  "local_zip_verified": true,
+  "observed_abis": [
+    "armeabi-v7a",
+    "arm64-v8a"
+  ],
+  "observed": "Both ABIs reproduced the real product gap at the first blank-body replacement: after the HTTP reply and load dialog finished, normal settings read back the new bad URL rather than the prior working source. No later case ran. New candidate submission must retain active source/catalog until validation; normal Live ConfigDialog must not insert an unvalidated history row. The later not-yet-run header-only empty-list fixture is corrected to an unfinished EXTINF row because explicitly declared empty catalogs are intentionally supported, not invalid input."
+}

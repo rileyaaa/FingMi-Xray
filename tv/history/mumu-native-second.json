@@ -1,0 +1,462 @@
+{
+  "run": 52902137669,
+  "driver": "e09d1ef1af77897272a69f6fd9812260cb14807e",
+  "artifact_id": 18304536064,
+  "artifact_size": 4875280,
+  "artifact_sha256": "75ab61911b39f840e0ce541ebdf9404aeb691cad7bf8460fad44941c561bbb74",
+  "state": "ANDROID15_READY_REFERENCE_DRIVER_BYTE_CHECK_REJECTED_BEFORE_CORE_TEST",
+  "receipt": {
+    "executables": [
+      {
+        "version": "${VERSION}",
+        "path": "uninstall.exe",
+        "size": 3540536
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\uninstall.exe",
+        "size": 3633928
+      },
+      {
+        "version": "1.1.0.00",
+        "path": "nx_device\\15.0\\device\\RendererDetector.exe",
+        "size": 520640
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\device\\vkms.exe",
+        "size": 668096
+      },
+      {
+        "version": "7.2.4.170995",
+        "path": "nx_device\\15.0\\hypervisor\\MuMuNxHeadless.exe",
+        "size": 224760
+      },
+      {
+        "version": "7.2.4.170995",
+        "path": "nx_device\\15.0\\hypervisor\\MuMuNxSVC.exe",
+        "size": 5389816
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\hypervisor\\NetAdp6Install.exe",
+        "size": 45560
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\hypervisor\\NetAdp6Uninstall.exe",
+        "size": 34808
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\hypervisor\\NetLwfInstall.exe",
+        "size": 37880
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\hypervisor\\NetLwfUninstall.exe",
+        "size": 32760
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\hypervisor\\SUPInstall.exe",
+        "size": 21496
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\hypervisor\\SUPUninstall.exe",
+        "size": 21496
+      },
+      {
+        "version": "7.2.4.170995",
+        "path": "nx_device\\15.0\\hypervisor\\vbox-img.exe",
+        "size": 466936
+      },
+      {
+        "version": "7.2.4.170995",
+        "path": "nx_device\\15.0\\hypervisor\\VBoxBalloonCtrl.exe",
+        "size": 127992
+      },
+      {
+        "version": "7.2.4.170995",
+        "path": "nx_device\\15.0\\hypervisor\\VBoxDTrace.exe",
+        "size": 25080
+      },
+      {
+        "version": "7.2.4.170995",
+        "path": "nx_device\\15.0\\hypervisor\\VBoxManage.exe",
+        "size": 2482168
+      },
+      {
+        "version": "7.2.4.170995",
+        "path": "nx_device\\15.0\\hypervisor\\VBoxNetDHCP.exe",
+        "size": 375800
+      },
+      {
+        "version": "7.2.4.170995",
+        "path": "nx_device\\15.0\\hypervisor\\VBoxNetNAT.exe",
+        "size": 319480
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\hypervisor\\tools\\my_upload_md5.exe",
+        "size": 753152
+      },
+      {
+        "version": "22.01",
+        "path": "nx_device\\15.0\\shell\\7za.exe",
+        "size": 1280440
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\shell\\adb.exe",
+        "size": 6641760
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\shell\\aria2.exe",
+        "size": 5956856
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\shell\\crashpad_handler.exe",
+        "size": 611776
+      },
+      {
+        "version": "",
+        "path": "nx_device\\15.0\\shell\\MuMuNxCrashReporter.exe",
+        "size": 27814848
+      },
+      {
+        "version": "",
+        "path": "nx_device\\15.0\\shell\\MuMuNxDevice.exe",
+        "size": 50938816
+      },
+      {
+        "version": "",
+        "path": "nx_device\\15.0\\shell\\MuMuNxDeviceCleaner.exe",
+        "size": 30046656
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\shell\\MuMuPermission.exe",
+        "size": 21432
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\shell\\NemuShell.exe",
+        "size": 249280
+      },
+      {
+        "version": "1.0.0.0",
+        "path": "nx_device\\15.0\\shell\\shortcut_tools.exe",
+        "size": 337344
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\shell\\CefView\\CefViewWing.exe",
+        "size": 806904
+      },
+      {
+        "version": "10.0.19041.1415 (WinBuild.160101.0800)",
+        "path": "nx_device\\15.0\\shell\\run_checker\\bcdedit.exe",
+        "size": 492984
+      },
+      {
+        "version": null,
+        "path": "nx_device\\15.0\\shell\\run_checker\\MuMuChecker.exe",
+        "size": 4250040
+      },
+      {
+        "version": "22.01",
+        "path": "nx_main\\7za.exe",
+        "size": 1280440
+      },
+      {
+        "version": null,
+        "path": "nx_main\\adb.exe",
+        "size": 6641760
+      },
+      {
+        "version": null,
+        "path": "nx_main\\aria2.exe",
+        "size": 5956856
+      },
+      {
+        "version": null,
+        "path": "nx_main\\crashpad_handler.exe",
+        "size": 611776
+      },
+      {
+        "version": "1.0.100.1",
+        "path": "nx_main\\hypervisor_repair_tools.exe",
+        "size": 864928
+      },
+      {
+        "version": "",
+        "path": "nx_main\\mumu-cli.exe",
+        "size": 29645760
+      },
+      {
+        "version": "",
+        "path": "nx_main\\MuMuDeviceEngineInstaller.exe",
+        "size": 3174336
+      },
+      {
+        "version": "",
+        "path": "nx_main\\MuMuEnvironmentChecker.exe",
+        "size": 6833600
+      },
+      {
+        "version": "",
+        "path": "nx_main\\MuMuManager.exe",
+        "size": 29645760
+      },
+      {
+        "version": "",
+        "path": "nx_main\\MuMuNxLauncher.exe",
+        "size": 31510976
+      },
+      {
+        "version": "",
+        "path": "nx_main\\MuMuNxMain.exe",
+        "size": 1489344
+      },
+      {
+        "version": "",
+        "path": "nx_main\\MuMuNxService.exe",
+        "size": 1489344
+      },
+      {
+        "version": "",
+        "path": "nx_main\\MuMuNxUpdater.exe",
+        "size": 30719936
+      },
+      {
+        "version": "1.0.0.0",
+        "path": "nx_main\\MuMuPlayerRemoteBackend.exe",
+        "size": 32505848
+      },
+      {
+        "version": null,
+        "path": "nx_main\\MuMuPlayerRemoteHealthd.exe",
+        "size": 10704888
+      },
+      {
+        "version": "1.0.0.0",
+        "path": "nx_main\\MuMuPlayerRemoteService.exe",
+        "size": 7159800
+      },
+      {
+        "version": null,
+        "path": "nx_main\\MuMuStatisticsReporter.exe",
+        "size": 29142976
+      },
+      {
+        "version": null,
+        "path": "nx_main\\MuMuWechatMiniGame.exe",
+        "size": 4764608
+      },
+      {
+        "version": "2.43",
+        "path": "nx_main\\PsExec64.exe",
+        "size": 833472
+      },
+      {
+        "version": "1.0.0.0",
+        "path": "nx_main\\repair_tools.exe",
+        "size": 1214352
+      },
+      {
+        "version": "1.0.0.0",
+        "path": "nx_main\\shortcut_tools.exe",
+        "size": 337344
+      },
+      {
+        "version": null,
+        "path": "nx_main\\StreamerCodecDetector.exe",
+        "size": 3512824
+      },
+      {
+        "version": null,
+        "path": "nx_main\\CefView\\CefViewWing.exe",
+        "size": 806904
+      },
+      {
+        "version": "10.0.15063.0 (WinBuild.160101.0800)",
+        "path": "nx_main\\drivers\\devcon.exe",
+        "size": 92672
+      }
+    ],
+    "state": "INSTALLED_RUNTIME_INSPECTION_NOT_XRAY_ACCEPTANCE",
+    "adbRelativePath": "nx_main\\adb.exe",
+    "managerSubcommandHelp": [
+      {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "\r\nOVERVIEW: Get players info.\r\n\r\nUSAGE: info [--vmindex <vmindex>]\r\n\r\nARGUMENTS:\r\n  -v, --vmindex <vmindex>            The index of target player.\r\n\r\n    Discussion:\r\n    1. Select a index of player:\r\n        --vmindex 1\r\n    2. Select multiple indexs of players:\r\n        --vmindex 3,5,6,7\r\n    3. Select all indexs of players:\r\n        --vmindex all\r\n\r\n\r\nOPTIONS:\r\n  -h, --help                         Show help information.\r\n\r\n",
+        "arguments": [
+          "info",
+          "--help"
+        ],
+        "state": "RETURNED"
+      },
+      {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "\r\nOVERVIEW: Run adb cmd for players.\r\n\r\nUSAGE: adb [--vmindex <vmindex>] [--cmd <cmd>]\r\n\r\nARGUMENTS:\r\n  -v, --vmindex <vmindex>            The index of target player.\r\n\r\n    Discussion:\r\n    1. Select a index of player:\r\n        --vmindex 1\r\n    2. Select multiple indexs of players:\r\n        --vmindex 3,5,6,7\r\n    3. Select all indexs of players:\r\n        --vmindex all\r\n\r\n\r\nOPTIONS:\r\n  -h, --help                         Show help information.\r\n  -c, --cmd <cmd>                    Command line arguments.\r\n\r\n    Discussion:\r\n    1. connect: Connect adb to player. \r\n        == adb connect <host>:<ip>\r\n    2. disconnect: Disconnect adb to player. \r\n        == adb disconnect <host>:<ip>\r\n    3. \"getprop ro.opengles.version\": Get android system props in player. \r\n        == adb -s <host>:<ip> shell getprop ro.opengles.version\r\n    4. \"setprop ro.opengles.version xxx\": Set android system props in player. \r\n        == adb -s <host>:<ip> shell setprop ro.opengles.version xxx\r\n    5. \"input_text xxx\": Input text to player.\r\n        == adb -s <host>:<ip> shell input text xxx\r\n    6. Input keyevent to player:\r\n        go_back == adb -s <host>:<ip> shell input keyevent 4\r\n        go_home == adb -s <host>:<ip> shell input keyevent 3\r\n        go_task == adb -s <host>:<ip> shell input keyevent 187\r\n        key_delete == adb -s <host>:<ip> shell input keyevent 67\r\n        key_enter == adb -s <host>:<ip> shell input keyevent 66\r\n        key_space == adb -s <host>:<ip> shell input keyevent 62\r\n        volume_up == adb -s <host>:<ip> shell input keyevent 25\r\n        volume_down == adb -s <host>:<ip> shell input keyevent 24\r\n        volume_mute == adb -s <host>:<ip> shell input keyevent 164\r\n\r\n\r\n",
+        "arguments": [
+          "adb",
+          "--help"
+        ],
+        "state": "RETURNED"
+      },
+      {
+        "exitCode": -1,
+        "stderr": "",
+        "stdout": "\r\nOVERVIEW: Control players.\r\n\r\nUSAGE: control [--vmindex <vmindex>] [--version <android_version>] <subcommand>\r\n\r\nARGUMENTS:\r\n  -v, --vmindex <vmindex>            The index of target player.\r\n\r\n    Discussion:\r\n    1. Select a index of player:\r\n        --vmindex 1\r\n    2. Select multiple indexs of players:\r\n        --vmindex 3,5,6,7\r\n    3. Select all indexs of players:\r\n        --vmindex all\r\n\r\n\r\nOPTIONS:\r\n  -h, --help                         Show help information.\r\n  -ver, --version <android_version>  Android engine version: auto, 12, or 15.\r\n\r\nSUBCOMMANDS:\r\n  launch                             Launch players.\r\n  shutdown                           Shutdown players.\r\n  restart                            Restart players.\r\n  show_window                        Show player windows.\r\n  hide_window                        Hide player windows.\r\n  layout_window                      Layout player windows position and size.\r\n  app                                Control app in players.\r\n  tool                               Control toolbar in players.\r\n  shortcut                           Control shortcut in players.\r\n\r\n",
+        "arguments": [
+          "control",
+          "--help"
+        ],
+        "state": "RETURNED"
+      },
+      {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "\r\nOVERVIEW: Config players.\r\n\r\nUSAGE: setting [--vmindex <vmindex>] [--key <key>] [--value <value>] [--all] [--all_writable] [--info] [--path <path>]\r\n\r\nOPTIONS:\r\n  -h, --help                         Show help information.\r\n  -v, --vmindex <vmindex>            The index of target player. (If not specified, global setting will be set.)\r\n\r\n    Discussion:\r\n    1. Select a index of player:\r\n        --vmindex 1\r\n    2. Select multiple indexs of players:\r\n        --vmindex 3,5,6,7\r\n    3. Select all indexs of players:\r\n        --vmindex all\r\n\r\n  -k, --key <key>                    Key of player setting. ((one/more)) \r\n\r\n    Discussion:\r\n    1. Select a key for player setting: \r\n        --key key\r\n    2. Select multi keys for player setting: \r\n        --key key1 --key key2 --key key3 ...\r\n\r\n  -val, --value <value>              Value of player setting key. ((one/more)) \r\n\r\n    Discussion:\r\n    1. Set a value for a setting key: \r\n        --key key --value value\r\n    2. Set a empty value for a setting key: \r\n        --key key --value __null__\r\n    3. Set multi values for multi setting keys: \r\n        --key key1 --value value1 --key key2 --value value2 ...\r\n\r\n  -a, --all                          All keys of player setting.\r\n  -aw, --all_writable                All writable keys of player setting.\r\n  -i, --info                         Show info for player setting key.\r\n  -p, --path <path>                  The .json file path (UTF-8) to change player setting.\r\n\r\n    Discussion:\r\n    1. Change player setting for a .json file: \r\n        --path path\\file.json\r\n    2. If use path param, key-value params will not take effect: \r\n        --key key --value value --path path\\file.json\r\n\r\n\r\n",
+        "arguments": [
+          "setting",
+          "--help"
+        ],
+        "state": "RETURNED"
+      }
+    ],
+    "adbState": "ONE_READY_OWN_DEVICE",
+    "products": [
+      {
+        "name": "MuMuPlayer",
+        "publisher": "Netease",
+        "version": "6.8.24.0"
+      }
+    ],
+    "managerInfo": {
+      "exitCode": -21,
+      "stderr": "",
+      "stdout": "{\n  \"errcode\": -21,\n  \"errmsg\": \"Missing param <vmindex> error !!!\"\n}\n",
+      "arguments": [
+        "info"
+      ],
+      "state": "RETURNED"
+    },
+    "sdkAvailable": true,
+    "scope": "Only official installed program metadata, CLI help, own fresh ADB devices and fixed Android build properties. No account, subscription, root, security setting, image copy or app install.",
+    "sdkBuildTools": [
+      "34.0.0",
+      "35.0.0",
+      "35.0.1",
+      "36.0.0",
+      "36.1.0",
+      "37.0.0"
+    ],
+    "managerHelp": {
+      "exitCode": -1,
+      "stderr": "",
+      "stdout": "\r\nOVERVIEW: A utility for control mumu player.\r\n\r\nUSAGE: <subcommand>\r\n\r\nOPTIONS:\r\n  -h, --help                         Show help information.\r\n\r\nSUBCOMMANDS:\r\n  version                            Get player version.\r\n  info                               Get players info.\r\n  create                             Create players.\r\n  clone                              Clone players. (alias: copy)\r\n  upgrade                            Upgrade player Android version.\r\n  delete                             Delete players.\r\n  rename                             Rename players.\r\n  import                             Import .mumudata files.\r\n  export                             Export players as .mumudata files.\r\n  control                            Control players.\r\n  setting                            Config players.\r\n  adb                                Run adb cmd for players.\r\n  simulation                         Change simulated properties in players.\r\n  sort                               Layout player windows to sort.\r\n  driver                             Manage player drivers.\r\n  log                                Control manager log.\r\n  sh                                 Run player shell.\r\n  main                               Control main application.\r\n\r\n",
+      "arguments": [
+        "--help"
+      ],
+      "state": "RETURNED"
+    },
+    "commands": [
+      {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "Android Debug Bridge version 1.0.41\r\nVersion 36.0.0-13206524\r\nInstalled as D:\\Program Files\\Netease\\MuMuPlayer\\nx_main\\adb.exe\r\nRunning on Windows 10.0.26100\r\n",
+        "arguments": [
+          "version"
+        ],
+        "state": "RETURNED"
+      },
+      {
+        "exitCode": 0,
+        "stderr": "* daemon not running; starting now at tcp:5037\r\n* daemon started successfully\r\n",
+        "stdout": "List of devices attached\r\nemulator-5554\toffline\r\n\r\n",
+        "arguments": [
+          "devices"
+        ],
+        "state": "RETURNED"
+      },
+      {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "List of devices attached\r\nemulator-5554\tdevice\r\n\r\n",
+        "arguments": [
+          "devices"
+        ],
+        "state": "RETURNED"
+      }
+    ],
+    "android": [
+      {
+        "value": "1",
+        "exitCode": 0,
+        "property": "sys.boot_completed"
+      },
+      {
+        "value": "35",
+        "exitCode": 0,
+        "property": "ro.build.version.sdk"
+      },
+      {
+        "value": "15",
+        "exitCode": 0,
+        "property": "ro.build.version.release"
+      },
+      {
+        "value": "x86_64",
+        "exitCode": 0,
+        "property": "ro.product.cpu.abi"
+      },
+      {
+        "value": "x86_64,arm64-v8a,x86",
+        "exitCode": 0,
+        "property": "ro.product.cpu.abilist"
+      },
+      {
+        "value": "libnb.so",
+        "exitCode": 0,
+        "property": "ro.dalvik.vm.native.bridge"
+      },
+      {
+        "value": "Tcl/5033D/5033D:15/V417IR/302:user/release-keys",
+        "exitCode": 0,
+        "property": "ro.build.fingerprint"
+      },
+      {
+        "value": "302",
+        "exitCode": 0,
+        "property": "ro.build.version.incremental"
+      }
+    ],
+    "machine": {
+      "exitCode": 0,
+      "stderr": "",
+      "stdout": "aarch64\r\n",
+      "arguments": [
+        "-s",
+        "emulator-5554",
+        "shell",
+        "uname",
+        "-m"
+      ],
+      "state": "RETURNED"
+    },
+    "readyWaitAttempts": 1
+  },
+  "limits": [
+    "MuMu Android15 actually booted, ADB ready after one five-second retry; libnb native bridge and arm64 ABI observed; ARMv7 not advertised.",
+    "No Xray initialization or TV acceptance happened: reference driver byte hash was rejected. Retry with exact LF Git checkout, not a relaxed hash.",
+    "uname reports aarch64 although primary ABI is x86_64; this is not physical ARM evidence."
+  ]
+}

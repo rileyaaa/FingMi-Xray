@@ -1,0 +1,1428 @@
+{
+  "state": "563_590_MODULE_CONTRACT_CROSSWALK_NOT_FULL_THREE_GENERATION_PARITY",
+  "historical_module_input_count": 70,
+  "groups": {
+    "share_config": {
+      "old": [
+        "XrayConfigFactory",
+        "XrayShareLinkNormalizer",
+        "LibXrayBridge"
+      ],
+      "features": [
+        "F-X02",
+        "F-X03",
+        "F-X12"
+      ],
+      "current": [
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/DraftInput.java",
+          "sha256": "5ba4ad5a6146366551f96f2960b6239a20993a284728cc50df4d4fe84a07a06b"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvDraftVerifier.java",
+          "sha256": "b4c34f3bdd65269a1967293f28b4f12f66b8e353f7d7d46594473a68cc04c227"
+        },
+        {
+          "path": "native-bridge/bridge/compat.go",
+          "sha256": "d5a17520bbd45b5bc6819f9dc1f4e2f87cc1ec30dff8498d2cf8e1fcfdcbe84d"
+        },
+        {
+          "path": "native-bridge/bridge/library.go",
+          "sha256": "775f8153d8f8cb8fb48405c97ff2c3fd87db411bbc19a8aaff1b09d959daae0e"
+        }
+      ],
+      "decision": "Reimplemented as bounded Java draft input plus source-built bridge. Keep independent validation, saved value and manual testing; keep all supported share fields. Native translated check remains blocked, so no end-to-end parity claim. Current4aa0 native destination/DNS-answer exclusion ranges align with the existing Java address policy; same-version repair evidence in native-destination-guard-before/after.json, without restoring unsafe old reserved-address access. Current source adds strict v2rayN scalar/transport fields and legacy Shadowrocket VMess/SS-plugin formats; 19 positive, 26 rejection and 44 inherited offline inputs pass (share-format-third.json). Fresh Android bridge and APK are rebuilt without changing Xray26.11.9; Android original-entry verification remains separate and pending."
+    },
+    "live_rules": {
+      "old": [
+        "XrayBuiltinLiveCatalog",
+        "XrayLiveAutoRules",
+        "XrayLiveAutoPlayback"
+      ],
+      "features": [
+        "F-X08",
+        "F-X09"
+      ],
+      "current": [
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/BuiltInStations.java",
+          "sha256": "48d87ca4e23ecd06a32cc8ee7c6e35a4f8ac85282b4fbfd7ee46771567443833"
+        },
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/ChannelRules.java",
+          "sha256": "46bad66084fe2f24ac247744b9e1da35e1aa3e79d6475874cdb5b5dc5498e1e2"
+        },
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/PlaybackOwnership.java",
+          "sha256": "fe13472ea283c0b3c5fe879d68ad20baef7c242500d3bf25d80ff816e9271772"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackPipe.java",
+          "sha256": "8b9846eabf51e534e0910d66c100a9e903e89138d431284111731783e173be40"
+        }
+      ],
+      "decision": "Retain opt-in exact built-in names, OR with custom group/name wildcards and current-station manual OFF. Existing three-generation 300-name/2711-case report provides bounded host evidence; no native route claim."
+    },
+    "saved_state": {
+      "old": [
+        "XrayPreferences",
+        "XraySecureState",
+        "XraySecureClient",
+        "XraySecureProvider",
+        "XrayDeletionCoordinator"
+      ],
+      "features": [
+        "F-X04",
+        "F-X05"
+      ],
+      "current": [
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvXrayStore.java",
+          "sha256": "ca3804e431d921902985e17e8efd9d3c22577f73a289f7d8560394198b2f11c8"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvXraySettings.java",
+          "sha256": "53ed7b3902c67113a93b07f51dd9d5bb4c0f22d1500016cf734f628a94548124"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackPipe.java",
+          "sha256": "8b9846eabf51e534e0910d66c100a9e903e89138d431284111731783e173be40"
+        },
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/SettingsEpoch.java",
+          "sha256": "1be29fdf7fcaac023794b5ef59bff1c355e12fcdd9965a5be57330ceb87e4e0d"
+        },
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/SettingWrites.java",
+          "sha256": "311d55e1d553e34ae50acb89e7541178c48bd141710b8e067a3d01e57332f0b6"
+        }
+      ],
+      "decision": "Do not restore the old cross-process ContentProvider. Current saved-store callers are the main-process TV settings and playback pipe; three private native workers receive only their bounded operation through Binder. Keep ABSENT/READY/DAMAGED states, durable clear intent and rollback fencing. Current-source constructor scan and manifest check are structural only; Android Keystore save/clear remains unverified."
+    },
+    "trust": {
+      "old": [
+        "XrayCertificatePins",
+        "XrayShareLinkSecurity"
+      ],
+      "features": [
+        "F-X05"
+      ],
+      "current": [
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvXraySettings.java",
+          "sha256": "53ed7b3902c67113a93b07f51dd9d5bb4c0f22d1500016cf734f628a94548124"
+        },
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/DraftInput.java",
+          "sha256": "5ba4ad5a6146366551f96f2960b6239a20993a284728cc50df4d4fe84a07a06b"
+        },
+        {
+          "path": "native-bridge/bridge/compat.go",
+          "sha256": "d5a17520bbd45b5bc6819f9dc1f4e2f87cc1ec30dff8498d2cf8e1fcfdcbe84d"
+        }
+      ],
+      "decision": "Explicitly replace automatic first-observed certificate trust with independently obtained manual SHA-256 confirmation. Keep platform verification and reject conflicts; see trust-review.json. User-visible extra fingerprint step, not equivalent historical UI. New share parsing also rejects duplicate/conflicting TLS fields and normalizes plugin TLS before the same trust gate; no automatic trust or certificate bypass added."
+    },
+    "service_ownership": {
+      "old": [
+        "XrayGenerationGate",
+        "XrayOperation",
+        "XrayService",
+        "XrayOperationIds",
+        "XrayResult",
+        "XrayServiceClient",
+        "XraySessionListener"
+      ],
+      "features": [
+        "F-X01",
+        "F-X06",
+        "F-X11"
+      ],
+      "current": [
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvXrayService.java",
+          "sha256": "e49a710cc1f4a39a123bf2e05126e892d1858ee634f257998ca6d32ddbc20b0c"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackProxy.java",
+          "sha256": "a6df13d73b48d06c41a7a59e65ee78a96f9f1bd5f01c28f2e05042fe2b1d15d1"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvLatencyService.java",
+          "sha256": "670744f8fa7b2b7b92fbaf430a5b6278f8cff3df1557decc701a411b454891a0"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvLatencyCheck.java",
+          "sha256": "71ae1f2743667c8acb8f2105d86c852923b2a565d6bbbf88cb80b98f4edd1080"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvDraftVerifier.java",
+          "sha256": "b4c34f3bdd65269a1967293f28b4f12f66b8e353f7d7d46594473a68cc04c227"
+        },
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/TransportEpoch.java",
+          "sha256": "f5ccb0daec99d37522a860663fa968fbb32b3376a5148d9564d34b25a9ff0787"
+        }
+      ],
+      "decision": "Replace old AIDL and shared operation implementation with separate private playback, latency and draft workers plus generation-owned Messenger responses. Keep manual testing, old callback rejection, teardown and no persistent service. This is a rewritten implementation, not reuse of old Binder API; ARM translator cannot validate native startup."
+    },
+    "playback_identity": {
+      "old": [
+        "PlaybackIdentityGate",
+        "XrayPlaybackAddress",
+        "XrayPlaybackSession",
+        "XraySessionController"
+      ],
+      "features": [
+        "F-X01",
+        "F-X10",
+        "F-X14"
+      ],
+      "current": [
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackPipe.java",
+          "sha256": "8b9846eabf51e534e0910d66c100a9e903e89138d431284111731783e173be40"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackProxy.java",
+          "sha256": "a6df13d73b48d06c41a7a59e65ee78a96f9f1bd5f01c28f2e05042fe2b1d15d1"
+        },
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/PlaybackOwnership.java",
+          "sha256": "fe13472ea283c0b3c5fe879d68ad20baef7c242500d3bf25d80ff816e9271772"
+        },
+        {
+          "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+          "sha256": "cc181201ebd7d4a30fd3392034f4916b63b7f5ad8fd74ce456dfa2fa0b54b953"
+        },
+        {
+          "path": "app/src/main/java/com/fongmi/android/tv/service/PlaybackService.java",
+          "sha256": "33a489b627939e895e3bbd9023f0bb2202eeee596bf0f6773b0f4492827b411a"
+        }
+      ],
+      "decision": "Retain exact logical playback identity with transactional source installation and current progress ownership instead of restoring old module/session classes. URL redirects do not by themselves become a different logical item. Static/host integration is separate from blocked native-route tests."
+    },
+    "owned_network": {
+      "old": [
+        "PublicPlaybackDestinationInterceptor",
+        "XrayHttpClient",
+        "XrayProxySocketFactory"
+      ],
+      "features": [
+        "F-X12",
+        "F-X13"
+      ],
+      "current": [
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/ScopedHttpRequests.java",
+          "sha256": "961f980b5a27f225fe6c74d5dadf4cd03203e4014bf89a2fe029e1562acc1f79"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackProxy.java",
+          "sha256": "a6df13d73b48d06c41a7a59e65ee78a96f9f1bd5f01c28f2e05042fe2b1d15d1"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvRtspLease.java",
+          "sha256": "006c89d37380928be2d0492f331378be033b3f8d69580ab5fd3f97cf7d2a2744"
+        },
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java",
+          "sha256": "e4e2b19d8ee2c12ca43f2892d8cab4348762dcca5fc5a90a64dff303ca20f90d"
+        },
+        {
+          "path": "app/src/main/java/com/fongmi/android/tv/player/media/PlaybackNetworkScope.java",
+          "sha256": "5cb1bddc89197e5c47c322b7ef8284d9fc14d98e061292e0a3f9bb9d25433dca"
+        }
+      ],
+      "decision": "Retain isolated owned media calls, destination checks, local-resource distinction, cancellation and no direct fallback. Use current upstream transport APIs and reviewed redirect credential dropping; do not restore old shared network classes."
+    },
+    "display_errors": {
+      "old": [
+        "XrayDisplay",
+        "XraySettingsController",
+        "XrayErrorSanitizer"
+      ],
+      "features": [
+        "F-X03",
+        "F-X06"
+      ],
+      "current": [
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvXraySettings.java",
+          "sha256": "53ed7b3902c67113a93b07f51dd9d5bb4c0f22d1500016cf734f628a94548124"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvDraftVerifier.java",
+          "sha256": "b4c34f3bdd65269a1967293f28b4f12f66b8e353f7d7d46594473a68cc04c227"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvLatencyCheck.java",
+          "sha256": "71ae1f2743667c8acb8f2105d86c852923b2a565d6bbbf88cb80b98f4edd1080"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvXrayService.java",
+          "sha256": "e49a710cc1f4a39a123bf2e05126e892d1858ee634f257998ca6d32ddbc20b0c"
+        }
+      ],
+      "decision": "Use short fixed result labels and current settings lifecycle instead of publishing native exception strings. Normal invalid-draft/cancel has translated Android evidence; valid save and real latency remain unverified."
+    },
+    "recovery": {
+      "old": [
+        "DefaultNetworkChange",
+        "HomeRecoveryConnectivity",
+        "NetworkRecoveryCoordinator",
+        "TvNetworkLifecycle"
+      ],
+      "features": [
+        "F-N01",
+        "F-N02"
+      ],
+      "current": [
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvNetworkRecovery.java",
+          "sha256": "92d34886ed8a3108f6499917dbb60ca3b08e2d9b3034e92c97001919710ac697"
+        },
+        {
+          "path": "app/src/leanback/java/com/fingmi593/tv/TvRendererLifecycle.java",
+          "sha256": "88c1672191804bd30fb85b0171f7b96850fa5241396bd48b34e27c9ce7525e44"
+        },
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/NetworkObservation.java",
+          "sha256": "5cddf30cff5b44d23cc3546e238e5bdb331cf34b04d0a5c8ebc4343a2076763b"
+        },
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/ScreenWake.java",
+          "sha256": "2bed47c28b1aeeed338b22e7a9dd4f70d4d1944cb53f86be9f57667d79c01391"
+        },
+        {
+          "path": "tv-extension/src/main/java/com/fingmi593/policy/WarmResume.java",
+          "sha256": "13e8d358e518133c5262257543613a0b1f4ccaae7ac5a2e193583ead4684fb99"
+        }
+      ],
+      "decision": "Re-evaluated and retained the 593 per-resumed-screen recovery model, not the old application-global coordinator. First network observation establishes a baseline; meaningful changes/wake/long background only refresh current owner, no boot receiver or keepalive. recovery-review.json and renderer-owner-review.json bound host evidence; Hisense standby is unverified."
+    }
+  },
+  "module_inputs": [
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "tv-recovery/src/main/AndroidManifest.xml",
+      "sha256": "343d5be1ac17cdd45d1a2f2ddc616c509290e655869125a9422a96d88aa66066",
+      "group": "recovery",
+      "handling": "HISTORICAL_MODULE_WIRING_REPLACED_NOT_EXTRA_USER_FEATURE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "tv-recovery/src/main/java/com/fingmi/tvrecovery/NetworkRecoveryCoordinator.java",
+      "sha256": "0dddc8f8edf340e6116a7917cef6a8005fc3207abc5e42c1ed5d28289cd24526",
+      "group": "recovery",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "tv-recovery/src/main/java/com/fingmi/tvrecovery/TvNetworkLifecycle.java",
+      "sha256": "bbef91dce3d17c1eb35968ed427796f8646778c72e4a755689668c4bf4c7d3c3",
+      "group": "recovery",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/AndroidManifest.xml",
+      "sha256": "2e4013f88ccea2441bc9cb91397fe9ef2ad1d50874229a947d85f97f8d45324c",
+      "group": "service_ownership",
+      "handling": "HISTORICAL_MODULE_WIRING_REPLACED_NOT_EXTRA_USER_FEATURE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/aidl/com/fingmi/xray/service/IXrayCallback.aidl",
+      "sha256": "3df0a9221a84753407f4e180b83e0c8595a9a5e98dd63f7206dbefd899641649",
+      "group": "service_ownership",
+      "handling": "HISTORICAL_MODULE_WIRING_REPLACED_NOT_EXTRA_USER_FEATURE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/aidl/com/fingmi/xray/service/IXrayService.aidl",
+      "sha256": "f23b23873236eb273ce1d846530367ee838ecc558a12f3c384a05a2a62322604",
+      "group": "service_ownership",
+      "handling": "HISTORICAL_MODULE_WIRING_REPLACED_NOT_EXTRA_USER_FEATURE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayBuiltinLiveCatalog.java",
+      "sha256": "13ad83e65471a2675410ba0dbe0b3d7fb361f237ee35f479f4f3f665579bf7e1",
+      "group": "live_rules",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayConfigFactory.java",
+      "sha256": "03ec11e1b03ee815d41a8712847d69fce7743c9a8f88ce4b233586359f010dd3",
+      "group": "share_config",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayDisplay.java",
+      "sha256": "d7a54f702d7c248ce0022cd5c56124e4dd85127bdcc0e7a13dbf433ab7869b0d",
+      "group": "display_errors",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayLiveAutoRules.java",
+      "sha256": "2daf8de0555a705f5bedd61fc606f3514237cd6d87cb598a119fc19d78bbaed9",
+      "group": "live_rules",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayPreferences.java",
+      "sha256": "d5722277a33dde506df8fd09563c7369d399917556fd17c701a9b7a37d8877ca",
+      "group": "saved_state",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayShareLinkNormalizer.java",
+      "sha256": "cf3930d5cb9df8f14bc0adbd27459487b1cca93a3070cc9e57316ef50cc69543",
+      "group": "share_config",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/core/LibXrayBridge.java",
+      "sha256": "563bfd1009fe8aa2f827eee540be954915fcceb54421dfd26a5bbded6aa640eb",
+      "group": "share_config",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/network/PublicPlaybackDestinationInterceptor.java",
+      "sha256": "83c29b9070cee33e863f1938c83a72ad9282bf4ebac36e165bfc40399de66db7",
+      "group": "owned_network",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/network/XrayHttpClient.java",
+      "sha256": "9ce761c0f30f40f1c2d813e8e82d8cabdbe684cd2e19617af70b000adf26a8af",
+      "group": "owned_network",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/network/XrayProxySocketFactory.java",
+      "sha256": "267c1c7e52f607fa6ab17cb226103dc601e3927ae9d3fc737427a41d8b1c5e99",
+      "group": "owned_network",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/security/XrayCertificatePins.java",
+      "sha256": "f6991e746c77938cf3f42bd827323aa5d183ac196a67981e47576e23e3017faf",
+      "group": "trust",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/security/XrayShareLinkSecurity.java",
+      "sha256": "672a9a83152ca5d31c66ce384450d2ba905b49f45a33a035b85bc408be5348ad",
+      "group": "trust",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/service/XrayGenerationGate.java",
+      "sha256": "12974d0837542aec7101cf756144b2042e8546b53918f02b81ecbe393603396d",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/service/XrayOperation.java",
+      "sha256": "37d485664020c8d6b8e05586aef594f6e785a12b28bdb9854f950b09cadffdd3",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/service/XrayService.java",
+      "sha256": "795d6fbf33e84a8c8f14c6aaed3080ce2e8277f810b6621cdd4aa92925f2fc82",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/session/PlaybackIdentityGate.java",
+      "sha256": "6b3c30de840169239447f8a6094a5a6e98c614a7515f6b88afbb48ee14f01daf",
+      "group": "playback_identity",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayLiveAutoPlayback.java",
+      "sha256": "9eb3d2dabcd9995754cb70f0ea3601a83445e69f7352c774f37fbf243f1273ef",
+      "group": "live_rules",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayOperationIds.java",
+      "sha256": "5a2b84b9b8b1041bfd7567d58836a8caf8bb2ef48fc9699864d993eeb6e21d27",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayPlaybackAddress.java",
+      "sha256": "cda068b23b05860394bd3bdb3eaa092b1d33ea5decc11dbe2952f948e4c5b884",
+      "group": "playback_identity",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayPlaybackSession.java",
+      "sha256": "ecf8ef3bf96ba5a972e366dcc958bfcf64594d419a631da15034ffc2d3003cf7",
+      "group": "playback_identity",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayResult.java",
+      "sha256": "f9d188a615fee8cebfd334de471a27790cc513a8b6006c8e4bf7dd11d20ed96f",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayServiceClient.java",
+      "sha256": "0c2677d28003b6e5b51d633a1586d17db002e9f5af8d7fed4bcd9d6e40fd4473",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XraySessionController.java",
+      "sha256": "9cd5ea815abd6052f4523a83f5ba0304d12c7d8c1a4a5bf4d47d052c67b70a5d",
+      "group": "playback_identity",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XraySessionListener.java",
+      "sha256": "00132cc30c52d9d25da8db59721bcae12220fc2e5f7afe123f9caa9c7c9737d6",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XraySettingsController.java",
+      "sha256": "98bf811abed970fae3ab6c78be6d8b720fc2e81d3671ac5a75950afef7352b26",
+      "group": "display_errors",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "563",
+      "commit": "1b90f57f1c97e3cf498d3eae4f114cae4be6d868",
+      "path": "xray/src/main/java/com/fingmi/xray/util/XrayErrorSanitizer.java",
+      "sha256": "8e3a2f66f920b01b7733d95cd8012bdffaf8b50010c4a558b793444145743422",
+      "group": "display_errors",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "tv-recovery/src/main/AndroidManifest.xml",
+      "sha256": "343d5be1ac17cdd45d1a2f2ddc616c509290e655869125a9422a96d88aa66066",
+      "group": "recovery",
+      "handling": "HISTORICAL_MODULE_WIRING_REPLACED_NOT_EXTRA_USER_FEATURE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "tv-recovery/src/main/java/com/fingmi/tvrecovery/DefaultNetworkChange.java",
+      "sha256": "5bb78196e7edb56e90a724cb7dd578589a7b11dc3ea6e515c373b5bf8e846aab",
+      "group": "recovery",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "tv-recovery/src/main/java/com/fingmi/tvrecovery/HomeRecoveryConnectivity.java",
+      "sha256": "f174216573e5a17e6f794fd529023e4fda620baf5788fa8431ff09639874c27a",
+      "group": "recovery",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "tv-recovery/src/main/java/com/fingmi/tvrecovery/NetworkRecoveryCoordinator.java",
+      "sha256": "8130c2eb228f24c2e97ce1a3fdc095ddd276e2dfb6aea21bed9bfa251e8b7eed",
+      "group": "recovery",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "tv-recovery/src/main/java/com/fingmi/tvrecovery/TvNetworkLifecycle.java",
+      "sha256": "bbef91dce3d17c1eb35968ed427796f8646778c72e4a755689668c4bf4c7d3c3",
+      "group": "recovery",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/AndroidManifest.xml",
+      "sha256": "7234a9ca043368a3cf626a3038e3b3c71e5cdcca9d203e361f3d38d747005af4",
+      "group": "service_ownership",
+      "handling": "HISTORICAL_MODULE_WIRING_REPLACED_NOT_EXTRA_USER_FEATURE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/aidl/com/fingmi/xray/service/IXrayCallback.aidl",
+      "sha256": "3df0a9221a84753407f4e180b83e0c8595a9a5e98dd63f7206dbefd899641649",
+      "group": "service_ownership",
+      "handling": "HISTORICAL_MODULE_WIRING_REPLACED_NOT_EXTRA_USER_FEATURE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/aidl/com/fingmi/xray/service/IXrayService.aidl",
+      "sha256": "efa9072c78ee0b9b762b030d757275d388bee2eec8809f6bfafc1511782b36b5",
+      "group": "service_ownership",
+      "handling": "HISTORICAL_MODULE_WIRING_REPLACED_NOT_EXTRA_USER_FEATURE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayBuiltinLiveCatalog.java",
+      "sha256": "13ad83e65471a2675410ba0dbe0b3d7fb361f237ee35f479f4f3f665579bf7e1",
+      "group": "live_rules",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayConfigFactory.java",
+      "sha256": "f7f8c34fe6fe8d3a436a0d244740472379cb9705498f75ac3ea926aa4be970a5",
+      "group": "share_config",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayDisplay.java",
+      "sha256": "d7a54f702d7c248ce0022cd5c56124e4dd85127bdcc0e7a13dbf433ab7869b0d",
+      "group": "display_errors",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayLiveAutoRules.java",
+      "sha256": "5ca4ec100994720b7cb37998eb0b08cebf902448888618a54dd798f00f554f5e",
+      "group": "live_rules",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayPreferences.java",
+      "sha256": "5f3ae9e87994e12e458191071aa4633c6cd7b2429d717d8f18601254392de969",
+      "group": "saved_state",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XraySecureState.java",
+      "sha256": "03092f0333d5b4e696ec7f6f6f71f8fbaea3af05c7f291d1615396553e6acc64",
+      "group": "saved_state",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayShareLinkNormalizer.java",
+      "sha256": "527121a98c674a50f42cefa1fc75ef901b934378d1e354b5aeee1a200de5c24b",
+      "group": "share_config",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/core/LibXrayBridge.java",
+      "sha256": "1ad9f5b2e7804e17b6ce665add3c6a4c2dff030a69a519e2a1ce07ac1407f478",
+      "group": "share_config",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/network/PublicPlaybackDestinationInterceptor.java",
+      "sha256": "83c29b9070cee33e863f1938c83a72ad9282bf4ebac36e165bfc40399de66db7",
+      "group": "owned_network",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/network/XrayHttpClient.java",
+      "sha256": "5f37df680fcf020ecd15b719e9d371433be15234e11b98a7e0d015c929790d82",
+      "group": "owned_network",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/network/XrayProxySocketFactory.java",
+      "sha256": "267c1c7e52f607fa6ab17cb226103dc601e3927ae9d3fc737427a41d8b1c5e99",
+      "group": "owned_network",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/security/XrayCertificatePins.java",
+      "sha256": "3208ce28f8aa3d3a6a1dafbef487b7d52108afdb61acf1343e182a4a9fd461ed",
+      "group": "trust",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/security/XraySecureClient.java",
+      "sha256": "c95a879a82e3b4356ef4c514315c5697844c8752fb1df6382cbc2d94c32de272",
+      "group": "saved_state",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/security/XraySecureProvider.java",
+      "sha256": "9462acef968d0ae3f1c6e5110433ae303edcd8853d12a4ece31a3061e141adb0",
+      "group": "saved_state",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/security/XrayShareLinkSecurity.java",
+      "sha256": "c03a3f63c29b192ae513a08971165fbf5231d9a83a9b3e9afc14c9fb2c871139",
+      "group": "trust",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/service/XrayGenerationGate.java",
+      "sha256": "d236ce0bb26bcd8fc85140580b5ea13369049e84a25626d91a975013084368b8",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/service/XrayOperation.java",
+      "sha256": "171be5ab560d994cfa120b64c3ce3e138954a298385725f111d444d89561c2c1",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/service/XrayService.java",
+      "sha256": "cb644a33eb371faa95273b80a80145bcad62c2051039a29fee3520354b4ec092",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/session/PlaybackIdentityGate.java",
+      "sha256": "6b3c30de840169239447f8a6094a5a6e98c614a7515f6b88afbb48ee14f01daf",
+      "group": "playback_identity",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayDeletionCoordinator.java",
+      "sha256": "4a45d0d7eab44112632e26e84305e36a7a8b03c8fcaf09f5f446418280eb60cf",
+      "group": "saved_state",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayLiveAutoPlayback.java",
+      "sha256": "2d667c7a8e59f17f2a6f789af7b38d730175b471305c101d4146aaeb9388c769",
+      "group": "live_rules",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayOperationIds.java",
+      "sha256": "5a2b84b9b8b1041bfd7567d58836a8caf8bb2ef48fc9699864d993eeb6e21d27",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayPlaybackAddress.java",
+      "sha256": "bb3c56a9831d3e8f01ba9be35ee262433b25a48ff744da653b15b9927e39266d",
+      "group": "playback_identity",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayPlaybackSession.java",
+      "sha256": "66f8309a69d317cefba07e34361e846187015292702b106898422a55e656cb96",
+      "group": "playback_identity",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayResult.java",
+      "sha256": "f9d188a615fee8cebfd334de471a27790cc513a8b6006c8e4bf7dd11d20ed96f",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayServiceClient.java",
+      "sha256": "ea86da9a8912e6beba2e00209a683a32a2f953d1d834284437b4f5f33913309b",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XraySessionController.java",
+      "sha256": "4e89765abc7623896fc7093f0ec7a25d9355761731a08e6d125979c54f38f9e4",
+      "group": "playback_identity",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XraySessionListener.java",
+      "sha256": "00132cc30c52d9d25da8db59721bcae12220fc2e5f7afe123f9caa9c7c9737d6",
+      "group": "service_ownership",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/session/XraySettingsController.java",
+      "sha256": "32047d04e034e29c614a2e03ddd31271627ab8684fc2a2e8c77c5c7d0bed6208",
+      "group": "display_errors",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    },
+    {
+      "generation": "590",
+      "commit": "bec0bf49f7564df65e52f69f41e9c3c511cf4c43",
+      "path": "xray/src/main/java/com/fingmi/xray/util/XrayErrorSanitizer.java",
+      "sha256": "d2bd7f10aac53946ae35757cf2827557eff8a6b585319cceeb6dbc02bea5fb98",
+      "group": "display_errors",
+      "handling": "SOURCE_CONTRACT_MAPPED_RUNTIME_STATUS_SEPARATE"
+    }
+  ],
+  "projection_inputs": [
+    {
+      "path": "migration/recovery-port.json",
+      "sha256": "647a3debb941c9868f5d9d76029c359f4f46022e8cc49e54ceb88f62fea21e26",
+      "sections": {
+        "recovery_rows": [
+          {
+            "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java",
+            "row_sha256": "7d010e3523b3710a46d3af8dbf224f446229848ae232c757051b2220dac06d4d",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/model/SiteViewModel.java",
+            "row_sha256": "123836baf0dd1fb68ca55e74fbdf684f68477b02331ff2b52bdead795ad3c90f",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "tv-recovery/src/main/java/com/fingmi/tvrecovery/TvNetworkLifecycle.java",
+            "row_sha256": "601409d6f3cfd4fbbfd3ac1ee5dbae8fb9b08fe0b2d41cb1e0332d3091c4f3dc",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fingmi/integration/recovery/FongMiNetworkRecovery.java",
+            "row_sha256": "6a50b273da3f91f426811f4b43501e5bf8347085ba21c282462d9e5954e2e2ac",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/java/com/fingmi/integration/recovery/TvDlnaLifecycle.java",
+            "row_sha256": "4ed842361d3446ed16b4f41664241a1ac9e52b77ddbb5dc9b2c488ff8f5b1de0",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "catvod/src/test/java/com/github/catvod/net/OkProxySelectorTest.java",
+            "row_sha256": "a57225a74d60824c003ee3bb2bac5a418e414e62891be414fad2c9e68320d30c",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "catvod/src/main/java/com/github/catvod/net/OkHttp.java",
+            "row_sha256": "f5af819f6b6f1191939cbab19759b5fcfa9b9cdd4f8558ff5b0659d66af6e389",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/api/loader/BaseLoader.java",
+            "row_sha256": "21fadd21d24deccbbf28b9aaddb790709f904f1667303a96ac501b37174e7cf3",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/mobile/java/com/fingmi/integration/recovery/TvDlnaLifecycle.java",
+            "row_sha256": "afb8b4941426257d12266125dcdc7fe9ff2562827c66be5cadff9eceb1021dbf",
+            "scope": "MOBILE_READONLY_NOT_IMPORTED"
+          },
+          {
+            "path": "catvod/src/main/java/com/github/catvod/net/OkDns.java",
+            "row_sha256": "d92eb7fcb3bb5bed59d5c0f37680f5d0ec4ca13054462ac6a0fd0947094a88fb",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/utils/OkGlideModule.java",
+            "row_sha256": "95ec975df4decebd17bbda8a3dcd20a87d1ef9c874877071104d49a326fc0f71",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/utils/ImgUtil.java",
+            "row_sha256": "158ff230752518b1b912087730420cb6871fc326c1f0223e9aa9bb9e9bd2a3e8",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/build.gradle",
+            "row_sha256": "6506d939e88a7f000c7c8a1697d07a94e320dbe9e7ea8aa1a5dd7c960acf3a23",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "settings.gradle",
+            "row_sha256": "558d728860745548d7dde37b45ad7e4530c0880748372b6aa110aa183aa4cbf2",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          }
+        ],
+        "host_rows": [
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+            "row_sha256": "3ee9e57098e47cb42a77bbe6591ed04bc94442091542980cddcb5028131897ae",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+            "row_sha256": "127ee1cd7aedaddcc99a04d9533d529e59d826f316f01f3aeeb953fc2dbab985",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+            "row_sha256": "07947e1358108980b328b2c41916cea1a40a7e6ee5becab1d784a829f57e4625",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java",
+            "row_sha256": "704e9cb0c7fd9fbb245bbf40b22754eba361a1b340e07bf68fb0705d8ea3b8dc",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+            "row_sha256": "0f03f4f13b3a6a44cea99d3c2c6b170fd1522e334c7c77d5bca4fbdaeb95cc5a",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "catvod/src/main/java/com/github/catvod/net/Download.java",
+            "row_sha256": "8ff8ba259c3d08848562ea0b72bf292b0d4deac134546cb3a9e8439efc7a9292",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/api/SubtitleApi.java",
+            "row_sha256": "703b1a232104f326fcdb6ba4158857106c9798a5632b51d29019753db2d920f3",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+            "row_sha256": "7e3e0373a359c5885c664e6e4fe60f0b39d97ba124080ee1e6e1f571f3778f31",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/player/TimeshiftPlayback.java",
+            "row_sha256": "6d359b9a28141f04887561d5328fc5a501b55574ff1597149ff1cc8f1d4a47bf",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/service/PlaybackService.java",
+            "row_sha256": "a060e8f578be28f0063fd16c7b08337f6f9e8bb69f77295e0074ae63b601a18c",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSearchDialog.java",
+            "row_sha256": "ce3233e6847108b9711d393215fea060002a52862a8460543cea3eeabccde087",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSearchDialog.java",
+            "row_sha256": "b45b5f7d6c27bcd93a5b30295bd342332c83bf7e64f47c390a9e390dd001d5f5",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/api/LiveApi.java",
+            "row_sha256": "3b88d4fd25068efd0d89bb2aa5e5ead68dc1386cd8b33629971861f1dc3e5ff8",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/api/parser/EpgParser.java",
+            "row_sha256": "e69a06821bf1981fba5c4200bd280dcf812f8777951a6aaeefebffae5ea082ee",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/model/LiveViewModel.java",
+            "row_sha256": "8954842d4f31659ed06f8aa8678dd76b26ac88ad95fcd1bd9d012680c561cdbc",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackHost.java",
+            "row_sha256": "f998cd562bac9643c02aaae5dc6f57088951aede7b426f47781f5fc91d8e5b1e",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackController.java",
+            "row_sha256": "4462addf12878233bbd7c3cb454ce772e4cf30ffd86b369ac15f50509fd75b20",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackMedia.java",
+            "row_sha256": "1617b39c1abaf9401c1b23171d49bfc8d47625a5c9e218e812e632552fb94344",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+            "row_sha256": "4758c0961905238ff5aa03d9f19ee88748d4562b1824c2892503b13ddadf56a3",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/model/VideoViewModel.java",
+            "row_sha256": "e9295bc2b97f8176eb9b8633a6a99c94fc03b15b5a6f974f5687834e0052d35c",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/server/process/Action.java",
+            "row_sha256": "9897026eb5d90f7c5a3366903ae89f37ef15df7b5229780857f303842d951924",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/values/strings.xml",
+            "row_sha256": "b6765b926520a1b37b32b50dbc29960dab363f6730439e4035aeb40cf66d077c",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/values-zh-rCN/strings.xml",
+            "row_sha256": "de75745f3de15089bdea9eeca1e9c393da3b7bced039dacbc07c7f633908ea12",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/values-zh-rTW/strings.xml",
+            "row_sha256": "24d7b76cf1e8195b22bc87864f1905a9ff21661a0637d5ede2ff33421f951219",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/layout/view_control_live_action.xml",
+            "row_sha256": "206f7f450b52917d7d363afbb7c96c2cafc5a672158f1a78b37e3da80dbc0f22",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/AndroidManifest.xml",
+            "row_sha256": "90751df482781b802a12d323cb0496a0933d7f6602761019d81ddd4ed3acd034",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/ChannelAdapter.java",
+            "row_sha256": "dd8f305fb2d3b0c685f0548e4e8812fe65d31415d8fcb856bfad6888f3c1f36a",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingActivity.java",
+            "row_sha256": "250164146694e3466339c0276f5e99e99ffc1b5b844211680469413de5401f10",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/layout/activity_setting.xml",
+            "row_sha256": "c2af99e926360604f2677e67db90afd1d53d970e88499f169193dab4222ed019",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingXrayActivity.java",
+            "row_sha256": "bde30f6dd5d5f00d84b4d94e4ac90c2d083440977f5013fe610f7e0bf6e1a308",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/assets/index.html",
+            "row_sha256": "0d56cf50a4dae52f447c19ec45e35e55aee1fe885e5b72973bd48fbd14d9b688",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/assets/js/script.js",
+            "row_sha256": "d969ebbdb06e4ca64f693ec0b1bad7a18dc34e11d26dc342d8b4196e856c2465",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/assets/js/navigation.js",
+            "row_sha256": "60c772ceba8baedd81f11d583039e7daabf96be05424268ba72eda09fab0a85e",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/assets/js/i18n.js",
+            "row_sha256": "e69859d8e9489899642550ef43e64d8df72b78d350f3300cd1f44c8bc8255ad1",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/assets/css/ui.css",
+            "row_sha256": "32b94d6c1fbe991bb13081a460949cf91ce260dbe2f6418ccfcc23648173f41a",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+            "row_sha256": "05e67d3d419467e0881817c10d99fedf7d5bbf4d224d76e81991a613169e4a32",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlayerEngineDialog.java",
+            "row_sha256": "ce702e90b8dfb33115b1590790a7a1b66338f88698f7f062f2bd673e4b0ab248",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/layout/view_control_vod_action.xml",
+            "row_sha256": "cb74865aa269c9be7ac566a1cedbf74871ccd51312fe49f560d1a2766a101508",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackController.java",
+            "row_sha256": "204a46a89f257bb88f6b02178923f71e8c230ecaaeb064d65d82c6d5801c93be",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackHost.java",
+            "row_sha256": "32abf4225ba6bea7a6ba5ee57037966ca9b1eb1f8400b8621cf83a025a3055ca",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java",
+            "row_sha256": "07ed3cd8a87c357321d95ada54410d324b8f29a6ee20cdcb9dd5c37c89169c69",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/browse/BrowseTree.java",
+            "row_sha256": "f9fa115e227837066484208b112021ad678ea632c8ecb98c2ade1265e0c07abc",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/browse/LiveBrowse.java",
+            "row_sha256": "405ea6e941be6aa20761663362c924972b1ac7251f34386159b3eb6597a71c03",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/service/LiveMetadata.java",
+            "row_sha256": "61a73dd2c8c10f2727866315951c65e413886dd597a83c5ae884a2d46fa4bdaf",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/layout/activity_setting_xray.xml",
+            "row_sha256": "a5d787ed37467517e3a1e141c56d877f308049899b7d97ccdf051baf49c50eb1",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fingmi/integration/xray/XrayArtworkBitmapLoader.java",
+            "row_sha256": "1d1129f0361d63f8b4f8f1024402545ff35e685b73e67b2adf357f2f71a2479b",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/event/XrayImportEvent.java",
+            "row_sha256": "680f50c7c40b6614c0289b918cd8be8b25f3fd39512cd914fb4f9bdc884dc242",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/event/XrayLiveRulesEvent.java",
+            "row_sha256": "d56c1fa935b529987bcbc5ea16d7608fe576b9751011c4aebc0768f5ecf53808",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/Updater.java",
+            "row_sha256": "12fb02caf4296b29319d8a8ea92e63b9593d68ea0955569d7de2fef1fcc3679d",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/proguard-rules.pro",
+            "row_sha256": "8f84bede266ccb711bea79a8fcca27f55e2ec05a7bdad89eea1e174cdf519cfb",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/api/DanmakuApi.java",
+            "row_sha256": "336b5a54c4f9bc5629ec144bf742bc59b220dcbe2d6243327f674397dd068d59",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          }
+        ]
+      }
+    },
+    {
+      "path": "migration/xray-settings-overlay.json",
+      "sha256": "ad02de0439bbf80c6d49a987b56f3633f1ed27f42b2cc5be3702de56d2409220",
+      "sections": {
+        "settings_rows": [
+          {
+            "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingXrayActivity.java",
+            "row_sha256": "33cb0dedcc7aea16706614504ad49976f841fbcf48acd4f6e071938436a1c049",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/layout/activity_setting_xray.xml",
+            "row_sha256": "69cccf8441907a2292dad09450f7ca35316b3d64633d0a964bdd5d4a410ba112",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/values/strings.xml",
+            "row_sha256": "d5b0cd1faad49e37831589f07f5246e4860322078979a7f1a43cae195812405e",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/values-zh-rCN/strings.xml",
+            "row_sha256": "d34f03b19117451b7e35979978a852daedb6c32daf207ba6197ed1cf8d71bff8",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/values-zh-rTW/strings.xml",
+            "row_sha256": "052746ca10e3757191d537e7cfd1b9623b1d91fb5ac163f7a30ee230999e1496",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          }
+        ]
+      }
+    },
+    {
+      "path": "migration/foreground-recovery.py",
+      "sha256": "ca1ffa9fc8addc9ce125d4bcc4b296e8999b9de958e74401b059afcdcbc4913b",
+      "sections": {
+        "foreground_rows": [
+          {
+            "path": "app/src/main/java/com/fingmi/integration/recovery/FongMiNetworkRecovery.java",
+            "row_sha256": "001963e9b15aea6efb07a7fda22c4b9cff0175134f8cc4164520f48216acf8f8",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/App.java",
+            "row_sha256": "e0ca8e329a6a2b84e2cec1df7a3524aa6caf88b0f99951dbe70f9f5e777ce277",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/mobile/java/com/fongmi/android/tv/ui/fragment/VodFragment.java",
+            "row_sha256": "64c5d4d5a72767401737c4bc435c2896cbc3e96cb2dd2edc447c9a71b1b6fde5",
+            "scope": "MOBILE_READONLY_NOT_IMPORTED"
+          },
+          {
+            "path": "app/src/mobile/java/com/fongmi/android/tv/ui/activity/HomeActivity.java",
+            "row_sha256": "fa8215e80804aa9bfae4743fe684ad46341c38766b5f3e4146469e928b7ac38d",
+            "scope": "MOBILE_READONLY_NOT_IMPORTED"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+            "row_sha256": "676192eb60f1beb56b3d7e9aa2901f0bff10bf67d8e3307bb759757de470fa0c",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+            "row_sha256": "d056f86ea621fb7cb9558677fe2cd39f916975161edcb4ec104f1f76a9196e80",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java",
+            "row_sha256": "fa48f1097799bf1f3bc2a65720a342188ee2ae94e341e4a6efb0f0b0e7ddd2ec",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/api/loader/BaseLoader.java",
+            "row_sha256": "3ee8849ac9a9d911b14e4b59dba63641b7830399b72de2f7eb24ac8c88e0c71b",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "tv-recovery/src/main/java/com/fingmi/tvrecovery/TvNetworkLifecycle.java",
+            "row_sha256": "c6f8821cb016559a1898815a5e1df969bc954e91afdb85d32172bd4f53e31ae5",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/api/loader/SpiderLoader.java",
+            "row_sha256": "e5e5ddac07cba788eeec4882e57cfb2a97886fcdfa8353fb87c79e6c641a3149",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingXrayActivity.java",
+            "row_sha256": "70e686bfab28bcf9cc4e1664ff0e743d9cd0a6db209ed46ab1647de854e8a12d",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/res/layout/activity_setting_xray.xml",
+            "row_sha256": "386bc243687ad0ecded6e538e3c24534efceb1dfa425463ed61a3ef8956b336f",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/event/XrayImportEvent.java",
+            "row_sha256": "1caf7daf4f2b802fd70342e1720853180bf60b69a5515af284a06fa23c954b0b",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/server/process/Action.java",
+            "row_sha256": "5d94b8b0651de9dcd96fe17c0e0f1e1cd3e3dd2faf72b491d1912d5ec13a71d0",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/assets/js/script.js",
+            "row_sha256": "72d41547783a7758fc3cbd92a9aae67a5c860ddd3d06707f942fcc16d1e60c09",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java",
+            "row_sha256": "ea489e95b49add16aa6e1ef8bb67edc007da44aa128fe1a88f5337ad1df9fc38",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/model/SiteViewModel.java",
+            "row_sha256": "9c44b0aed2934bddae15ce69cdc22f50c672032fb87a09b0237caa2b5db43fde",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/api/SiteApi.java",
+            "row_sha256": "3bae5330237c32bbb3ecbb7a7c5f987d8ba7789b814d11859f0817b22b6826d5",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "catvod/src/main/java/com/github/catvod/net/interceptor/RequestInterceptor.java",
+            "row_sha256": "ee3b8de34deeda03904b471ea30cb72ac36e0fadc3e0915663a8d28034f1edef",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "catvod/src/main/java/com/github/catvod/net/interceptor/AuthInterceptor.java",
+            "row_sha256": "78b833dbe5302459ec9cfa1b0bf494db6beadbe7328384c7f29a01ac265646ec",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "catvod/src/main/java/com/github/catvod/net/OkHttp.java",
+            "row_sha256": "af27fc3cc7de4764524d0df87332caa9186e0a0f0d56e82f71e8275adea6398c",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackController.java",
+            "row_sha256": "271966b2a2b0f42c457edb244338a39bb182c6cfe49fff894771329259b0376f",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fingmi/integration/xray/XrayArtworkBitmapLoader.java",
+            "row_sha256": "db85058b5211318eae87d5b3573c58f4cff6426d35fc620bf248d739fa9aadb1",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/service/LiveMetadata.java",
+            "row_sha256": "6d3f16bd53ae6de02699e5c3149fda96d490d11e641058ce8518c86e98760876",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/service/PlaybackService.java",
+            "row_sha256": "7d84716dc43a1b3f3e786b1d80be596a8b8cd1edc5227da40ee5eaf3e85fbe36",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/player/extractor/Strm.java",
+            "row_sha256": "69ba36c3ed5e9c0f6cb6080b21c39e04bc5748b45837068662b270e5630d5a60",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/player/extractor/Source.java",
+            "row_sha256": "eb9f20d49644c4e9ca31a81e89f20cb5ae46ae31360e1f51f541853707426129",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/api/LiveApi.java",
+            "row_sha256": "dd1b7d85dde98ee25a6dfd593d412a1610fd92c6f5d5e8d3dd687cf6538cb620",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlayRequest.java",
+            "row_sha256": "00f98fd642c32d84ad47ea23b9b1f022926b0b5023ea7059dc1165bdb3137a19",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LiveDataSource.java",
+            "row_sha256": "6763fb1fb23b35c26157afb4be456494431ac282264d8cdda4ba16ec6d27997a",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackHost.java",
+            "row_sha256": "3c776d51bbfb00649300b483e51a2a382ed8ec34dfbedc2471ac5c4c04479b0f",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          },
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/model/LiveViewModel.java",
+            "row_sha256": "4442fc1bb21764f39327a02d3f66067033e3ec8ab478e05e81c8510565c1c1c3",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          }
+        ]
+      }
+    },
+    {
+      "path": "migration/xray-explicit-stop.py",
+      "sha256": "d7e2d25b3ee9f54d1c32121f2e8671bd79af9b270d7443afeed6c33c5443ba94",
+      "sections": {
+        "explicit_stop": [
+          {
+            "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+            "row_sha256": "f499269e0ed73a6432dc93f49fe02f86fc79abea276087b145ca1884b7e053ad",
+            "scope": "TV_OR_SHARED_PROJECTION_REQUIRES_SEMANTIC_MAPPING"
+          }
+        ]
+      }
+    }
+  ],
+  "source_notes": [
+    "563 PROJECT expressly limits own business to playback Xray and TV network recovery; fork/build/update guard is separate.",
+    "590 README retains that boundary. Its migration media wrappers reconstruct upstream private media APIs, not automatically a new user feature. Current upstream behavior and explicit renderer limitations are tracked separately.",
+    "This lists every main Java/AIDL/manifest input in xray and tv-recovery of both historical commits. It does not claim every host projection/media wrapper semantic decision or 593 candidate is now closed."
+  ],
+  "remaining": [
+    "Map all 590 host/foreground projection rows to specific current hooks or explained replacements.",
+    "Complete adapted 593 candidate semantic review; source presence alone is insufficient.",
+    "Native Xray Android/Hisense tests and full ordinary custom UI paths remain open."
+  ]
+}

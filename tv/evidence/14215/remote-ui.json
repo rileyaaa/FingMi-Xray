@@ -1,0 +1,348 @@
+{
+  "artifact": {
+    "lane": "remote-ui",
+    "run": 52895057379,
+    "artifact_id": 18301651378,
+    "artifact_size": 6020917,
+    "artifact_sha256": "74c6941588d8e5ef69b7ab6f489a25eb4e2478ba2548091be4b8e7fc297cf1ba"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "50d7c568dc7952d8999e81a262f38727c4620e235df70e99adb2cba5d2cb3312",
+        "native_libraries": 15,
+        "signer_sha256": "ca914c347243084b6392d2a80a3cec6fbcad892537d1d3f95ff0b51c136b5a3b"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "32ef1e21f6ede12a17366b0502c9cb1a87283a580389cd5253a7c73146416d1d",
+        "native_libraries": 15,
+        "signer_sha256": "ca914c347243084b6392d2a80a3cec6fbcad892537d1d3f95ff0b51c136b5a3b"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+    "package": "com.fongmi.android.tv.tv598test",
+    "mode": "remote-ui",
+    "environment": "API30 official x86_64 ARM translation, not physical TV",
+    "results": [
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "MP4",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10441
+            ],
+            "session_samples": [
+              [
+                3,
+                10441
+              ],
+              [
+                3,
+                13443
+              ]
+            ],
+            "changed_sample_bytes": 11802,
+            "remote_ui": {
+              "state": "PASS",
+              "checks": [
+                "PAUSED_STATUS_MATCHES_ANDROID",
+                "PLAY_ADVANCES",
+                "PAUSE_STABLE",
+                "SEEK_MATCHES_ANDROID",
+                "SPEED_SET_AND_RESET",
+                "WRONG_KEY_REJECTED",
+                "NEW_ITEM_HAS_NEW_KEY",
+                "RETIRED_KEY_CANNOT_CHANGE_NEW_ITEM",
+                "CURRENT_KEY_STILL_WORKS"
+              ],
+              "scope": "real packaged Android web endpoint, status, play/pause/seek/speed and retired-item command rejection; not phone browser rendering, QR, discovery, external-network or delayed JS fetch test",
+              "played_position_ms": [
+                17218,
+                20269
+              ],
+              "media_session_anchor_samples": [
+                [
+                  3,
+                  16724
+                ],
+                [
+                  3,
+                  19868
+                ]
+              ],
+              "resume_changed_sample_bytes": 8442,
+              "new_item_position_ms": [
+                541,
+                3322
+              ],
+              "forward_cleanup": true
+            },
+            "position_ms": [
+              10441,
+              13443
+            ],
+            "requested_paths": [
+              "/clip.mp4",
+              "/remote-next.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MP4",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11000
+            ],
+            "session_samples": [
+              [
+                3,
+                11000
+              ],
+              [
+                3,
+                13917
+              ]
+            ],
+            "changed_sample_bytes": 8854,
+            "remote_ui": {
+              "state": "PASS",
+              "checks": [
+                "PAUSED_STATUS_MATCHES_ANDROID",
+                "PLAY_ADVANCES",
+                "PAUSE_STABLE",
+                "SEEK_MATCHES_ANDROID",
+                "SPEED_SET_AND_RESET",
+                "WRONG_KEY_REJECTED",
+                "NEW_ITEM_HAS_NEW_KEY",
+                "RETIRED_KEY_CANNOT_CHANGE_NEW_ITEM",
+                "CURRENT_KEY_STILL_WORKS"
+              ],
+              "scope": "real packaged Android web endpoint, status, play/pause/seek/speed and retired-item command rejection; not phone browser rendering, QR, discovery, external-network or delayed JS fetch test",
+              "played_position_ms": [
+                16667,
+                20000
+              ],
+              "media_session_anchor_samples": [
+                [
+                  3,
+                  16500
+                ],
+                [
+                  3,
+                  19417
+                ]
+              ],
+              "resume_changed_sample_bytes": 7772,
+              "new_item_position_ms": [
+                167,
+                2500
+              ],
+              "forward_cleanup": true
+            },
+            "position_ms": [
+              11000,
+              13917
+            ],
+            "requested_paths": [
+              "/clip.mp4",
+              "/remote-next.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "MP4",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10431
+            ],
+            "session_samples": [
+              [
+                3,
+                10431
+              ],
+              [
+                3,
+                13436
+              ]
+            ],
+            "changed_sample_bytes": 10438,
+            "remote_ui": {
+              "state": "PASS",
+              "checks": [
+                "PAUSED_STATUS_MATCHES_ANDROID",
+                "PLAY_ADVANCES",
+                "PAUSE_STABLE",
+                "SEEK_MATCHES_ANDROID",
+                "SPEED_SET_AND_RESET",
+                "WRONG_KEY_REJECTED",
+                "NEW_ITEM_HAS_NEW_KEY",
+                "RETIRED_KEY_CANNOT_CHANGE_NEW_ITEM",
+                "CURRENT_KEY_STILL_WORKS"
+              ],
+              "scope": "real packaged Android web endpoint, status, play/pause/seek/speed and retired-item command rejection; not phone browser rendering, QR, discovery, external-network or delayed JS fetch test",
+              "played_position_ms": [
+                17184,
+                19184
+              ],
+              "media_session_anchor_samples": [
+                [
+                  3,
+                  15721
+                ],
+                [
+                  3,
+                  18743
+                ]
+              ],
+              "resume_changed_sample_bytes": 10222,
+              "new_item_position_ms": [
+                555,
+                2131
+              ],
+              "forward_cleanup": true
+            },
+            "position_ms": [
+              10431,
+              13436
+            ],
+            "requested_paths": [
+              "/clip.mp4",
+              "/remote-next.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MP4",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10000
+            ],
+            "session_samples": [
+              [
+                3,
+                10000
+              ],
+              [
+                3,
+                13083
+              ]
+            ],
+            "changed_sample_bytes": 12065,
+            "remote_ui": {
+              "state": "PASS",
+              "checks": [
+                "PAUSED_STATUS_MATCHES_ANDROID",
+                "PLAY_ADVANCES",
+                "PAUSE_STABLE",
+                "SEEK_MATCHES_ANDROID",
+                "SPEED_SET_AND_RESET",
+                "WRONG_KEY_REJECTED",
+                "NEW_ITEM_HAS_NEW_KEY",
+                "RETIRED_KEY_CANNOT_CHANGE_NEW_ITEM",
+                "CURRENT_KEY_STILL_WORKS"
+              ],
+              "scope": "real packaged Android web endpoint, status, play/pause/seek/speed and retired-item command rejection; not phone browser rendering, QR, discovery, external-network or delayed JS fetch test",
+              "played_position_ms": [
+                15500,
+                19250
+              ],
+              "media_session_anchor_samples": [
+                [
+                  3,
+                  15500
+                ],
+                [
+                  3,
+                  18667
+                ]
+              ],
+              "resume_changed_sample_bytes": 5134,
+              "new_item_position_ms": [
+                167,
+                3500
+              ],
+              "forward_cleanup": true
+            },
+            "position_ms": [
+              10000,
+              13083
+            ],
+            "requested_paths": [
+              "/clip.mp4",
+              "/remote-next.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  }
+}

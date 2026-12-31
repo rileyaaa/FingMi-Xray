@@ -1,0 +1,54 @@
+import java.util.*;
+import androidx.media3.common.*;
+import androidx.media3.common.util.*;
+import androidx.media3.datasource.cache.*;
+
+public final class RuntimeGuardsContract {
+ static int checks;
+ static void check(boolean yes,String why){checks++;if(!yes)throw new AssertionError(why);}
+ static final class Time implements Clock,HandlerWrapper {
+  long now;final Map<Runnable,Long> pending=new IdentityHashMap<>();
+  public long elapsedRealtime(){return now;}
+  public HandlerWrapper createHandler(Object l,Object c){return this;}
+  public void removeCallbacks(Runnable r){pending.remove(r);}
+  public boolean postDelayed(Runnable r,long delay){pending.put(r,now+delay);return true;}
+  void advance(long ms){now+=ms;for(;;){Runnable r=pending.entrySet().stream().filter(e->e.getValue()<=now).map(Map.Entry::getKey).findFirst().orElse(null);if(r==null)return;pending.remove(r);r.run();}}
+ }
+ static final class P implements Player {
+  final List<Listener> listeners=new ArrayList<>();MediaItem item=new MediaItem();int state=STATE_BUFFERING,index,suppression;boolean command=true,play=true;Object error;long position,buffered;
+  public boolean isCommandAvailable(int c){return command;}public MediaItem getCurrentMediaItem(){return item;}
+  public int getCurrentMediaItemIndex(){return index;}public int getPlaybackState(){return state;}
+  public Object getPlayerError(){return error;}public Object getApplicationLooper(){return this;}
+  public boolean getPlayWhenReady(){return play;}public int getPlaybackSuppressionReason(){return suppression;}
+  public long getContentPosition(){return position;}public long getContentBufferedPosition(){return buffered;}
+  public void addListener(Listener l){listeners.add(l);}public void removeListener(Listener l){listeners.remove(l);}
+  void event(){for(var l:List.copyOf(listeners))l.onEvents(this,new Events());}
+  void ready(){state=STATE_READY;event();}void buffer(){state=STATE_BUFFERING;event();}
+ }
+ static final class Disk implements Cache {
+  final TvCacheEvictor evictor;final List<CacheSpan> spans=new ArrayList<>();
+  Disk(long max){evictor=new TvCacheEvictor(max);evictor.onCacheInitialized();}
+  synchronized CacheSpan add(String key,long bytes,long time){var s=new CacheSpan(key,bytes,time);spans.add(s);evictor.onSpanAdded(this,s);return s;}
+  public synchronized void removeSpan(CacheSpan s){check(Thread.holdsLock(this),"cache monitor held");check(spans.remove(s),"remove known span");evictor.onSpanRemoved(this,s);}
+ }
+ public static void main(String[] args){
+  Time time=new Time();P p=new P();int[] expired={0};PlaybackRebufferTimeout guard=new PlaybackRebufferTimeout(time);
+  guard.start(p,15000,()->expired[0]++);time.advance(60000);check(expired[0]==0&&time.pending.isEmpty(),"initial preparation not rebuffer");
+  p.ready();p.buffer();time.advance(14999);check(expired[0]==0,"not early");time.advance(1);check(expired[0]==1&&p.listeners.isEmpty(),"no-progress timeout exactly once detaches");time.advance(99999);check(expired[0]==1,"no repeat expiration");
+  guard.start(p,15000,()->expired[0]++);p.ready();p.buffer();time.advance(10000);p.buffered=1000;time.advance(1000);time.advance(10000);check(expired[0]==1,"buffer progress resets deadline");
+  p.play=false;p.event();time.advance(60000);check(expired[0]==1&&time.pending.isEmpty(),"paused user not timed out");p.play=true;p.event();time.advance(14999);check(expired[0]==1,"resume starts fresh budget");
+  Runnable stale=time.pending.keySet().iterator().next();guard.cancel();stale.run();check(expired[0]==1&&p.listeners.isEmpty(),"stale callback cannot act");
+  guard.start(p,15000,()->expired[0]++);p.ready();p.buffer();p.item=new MediaItem();p.event();time.advance(60000);check(expired[0]==1,"new item never inherits ready");
+  p.ready();p.buffer();p.index++;p.event();time.advance(60000);check(expired[0]==1,"new occurrence never inherits ready");
+  p.ready();p.buffer();p.suppression=1;p.event();time.advance(60000);check(expired[0]==1,"suppressed playback ignored");p.suppression=0;p.event();p.error=new Object();p.event();time.advance(60000);check(expired[0]==1,"existing error not replaced");
+  p.error=null;p.ready();p.buffer();p.command=false;p.event();time.advance(60000);check(expired[0]==1,"unavailable current-item command cancels");p.command=true;p.event();time.advance(60000);check(expired[0]==1,"command restored requires fresh ready");
+  p.ready();p.buffer();P next=new P();guard.start(next,15000,()->expired[0]+=10);p.event();time.advance(60000);check(expired[0]==1&&p.listeners.isEmpty(),"replacement owner immune");guard.cancel();
+  PlaybackPreparationTimeout preparation=new PlaybackPreparationTimeout(time);preparation.start(next,1000,()->expired[0]++);time.advance(999);check(expired[0]==1,"initial timeout separate");next.ready();time.advance(1);check(expired[0]==1&&next.listeners.isEmpty(),"ready cancels preparation");
+  next.buffer();preparation.start(next,1000,()->expired[0]++);time.advance(1000);check(expired[0]==2,"initial timeout fires");
+  Disk d=new Disk(100);var a=d.add("a",60,1);var b=d.add("b",40,2);check(d.spans.size()==2,"cache full retained");d.evictor.setMaxBytes(50);check(d.spans.equals(List.of(b)),"shrink removes oldest immediately");d.evictor.setMaxBytes(200);var c=d.add("c",100,3);check(d.spans.size()==2,"grow preserves cache");d.evictor.setMaxBytes(0);check(d.spans.isEmpty(),"zero budget clears");
+  boolean rejected=false;try{d.evictor.setMaxBytes(-1);}catch(IllegalArgumentException expected){rejected=true;}check(rejected,"negative budget rejected");
+  d.evictor.setMaxBytes(Long.MAX_VALUE);d.add("large",100,1);synchronized(d){d.evictor.onStartFile(d,"incoming",0,Long.MAX_VALUE);}check(d.spans.isEmpty(),"reservation addition cannot overflow");
+  Disk touched=new Disk(10);a=touched.add("a",5,Long.MIN_VALUE);b=touched.add("b",5,Long.MAX_VALUE);var fresh=new CacheSpan("a",5,Long.MAX_VALUE);synchronized(touched){touched.spans.remove(a);touched.spans.add(fresh);touched.evictor.onSpanTouched(touched,a,fresh);}touched.evictor.setMaxBytes(5);check(touched.spans.equals(List.of(b)),"touch ordering and equal-time deterministic tie");
+  System.out.println("TV598_RUNTIME_GUARDS "+checks+" checks; inert clock/player/cache boundaries, NOT Android runtime");
+ }
+}

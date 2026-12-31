@@ -1,0 +1,982 @@
+{
+  "artifact": {
+    "lane": "guide-ui",
+    "run": 52907977228,
+    "artifact_id": 18307122257,
+    "artifact_size": 1557594,
+    "artifact_sha256": "5c3e88d0a9d4b1a11eeb1e50e962694925c89dfb0bbc99a986fee055e4155f8b"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "6d687f3bd25eef499e3a6860a0d20a11d9434bb40c2f3013662410342d335077",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "e269ac988950e6f4276ea0934bc208b66d036108d2bb5e5b96f11a8e980a3719",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 translated, not physical TV",
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "id": "NORMAL_GUIDE_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "NORMAL_LIVE_IMPORT",
+              "FIRST_CHANNEL_PLAYING",
+              "ORDINARY_GUIDE_ROWS_AND_REOPEN",
+              "REMOTE_SWITCH_PLAYING",
+              "ORDINARY_GUIDE_ROWS_AND_REOPEN",
+              "NORMAL_LIVE_EXIT"
+            ],
+            "output_setting": "Surface",
+            "stations": [
+              {
+                "number": "0",
+                "path": "/clip0.mp4",
+                "position_ms": [
+                  2659,
+                  10374
+                ],
+                "changed_sample_bytes": 12789
+              },
+              {
+                "number": "1",
+                "path": "/clip1.mp4",
+                "position_ms": [
+                  2695,
+                  7280
+                ],
+                "changed_sample_bytes": 14008
+              }
+            ],
+            "last_station_observation": {
+              "expected": "1",
+              "sample": [
+                "1",
+                3,
+                0
+              ],
+              "requests": [
+                "/clip1.mp4"
+              ],
+              "owner_current": true
+            },
+            "guides": [
+              {
+                "state": "PASS",
+                "station": "0",
+                "observations": [
+                  {
+                    "rows": [
+                      [
+                        "Atlas One Current",
+                        "Today 03:58 ~ 06:58",
+                        "true"
+                      ],
+                      [
+                        "Atlas One Next",
+                        "Today 04:43 ~ 08:28",
+                        "false"
+                      ]
+                    ],
+                    "guide_request_count": 1
+                  },
+                  {
+                    "rows": [
+                      [
+                        "Atlas One Current",
+                        "Today 03:58 ~ 06:58",
+                        "true"
+                      ],
+                      [
+                        "Atlas One Next",
+                        "Today 04:43 ~ 08:28",
+                        "false"
+                      ]
+                    ],
+                    "guide_request_count": 1
+                  }
+                ],
+                "expected_time_variants": [
+                  [
+                    "Today 03:58 ~ 06:58",
+                    "Today 04:43 ~ 08:28"
+                  ],
+                  [
+                    "今天 03:58 ~ 06:58",
+                    "今天 04:43 ~ 08:28"
+                  ]
+                ],
+                "last_check": {
+                  "first": {
+                    "panes": 1,
+                    "nodes": [
+                      {
+                        "id": "epgData",
+                        "text": "<empty-or-other>",
+                        "bounds": "[0,0][241,720]",
+                        "clickable": "false",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,16][225,104]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "true",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas One Current",
+                        "bounds": "[32,32][197,61]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 03:58 ~ 06:58",
+                        "bounds": "[32,61][209,88]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,104][225,192]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas One Next",
+                        "bounds": "[32,120][170,149]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:43 ~ 08:28",
+                        "bounds": "[32,149][209,176]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      }
+                    ]
+                  },
+                  "second": {
+                    "panes": 1,
+                    "nodes": [
+                      {
+                        "id": "epgData",
+                        "text": "<empty-or-other>",
+                        "bounds": "[0,0][241,720]",
+                        "clickable": "false",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,16][225,104]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "true",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas One Current",
+                        "bounds": "[32,32][197,61]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 03:58 ~ 06:58",
+                        "bounds": "[32,61][209,88]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,104][225,192]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas One Next",
+                        "bounds": "[32,120][170,149]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:43 ~ 08:28",
+                        "bounds": "[32,149][209,176]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      }
+                    ]
+                  },
+                  "owned": true,
+                  "first_valid": true,
+                  "second_valid": true,
+                  "equal": true
+                },
+                "scope": "ordinary Center/Right, exact overlapping programme rows with one selected, same owner twice and reopening cached day, full fixture XML and matching logo response; no logo-pixel, cross-day, catch-up, proxy or physical TV claim"
+              },
+              {
+                "state": "PASS",
+                "station": "1",
+                "observations": [
+                  {
+                    "rows": [
+                      [
+                        "Atlas Two Current",
+                        "Today 03:58 ~ 06:58",
+                        "true"
+                      ],
+                      [
+                        "Atlas Two Next",
+                        "Today 04:43 ~ 08:28",
+                        "false"
+                      ]
+                    ],
+                    "guide_request_count": 1
+                  },
+                  {
+                    "rows": [
+                      [
+                        "Atlas Two Current",
+                        "Today 03:58 ~ 06:58",
+                        "true"
+                      ],
+                      [
+                        "Atlas Two Next",
+                        "Today 04:43 ~ 08:28",
+                        "false"
+                      ]
+                    ],
+                    "guide_request_count": 1
+                  }
+                ],
+                "expected_time_variants": [
+                  [
+                    "Today 03:58 ~ 06:58",
+                    "Today 04:43 ~ 08:28"
+                  ],
+                  [
+                    "今天 03:58 ~ 06:58",
+                    "今天 04:43 ~ 08:28"
+                  ]
+                ],
+                "last_check": {
+                  "first": {
+                    "panes": 1,
+                    "nodes": [
+                      {
+                        "id": "epgData",
+                        "text": "<empty-or-other>",
+                        "bounds": "[0,0][241,720]",
+                        "clickable": "false",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,16][225,104]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "true",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas Two Current",
+                        "bounds": "[32,32][201,61]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 03:58 ~ 06:58",
+                        "bounds": "[32,61][209,88]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,104][225,192]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas Two Next",
+                        "bounds": "[32,120][174,149]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:43 ~ 08:28",
+                        "bounds": "[32,149][209,176]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      }
+                    ]
+                  },
+                  "second": {
+                    "panes": 1,
+                    "nodes": [
+                      {
+                        "id": "epgData",
+                        "text": "<empty-or-other>",
+                        "bounds": "[0,0][241,720]",
+                        "clickable": "false",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,16][225,104]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "true",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas Two Current",
+                        "bounds": "[32,32][201,61]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 03:58 ~ 06:58",
+                        "bounds": "[32,61][209,88]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,104][225,192]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas Two Next",
+                        "bounds": "[32,120][174,149]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:43 ~ 08:28",
+                        "bounds": "[32,149][209,176]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      }
+                    ]
+                  },
+                  "owned": true,
+                  "first_valid": true,
+                  "second_valid": true,
+                  "equal": true
+                },
+                "scope": "ordinary Center/Right, exact overlapping programme rows with one selected, same owner twice and reopening cached day, full fixture XML and matching logo response; no logo-pixel, cross-day, catch-up, proxy or physical TV claim"
+              }
+            ],
+            "navigation": {
+              "state": "PASS",
+              "scope": "ordinary TAB leaves touch mode; same fullscreen owner and stable input focus; no channel key used"
+            },
+            "scope": "normal M3U import and Home Live; two matching station titles/real requests/changing frames/advancing time, one actual D-pad channel switch, pause/resume/exit; separate catchup_ui evidence when present, otherwise no catch-up claim; no rapid switching, proxy or physical TV claim"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "id": "NORMAL_GUIDE_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "NORMAL_LIVE_IMPORT",
+              "FIRST_CHANNEL_PLAYING",
+              "ORDINARY_GUIDE_ROWS_AND_REOPEN",
+              "REMOTE_SWITCH_PLAYING",
+              "ORDINARY_GUIDE_ROWS_AND_REOPEN",
+              "NORMAL_LIVE_EXIT"
+            ],
+            "output_setting": "Surface",
+            "stations": [
+              {
+                "number": "0",
+                "path": "/clip0.mp4",
+                "position_ms": [
+                  1619,
+                  7434
+                ],
+                "changed_sample_bytes": 8099
+              },
+              {
+                "number": "1",
+                "path": "/clip1.mp4",
+                "position_ms": [
+                  1437,
+                  7427
+                ],
+                "changed_sample_bytes": 2934
+              }
+            ],
+            "last_station_observation": {
+              "expected": "1",
+              "sample": [
+                "1",
+                3,
+                0
+              ],
+              "requests": [
+                "/clip0.mp4",
+                "/clip1.mp4"
+              ],
+              "owner_current": true
+            },
+            "guides": [
+              {
+                "state": "PASS",
+                "station": "0",
+                "observations": [
+                  {
+                    "rows": [
+                      [
+                        "Atlas One Current",
+                        "Today 04:01 ~ 07:01",
+                        "true"
+                      ],
+                      [
+                        "Atlas One Next",
+                        "Today 04:46 ~ 08:31",
+                        "false"
+                      ]
+                    ],
+                    "guide_request_count": 1
+                  },
+                  {
+                    "rows": [
+                      [
+                        "Atlas One Current",
+                        "Today 04:01 ~ 07:01",
+                        "true"
+                      ],
+                      [
+                        "Atlas One Next",
+                        "Today 04:46 ~ 08:31",
+                        "false"
+                      ]
+                    ],
+                    "guide_request_count": 1
+                  }
+                ],
+                "expected_time_variants": [
+                  [
+                    "Today 04:01 ~ 07:01",
+                    "Today 04:46 ~ 08:31"
+                  ],
+                  [
+                    "今天 04:01 ~ 07:01",
+                    "今天 04:46 ~ 08:31"
+                  ]
+                ],
+                "last_check": {
+                  "first": {
+                    "panes": 1,
+                    "nodes": [
+                      {
+                        "id": "epgData",
+                        "text": "<empty-or-other>",
+                        "bounds": "[0,0][241,720]",
+                        "clickable": "false",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,16][225,104]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "true",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas One Current",
+                        "bounds": "[32,32][197,61]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:01 ~ 07:01",
+                        "bounds": "[32,61][209,88]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,104][225,192]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas One Next",
+                        "bounds": "[32,120][170,149]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:46 ~ 08:31",
+                        "bounds": "[32,149][209,176]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      }
+                    ]
+                  },
+                  "second": {
+                    "panes": 1,
+                    "nodes": [
+                      {
+                        "id": "epgData",
+                        "text": "<empty-or-other>",
+                        "bounds": "[0,0][241,720]",
+                        "clickable": "false",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,16][225,104]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "true",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas One Current",
+                        "bounds": "[32,32][197,61]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:01 ~ 07:01",
+                        "bounds": "[32,61][209,88]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,104][225,192]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas One Next",
+                        "bounds": "[32,120][170,149]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:46 ~ 08:31",
+                        "bounds": "[32,149][209,176]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      }
+                    ]
+                  },
+                  "owned": true,
+                  "first_valid": true,
+                  "second_valid": true,
+                  "equal": true
+                },
+                "scope": "ordinary Center/Right, exact overlapping programme rows with one selected, same owner twice and reopening cached day, full fixture XML and matching logo response; no logo-pixel, cross-day, catch-up, proxy or physical TV claim"
+              },
+              {
+                "state": "PASS",
+                "station": "1",
+                "observations": [
+                  {
+                    "rows": [
+                      [
+                        "Atlas Two Current",
+                        "Today 04:01 ~ 07:01",
+                        "true"
+                      ],
+                      [
+                        "Atlas Two Next",
+                        "Today 04:46 ~ 08:31",
+                        "false"
+                      ]
+                    ],
+                    "guide_request_count": 1
+                  },
+                  {
+                    "rows": [
+                      [
+                        "Atlas Two Current",
+                        "Today 04:01 ~ 07:01",
+                        "true"
+                      ],
+                      [
+                        "Atlas Two Next",
+                        "Today 04:46 ~ 08:31",
+                        "false"
+                      ]
+                    ],
+                    "guide_request_count": 1
+                  }
+                ],
+                "expected_time_variants": [
+                  [
+                    "Today 04:01 ~ 07:01",
+                    "Today 04:46 ~ 08:31"
+                  ],
+                  [
+                    "今天 04:01 ~ 07:01",
+                    "今天 04:46 ~ 08:31"
+                  ]
+                ],
+                "last_check": {
+                  "first": {
+                    "panes": 1,
+                    "nodes": [
+                      {
+                        "id": "epgData",
+                        "text": "<empty-or-other>",
+                        "bounds": "[0,0][241,720]",
+                        "clickable": "false",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,16][225,104]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "true",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas Two Current",
+                        "bounds": "[32,32][201,61]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:01 ~ 07:01",
+                        "bounds": "[32,61][209,88]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,104][225,192]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas Two Next",
+                        "bounds": "[32,120][174,149]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:46 ~ 08:31",
+                        "bounds": "[32,149][209,176]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      }
+                    ]
+                  },
+                  "second": {
+                    "panes": 1,
+                    "nodes": [
+                      {
+                        "id": "epgData",
+                        "text": "<empty-or-other>",
+                        "bounds": "[0,0][241,720]",
+                        "clickable": "false",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,16][225,104]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "true",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas Two Current",
+                        "bounds": "[32,32][201,61]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:01 ~ 07:01",
+                        "bounds": "[32,61][209,88]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "true"
+                      },
+                      {
+                        "id": "",
+                        "text": "<empty-or-other>",
+                        "bounds": "[16,104][225,192]",
+                        "clickable": "true",
+                        "focusable": "true",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "title",
+                        "text": "Atlas Two Next",
+                        "bounds": "[32,120][174,149]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      },
+                      {
+                        "id": "time",
+                        "text": "Today 04:46 ~ 08:31",
+                        "bounds": "[32,149][209,176]",
+                        "clickable": "false",
+                        "focusable": "false",
+                        "focused": "false",
+                        "enabled": "true",
+                        "selected": "false"
+                      }
+                    ]
+                  },
+                  "owned": true,
+                  "first_valid": true,
+                  "second_valid": true,
+                  "equal": true
+                },
+                "scope": "ordinary Center/Right, exact overlapping programme rows with one selected, same owner twice and reopening cached day, full fixture XML and matching logo response; no logo-pixel, cross-day, catch-up, proxy or physical TV claim"
+              }
+            ],
+            "navigation": {
+              "state": "PASS",
+              "scope": "ordinary TAB leaves touch mode; same fullscreen owner and stable input focus; no channel key used"
+            },
+            "scope": "normal M3U import and Home Live; two matching station titles/real requests/changing frames/advancing time, one actual D-pad channel switch, pause/resume/exit; separate catchup_ui evidence when present, otherwise no catch-up claim; no rapid switching, proxy or physical TV claim"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  }
+}

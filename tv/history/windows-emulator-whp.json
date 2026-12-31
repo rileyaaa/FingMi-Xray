@@ -1,0 +1,71 @@
+{
+  "state": "WHP_CAPABILITY_ONLY_NOT_EMULATOR_PASS",
+  "run": 52896151291,
+  "driver": "1386d0d1042e028ee2b7ae4aaf52fac26a6e6f18",
+  "artifact_id": 18301448877,
+  "artifact_size": 1487,
+  "artifact_sha256": "dc40ea8c2f96ae72676736475faa462be77866521fba8e5a1a59882c2f655d94",
+  "receipts": {
+    "windows-emulator-feasibility.json": {
+      "processors": [
+        {
+          "Name": "AMD EPYC 9V45 96-Core Processor                ",
+          "NumberOfCores": 2,
+          "NumberOfLogicalProcessors": 4,
+          "VMMonitorModeExtensions": false,
+          "VirtualizationFirmwareEnabled": true,
+          "SecondLevelAddressTranslationExtensions": false
+        }
+      ],
+      "imageVersion": "20261213.340.1",
+      "observedUtc": "2026-12-31T03:45:58.3466967Z",
+      "state": "CAPABILITY_OBSERVATION_ONLY_NOT_EMULATOR_OR_APP_PASS",
+      "cpuid": {
+        "hypervisorAdvertised": true,
+        "svmAdvertised": false,
+        "vmxAdvertised": false
+      },
+      "host": {
+        "HypervisorPresent": true
+      },
+      "image": "win25-vs2026",
+      "unchanged": "No emulator download/install, no guest started, no drivers/Hyper-V/security settings changed, no personal machine or Freestyle accessed",
+      "scope": "Determine whether the existing hosted Windows runner is a plausible vendor-emulator route; WMI flags alone are not proof of actual MuMu compatibility",
+      "optionalFeatures": [
+        {
+          "state": "Enabled",
+          "name": "HypervisorPlatform"
+        },
+        {
+          "state": "Enabled",
+          "name": "VirtualMachinePlatform"
+        },
+        {
+          "state": "",
+          "name": "Microsoft-Hyper-V-All"
+        }
+      ]
+    },
+    "windows-whp-capability.json": {
+      "hypervisorPresent": true,
+      "observedUtc": "2026-12-31T03:46:01.7553737Z",
+      "sources": [
+        "https://learn.microsoft.com/en-us/virtualization/api/hypervisor-platform/funcs/whvgetcapability",
+        "https://learn.microsoft.com/en-us/virtualization/api/hypervisor-platform/funcs/whvpartitionpropertydatatypes",
+        "https://learn.microsoft.com/en-us/virtualization/api/hypervisor-platform/funcs/whvsetuppartition"
+      ],
+      "emptyPartitionSetupSucceeded": true,
+      "capabilityHResult": "0x00000000",
+      "scope": "Query the installed Microsoft API; if advertised, create/configure/delete one empty partition. No guest memory, vCPU, guest execution, software download/install, feature/security/driver changes, personal device or Freestyle access.",
+      "image": "win25-vs2026",
+      "createHResult": "0x00000000",
+      "deleteHResult": "0x00000000",
+      "imageVersion": "20261213.340.1",
+      "setupHResult": "0x00000000",
+      "bytesWritten": 4,
+      "partitionCleanup": "DELETED",
+      "state": "WHP_CAPABILITY_ONLY_NOT_MUMU_OR_ANDROID_OR_APP_PASS",
+      "processorCountHResult": "0x00000000"
+    }
+  }
+}

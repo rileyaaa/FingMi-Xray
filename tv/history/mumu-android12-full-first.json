@@ -1,0 +1,78 @@
+{
+  "state": "NO_ANDROID12_TEST_DEFAULT15_HOST_VM_CREATION_FAILED",
+  "driver": "c829a1edbfae0cc7f84e61423cf3f418723b819e",
+  "run": 52914078231,
+  "job": 163818208484,
+  "artifact_id": 18309607134,
+  "artifact_size": 6298668,
+  "artifact_sha256": "5ac3544074fe6c82cb78ca9be43e35468daa1a05c7709cbbccab773f61844cdb",
+  "provision": {
+    "failure": "OFFICIAL_INCLUDED_TOOLS_MISSING",
+    "commands": [],
+    "observations": [],
+    "scope": "Use the fresh default15 guest only to bootstrap official12 setup, stop it once the12 GUI download is active, and run product tests only in12. No security change, image export, optional trial, account or private node. Further dialogs are observed, never blindly accepted.",
+    "state": "ANDROID12_PROVISION_EXCEPTION"
+  },
+  "fresh_default_instance": {
+    "0": {
+      "adb_host_ip": "127.0.0.1",
+      "adb_port": 16384,
+      "android_version": "15.0",
+      "created_timestamp": 1798697829944640,
+      "disk_size_bytes": 101333504,
+      "error_code": 0,
+      "hyperv_enabled": true,
+      "index": "0",
+      "info_source": "rpc",
+      "is_android_started": false,
+      "is_main": false,
+      "is_process_started": true,
+      "launch_err_code": -6805,
+      "launch_err_msg": "VERR_NEM_VM_CREATE_FAILED",
+      "launch_time": 223491,
+      "main_wnd": "00020296",
+      "name": "Android Device",
+      "pid": 4836,
+      "player_state": "start_finished",
+      "render_wnd": "000402A2",
+      "vt_enabled": true
+    }
+  },
+  "security": {
+    "securityAfterEngine": {
+      "running": [
+        0
+      ],
+      "configured": [
+        0
+      ],
+      "antivirus": true,
+      "realtime": false,
+      "vbs": 2
+    },
+    "securityBefore": {
+      "running": [
+        0
+      ],
+      "configured": [
+        0
+      ],
+      "antivirus": true,
+      "realtime": false,
+      "vbs": 2
+    },
+    "securityAfterInstall": {
+      "running": [
+        0
+      ],
+      "configured": [
+        0
+      ],
+      "antivirus": true,
+      "realtime": false,
+      "vbs": 2
+    }
+  },
+  "observed_ui": "Startup failed / abnormal runtime environment, Repair button NOT clicked",
+  "interpretation": "Failure before Android12 was attempted, not an Android12/core failure. The driver incorrectly withheld an existing ADB executable when default15 was not ready; next driver passes verified installed tools independently while keeping product tests gated on ready12. No Windows security change."
+}

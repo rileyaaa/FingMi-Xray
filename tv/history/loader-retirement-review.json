@@ -1,0 +1,36 @@
+{
+  "state": "BOUNDED_GENERATION_RETIREMENT_HOST_AND_657_DUAL_ABI_BUILD_PASS_ANDROID_PENDING",
+  "current": [
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/api/loader/BaseLoader.java",
+      "sha256": "69bace5432e3645086760b2e4509a6b389032783a955040761ad48c4bdd4e68f"
+    },
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/api/loader/SpiderLoader.java",
+      "sha256": "a21b9111caaadaa671b2c634538b8f4b1fbc85ed69f6745c661d8ee4aede7a11"
+    },
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/api/loader/TvLoaderRetirement.java",
+      "sha256": "c6ac2b5047df03e1608e9adb33c1879585299cbb44327abfbc2db107ac58bac0"
+    }
+  ],
+  "decision": "Replace the old repeated background retirement timer with a bounded independent queue. Two workers, at most 32 normal outstanding loaders and four reserved exit slots. Source generation admission is all-or-none; saturation keeps the current loaders rather than allocating unbounded detached generations. The ordinary Home HTTP request can still proceed. Detach writes a monotonic volatile closed gate without taking a plugin-held monitor; actual cleanup runs later. Fully destroy detached loaders instead of retaining all old owners until exit. No Home-success callback belongs to cleanup, so a late cleanup cannot acknowledge a new network generation.",
+  "evidence": {
+    "test": "scripts/tv598/test-loader-retirement.py",
+    "positive_checks": 21,
+    "boundary": "actual current queue and SpiderLoader with real JVM threads and synthetic plugin methods; BaseLoader wiring is a separate source-only check",
+    "negative_controls": [
+      "remove immediate detached admission closure",
+      "remove bounded capacity rejection"
+    ]
+  },
+  "limits": [
+    "Not an Android plugin/QuickJS/Python/JAR acceptance result",
+    "An uninterruptible plugin cannot safely be force-killed inside this process: bounded workers may remain occupied; queued cleanup remains pending, not reported successful",
+    "At saturation a further source reset is deferred with a fixed redacted warning; no unbounded retry timer or worker creation",
+    "Upstream third-party factory/init execution and late-init self-retirement remain on the original provider caller: this does not claim all plugin code is isolated from the general task pool",
+    "New runtime session construction keeps current upstream semantics; this is not a proof that all loader construction is bounded",
+    "No physical Hisense standby result"
+  ],
+  "build_run": 52746866427
+}

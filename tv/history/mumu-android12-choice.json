@@ -1,0 +1,59 @@
+{
+  "state": "OFFICIAL_ANDROID12_SELECTED_CREATE_NOT_YET_CLICKED",
+  "driver": "1865c1de237581b83b3882b740c82c5e350a4544",
+  "run": 52912069948,
+  "job": 163811656804,
+  "artifact_id": 18307338502,
+  "artifact_size": 6493478,
+  "artifact_sha256": "ca4641c7dd3e701928a267d213aefc45460e673a40fb01b21041450613fb9d78",
+  "actions": [
+    {
+      "sha256": "6171b98994aad8907edbdb4dc847b15609c440623c3f57cb078f510efb962a8f",
+      "scope": "Exact visually reviewed toolbar RGB hash from run52906880021; no accessible New control exposed",
+      "name": "New"
+    },
+    {
+      "sha256": "57d4e2d82801a9c3a8ee247a06fc1d3ed8906270ad7633f5899fae1eb460380b",
+      "scope": "Select only exact reviewed modal; observe next state without Create or new agreement",
+      "name": "Android12 choice"
+    }
+  ],
+  "selected12_modal_rgb_sha256": "51d085f3f129c231dc1a39f982d51fb1d5f20c7547782b348d92e8a23d87e1a9",
+  "security": {
+    "securityAfterEngine": {
+      "vbs": 2,
+      "antivirus": true,
+      "running": [
+        0
+      ],
+      "configured": [
+        0
+      ],
+      "realtime": false
+    },
+    "securityBefore": {
+      "vbs": 2,
+      "antivirus": true,
+      "running": [
+        0
+      ],
+      "configured": [
+        0
+      ],
+      "realtime": false
+    },
+    "securityAfterInstall": {
+      "vbs": 2,
+      "antivirus": true,
+      "running": [
+        0
+      ],
+      "configured": [
+        0
+      ],
+      "realtime": false
+    }
+  },
+  "scope": "Android12 choice really selected on official normal new-device form. No new agreement/account/trial/payment/security action; no12 installed or compatibility claim yet. Next click only reviewed Create and inspect next state.",
+  "user_action_required": false
+}

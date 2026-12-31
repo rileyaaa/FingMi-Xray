@@ -1,0 +1,46 @@
+package androidx.media3.exoplayer.rtsp;
+public final class TvRtspRangeContract {
+  static int n;
+  static void check(boolean value,String why){n++;if(!value)throw new AssertionError(why);}
+  static void reject(String value){try{TvRtspRange.parse(value);throw new AssertionError(value);}catch(IllegalArgumentException expected){n++;}}
+  static void operation(Runnable run){try{run.run();throw new AssertionError("accepted invalid request");}catch(IllegalArgumentException expected){n++;}}
+  public static void main(String[] args){
+    var utc=TvRtspRange.parse("clock=20261230T120000Z-20261230T130000Z");
+    check(utc.durationMs()==3600000,"UTC duration");
+    check(utc.header(12345).equals("clock=20261230T120012.345Z-20261230T130000Z"),"exact clock seek");
+    check(utc.header(3600001).equals("clock=20261230T130000Z-20261230T130000Z"),"clamp to requested end");
+    check(utc.responsePositionMs("clock=20261230T120010Z-20261230T130000Z",10000)==10000,"response clock relative");
+    check(utc.responsePositionMs(null,5500)==5500,"absent range retains requested seek");
+    operation(()->utc.responsePositionMs("npt=10-",10000));
+    operation(()->utc.responsePositionMs("clock=20261230T115959Z-",0));
+    operation(()->utc.responsePositionMs("clock=20261230T140000Z-",0));
+    var npt=TvRtspRange.parse("npt=12.500-20.000");
+    check(npt.durationMs()==7500,"NPT duration");
+    check(npt.header(1500).equals("npt=14.000-20.000"),"NPT origin offset");
+    check(npt.responsePositionMs("npt=14-20",1500)==1500,"NPT response relative");
+    check(TvRtspRange.parse("npt:1-").header(250).equals("npt=1.250-"),"colon NPT normalized");
+    check(TvRtspRange.parse("npt=now-").header(0).equals("npt=now-"),"live NPT");
+    check(TvRtspRange.parse("npt=now-").responsePositionMs("npt=0-",0)==0,"server live acknowledgement");
+    operation(()->TvRtspRange.parse("npt=now-").header(1));
+    operation(()->npt.responsePositionMs("npt=now-",0));
+    operation(()->utc.header(-1));
+    check(TvRtspRange.resolve("https","clock=bad",null)==null,"not applied to HTTP");
+    check(TvRtspRange.resolve("RTSP",null,k->k.equals("range")?"npt=2-3":null).equals("npt=2.000-3.000"),"legacy Range header extracted");
+    check(TvRtspRange.resolve("rtspt","npt=4-5",k->"npt=2-3").equals("npt=4.000-5.000"),"explicit range precedence");
+    check(TvRtspRange.resolve("rtsp",null,null)==null,"ordinary source unchanged");
+    check(TvRtspRange.clockRange(utc.startMs,utc.endMs).equals(utc.header(0)),"EPG clock formatter");
+    check(TvRtspRange.parse("clock=20240229T000000Z-20240301T000000Z").durationMs()==86400000,"valid leap day");
+    check(TvRtspRange.parse("clock=20261231T235959.500Z-20270101T000000.500Z").durationMs()==1000,"year and fractional rollover");
+    check(TvRtspRange.parse("clock=20261230T120000Z-").durationMs()==-1,"open clock end");
+    reject("clock=20260229T000000Z-");
+    reject("clock=20261301T000000Z-");
+    reject("clock=20261230T240000Z-");
+    reject("clock=20261230T120060Z-");
+    reject("clock=20261230T120000Z-20261230T110000Z");
+    reject("npt=10-9"); reject("npt=NaN-"); reject("npt=Infinity-");
+    reject("npt=1e10-");reject("npt=-1-");reject("npt=now-1");
+    reject("npt=1-\r\nAuthorization: hidden");reject("clock=20261230T120000Z-#bad");
+    reject("smpte=1-2");reject("npt=1.0001-");reject("npt=9999999999999-");
+    System.out.println("TV598_RTSP_RANGE "+n+" checks; pure request/response mapping, NOT Android/socket playback");
+  }
+}

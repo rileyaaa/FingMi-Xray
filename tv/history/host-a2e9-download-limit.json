@@ -1,0 +1,21 @@
+{
+  "driver": "a2e95786fc2ed5f237f1e3d86759800c76747f79",
+  "run": 52927597003,
+  "job": 163862366620,
+  "state": "EXTERNAL_MAVEN_HTTP429_DEPENDENCY_DOWNLOAD_FAILURE_NOT_PRODUCT_ASSERTION",
+  "observed_error_lines": [
+    "2026-12-31T08:00:01.9525380Z urllib.error.HTTPError: HTTP Error 429: Too Many Requests",
+    "2026-12-31T08:00:01.9686178Z ##[error]Process completed with exit code 1.",
+    "2026-12-31T08:00:26.2096617Z urllib.error.HTTPError: HTTP Error 429: Too Many Requests",
+    "2026-12-31T08:00:27.1437632Z ##[error]Process completed with exit code 1.",
+    "2026-12-31T08:00:27.2492155Z urllib.error.HTTPError: HTTP Error 429: Too Many Requests",
+    "2026-12-31T08:00:27.2629475Z ##[error]Process completed with exit code 1.",
+    "2026-12-31T08:01:02.0253176Z urllib.error.HTTPError: HTTP Error 429: Too Many Requests",
+    "2026-12-31T08:01:02.0399924Z ##[error]Process completed with exit code 1.",
+    "2026-12-31T08:01:02.1464081Z urllib.error.HTTPError: HTTP Error 429: Too Many Requests",
+    "2026-12-31T08:01:02.1604411Z ##[error]Process completed with exit code 1.",
+    "2026-12-31T08:01:24.8261398Z urllib.error.HTTPError: HTTP Error 429: Too Many Requests",
+    "2026-12-31T08:01:24.8395346Z ##[error]Process completed with exit code 1."
+  ],
+  "next": "Keep failure, unaffected Android tests continue; next documentation/evidence commit triggers a new host run."
+}

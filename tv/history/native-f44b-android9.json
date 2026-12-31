@@ -1,0 +1,71 @@
+{
+  "state": "CURRENT_F44B_ANDROID9_ENTRY_PASS_NATIVE_DRAFT_UNAVAILABLE",
+  "run": 52924906009,
+  "driver": "04549eca350f94622b4e407ace9345e68779087a",
+  "artifact_id": 18313172182,
+  "artifact_size": 5530,
+  "artifact_sha256": "40635974b44064e973948027b77f787bf9f9c0a9ecaf448a93d52fb9314fdce9",
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API28 x86 official ARMv7 translation only, not physical TV",
+    "journey": "draft",
+    "permissions": "runtime/storage pregranted by ADB; first-install permission UX not covered",
+    "reference_helpers": {
+      "commit": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+      "sha256": "1fe214993350eb34200d70ab5f85f9e9fc91f4055f248b62840a1accd98e2214"
+    },
+    "results": [
+      {
+        "abi": "armeabi-v7a",
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "installation": "PASS",
+        "entry": "PASS",
+        "offline_draft_journey": "NOT_RUN",
+        "failure": "OFFLINE_VERIFIER_UNAVAILABLE",
+        "test_app_cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "28",
+      "boot": "1",
+      "abi": "x86",
+      "abis": "x86,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "i686"
+    }
+  },
+  "limits": [
+    "Exact newARMv7 candidate installed and ordinary entry passed.",
+    "Invalid draft/cancel B02 passed; B03 actual native offline verification unavailable. No later save, proxy or real TV success claimed.",
+    "This receipt does not include an owned tombstone; unavailable is not by itself classified as a confirmed native crash.",
+    "Former generations remain separately recorded."
+  ]
+}

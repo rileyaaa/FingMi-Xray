@@ -1,0 +1,289 @@
+{
+  "artifact": {
+    "lane": "external-return-ui",
+    "run": 52888125698,
+    "artifact_id": 18298661314,
+    "artifact_size": 5449851,
+    "artifact_sha256": "ff0720ee9a06bcbc6095505c68d14c313dbe1a556c3b4d82848a26696df2678a"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "50d7c568dc7952d8999e81a262f38727c4620e235df70e99adb2cba5d2cb3312",
+        "native_libraries": 15,
+        "signer_sha256": "ca914c347243084b6392d2a80a3cec6fbcad892537d1d3f95ff0b51c136b5a3b"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "32ef1e21f6ede12a17366b0502c9cb1a87283a580389cd5253a7c73146416d1d",
+        "native_libraries": 15,
+        "signer_sha256": "ca914c347243084b6392d2a80a3cec6fbcad892537d1d3f95ff0b51c136b5a3b"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 translated, not physical TV",
+    "results": [
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "id": "NORMAL_EXTERNAL-RETURN_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "FIRST_EXTERNAL_RETURN",
+              "SECOND_EXTERNAL_RETURN"
+            ],
+            "output_setting": "Surface",
+            "external_return": {
+              "state": "PASS",
+              "requests": [
+                {
+                  "id": "one",
+                  "state": "PASS",
+                  "stage": "NORMAL_RETURN",
+                  "caller_button_count": 1,
+                  "playing": {
+                    "input_position_ms": 12000,
+                    "observed_positions_ms": [
+                      18028,
+                      21556
+                    ],
+                    "paused_ms": 22007,
+                    "changed_sample_bytes": 2130,
+                    "title": "Authored Caller One",
+                    "path": "/caller-one.mp4"
+                  },
+                  "returned_position_ms": 22017,
+                  "normal_user_exit": true
+                },
+                {
+                  "id": "two",
+                  "state": "PASS",
+                  "stage": "NORMAL_RETURN",
+                  "caller_button_count": 1,
+                  "playing": {
+                    "input_position_ms": 24000,
+                    "observed_positions_ms": [
+                      30285,
+                      33588
+                    ],
+                    "paused_ms": 34022,
+                    "changed_sample_bytes": 1502,
+                    "title": "Authored Caller Two",
+                    "path": "/caller-two.mp4"
+                  },
+                  "returned_position_ms": 34025,
+                  "normal_user_exit": true
+                }
+              ],
+              "scope": "two different ordinary external VIEW/result requests, real TV frames/progress and normal Back returns observed position; not outbound third-party player, forced late callback or process-death acceptance"
+            },
+            "scope": "two different ordinary external VIEW/result requests, real TV frames/progress and normal Back returns observed position; not outbound third-party player, forced late callback or process-death acceptance"
+          },
+          {
+            "id": "NORMAL_EXTERNAL-RETURN_PLAYBACK",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "phases": [
+              "FIRST_EXTERNAL_RETURN",
+              "SECOND_EXTERNAL_RETURN"
+            ],
+            "output_setting": "Texture",
+            "external_return": {
+              "state": "PASS",
+              "requests": [
+                {
+                  "id": "one",
+                  "state": "PASS",
+                  "stage": "NORMAL_RETURN",
+                  "caller_button_count": 1,
+                  "playing": {
+                    "input_position_ms": 12000,
+                    "observed_positions_ms": [
+                      17206,
+                      20571
+                    ],
+                    "paused_ms": 21000,
+                    "changed_sample_bytes": 2366,
+                    "title": "Authored Caller One",
+                    "path": "/caller-one.mp4"
+                  },
+                  "returned_position_ms": 21167,
+                  "normal_user_exit": true
+                },
+                {
+                  "id": "two",
+                  "state": "PASS",
+                  "stage": "NORMAL_RETURN",
+                  "caller_button_count": 1,
+                  "playing": {
+                    "input_position_ms": 24000,
+                    "observed_positions_ms": [
+                      29038,
+                      32500
+                    ],
+                    "paused_ms": 32917,
+                    "changed_sample_bytes": 2462,
+                    "title": "Authored Caller Two",
+                    "path": "/caller-two.mp4"
+                  },
+                  "returned_position_ms": 33000,
+                  "normal_user_exit": true
+                }
+              ],
+              "scope": "two different ordinary external VIEW/result requests, real TV frames/progress and normal Back returns observed position; not outbound third-party player, forced late callback or process-death acceptance"
+            },
+            "scope": "two different ordinary external VIEW/result requests, real TV frames/progress and normal Back returns observed position; not outbound third-party player, forced late callback or process-death acceptance"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "id": "NORMAL_EXTERNAL-RETURN_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "FIRST_EXTERNAL_RETURN",
+              "SECOND_EXTERNAL_RETURN"
+            ],
+            "output_setting": "Surface",
+            "external_return": {
+              "state": "PASS",
+              "requests": [
+                {
+                  "id": "one",
+                  "state": "PASS",
+                  "stage": "NORMAL_RETURN",
+                  "caller_button_count": 1,
+                  "playing": {
+                    "input_position_ms": 12000,
+                    "observed_positions_ms": [
+                      17403,
+                      20733
+                    ],
+                    "paused_ms": 21171,
+                    "changed_sample_bytes": 2130,
+                    "title": "Authored Caller One",
+                    "path": "/caller-one.mp4"
+                  },
+                  "returned_position_ms": 21174,
+                  "normal_user_exit": true
+                },
+                {
+                  "id": "two",
+                  "state": "PASS",
+                  "stage": "NORMAL_RETURN",
+                  "caller_button_count": 1,
+                  "playing": {
+                    "input_position_ms": 24000,
+                    "observed_positions_ms": [
+                      28684,
+                      32070
+                    ],
+                    "paused_ms": 32485,
+                    "changed_sample_bytes": 1537,
+                    "title": "Authored Caller Two",
+                    "path": "/caller-two.mp4"
+                  },
+                  "returned_position_ms": 32491,
+                  "normal_user_exit": true
+                }
+              ],
+              "scope": "two different ordinary external VIEW/result requests, real TV frames/progress and normal Back returns observed position; not outbound third-party player, forced late callback or process-death acceptance"
+            },
+            "scope": "two different ordinary external VIEW/result requests, real TV frames/progress and normal Back returns observed position; not outbound third-party player, forced late callback or process-death acceptance"
+          },
+          {
+            "id": "NORMAL_EXTERNAL-RETURN_PLAYBACK",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "phases": [
+              "FIRST_EXTERNAL_RETURN",
+              "SECOND_EXTERNAL_RETURN"
+            ],
+            "output_setting": "Texture",
+            "external_return": {
+              "state": "PASS",
+              "requests": [
+                {
+                  "id": "one",
+                  "state": "PASS",
+                  "stage": "NORMAL_RETURN",
+                  "caller_button_count": 1,
+                  "playing": {
+                    "input_position_ms": 12000,
+                    "observed_positions_ms": [
+                      16340,
+                      19634
+                    ],
+                    "paused_ms": 20083,
+                    "changed_sample_bytes": 1307,
+                    "title": "Authored Caller One",
+                    "path": "/caller-one.mp4"
+                  },
+                  "returned_position_ms": 20333,
+                  "normal_user_exit": true
+                },
+                {
+                  "id": "two",
+                  "state": "PASS",
+                  "stage": "NORMAL_RETURN",
+                  "caller_button_count": 1,
+                  "playing": {
+                    "input_position_ms": 24000,
+                    "observed_positions_ms": [
+                      28372,
+                      31835
+                    ],
+                    "paused_ms": 32167,
+                    "changed_sample_bytes": 1334,
+                    "title": "Authored Caller Two",
+                    "path": "/caller-two.mp4"
+                  },
+                  "returned_position_ms": 32333,
+                  "normal_user_exit": true
+                }
+              ],
+              "scope": "two different ordinary external VIEW/result requests, real TV frames/progress and normal Back returns observed position; not outbound third-party player, forced late callback or process-death acceptance"
+            },
+            "scope": "two different ordinary external VIEW/result requests, real TV frames/progress and normal Back returns observed position; not outbound third-party player, forced late callback or process-death acceptance"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "caller": {
+      "package": "org.fingmi.tv598caller",
+      "sha256": "4804ae81419b9a727d569cb73413137dc7882b2947b38bb27ac3bad7943032bd",
+      "scope": "ordinary exported VIEW and activity result caller; no network permission, private app calls or supplied result values"
+    },
+    "caller_cleanup": true
+  }
+}

@@ -1,0 +1,266 @@
+{
+  "artifact": {
+    "lane": "track-ui",
+    "run": 52924906238,
+    "artifact_id": 18313910777,
+    "artifact_size": 2959156,
+    "artifact_sha256": "365bf1084dcaa11dc77e97ad2e16fdf77edf421feab8bb8ffe89681e34959597"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "mode": "track-ui",
+    "environment": "API30 official x86_64 ARM translation, not physical TV",
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "MKV",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11788
+            ],
+            "session_samples": [
+              [
+                3,
+                11788
+              ],
+              [
+                3,
+                14787
+              ]
+            ],
+            "changed_sample_bytes": 9457,
+            "initial_audio_selected": [
+              true,
+              false
+            ],
+            "audio_track_ui": {
+              "state": "PASS",
+              "labels": [
+                "1 · English, Mono",
+                "2 · English, Mono"
+              ],
+              "initial_selected_index": 0,
+              "selected_index": 1,
+              "scope": "actual normal sheet and distinct numbered labels; switch to the other row and read back selected after reopening; prior selection may be restored; no audible-output/subtitle proof"
+            },
+            "position_ms": [
+              11788,
+              14787
+            ],
+            "requested_paths": [
+              "/tracks.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10940
+            ],
+            "session_samples": [
+              [
+                3,
+                10940
+              ],
+              [
+                3,
+                14106
+              ]
+            ],
+            "changed_sample_bytes": 12184,
+            "initial_audio_selected": [
+              true,
+              false
+            ],
+            "audio_track_ui": {
+              "state": "PASS",
+              "labels": [
+                "1 · English, Mono",
+                "2 · English, Mono"
+              ],
+              "initial_selected_index": 0,
+              "selected_index": 1,
+              "scope": "actual normal sheet and distinct numbered labels; switch to the other row and read back selected after reopening; prior selection may be restored; no audible-output/subtitle proof"
+            },
+            "position_ms": [
+              10940,
+              14106
+            ],
+            "requested_paths": [
+              "/tracks.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "MKV",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11011
+            ],
+            "session_samples": [
+              [
+                3,
+                11011
+              ],
+              [
+                3,
+                14014
+              ]
+            ],
+            "changed_sample_bytes": 6241,
+            "initial_audio_selected": [
+              true,
+              false
+            ],
+            "audio_track_ui": {
+              "state": "PASS",
+              "labels": [
+                "1 · English, Mono",
+                "2 · English, Mono"
+              ],
+              "initial_selected_index": 0,
+              "selected_index": 1,
+              "scope": "actual normal sheet and distinct numbered labels; switch to the other row and read back selected after reopening; prior selection may be restored; no audible-output/subtitle proof"
+            },
+            "position_ms": [
+              11011,
+              14014
+            ],
+            "requested_paths": [
+              "/tracks.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10106
+            ],
+            "session_samples": [
+              [
+                3,
+                10106
+              ],
+              [
+                3,
+                13023
+              ]
+            ],
+            "changed_sample_bytes": 11541,
+            "initial_audio_selected": [
+              true,
+              false
+            ],
+            "audio_track_ui": {
+              "state": "PASS",
+              "labels": [
+                "1 · English, Mono",
+                "2 · English, Mono"
+              ],
+              "initial_selected_index": 0,
+              "selected_index": 1,
+              "scope": "actual normal sheet and distinct numbered labels; switch to the other row and read back selected after reopening; prior selection may be restored; no audible-output/subtitle proof"
+            },
+            "position_ms": [
+              10106,
+              13023
+            ],
+            "requested_paths": [
+              "/tracks.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "menu_driver": {
+      "package": "org.fingmi.tv598uiautomation",
+      "sha256": "b36eaeaec038a573394bd85469924da37f9f302cb6e97b2a550a8e56d0dade9f",
+      "scope": "ordinary accessibility reads and remote keys, own target package; no app field or method hooks"
+    },
+    "menu_driver_cleanup": true
+  }
+}

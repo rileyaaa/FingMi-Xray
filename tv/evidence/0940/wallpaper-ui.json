@@ -1,0 +1,566 @@
+{
+  "artifact": {
+    "lane": "wallpaper-ui",
+    "run": 52781888608,
+    "artifact_id": 18253748126,
+    "artifact_size": 506285,
+    "artifact_sha256": "9d0215aa9c988d6a1c43b672b67d50336bdb3068d6a939048b50014b8b21c3d0"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "ee38027559dfea4aa2a5704d4268bff526fd62f5aa33075472f2672851d879ee",
+        "native_libraries": 15,
+        "signer_sha256": "9a6a97a68763c3042c27bae82aea7861386d1e0d358f2097564d45eecc859247"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "f38a299cc914ca209f517104f61b85cd2491db883ef526c05447dd0a0d1721fa",
+        "native_libraries": 15,
+        "signer_sha256": "9a6a97a68763c3042c27bae82aea7861386d1e0d358f2097564d45eecc859247"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 x86_64 official libndk_translation, not physical TV",
+    "journey": "wallpaper",
+    "permissions": "runtime/storage pregranted by ADB; first-install permission UX not covered",
+    "reference_helpers": {
+      "commit": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+      "sha256": "1fe214993350eb34200d70ab5f85f9e9fc91f4055f248b62840a1accd98e2214"
+    },
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "sha256": "f38a299cc914ca209f517104f61b85cd2491db883ef526c05447dd0a0d1721fa",
+        "installation": "PASS",
+        "entry": "PASS",
+        "wallpaper_ui": "PASS",
+        "wallpaper_ui_case": {
+          "state": "PASS",
+          "phases": [
+            "A06_WALL_ANIMATED_ORIGINAL",
+            "A06_WALL_INVALID_RESPONSE_RETAINS_ANIMATION",
+            "A06_WALL_VALID_ALTERNATE_NORMAL_EXIT"
+          ],
+          "scope": "ordinary Settings URL confirmation, actual complete synthetic HTTP bodies, visible GIF motion retained after invalid replacement then static image accepted; no video wallpaper or physical TV claim",
+          "capture_transport": [
+            {
+              "started": 251765,
+              "cut": 253765,
+              "ended": 251894,
+              "bytes": 45112
+            },
+            {
+              "started": 252398,
+              "cut": 254398,
+              "ended": 252530,
+              "bytes": 46033
+            },
+            {
+              "started": 253028,
+              "cut": 255028,
+              "ended": 253146,
+              "bytes": 46033
+            },
+            {
+              "started": 253652,
+              "cut": 255652,
+              "ended": 253789,
+              "bytes": 44847
+            },
+            {
+              "started": 301660,
+              "cut": 303660,
+              "ended": 301774,
+              "bytes": 45310
+            },
+            {
+              "started": 302276,
+              "cut": 304276,
+              "ended": 302406,
+              "bytes": 45401
+            },
+            {
+              "started": 302907,
+              "cut": 304907,
+              "ended": 303022,
+              "bytes": 45401
+            },
+            {
+              "started": 303536,
+              "cut": 305536,
+              "ended": 303659,
+              "bytes": 44289
+            },
+            {
+              "started": 348706,
+              "cut": 350706,
+              "ended": 348818,
+              "bytes": 48022
+            },
+            {
+              "started": 349320,
+              "cut": 351320,
+              "ended": 349434,
+              "bytes": 47805
+            },
+            {
+              "started": 349919,
+              "cut": 351919,
+              "ended": 350033,
+              "bytes": 47805
+            },
+            {
+              "started": 350529,
+              "cut": 352529,
+              "ended": 350640,
+              "bytes": 47396
+            }
+          ],
+          "pixel_observations": [
+            {
+              "kind": "original_motion",
+              "geometry": [
+                1280,
+                720
+              ],
+              "gate": 249277,
+              "samples": [
+                {
+                  "at": 251894,
+                  "capture_file": "wall-0-0.png",
+                  "owner_matches": true,
+                  "png_sha256": "ee7a240f0ae84fe1ab737b6ace16d3fc3cd09ee6fad4b730f041c0f219c7ef5c",
+                  "class": 1
+                },
+                {
+                  "at": 252530,
+                  "capture_file": "wall-0-1.png",
+                  "owner_matches": true,
+                  "png_sha256": "7ac44866a561abfa4caa5161800cafb398f558f67c356c7e4543a79b4dd3df9b",
+                  "class": 0
+                },
+                {
+                  "at": 253146,
+                  "capture_file": "wall-0-2.png",
+                  "owner_matches": true,
+                  "png_sha256": "7ac44866a561abfa4caa5161800cafb398f558f67c356c7e4543a79b4dd3df9b",
+                  "class": 0
+                },
+                {
+                  "at": 253789,
+                  "capture_file": "wall-0-3.png",
+                  "owner_matches": true,
+                  "png_sha256": "d9da3c9eab9d7c873f9a9fde5d6ac5a54b16903b1ed6530a3e9f6bb1cff4075e",
+                  "class": 1
+                }
+              ],
+              "accepted": true
+            },
+            {
+              "kind": "original_motion",
+              "geometry": [
+                1280,
+                720
+              ],
+              "gate": 295770,
+              "samples": [
+                {
+                  "at": 301775,
+                  "capture_file": "wall-1-0.png",
+                  "owner_matches": true,
+                  "png_sha256": "10a286d75687918010754cff363b535a00bce400ac5817aeed45b8780c88c50d",
+                  "class": 1
+                },
+                {
+                  "at": 302406,
+                  "capture_file": "wall-1-1.png",
+                  "owner_matches": true,
+                  "png_sha256": "ae1e8b683cd0a47203861476c03c639ab7d6477097b5d342cfadbf6cb4c3dc75",
+                  "class": 0
+                },
+                {
+                  "at": 303023,
+                  "capture_file": "wall-1-2.png",
+                  "owner_matches": true,
+                  "png_sha256": "ae1e8b683cd0a47203861476c03c639ab7d6477097b5d342cfadbf6cb4c3dc75",
+                  "class": 0
+                },
+                {
+                  "at": 303660,
+                  "capture_file": "wall-1-3.png",
+                  "owner_matches": true,
+                  "png_sha256": "9bbbe41deb0516a02957a76385983414e8188bb4a25a4984da6dfc74f18056f2",
+                  "class": 1
+                }
+              ],
+              "accepted": true
+            },
+            {
+              "kind": "alternate_static",
+              "geometry": [
+                1280,
+                720
+              ],
+              "gate": 346325,
+              "samples": [
+                {
+                  "at": 348819,
+                  "capture_file": "wall-2-0.png",
+                  "owner_matches": true,
+                  "png_sha256": "e00d06ac6ef2430195869444c7453d8bd18ad1f8224adfeb7020072721931a4d",
+                  "class": 2
+                },
+                {
+                  "at": 349435,
+                  "capture_file": "wall-2-1.png",
+                  "owner_matches": true,
+                  "png_sha256": "e4880d9a0faedd0ccff63a5feff386afcd060f3695e3122d8fa1a2aaec339747",
+                  "class": 2
+                },
+                {
+                  "at": 350034,
+                  "capture_file": "wall-2-2.png",
+                  "owner_matches": true,
+                  "png_sha256": "e4880d9a0faedd0ccff63a5feff386afcd060f3695e3122d8fa1a2aaec339747",
+                  "class": 2
+                },
+                {
+                  "at": 350641,
+                  "capture_file": "wall-2-3.png",
+                  "owner_matches": true,
+                  "png_sha256": "c6089430f0ac1fb03060dafa06bfc2ad9da84091c360f1774fefe7b3d0aef67a",
+                  "class": 2
+                }
+              ],
+              "accepted": true
+            }
+          ],
+          "notification_observations": [
+            {
+              "at": 260913,
+              "queue_found": false,
+              "toast_queue": [],
+              "matches_original_parser": false,
+              "matches_current_parser": false
+            },
+            {
+              "at": 295768,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 295806,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 295992,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 296179,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 296367,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 296554,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 296741,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 296927,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 297113,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 297299,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 297488,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 297708,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 297902,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 298089,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 298277,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 298480,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 298665,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 298854,
+              "queue_found": true,
+              "toast_queue": [
+                "  Toast Queue:",
+                "    TextToastRecord{5cded77 5326:com.fongmi.android.tv.tv598test/u0a167 token=android.os.BinderProxy@8128de4 text=Configuration get failed",
+                "com.bumptech.glide.load.engine.GlideException: Failed to load resource",
+                "There were 2 root causes:",
+                "java.lang.RuntimeException(setDataSourceCallback failed: status = 0x80000000)",
+                "java.lang.RuntimeException(setDataSource failed: status = 0x80000000)",
+                " call GlideException#logRootCauses(String) for more detail duration=1}"
+              ],
+              "matches_original_parser": false,
+              "matches_current_parser": true
+            },
+            {
+              "at": 299039,
+              "queue_found": false,
+              "toast_queue": [],
+              "matches_original_parser": false,
+              "matches_current_parser": false
+            },
+            {
+              "at": 299233,
+              "queue_found": false,
+              "toast_queue": [],
+              "matches_original_parser": false,
+              "matches_current_parser": false
+            }
+          ],
+          "notification_settled": {
+            "error_witnessed": 295770,
+            "queue_absent_at": 299245,
+            "consecutive_absent_samples": 2
+          }
+        },
+        "test_app_cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  },
+  "scope": "Exact historical successful run and declared observations only; no other UI/hardware acceptance implied"
+}

@@ -1,0 +1,1586 @@
+{
+  "state": "EXACT_CUSTOM_DIFF_SEMANTIC_REVIEW_COMPLETE_NOT_RUNTIME_ACCEPTANCE",
+  "scope": "124 candidates for which official593 and official598 source are identical. This records exact custom diff review, not runtime acceptance. Other dedicated ledgers may already cover unindexed rows.",
+  "reviewed_count": 124,
+  "expected_count": 124,
+  "rows": [
+    {
+      "path": "app/src/leanback/AndroidManifest.xml",
+      "official593_and_598_blob": "6c2d70044e72bc24ec92d6010178239ccf378062",
+      "custom593_blob": "bad95698cf04cf125d8a3a1cd9075bf28459804f",
+      "current_sha256": "7bcc9fb34f4576a959dd895255dc3915a9d352056b26cc2fb78b89e23ab18346",
+      "historical_diff_sha256": "e9bc1cf84ab914249531de86f50194d5c1baecf4792d2065d9ca11d54f185255",
+      "features": [
+        "F-N02",
+        "F-U01",
+        "F-X06"
+      ],
+      "decision": "Retain no boot receiver or upstream update service, with three non-exported private native workers; ordinary renderer service remains.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/CastAction.java",
+      "official593_and_598_blob": "e7650a1bd8299192f3a852cb79a10fee39347706",
+      "custom593_blob": "6fe66a0aa1f3bdc564bd7e6ac77afdbc9c584dc6",
+      "current_sha256": "10d67df8ad70102303ae421f9b39625206ed447b7c0a60c5f0b2bddfc38e773a",
+      "historical_diff_sha256": "82ff3b519cda82524e987e874227d636b8a37b928a2cc198491402e3afa53e36",
+      "features": [
+        "F-O05"
+      ],
+      "decision": "Retain separate local cast request identity without changing existing Parcelable payload or legacy caller API.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/DLNARenderingControlImpl.java",
+      "official593_and_598_blob": "d29cdc0fd82ec8de139f6489ab5cd75b72499c5d",
+      "custom593_blob": "0e598409b7932e9af35e52625f6e1b61ab41164f",
+      "current_sha256": "8a2d424082467baf690b4ad992e89e711390b3d322f19996c8e88286ff86b04b",
+      "historical_diff_sha256": "4ac784de70d9e542fede69250f31d5cd18d818677b3c2dc66dc1ae49b1e1301e",
+      "features": [
+        "F-O06"
+      ],
+      "decision": "Retain actual system music-volume/mute readback, synchronized publication and changed-value-only events, including TV remote changes.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/service/DLNARendererService.java",
+      "official593_and_598_blob": "9c446e58e64970471bfcac4b8ab76f78511774dd",
+      "custom593_blob": "1f4130306024cdd6d2a0fb0ab3efc46fad24ae9a",
+      "current_sha256": "bdba3558778cfd5ccd9e2deb83ca6b151fd3b1a2720d761bac03ba9d660b83ca",
+      "historical_diff_sha256": "ee33d839ada8ec24bb8dd33e5bb4f52e4359e07b78e72651c3b3c5aa5f3c29d1",
+      "features": [
+        "F-O05",
+        "F-O06",
+        "F-N02"
+      ],
+      "decision": "Retain exact cast request and binding instances, one bounded binding-death retry and actual position/state observations; stale release cannot reset replacement cast.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/CollectActivity.java",
+      "official593_and_598_blob": "aff949a08455f73c620c40c8fc7b8ce96286c1a2",
+      "custom593_blob": "dbe18bee6efc71c2d51c1f5f63b5ea5364300a97",
+      "current_sha256": "0e499c8cb5b86c442a48d1897f9c4ab6e8b1f2e31e7ddd78ba0e9731715c283f",
+      "historical_diff_sha256": "697eb7845520e938162b4ea9312d120ff2737ff40cb2f75bbc41d35d8e3448ea",
+      "features": [
+        "F-O03",
+        "F-O04"
+      ],
+      "decision": "Retain profile/site object identity, grouped first-page data and page counts, immediate search retirement and resumed-only pager replacement; no cross-site ID collapse.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/FileActivity.java",
+      "official593_and_598_blob": "cc2814aafb926806053bdf40838a47b2124e29e1",
+      "custom593_blob": "9cb2fb1d9aee0c43c786899d44d6b2e9872874af",
+      "current_sha256": "348ed10d0faf05271152c3bec7d96b4517878bdcd1e2814c64504beb6e02994a",
+      "historical_diff_sha256": "4e2c4323dc87502b60a3a2f02c95df9dcdd3c4c2adda981827227f42b7c77276",
+      "features": [
+        "F-A07"
+      ],
+      "decision": "Retain volume UUID/root and file-path selection across recreation, MIME filters and canonical-root confinement; hot-unplug retires old rows and denied permission stays limited. No physical USB claim.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java",
+      "official593_and_598_blob": "4b8a2c24a794a57a56d6ac411315de89bed7c7d5",
+      "custom593_blob": "703692a33d6ecaa1a2870c4d1c96b3d2358126c9",
+      "current_sha256": "41f9d9cd69b97f9629ed2cc8d56f9f840c48dd677dd235ab4b1ba4af119b6047",
+      "historical_diff_sha256": "27b57d1515b41a38574a0c2f4aae9bd9c8bcd86fba4930cc48bbc41ad051925e",
+      "features": [
+        "F-O01",
+        "F-O02",
+        "F-O04",
+        "F-N01",
+        "F-N02",
+        "F-U01"
+      ],
+      "decision": "Retain exact forwarded external request, bounded semantic focus, accepted recommendation row/layout identity, real history-store snapshots and write receipts, active gestures, renderer lifecycle and no auto-update. Replace old scheduled-recovery success with current asynchronous HTTP completion receipts; long-standby subset has actual Android evidence.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/KeepActivity.java",
+      "official593_and_598_blob": "bcf1a307d3aecc3118023fe0dcb4bfb617ca251f",
+      "custom593_blob": "337d5f74a82341f6764763b6223a9e0029044c2c",
+      "current_sha256": "a5289ff7f33b46a65d5b8f22f5a88aa81edea7fc1c8d16edea3817acd80deda3",
+      "historical_diff_sha256": "3110bd7427c08489069703dbada81fd67fa4bc46e1dfc709b7afa9f81981a5b6",
+      "features": [
+        "F-O04"
+      ],
+      "decision": "Retain exact catalog/key/creation favorite identity, real store snapshot/transactional delete, failed-read retry without inventing empty data, shared load with replaceable weak navigation owner and bounded semantic focus. No stale positional restore or optimistic destructive list update.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SearchActivity.java",
+      "official593_and_598_blob": "0edc14b954f8ad2ed8f79a074302ac69233d8013",
+      "custom593_blob": "5c0edc1adc49b0790ed1dddd15b147a3c93df35a",
+      "current_sha256": "63972ca7b74b91b88f90c7e27ada152874c2ca80150274bf7c4c0cb6a5cd5bbe",
+      "historical_diff_sha256": "2fd7a45c59647295f69a473f49cc716fa9f40fa9c6342a268052fe7e2ecba527",
+      "features": [
+        "F-I01",
+        "F-I02",
+        "F-O03",
+        "F-O04"
+      ],
+      "decision": "Retain exact suggestion request/revision, usable hot cache on malformed reply, committed-list click admission, one search launch until covered/resumed and current voice/editor ownership. Restore does not auto-search again; directional keyboard navigation respects selection.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingActivity.java",
+      "official593_and_598_blob": "55ede2b836fe0d2432af251b1dc628b5f16b74e5",
+      "custom593_blob": "1e2e7c44e6fdb7c86c15c3d81ab1148b9bb27fb0",
+      "current_sha256": "495322b34bcd3298de1a9aa7ef112d2e89e6501dbf10894589201ea8934c2f4c",
+      "historical_diff_sha256": "d66caa151bb105b2f727163f356c1f51e2f6e1cb2b4b9468ed9ca95d0e51e9ab",
+      "features": [
+        "F-A05",
+        "F-A07",
+        "F-W01",
+        "F-X03",
+        "F-U01"
+      ],
+      "decision": "Retain per-type file permission and store owners, own source-progress dialogs, latest cache-size result, accepted wallpaper selection and restore lifecycle; upstream APK auto-update remains removed.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingDanmakuActivity.java",
+      "official593_and_598_blob": "f4b4c1c8af53db7d74653a2e1be85b6a55dddea0",
+      "custom593_blob": "3e88319e2814da941df0321fe1afaf19b769b70c",
+      "current_sha256": "da1cb23ac901ccfadfeea971f03f3612541f4212f9560351c177aace9cdde4cc",
+      "historical_diff_sha256": "a74afed47f6253e90b9a8d2ac630fddc6ecd91ad825f8b9e42161c5c6f9eb7da",
+      "features": [
+        "F-S01",
+        "F-D01"
+      ],
+      "decision": "Retain current visible/enabled danmaku setting row, cancel pending input at pause/focus loss and reject options no longer supported by the selected API/master state.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SubtitleServicesActivity.java",
+      "official593_and_598_blob": "978c3f6ac17f68a5d9e245c6fc2b54a3a655d274",
+      "custom593_blob": "34a178f8ca755451c326b2adcce2991b4041c915",
+      "current_sha256": "e59f87860b5785b16dcd85517e46a72e799c245be65316d0653bdae8c5a510c1",
+      "historical_diff_sha256": "547e6776144f7a0d36894c972078257740aa805eb9cca9c86a65957429fc7ab5",
+      "features": [
+        "F-S01"
+      ],
+      "decision": "Retain stable subtitle-service focus restoration with one bounded layout retry; user navigation retires pending automatic focus.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VodActivity.java",
+      "official593_and_598_blob": "66afd8d99975cfe5b21aa9872bdba4dffe5d4e6c",
+      "custom593_blob": "a4cc2d8b025e0b2bd36331fa6fa6946cc87147c3",
+      "current_sha256": "24a0440fcca6f0bf91f3afe5293945f7bb6d0023c2aa608e3c837b6cb5f20b30",
+      "historical_diff_sha256": "c022823b171849e6f13a2f99cc9ab58d014e6158e53c64772b4058c05f541e5b",
+      "features": [
+        "F-O02",
+        "F-O04"
+      ],
+      "decision": "Retain per-screen copied filters and exact profile/source, same-layout refresh preservation, bounded accepted navigation snapshot and stale-event refusal; no global filter cache resurrection.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/ChannelAdapter.java",
+      "official593_and_598_blob": "fde190c9a134b88a366e7137e826e2374a28108e",
+      "custom593_blob": "19250204b900e16e3377ae5bd221c08482b66b4f",
+      "current_sha256": "2617e3b3f6e8d324d8859dc0c50a102b5f6eb70027e9a7ef1f8b565dc5d0d85e",
+      "historical_diff_sha256": "ab8c0d3ae80d26a58aa9a2a12250d20f2f256c722b96315efb1eaeed04822384",
+      "features": [
+        "F-E01",
+        "F-X13",
+        "F-L02"
+      ],
+      "decision": "Retain exact current channel row and generation, independently retire logos on route changes, and cancel queued/held input at rebind.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/ConfigAdapter.java",
+      "official593_and_598_blob": "c30dc8b56f7b817b84dfcc1d5c150e73e9155fa0",
+      "custom593_blob": "21fd025380fbbe1f03732e0a182c992b7f5bedaa",
+      "current_sha256": "a1c53dac0a22af31fcda2b7710923df47bde7ee6286ab72439783e1a268ac231",
+      "historical_diff_sha256": "5b1a5b74f175679e703c84008ca16e77b9b709401161723983a95617bc6c09fc",
+      "features": [
+        "F-A05",
+        "F-O04"
+      ],
+      "decision": "Retain current history-store read owner and exact Config row, show read failure rather than valid empty history, and delete related rows transactionally without deleting active source.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/DohAdapter.java",
+      "official593_and_598_blob": "0f135f1d484f83ef13acfc2d7b786f0ab99d528d",
+      "custom593_blob": "4ef0fd50cd2686be6c12ef41e97e10491a6e9b07",
+      "current_sha256": "160f4e4680911f6c7c7bace0d7c33bf68cb11ea7a2021e279af0a09525f7e54d",
+      "historical_diff_sha256": "fb6ddf92c3850aa772676e0601b39a4b7267d8cfd81a98a2439cc9e8cc9ea594",
+      "features": [
+        "F-S01",
+        "F-N01"
+      ],
+      "decision": "Retain resolver choice by complete URL/bootstrap-IP configuration, translated-label fallback, current displayed row identity and queued-input cancellation; no URL-only resolver equivalence.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/FileAdapter.java",
+      "official593_and_598_blob": "36f9d9e73c1c8299baf6eb4843c1f6c12ccd28d8",
+      "custom593_blob": "4a608a53d404e9e9f27432ddd45cef4a49a07a8c",
+      "current_sha256": "0277dc7fdb1abf94ab192313b89b45719797f35aa85f1431efabf915ed562b2e",
+      "historical_diff_sha256": "0b34c006e32a9a12ad41fa1d075803bd4dd96605b196b6a1dd5382aa5fd1e01e",
+      "features": [
+        "F-A07"
+      ],
+      "decision": "Retain volume labels and displayed file/directory snapshot, generation and exact row object; stale or recycled confirmation cannot choose its replacement.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/GroupAdapter.java",
+      "official593_and_598_blob": "61604ae938467f19674a7870a7b69c4c1b523404",
+      "custom593_blob": "f2113e85bffedd7aaefc8b8ccf0e7bd4e6ea045b",
+      "current_sha256": "56da68452260e1032f83436447602936fef459edc8ec39b66781d70c7aad34a9",
+      "historical_diff_sha256": "698369b5f4358046d88545facf16693bf103f6a6a04214598c089beb5c48ea58",
+      "features": [
+        "F-L02",
+        "F-O04"
+      ],
+      "decision": "Retain group object identity and generation instead of same-label/same-size equality; old queued clicks are retired.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/KeepAdapter.java",
+      "official593_and_598_blob": "b1b66d8dd8397499b9c93df8128ee51af682878b",
+      "custom593_blob": "66b53ce98052a87086c3be03a2a7c4c484c3e6cb",
+      "current_sha256": "cc113d5d627c8acc29619b22d8579b4ba154521afcae4430040f91065bb0b799",
+      "historical_diff_sha256": "d82eb6d2ff88a3daf809d506ba51e5842e08b8e41e0243e494b7b2c220f3939a",
+      "features": [
+        "F-O04"
+      ],
+      "decision": "Retain visible browse/delete mode revision, one-shot destructive gesture after active-window acceptance, exact favorite catalog/key/creation identity and bound-row focus restoration.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/KeyboardAdapter.java",
+      "official593_and_598_blob": "6ce580bbb5e3dd5c8b5e4b857c54dd0b748bc9ce",
+      "custom593_blob": "b515d27be6934671802083716de73a149c14e0a5",
+      "current_sha256": "6a72481fbe52b6e61aef94ced25bd5fb5701484ea87d224ac2f12e5e8ccca79c",
+      "historical_diff_sha256": "8fe449c45b68b2c5b13b48a39300d53ce535670be659b62bdf7738c0a79fa82e",
+      "features": [
+        "F-I01"
+      ],
+      "decision": "Retain displayed-language generation and exact current keyboard key, preserving icon rows while replacing only text rows; language switching itself remains upstream.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/LiveAdapter.java",
+      "official593_and_598_blob": "11c991e18d8b7f7a0f6a5c8cb25c97f06784b7f6",
+      "custom593_blob": "86fdca10561f0a883c7ff08e9725d83e170fdaa2",
+      "current_sha256": "214cf273e588079a3654653228716071e85e11aec40348b04036324aa8456107",
+      "historical_diff_sha256": "b011698f85bb930ae5fd6bd20cd8c0d445d8dc69157206085094311cf19020fe",
+      "features": [
+        "F-L03",
+        "F-O04"
+      ],
+      "decision": "Retain completed live-catalog snapshot, exact current-home selection and action-mode revision; boot/pass bulk operations and stale long presses cannot target a replacement source.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/QuickAdapter.java",
+      "official593_and_598_blob": "c4f5cf4874f432c1c6ff0301e2b9194e4d264607",
+      "custom593_blob": "8b773896cd21618fb55f30ec6549d02c31d7f21e",
+      "current_sha256": "b2e9a12522b51ec8d1287819218cb7ccb58807ebf11394ad3a184f04057c3c1f",
+      "historical_diff_sha256": "df068bc72d5b4cec91166cbd3738f3e7b583b2b3b59e22884bafd97011f204d5",
+      "features": [
+        "F-O03"
+      ],
+      "decision": "Retain exact per-occurrence quick-search rows and unchanged prefix on appended provider results; same-ID titles from different sites never share gesture identity.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/RecordAdapter.java",
+      "official593_and_598_blob": "fcaf25bbd112b456494812b0eea1f7f0780d2979",
+      "custom593_blob": "54c94ba00d73b4f0038251fd7ccc07cfd4ada001",
+      "current_sha256": "0792016493107f0fff051198874bd2987c2d033b1091119c40e00e551ac0bbe7",
+      "historical_diff_sha256": "67c278039548afa09498173047e8f493d468c143d1c9a35d182926c87452c6be",
+      "features": [
+        "F-O04"
+      ],
+      "decision": "Retain robust saved search records, reload after result return and selective deletion against latest persisted records, not a stale screen snapshot.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/RestoreAdapter.java",
+      "official593_and_598_blob": "ed378a1e071a6320aeeceed0218abf366c4c36e9",
+      "custom593_blob": "358fad347730cac335f758e6312d9dd9bcdeb172",
+      "current_sha256": "ec27e383a5c461382e8273e90d29c590bb7b8e799cb4c650657d4a7e4acc6cc0",
+      "historical_diff_sha256": "91a336d2a7c6aa444617b68bdf5ffe9bfb5ceefff8ab42575c53f2b40c5fc665",
+      "features": [
+        "F-A05"
+      ],
+      "decision": "Retain captured backup selection occurrence and active dialog permission; no raw File row deletion after replacement or rebind.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/SiteAdapter.java",
+      "official593_and_598_blob": "4badecfe0cb98cf37f2bd7586b3c936968dd5d88",
+      "custom593_blob": "48b370e107b9583908a85bfc5632d29317125787",
+      "current_sha256": "ce55f2bd12c9d022c619422fcf88adba8555d43550aa3653f08e5c348cf8f474",
+      "historical_diff_sha256": "e88e7004bda2a342c658c04e779a7963abbf096e669e4c701eae3c6bfd86eaee",
+      "features": [
+        "F-O04",
+        "F-S01"
+      ],
+      "decision": "Retain selected catalog snapshot, exact Site row and mode generation; ordinary single and bulk search/changeability choices require current displayed adapter.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/TypeAdapter.java",
+      "official593_and_598_blob": "2349f3b9cd130e7ed3985b2cac8994869d08c811",
+      "custom593_blob": "a43af7cbee0e8d05bbe238428e5110a5259485d3",
+      "current_sha256": "effb4f6980d7a9bd8714c85610ce5c0656ec833cf2dee35b7ac235823192116d",
+      "historical_diff_sha256": "7129db2138a53841d5a529af8c76962ef527831d8e83bdb0c71647159a78111a",
+      "features": [
+        "F-O04"
+      ],
+      "decision": "Retain current type generation and owner for click/refresh; filter icon derives from this category definitions rather than shared Cache.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/WordAdapter.java",
+      "official593_and_598_blob": "931e2c43915acc10537c28ce6aa860e4cfd556d9",
+      "custom593_blob": "12bf9782f7bb531fc708375740481ffee8da8276",
+      "current_sha256": "17a74fadf34581affcb372316997b848a1857547defb0f3b10b51cdb3d5607ce",
+      "historical_diff_sha256": "a132683553a72def518641e4d0424209a8d5742e0eaaadf95173bc57c54e71d8",
+      "features": [
+        "F-I02"
+      ],
+      "decision": "Retain exact suggestion binding owner and current accepted title, retiring pending input on rebind/recycle without dropping an unchanged suggestion.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/base/BaseActivity.java",
+      "official593_and_598_blob": "83e83c73cbf80445821c61715a58dfcfe09b2a7f",
+      "custom593_blob": "7a290f893d510bede34498786bf1788cb6c5200f",
+      "current_sha256": "2acc682cd39dab565f56456e4cdd11acd7632aa4cc314d9fb00a25cbb6261a0e",
+      "historical_diff_sha256": "e479d164f911c0bc47f49f622f1a5a8ea7686cbd8522ce731d88dbff8c25a7c2",
+      "features": [
+        "F-N02"
+      ],
+      "decision": "Retain centralized started/resumed/paused/stopped/destroyed renderer observation and visible-started traffic UI admission; no boot or keepalive service added.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/base/BaseVodHolder.java",
+      "official593_and_598_blob": "43204ed7859f92c1bca5797c18ce06fc2f897435",
+      "custom593_blob": "00aacbda299dc8a824e35b5954e89194eb7447b0",
+      "current_sha256": "12a665a29c6faf01d198aa1df33ab4909f8fd4fcec0e8b3ae9d277a7ff2cc5ce",
+      "historical_diff_sha256": "7e9d4765d72ac0ff51c78048eeb74a17fe5c3dfbce7b08032b9c4c37d04b535f",
+      "features": [
+        "F-O03",
+        "F-O04"
+      ],
+      "decision": "Retain pending-input cancellation when a VOD holder changes content or is recycled.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomKeyboard.java",
+      "official593_and_598_blob": "b1205f8909772725c499f86fe7909abc9b5dc62b",
+      "custom593_blob": "9449e97da0637d293324f2960bd44a989c8254b2",
+      "current_sha256": "a64ff360da751779411682c29229bf64566fddd72002ee61ae929e5d07f50624",
+      "historical_diff_sha256": "2909b1f5a14409ec529d1bf51e17dfebff83ff01e3643840bcbf8a5ee069a1d0",
+      "features": [
+        "F-I01"
+      ],
+      "decision": "Retain ICU grapheme-aligned edit/move/delete, selection replacement and existing long titles; ordinary keyboard limit does not truncate pre-existing longer input.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomLiveListView.java",
+      "official593_and_598_blob": "168e9538aa8110d6448166801b5868e9c17ea183",
+      "custom593_blob": "3da53b8ef53b07fd2ca8fa2bc4bcce020e33bd6d",
+      "current_sha256": "6b817f10a2a6f3ea4788d189eac39ee96b5895a6cc1a3335006b7aa026c18efe",
+      "historical_diff_sha256": "4611a91d14f4873d053457fa33e853d889a189058dfb310a3d81d0af470c96aa",
+      "features": [
+        "F-P01"
+      ],
+      "decision": "Retain focused visible live-list wrap and channel/page/media-key steps; ordinary DPAD interior moves remain framework-owned, modifiers/cancelled input ignored.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomMic.java",
+      "official593_and_598_blob": "771c6630d6879dacb6ba43d90a0c81cd73d46cf1",
+      "custom593_blob": "d87617945c08a4aad07bcceafb40ebbf843efd3c",
+      "current_sha256": "41138876acb00c06a0cfece55dd08f04f44279f3e9a1cd942c7bed1e60eec266",
+      "historical_diff_sha256": "fc9060233c15e75648a9482a74cdf9a49598af67740eb5ae6f49537b40ec2cfc",
+      "features": [
+        "F-I02"
+      ],
+      "decision": "Retain one microphone/permission or fallback-activity request, 30-second timeout, fresh recognizer identity, current editor mutation cancellation and resumed-only delivery. Save only fallback result ownership and pending text across recreation; real microphone remains untested.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomScroller.java",
+      "official593_and_598_blob": "d7e397fd4b441c5da3edcb38a8222a397072dc14",
+      "custom593_blob": "f8d49be258ee48f3b5fd873427f01db880fe0370",
+      "current_sha256": "d3e3524b8fe87d13d420822cf69fb0dea059d9b11b5ad4dda9bb969983c8156a",
+      "historical_diff_sha256": "e57ca46a8a7dce96da4fdea60e9255d48194ed68209654ced5563786fecf3f13",
+      "features": [
+        "F-O03",
+        "F-O04"
+      ],
+      "decision": "Retain first-page ownership and set loading before a synchronous callback; empty/failed pages remain retryable unless a genuine finite terminal page is declared.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomTextListener.java",
+      "official593_and_598_blob": "3beea9a72302f8ef5cbe2e95e43ea6e1611d5159",
+      "custom593_blob": "ef4b50c66060015dfaf323c57b4d2185f1fa4bf6",
+      "current_sha256": "a00bf49ee4cccdf9807dc61e86463ee49d16957302dc4b19c8d09db1685616eb",
+      "historical_diff_sha256": "06ac2d775277bdc95ccd7365572f980217639bb11f58dae14f18c6f23498c9b4",
+      "features": [
+        "F-I02"
+      ],
+      "decision": "Retain null-safe first speech result handling without changing speech provider behavior.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomTitleView.java",
+      "official593_and_598_blob": "11f39706191e6be54f9533787f78a62e28b96a52",
+      "custom593_blob": "7fbd62cf88c906d6b9bb9bf35593db87cfa497b0",
+      "current_sha256": "b07e7a34a6e6e02edf2b130f9379e8b17089e9dfecdf5ed568bcd471008b8c0c",
+      "historical_diff_sha256": "6180bf671d73e88c6407bc5e18c11da1ae9d6dd7a8390f6c5c7b3243af711a56",
+      "features": [
+        "F-O02",
+        "F-O04",
+        "F-P01"
+      ],
+      "decision": "Retain single nonrepeated refresh press and completed-source ownership while cycling visible sites; hidden current home does not shift the traversal origin.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomTypeView.java",
+      "official593_and_598_blob": "5a244e35b4c53c0180966df1893188b1f0bec21e",
+      "custom593_blob": "243a13717c6e23f72b99fa788d7a99c928553b0f",
+      "current_sha256": "c10f016bec0572743dc03b2ef31e0db7b662835d3425e972c290716b6742f196",
+      "historical_diff_sha256": "997bb21cd3d2831c030964711065513786d34ddd2185f0ab2113cb73cc37603d",
+      "features": [
+        "F-O04",
+        "F-P01"
+      ],
+      "decision": "Retain monotonic category refresh cooldown and focus-settle deadline; an older delayed reset cannot shorten a new focus interval.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomVerticalGridView.java",
+      "official593_and_598_blob": "739c15d35d2751d296f78bf838579417c2c8fc6b",
+      "custom593_blob": "206471ac7d28602ee2faade048731ad84e000253",
+      "current_sha256": "7595f3172762717d1bfe1f2661e621155c61c71076be9996f1486e40a3b644f5",
+      "historical_diff_sha256": "b8fea26228bd08f836bce7485758440ec66602d30a57ef54c6d95555f1881b46",
+      "features": [
+        "F-O08",
+        "F-P01"
+      ],
+      "decision": "Retain exact category-header focus owner, cancel stale direction after view/tab changes, and distinguish ordinary pager reset from Back-to-header; visible top header does not consume another Back.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/BufferDialog.java",
+      "official593_and_598_blob": "7f182c763f8f1139b9cd9d198185987111031e44",
+      "custom593_blob": "cbaaccca753fa921a16e35946f48a2ec984a4b0f",
+      "current_sha256": "e28bc1100e0d47aa3f6a13851fc539fd087b45e284d4a43c7de05db6d0e12ab5",
+      "historical_diff_sha256": "9084adb1dd3ff37c5b88d5d0e200affe5e94587e1f671fe21f6c873240a4b380",
+      "features": [
+        "F-S01"
+      ],
+      "decision": "Retain queued sheet launch and current focused slider ownership, recheck EXO capability after transaction, retire inputs on stop/cancel/dismiss.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/ConfigDialog.java",
+      "official593_and_598_blob": "b9c3ba1b9c42dceccb960e4b2d6c3775fc0f42bc",
+      "custom593_blob": "f707cb55502c8527dd9e19a0f8ee35ebd468e1c9",
+      "current_sha256": "72f455ba4f62156ba694e1c3838ec9f5690a145769121574c4db00d81c35eeb8",
+      "historical_diff_sha256": "5c58578e5ce85630dd5d9848aacc50f79bd43a6f950b64038ff8abf3c25af517",
+      "features": [
+        "F-A05",
+        "F-A07",
+        "F-W01",
+        "F-L03"
+      ],
+      "decision": "Retain recreated source-type and exact edit/picker identity, ordinary permission before local publication, detached source edits until successful validation, and stale input refusal. New ordinary UI regression exposed that normal Live entry still inserted an unvalidated source. All nonempty Live candidates are now detached until successful load, preserving intentional empty selection and existing edit/picker ownership.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/ContentDialog.java",
+      "official593_and_598_blob": "d85d90e57d32dc1103caabb29c75ed1b549731f9",
+      "custom593_blob": "eb9368111c51e14c9a761a839b75d9e45d1d5674",
+      "current_sha256": "b0de1a8a23a86d340ed734c1dce1b187702f972e7f0fc292f7a5e9766f8219f7",
+      "historical_diff_sha256": "be397047bb573c31f5dbcddb6a23622c331532ee89f02076d16c290f6c8c9614",
+      "features": [
+        "F-O03"
+      ],
+      "decision": "Retain complete live synopsis while saving only bounded plain strings; oversized/old restored dialogs dismiss instead of persisting unbounded provider content.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/DanmakuApiDialog.java",
+      "official593_and_598_blob": "214c6f6e8f58576de713710c00cd604cc784e423",
+      "custom593_blob": "7c084e3accd4deaf8f4ba04137aaafdbf0f06682",
+      "current_sha256": "f7bc874b544a92a78fc436b7acc708d2888e3db7d7e14feaa4fb8c06a38a184c",
+      "historical_diff_sha256": "cf146f22714a0e5c29738b43d072600c967e242b5c9d0c80d62a92665461358a",
+      "features": [
+        "F-S01",
+        "F-D01"
+      ],
+      "decision": "Retain explicit-versus-inherited danmaku API choice and current dialog owner; merely confirming an inherited value does not silently create a global override.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/DohDialog.java",
+      "official593_and_598_blob": "69249a9a05243fdbedb13c7dedfac377ad79b7cd",
+      "custom593_blob": "9e0c4b02a79668d4ac6bc129a5546ed2c30e4bff",
+      "current_sha256": "920168241861b2df50ea3924cf4a5c2d16ad79d0a993103385c7a055c2001d9d",
+      "historical_diff_sha256": "ef45548b7f65060afe92e9ea532b405d028cf25b21660babe87b91fbfb440ac4",
+      "features": [
+        "F-S01",
+        "F-N01"
+      ],
+      "decision": "Retain effective configured resolver readback and one current-dialog choice; verify full name/URL/bootstrap-IP tuple still offered before saving.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/HistoryDialog.java",
+      "official593_and_598_blob": "ba78035d0d08240f72bd83a58a6c53a5830c787d",
+      "custom593_blob": "7afa7ec939a760ba623cc6e472fec5c695ea7b00",
+      "current_sha256": "6941477993603151315e5c63c7e1de4508c040dca9086108c7870effd93f2069",
+      "historical_diff_sha256": "bb6ad91cd5c2fc3cdec4c24567a2230487a752259ee26777e326b45e03eb05a9",
+      "features": [
+        "F-A05",
+        "F-O04"
+      ],
+      "decision": "Retain restored validated source-history type/read-only arguments, exact store/config ownership and transactional related-row deletion. A failed read closes with failure rather than becoming valid empty data.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/LiveDialog.java",
+      "official593_and_598_blob": "b446894a3542ee6af7edb8d332a4856c92d4a6aa",
+      "custom593_blob": "1cc5b81603ba4f52132fb1bd06349988bea2ecc1",
+      "current_sha256": "515894f2d0f068fbdd1c4be300449adf5532745ae4f8be2114a2aa529150ad90",
+      "historical_diff_sha256": "919b533c654e11bd812c6de071ac5f924f095405f28fb426261c947d91e87829",
+      "features": [
+        "F-L03",
+        "F-O04"
+      ],
+      "decision": "Retain completed live-catalog snapshot/current-load owner, saved action mode and owned initial scroll; single/bulk boot or pass changes stay on the displayed catalog.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PreloadDialog.java",
+      "official593_and_598_blob": "21f28d705d5ad25e2f9b6e4944768d150aff635f",
+      "custom593_blob": "60603a9a596115ac79e67d2edefb2da908701a1f",
+      "current_sha256": "ec36d91e8e8637469ca6515523227c83cd9f804088a5a71f44ce5f63bc61735d",
+      "historical_diff_sha256": "933a91d9a324b5db1acf31803413a5179a74f800e0fd3eb33e58478eaffc0842",
+      "features": [
+        "F-S01",
+        "F-P04"
+      ],
+      "decision": "Retain saved option type, queued sheet launch and current focused slider owner; recheck option capability on Start and retire pending input on stop/cancel/dismiss.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/RestoreDialog.java",
+      "official593_and_598_blob": "5ae786ba2de858028124a2a8cb01f2a77cd66c8d",
+      "custom593_blob": "bdd87a044c031cdce8557aea25753ed87bc19cba",
+      "current_sha256": "98dda5ed2c65d8b9a3773bb4972379d69904027001fa15e72e3b14d2737316bf",
+      "historical_diff_sha256": "cca53ce299f7961c56fdb11b425d75de055e9c8241e2923f667373b9763e252f",
+      "features": [
+        "F-A05"
+      ],
+      "decision": "Retain captured backup occurrence, one restore/delete operation and exact active dialog/host; late delete or restore callbacks cannot change a replacement selection.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/SiteDialog.java",
+      "official593_and_598_blob": "ba2449508c29db2b066db980c543cd5c6b70f0ed",
+      "custom593_blob": "2b228429b076766d3b50151644716310decfd975",
+      "current_sha256": "6ea8e2e3173426275d7e0e522e4dbac29945051c0a2294f31c2f5dff7964240f",
+      "historical_diff_sha256": "756b4e00e87c56b17f4b5543d8aa7b91a7e89b26abff6792a71b1350788c1a3d",
+      "features": [
+        "F-O04",
+        "F-S01"
+      ],
+      "decision": "Retain restored source action/type and completed catalog snapshot, stable list/grid preference and action-mode generation; only initial displayed home receives delayed scroll.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/UaDialog.java",
+      "official593_and_598_blob": "aeef7d1419414740dc52edf7386f3149399fbf16",
+      "custom593_blob": "2aa41c65cbb88d227f147f55b5dc3678b304b9ea",
+      "current_sha256": "3ae7de04616b11a8ca2dd5f996ac74d7bcc4759f722c897075c1fdcba8440372",
+      "historical_diff_sha256": "eb8ac13a56df897554cbef360bb82f401205455ad769f41b9a29d057f4ec483d",
+      "features": [
+        "F-S01"
+      ],
+      "decision": "Retain focused current dialog/edit controls and input retirement. Short c/o User-Agent aliases expand only on explicit final single-character confirmation, never while typing.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/fragment/CollectFragment.java",
+      "official593_and_598_blob": "2407c34a47719ed8f0da21b8593468c6e9ed38bb",
+      "custom593_blob": "4d815beba702822f4087fb30b9ebe5bf6a3ddf9f",
+      "current_sha256": "3b9b2e4c2e999a9f5654d4864db4cdb886f775e29945ff396aeefdf9731d07bd",
+      "historical_diff_sha256": "4dc5c8dc518e9c5fd7ea74ecb8eab797aea45073900fa8616fba6374a0a5287b",
+      "features": [
+        "F-O03"
+      ],
+      "decision": "Retain exact search/catalog/site and current visible card, genuine provider key all remains pageable, unknown/empty page permits one ordinary Down retry; old action replies and retained view-model results retire on departure.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/fragment/FolderFragment.java",
+      "official593_and_598_blob": "a334695cea3159d6a264f02de05740912183ce82",
+      "custom593_blob": "455f2f4fe06ef97bb36b1f6dc900e657855b0530",
+      "current_sha256": "7f1286587cac4fa94c1b68bfda9c315757892a6ee3759353006ff5a6a2736280",
+      "historical_diff_sha256": "652fa4ce60c5cd5433470ed92419f4eb507307318abf173972a95f36c0057ec7",
+      "features": [
+        "F-O08"
+      ],
+      "decision": "Retain restored nested folder/back stack rather than replacing root, one pending root/push/pop, current child/profile click owner and category-local filter visibility. Repeated Back during transaction is consumed, not an Activity exit.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/fragment/TypeFragment.java",
+      "official593_and_598_blob": "c707cb42b9c090fb5e20adf8f21afb46262023b5",
+      "custom593_blob": "288fc21697edce33855f2c1642dbb2eedff9ba9b",
+      "current_sha256": "f944d6c2aad91a47094d41b1b82ea53129b531349aae1c26597e4cbe5db73810",
+      "historical_diff_sha256": "5c059f1d8f3746a90f4f7b7840003cde1674e8cefc05330defeec8f4c1745059",
+      "features": [
+        "F-O08"
+      ],
+      "decision": "Retain per-category copied filter metadata, one actual clicked alias per query key, stale filter generation rejection, first-page loading ownership, mixed list/grid append order and empty-category filters. Back returns to owned category header.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/presenter/FuncPresenter.java",
+      "official593_and_598_blob": "22dcdc77d491383ff22ad340400b7f1f20ef552b",
+      "custom593_blob": "4232f8dbe72da1ecaa5b46bd0fbd54b1dbe5be4d",
+      "current_sha256": "f5813985edeec937387338fd02ddeb8fe62d802698c25127f6983c52cdc3b54a",
+      "historical_diff_sha256": "32a27980283a7177adeb5572aa56e0e8333cf1652aa7970e10fec49fea3fc9bd",
+      "features": [
+        "F-O04"
+      ],
+      "decision": "Retain exact current function-tile owner and cancel queued input at recycling.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/presenter/HistoryPresenter.java",
+      "official593_and_598_blob": "2499bb968ff76fd009ef80904cab84a45d610e57",
+      "custom593_blob": "c633ea7b4044f7994118c1bc00e4261422ef8fe0",
+      "current_sha256": "a5b85ccf602f90ba3f5ea425a330b7323d19283600e538292240c95f2124207c",
+      "historical_diff_sha256": "8b4268469a06aae2ceeea181b00e19552ba2ca6b12b0c4bf90207eda2e93bc75",
+      "features": [
+        "F-O04"
+      ],
+      "decision": "Retain displayed browse/delete mode and current History row/store owner, one-shot active destructive gesture, input retirement on rebind/unbind; ordinary history equality alone does not authorize deletion.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/presenter/VodPresenter.java",
+      "official593_and_598_blob": "bd6f01a0d144fa33fcef41a998008ebc43139a40",
+      "custom593_blob": "b544e56f1e99cce48e330b3e0b94fdc89fda88d4",
+      "current_sha256": "bf3fd0cc6fd5ef7ea3eef4f8d96654b17da62f7c5e552adafdae4ed264e425b8",
+      "historical_diff_sha256": "9b210a549cc8fe7b52e1e3838c90332f38126afd7d36b5dbd19e2e66d45d561c",
+      "features": [
+        "F-O03",
+        "F-O04"
+      ],
+      "decision": "Retain BaseVodHolder binding/recycle ownership hooks instead of directly overwriting a row.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/utils/PartUtil.java",
+      "official593_and_598_blob": "b3682643839a7fe74897d816cbd5b80b0f3f2f0e",
+      "custom593_blob": "ac46dafad39ebb0759254f50389faf0cc6da6c0c",
+      "current_sha256": "2f68e5d0ec30093dc282b3d0548f9305599a7470caaf7d0fd711ca4c76de0a70",
+      "historical_diff_sha256": "702dc2172e32f9afad06b1bb3e6d839dc19caf14c7b5984f4bb2aaf1014df3cf",
+      "features": [
+        "F-O03"
+      ],
+      "decision": "Retain null/blank title split guard and safe first-parenthesis substring; compatibility repair, not a separate new upstream feature.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/res/layout/activity_setting.xml",
+      "official593_and_598_blob": "6dc93eb8d0a152f7a6a3869ca9187cc6352534b9",
+      "custom593_blob": "bf79426999f2c4e103a5a3974726aefc5a72b07c",
+      "current_sha256": "2cc674445d48cc5c49cc5552ca4c1d44481f484697ff5919c91e0955c2e3fc6b",
+      "historical_diff_sha256": "cc985451246b0f1d6484d1af4934bcc4fce7bff62b0d79b54d79b36c0a320569",
+      "features": [
+        "F-X03",
+        "F-U01"
+      ],
+      "decision": "Retain explicit Xray settings entry and non-actionable application version row; no upstream app-update action.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/res/layout/dialog_content.xml",
+      "official593_and_598_blob": "13a36e5b0b1aa0b53987a2562c95163001350f45",
+      "custom593_blob": "2c7877bb5efeb4fdad54317435a58c10b65d92b2",
+      "current_sha256": "915c460e8875d3a8132b5dfed7cbe7c4d30ed4c7fe39f7fc33ae35ac314941ec",
+      "historical_diff_sha256": "c84868b16f8a7bdc3ba644d42da3b8d808df0f91ec7edad455e08af1dc4e1e83",
+      "features": [
+        "F-O03"
+      ],
+      "decision": "Retain stable synopsis scroll identity for bounded restoration; no provider content expansion is introduced by this layout change.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/res/layout/view_control_live_action.xml",
+      "official593_and_598_blob": "b4b526246d4c62f5bac5058a491f2c74fc2ca6fc",
+      "custom593_blob": "de6adf879cd71e2dee602989f079460fb17f1cb9",
+      "current_sha256": "6a67119c17bdc2f19adfdf9d35fa95a02c889d496b6efd63cd9ae94e49f77d34",
+      "historical_diff_sha256": "cd00f656b630a9734c6e96963ae63ba7b348ed0c9a61c55911741c0dd441cb8d",
+      "features": [
+        "F-X01"
+      ],
+      "decision": "Retain explicit Xray action in ordinary live playback controls.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/res/layout/view_control_vod_action.xml",
+      "official593_and_598_blob": "dd3a5b4c9a15be5427d1844f3beb6edfe4cfcfc6",
+      "custom593_blob": "027b64f7f5595cbf0fde444a99178c32e53bce8b",
+      "current_sha256": "8777bf9013e96b152c6bac8ed99091cd347ea044cc223662070a4eae3fa4456c",
+      "historical_diff_sha256": "f8ed3482b494c0666e1add861a1d718024e50415b93312ee5ff5d8d3e7f1ad85",
+      "features": [
+        "F-X01"
+      ],
+      "decision": "Retain explicit Xray action in ordinary VOD playback controls.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rCN/strings.xml",
+      "official593_and_598_blob": "6592d9578fba98b7add3bba10e17c845b64d707c",
+      "custom593_blob": "f5955fde81e212c6d8d5a407d3af3a841ec463ee",
+      "current_sha256": "3f5cdfef7cab27f02cc4703658fc882a40d2607609ba36263c5e3f2fd2e24e8b",
+      "historical_diff_sha256": "9ba2f2ec81e7d44cccade238809d3e8cce4348349e9a3270cf49defb0fbd8914",
+      "features": [
+        "F-U01",
+        "F-A05",
+        "F-O04",
+        "F-P02"
+      ],
+      "decision": "Retain simplified-Chinese fork name, exact-state/error/accessibility strings and correct XLIFF namespace/id. Add honest MPV Texture-only explanation without changing stored EXO preference.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rTW/strings.xml",
+      "official593_and_598_blob": "05680325dc4fd4edecde06948d3434873169b543",
+      "custom593_blob": "6414903775a78799bb2b6ede3e1d732967dbf9a7",
+      "current_sha256": "c93d46b4984060e6203682c6d1495c261ccb6f144835c12bafd0696ac18c9122",
+      "historical_diff_sha256": "6e71b79dd7c6d96aa9141238bdee72ab9f0a6a6f07a52606c8529c071be3c48d",
+      "features": [
+        "F-U01",
+        "F-A05",
+        "F-O04",
+        "F-P02"
+      ],
+      "decision": "Retain traditional-Chinese fork name, exact-state/error/accessibility strings and correct XLIFF namespace/id. Add honest MPV Texture-only explanation without changing stored EXO preference.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/leanback/res/values/strings.xml",
+      "official593_and_598_blob": "f9c57fe1470cfa2dc11dda961d200961e4f16158",
+      "custom593_blob": "2fb9be26148627240cffd9cee81b92d34899f8c5",
+      "current_sha256": "3e4a942a96f3a406e9e746a16a17cc915434e7597f884a319f6290727aa8e462",
+      "historical_diff_sha256": "84b9f7812e9d0ed6ca56a7c2a991f54207a8444a679ff063a9699927a8a1c20f",
+      "features": [
+        "F-U01",
+        "F-A05",
+        "F-O04",
+        "F-P02"
+      ],
+      "decision": "Retain English fork name, exact-state/error/accessibility strings and correct XLIFF namespace/id. Add honest MPV Texture-only explanation without changing stored EXO preference.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/assets/js/download.js",
+      "official593_and_598_blob": "78121b85a4f9640c61ab343bbacf92aaea6f09b3",
+      "custom593_blob": "f68ce18b02108566199461848ac3e7574e3c1f63",
+      "current_sha256": "563b3fff7f8c93e35751f0a8fa167c5bef19e2afc572ea89f422fe6287ab61fa",
+      "historical_diff_sha256": "bcf00e6246bc4d75f04f11b46373dfd04a5953899e19bc72ca24140dec75011c",
+      "features": [
+        "F-A08"
+      ],
+      "decision": "Retain disabled dismiss while an ordinary web download command awaits acknowledgement; no changes to the upstream transfer protocol.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/Updater.java",
+      "official593_and_598_blob": "0d2de16892c26a2bb4597191196626c6afacb0af",
+      "custom593_blob": "82a94b3443e627c412580bcf319f305a549eeadf",
+      "current_sha256": "4ee4fc1d71d3b7cd677907d51f2bc42a615d6b67949ec47194ed191fb5c162be",
+      "historical_diff_sha256": "0c872e1c126d02a85b79d0db7642f30427745db3369b99be621bc2c16bb5b5bc",
+      "features": [
+        "F-U01"
+      ],
+      "decision": "Retain TV rejection at update start/confirm/success and separate installed runtime-module check. This override is materialized only for TV, original Mobile source remains untouched.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/DanmakuApi.java",
+      "official593_and_598_blob": "84f02a06749e61388edc06aa7258970cb1e16c66",
+      "custom593_blob": "a9a1e649c6f42b6685aba6e5325a923a0a0e1cb7",
+      "current_sha256": "ae6891b0cbe45bb9f8dd0e16b9886ce5cf52197ab4a28283a401fde91e6f30d2",
+      "historical_diff_sha256": "cd6099f370dd81cf0bf3587dda2ba4b5f5c9172edcb67db6039bc6dc1303c068",
+      "features": [
+        "F-D01",
+        "F-X13"
+      ],
+      "decision": "Retain selected effective endpoint and supplied playback Call.Factory for GET/POST, cancel only exact pending call and admit only current request response; not global dispatcher cancellation.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/SubtitleServiceSource.java",
+      "official593_and_598_blob": "03340cf34784ba3913a5b75171ec756c34447e5e",
+      "custom593_blob": "b2931032b63d42dfff8e476810e84a23e9f4a2d8",
+      "current_sha256": "e9741aac0b41556d645f036fc55c5f52a6a0f765579ab86f2ff525508bf6a9d7",
+      "historical_diff_sha256": "eaed718b9007e4a5e69c9dae736eaaac9fd061ce0ebed0ceac43893dabd01262",
+      "features": [
+        "F-P06"
+      ],
+      "decision": "Retain opaque length-framed accepted-URL/raw-invalid-row window identity to terminate repeated subtitle pages without losing progress through filtered empty pages.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/config/BaseConfig.java",
+      "official593_and_598_blob": "4b8096248630a0276c0527bd27c0d1511ec33be4",
+      "custom593_blob": "86d8ac86a6486526543e8585a9d6bdef6d102664",
+      "current_sha256": "b11a677eefde289c6e09aaac6f8eba0171d105248bfafdf434c53df82ce18d5d",
+      "historical_diff_sha256": "577bd2f6bf5119af8607431cbb5087640de68535ba29c39920715076f4c94959",
+      "features": [
+        "F-A05",
+        "F-W01",
+        "F-N01",
+        "F-L03"
+      ],
+      "decision": "Retain exact asynchronous load/selection identity, atomic publication and source-lock ordering, current notices and completed-readiness state. Upstream/native-provider initialization limits remain separate. Added an explicit candidate submission path that retires older work without replacing published source data; exact async submission/completion, cancellation, restoration and negative eager-replacement control have 19 host checks. Pending new full APK build and Android verification.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/config/LiveConfig.java",
+      "official593_and_598_blob": "f087d0f29000b0a69c53dfae9bd8002b85622c59",
+      "custom593_blob": "bf4589c78e7495e167de2a6c5024d715f82645fd",
+      "current_sha256": "ef2a1b914ac41f078bd9a66addcfbd70b433bf7b9889894ba527015a5b119957",
+      "historical_diff_sha256": "93d7aeb7e32bc458c39c366e966aa2b776d18a315260101b1930cef44f4b0819",
+      "features": [
+        "F-L03",
+        "F-L02",
+        "F-A05"
+      ],
+      "decision": "Retain owned ordinary TXT/M3U/JSON source publication, HTTP/status/HTML/blank rejection versus explicit valid empty catalog, typed depot deletion, current accepted boot and VOD-to-live handoff; remember only current station/line with unambiguous unnamed fallback. Native/plugin initialization limits remain open. Rewritten normal replacement to keep the accepted URL/catalog until a validated text, inline or prepared advanced catalog publishes; Depot selects and records children only after successful read. Real HTTP shape tests still accept intentional declared-empty catalogs. Pending new full APK build and ordinary UI rejection/cold-reopen regression.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/config/VodConfig.java",
+      "official593_and_598_blob": "fe8872f3f4e3fce25736dae2b9111186cf2ddbbe",
+      "custom593_blob": "00daee3431af25231c1c6565038ff629d95074ef",
+      "current_sha256": "c8e610c66159341ccd25406ef745304fc31a48579f01e2c69039fa260ce672e4",
+      "historical_diff_sha256": "f72196df6c3299929072cf8edc44e2d6c8c4a4c43011d62e5b7acc940ca1fc06",
+      "features": [
+        "F-A05",
+        "F-O03",
+        "F-N01"
+      ],
+      "decision": "Retain request-owned ordinary catalog fields and notices, explicit HTTP-status rejection and typed depot deletion; do not claim native spider/Node initialization is fully cancellable.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Backup.java",
+      "official593_and_598_blob": "3a2a88f48843a1d353a77bcde0220a92dd117181",
+      "custom593_blob": "747ec08e967713810ea4ff7a4dbb3676cf743c9d",
+      "current_sha256": "ec880e7428578c4f7875b00178930c3e55567159261bd5ddd0c0a24f334c6c9a",
+      "historical_diff_sha256": "a7e65300972edb71b3feec701ebd01a37764ffb2e577b3e8fc3484ba2d035dd6",
+      "features": [
+        "F-A05"
+      ],
+      "decision": "Retain full archive identity/type validation, imported-file capture, transactional table restore and history-store fencing; invalid partial archives cannot clear the database.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Class.java",
+      "official593_and_598_blob": "4497f994acae37eaaf41e9a8237c3b04f14d30cf",
+      "custom593_blob": "e66db088cd727c2c3ad5b3327020a4169ebc9c2a",
+      "current_sha256": "a8f4c8256b90caf17306b9ca3b8f4d055441d8bdebcfb46272259dcf3d29c12d",
+      "historical_diff_sha256": "2e86d575b170d9103ad1faa437e952c0786aaf4e71769d1ceffb3088eee313ff",
+      "features": [
+        "F-O04"
+      ],
+      "decision": "Retain independent category metadata/filter snapshots rather than sharing mutable selection state between screens.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Episode.java",
+      "official593_and_598_blob": "c27c56dd3304649cb7683fa7ee2d37fa01910ec5",
+      "custom593_blob": "cebccc08281a147f382185ba3e2f4d6c1ce9d98e",
+      "current_sha256": "75eb16dce68f8209f211d39221d17821972c46cd7777baa5eaee77fd694d2a2f",
+      "historical_diff_sha256": "98266eb2d5097e79347267b491e181ab7ae21bc66c6f89295dd2d2746b5b50f1",
+      "features": [
+        "F-P08"
+      ],
+      "decision": "Retain transient exact expansion-parent metadata for repeated source IDs; no serialization compatibility change.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Filter.java",
+      "official593_and_598_blob": "1fe2812ff160ee3d40a3e1cb872588b8820a3fbf",
+      "custom593_blob": "479f3b5f97670c4b6f6f5512834554e9757112bb",
+      "current_sha256": "d9e271016458db76c3b7d9188031088ad7fded6b3caf875434764366e75d444d",
+      "historical_diff_sha256": "b126963b4672db68eed37dd623aa1d89e45794edf4978e6070d3a6253b5fa6e0",
+      "features": [
+        "F-O04"
+      ],
+      "decision": "Retain null-row filtering when copying category filter values.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Group.java",
+      "official593_and_598_blob": "ab545593181e7a00ff14f2a059e81b533914a010",
+      "custom593_blob": "22900acedc5c9ea0ae32df57607ae8425d1cbc04",
+      "current_sha256": "bcb9759ed1f171f1f9f9c737e9ebb0fa3cc7f2ea4cb7d429b340421cf16ce454",
+      "historical_diff_sha256": "e2b2f05d740dc6f8f03cfa01ac9787985381e3d10762be5ab667e801c4c899a6",
+      "features": [
+        "F-L02"
+      ],
+      "decision": "Retain explicit internal Favorites group identity instead of translated name comparison; unnamed favorite rows use source identity and copied favorite data instead of merging all empty names.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/SubtitleSearchPage.java",
+      "official593_and_598_blob": "4a0e1fa3935cc5fc8fb4e3596f67bb62fcb2b5d4",
+      "custom593_blob": "2332830fb1ee34f136f134be189b4c3b37c8a14a",
+      "current_sha256": "28b9f1df3033b45f2171db237b5b30ec88c481f10218a53f5780f895f3f53f62",
+      "historical_diff_sha256": "d2c3569f21a61e6e175667a45879dc8eb56d34f404652f3a7e86ca069a02816d",
+      "features": [
+        "F-P06"
+      ],
+      "decision": "Retain raw subtitle IDs and opaque page-window key alongside accepted items and next offset; old API remains delegating-compatible.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/BrowsePlayback.java",
+      "official593_and_598_blob": "314209ef74fe3896b1c51d1c819ba0112b23c046",
+      "custom593_blob": "f183d0dad89096a0c9766814b186d231cb436ded",
+      "current_sha256": "97674e21feb4c6d011b215768e5883779892d5a7886a5c2fc15af1cf54d5a1bf",
+      "historical_diff_sha256": "c9afe9fe2503e8e15056a87a6c1db2eb00ccd92d49287d0f43a71a68d6d5b9ac",
+      "features": [
+        "F-O07",
+        "F-P08"
+      ],
+      "decision": "Retain process-only exact live selection owner and media ID; bookmark handoff also requires catalog, source flag, episode ID and label before copying playback position.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/BrowseTree.java",
+      "official593_and_598_blob": "b907ff3702d0afe6854e8ad040769d84aa0654c8",
+      "custom593_blob": "8087c5a5fcb69fdc596ec2c6448a056bc8a55631",
+      "current_sha256": "690b58e5780948b84c4cd893d8151d990cdb1c6fe7bfd2011168377483e5b4ce",
+      "historical_diff_sha256": "47eaa05d9b7b892df5e7201d91ccbd57407577010ae558acbde750880cb22f8a",
+      "features": [
+        "F-O07",
+        "F-E01"
+      ],
+      "decision": "Retain captured LiveGuide current/load contract instead of resolving a positional media ID again during delayed metadata loading.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/LiveBrowse.java",
+      "official593_and_598_blob": "3d6c8646c2565f1e5f6deef7f269750c8498cdff",
+      "custom593_blob": "be51a8b9658d774de66af961577a539e92f03520",
+      "current_sha256": "ca4cd5fdc9ea2196d841338e5cc6755bbba821fd9c5ebd85167d95704d65ad73",
+      "historical_diff_sha256": "d420571486de00f83e19520d17ebb8e2518b4008721c29b72d34f6f2f025ed2c",
+      "features": [
+        "F-O07",
+        "F-L02",
+        "F-E01"
+      ],
+      "decision": "Retain every provider group and same-name channel with collision-safe internal IDs, exact live/group/channel/line ownership for URL and guide handoff, and source-aware last-station lookup; no stale metadata-triggered catalog reload.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/db/BackupManager.java",
+      "official593_and_598_blob": "c7f75116716d84a748a3de44739695803588997f",
+      "custom593_blob": "fe3710898f3a597e27071fffe073200255696b09",
+      "current_sha256": "13747e3e87bf26f705a576eaefce2d118b08e74abfe803e038d46a2e8705558e",
+      "historical_diff_sha256": "51952ad576ea2a9685100a681cf3640560f22361f90c4070c170bc62faca361d",
+      "features": [
+        "F-A05"
+      ],
+      "decision": "Retain bounded gzip restore, exact backup occurrence/revision and serialized deletion, no exception content leakage, and legacy migration only during successful-save trimming.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/event/RefreshEvent.java",
+      "official593_and_598_blob": "93bb755ea3e1e370cec36b5235b3096b08ced01b",
+      "custom593_blob": "f941968269026c3dde725ccea2619cb39804d1bd",
+      "current_sha256": "bcdcc712465a10587e61f9f947cb656bdc2a5c27a7d565e6c21abe276ef72b18",
+      "historical_diff_sha256": "c10e2dd8a5593d08a6c6e5e3d6cbe3aa47e2762c2bdec7b1612bd7a0f15d7fa7",
+      "features": [
+        "F-O02",
+        "F-O04"
+      ],
+      "decision": "Retain actual Config/Site references on Home-content events rather than site-key text alone.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/ViewModelTaskRunner.java",
+      "official593_and_598_blob": "b93fdef8690073c3351f0476983514df9dd7cb63",
+      "custom593_blob": "ee9918af8b9682c9ec630b65141adfb33b3f5644",
+      "current_sha256": "5a8a971fe9a7727dcff1540ec1e384627d7cd88dca535a962351e5bb37617ee7",
+      "historical_diff_sha256": "c744c06de650cdcd7ce0b61e33c8c4cd47dc2b88f163cd2d029585f99aa52053",
+      "features": [
+        "F-O03"
+      ],
+      "decision": "Retain explicit result-delivery executor overload while preserving upstream default executor and per-task generation cancellation.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/ExternalPlayback.java",
+      "official593_and_598_blob": "3f2f6e0de363cc4fafe4394e6da1ced4ba5f8d61",
+      "custom593_blob": "0103a6e055766bcd44ef672a20cbe205d90d9c29",
+      "current_sha256": "06de685a6abfb99e2a2823999bccd6f50bba4c89de3e0efc3b9f9443a714ea69",
+      "historical_diff_sha256": "83dad9867bfa0b1c88b46ab4a395bc4c81692623d4047efae93ac4ea02db2afe",
+      "features": [
+        "F-O01",
+        "F-A07"
+      ],
+      "decision": "Retain exact current Home Intent owner through permission/file resolution and forwarded finish; a new share cannot inherit the previous request callback.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/PlaybackIntent.java",
+      "official593_and_598_blob": "ff1a8a4e5ba23aa42fe8adceba3a990cc74ef12a",
+      "custom593_blob": "4b982136dbfe545aa842a409e936a098bd1b3482",
+      "current_sha256": "54a1a4b92567a2c9724e583f228d47c05ff740d8640522280708802f3d517b50",
+      "historical_diff_sha256": "3215f3d452743aa8a225118add28609f8d50ee7cd0b9547da8dfdb4deffe206b",
+      "features": [
+        "F-O01"
+      ],
+      "decision": "Retain successful-launch boolean, omit unknown/overflow external-player int position, and accept returned position only as nonnegative Integer/Long; missing timestamp never means rewind.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LiveDataSource.java",
+      "official593_and_598_blob": "0b6ba0d3527b4fc398e432f2b1c347657ce982f5",
+      "custom593_blob": "c018e9d13453c2f2f2aa51465b7c6ce243112d64",
+      "current_sha256": "b8d62eec102b31228f02faa8adb3d0b932d479d20f01d9d999c685bbe57e0958",
+      "historical_diff_sha256": "19a7fa4650a40e8033e866ae82e61d473fcd6d76ec7a311c35d26f8de4ea5ea9",
+      "features": [
+        "F-X10"
+      ],
+      "decision": "Retain optional pending-URL request ownership contract for the TV adapter, leaving ordinary data-source default behavior compatible.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackState.java",
+      "official593_and_598_blob": "03c4c2cdc603f9f220447864b760dc9191505b05",
+      "custom593_blob": "f97da0081f99eaf8f507da2b7211b137c6179691",
+      "current_sha256": "afce5da194732f99a8ea7c3ad7ef6a265f9cbc92bf751ca0a28bbc6c42f04ba7",
+      "historical_diff_sha256": "eb5137608e5737df1f2c7567c91b684fc3f7e61d17dfb4d7010098a7a1c6ed4c",
+      "features": [
+        "F-P01",
+        "F-X10"
+      ],
+      "decision": "Retain pending-versus-ready player state and reset it on playback clear/commit, not on an unrelated later callback.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodDetailResult.java",
+      "official593_and_598_blob": "297b430e598d5a13acd4e5a0032c31609c1b9c72",
+      "custom593_blob": "879efb0c336e5b0b6acd3eb22339bae6826d2434",
+      "current_sha256": "36fc5202bde5cfadb26e10f09362c3064db5df3c67d3a5b11e5840c45c13861b",
+      "historical_diff_sha256": "c9fd6e76d1dc004a92a0df7dfe3ef534b4f9d383690e66b6a7b659e9bf2ce80d",
+      "features": [
+        "F-O03"
+      ],
+      "decision": "Retain source-ownership predicate on detail result and explicit retired result; same textual key/id alone cannot authorize stale detail.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodHistoryPolicy.java",
+      "official593_and_598_blob": "d71a1f9b9ce1b97a5be09c8caaf41e45ceb98e54",
+      "custom593_blob": "c0d9be6f02387efe407fd9c036bc115515d84034",
+      "current_sha256": "4cba6ae46dcd84fa96f4771d1dd204624eba27d85f655b4b42aef7b8f893ec98",
+      "historical_diff_sha256": "8caabfb7c4bd0c8c0081bb6f1d680d128bdd07120c34aa847e5b64aae35210ec",
+      "features": [
+        "F-O04",
+        "F-P08"
+      ],
+      "decision": "Retain exact history-store and row-write fence so queued saves cannot resurrect forgotten/incognito history; resume selection uses source identity and unique labels, never episode number alone.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/PlaybackLog.java",
+      "official593_and_598_blob": "ae102c959dd0e49a29f0742eb4211a1ed0fdc68e",
+      "custom593_blob": "c45b0e793c3ee29439a1c99e1c8ae5ee24f0ef25",
+      "current_sha256": "505d9fef5958b39a6c69230d0098b7d82f376067661bd9402b9897b7d782d1fe",
+      "historical_diff_sha256": "a1d5f9eccae831d9226bb83dd2220b9fbd9a4a051c0379644e746cc43a56fabf",
+      "features": [
+        "F-C02"
+      ],
+      "decision": "Retain redacted URLs/error text and technical allowlists for MIME, codec family and language; no raw provider format/profile text or credentials in playback diagnostics.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/extractor/Strm.java",
+      "official593_and_598_blob": "5ba7108bed58d8ea4c2a8244981b0559d2b70bdd",
+      "custom593_blob": "5bdd0116d9eb0b4fb83329b2d1c371e573c9f017",
+      "current_sha256": "e7837cf9c45afd8215ae40d55a499edc3c1802a0d7253312f8ba3d43652ef53d",
+      "historical_diff_sha256": "6036941fde2e937041b498dfad929e74ae439d08bbc50d3c7a3c169d9e848dda",
+      "features": [
+        "F-A07",
+        "F-X12"
+      ],
+      "decision": "Retain remote STRM admission policy and local UTF-8 BOM removal; resolving a pointer does not authorize routing or direct fallback.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvScripts.java",
+      "official593_and_598_blob": "8da0852b9c2bc610cad7d6a9a2645452439d4713",
+      "custom593_blob": "17dce4f693ebebbf88ab1ad2eeb6a39fd2d51598",
+      "current_sha256": "50435d79b723080dd8ca082ab5d79a613766654761c1515080254ce7598f7703",
+      "historical_diff_sha256": "fa83a1205ba349db870792cdea5c476f07e53eff8a33510e35a013809bb067f3",
+      "features": [
+        "F-P07"
+      ],
+      "decision": "Retain enabled-only bounded local playback action plan and canonical expected file location; this is the custom finite action language, not arbitrary Lua support.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/service/LiveMetadata.java",
+      "official593_and_598_blob": "43b908e5ca364d132dc10e87aa6f7064be54fe7d",
+      "custom593_blob": "72d3318005a1c67d70596d36e03bd0b3ad074c1e",
+      "current_sha256": "89c6ee8cf51cbd5957a0c3533eea807fe97f9cf3b562179abcce09d8a9cb58ec",
+      "historical_diff_sha256": "30bdd64dcf6f25f94af98de1d9204d07b3634fbca861265bdcaf1e39923c3bcf",
+      "features": [
+        "F-O07",
+        "F-E01"
+      ],
+      "decision": "Retain captured guide/source generation and current media ID for metadata refresh, one owned delayed task and cancellation; unchanged positional ID cannot authorize a new station.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/AudioSetting.java",
+      "official593_and_598_blob": "abfa35a88fdd40f00454fea8abfdad5daba7635c",
+      "custom593_blob": "9718da9466b09ab373f743fda3bcb92ad3c15660",
+      "current_sha256": "b124de93ea59ce271f4fbcacbd977216677cb336b2f2505e0278e38c5f28069b",
+      "historical_diff_sha256": "f1e65ed790c4f7775bf8d1818a7d7e0476f144a73bd3513a347bd33d96890222",
+      "features": [
+        "F-S01"
+      ],
+      "decision": "Retain ordinary preference write fence on audio numeric/mode/preset changes and reset so concurrent profile restore cannot mix old controls into new preferences.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/DanmakuSetting.java",
+      "official593_and_598_blob": "86386dbd665b8eb92467c6302cfc96f1a52ca111",
+      "custom593_blob": "cebb2a488f2f3d95f7eab0cbfe37e74d3d6377ea",
+      "current_sha256": "fd55c2711e12e4efd35b37c80339349bb36e76d41b7abc90f2f2dac45fa0c803",
+      "historical_diff_sha256": "55dbc521d607f4b69d4aafbcd1ee162810e41689fc802b21900220d1551fb6c0",
+      "features": [
+        "F-S01",
+        "F-D01"
+      ],
+      "decision": "Retain ordinary preference write fence on danmaku numeric/style/color/layout changes and reset; do not revert upstream option meanings.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/LiveSetting.java",
+      "official593_and_598_blob": "513ab12bb878874a0852708cac658db2299cad7a",
+      "custom593_blob": "2ff5a7c511f9350c9a6649fdc0421d1a0cf352de",
+      "current_sha256": "d48042f305cae7c12f543d2c27c190639e5e6abb1c34de4d4711392f8e8f3380",
+      "historical_diff_sha256": "167114e57db335aad0d8ed828d8a054da18f57b321d6cbf79f7b8b12c39feb85",
+      "features": [
+        "F-S01"
+      ],
+      "decision": "Retain ordinary preference write fence on live scale while keeping upstream values/defaults.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/PreloadSetting.java",
+      "official593_and_598_blob": "165cdbaf86126a8619c3b13b716c240fa8876ef4",
+      "custom593_blob": "9eaf39903c21731009769eebc115e1ea20397210",
+      "current_sha256": "4e7426efff8e899fdda53adcb04c4fbabd2f1f05cf5d8cb9e5e6fb59e9f2b155",
+      "historical_diff_sha256": "949ff2a4e2515639efaa65cea19bb4091bd6bfcef3248db3953cd180afacbf4e",
+      "features": [
+        "F-S01",
+        "F-P04"
+      ],
+      "decision": "Retain named enabled/next-episode keys and preference-change scope plus ordinary-write fence on preload settings; no legacy dependency downgrade.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/Setting.java",
+      "official593_and_598_blob": "65bd48a955b8f4662596fd453fb1a2cba2682384",
+      "custom593_blob": "85b9da2f34d80fac9a7a55b32045ffde02aca8d1",
+      "current_sha256": "1de8cd436d1377409af6a00b3ba0ac6f624ea863726d8fb3167a5c6b2499349b",
+      "historical_diff_sha256": "4d716a1689ced184316d6a3a1fe2377e4847a3e304e60b7ccb3260627adf340c",
+      "features": [
+        "F-S01",
+        "F-W01"
+      ],
+      "decision": "Retain ordinary preference write fence for wallpaper mode/type/color and theme.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/SpeedSetting.java",
+      "official593_and_598_blob": "e3e866b4f601c2585d2f93932f65a9b7a6e8b3f4",
+      "custom593_blob": "68f4619321f8899251434178d21fc8563dab1043",
+      "current_sha256": "4fdb8f2f8b9dac036be32c4c6444721778d60a23d7cf97a1d6dbe3eb92656258",
+      "historical_diff_sha256": "63955ae64121408d3f205c27777259a11a22c7f2fff079454955b7321aea37b3",
+      "features": [
+        "F-S01"
+      ],
+      "decision": "Retain ordinary preference write fence for configured long-press playback speed.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/SubtitleSetting.java",
+      "official593_and_598_blob": "1110d4e7ead0d785082e668be4cf07967d1a09a2",
+      "custom593_blob": "5621dac425a6bd53322b73787a6b736a52ac54b4",
+      "current_sha256": "548eaadef1bfebb7def957622de21064da6d6799e52034566d3bc4ea60012f90",
+      "historical_diff_sha256": "93062662ca1ddf1e29ba6a32ddb67796b3f68715bbf842c555a661aefd46b53d",
+      "features": [
+        "F-S01",
+        "F-S02"
+      ],
+      "decision": "Retain ordinary preference write fence on subtitle style/scale/bitmap/position/color/opacity/edge/secondary/font changes and resets.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/VideoSetting.java",
+      "official593_and_598_blob": "8016849c993adfa261a4181da7487411075f0009",
+      "custom593_blob": "a8c2f2d716e45a5d58c10610e317fb9fb2a5fa5d",
+      "current_sha256": "3cd8337e1e04f416c743f102e73a69b245addeba7330169ad49c9a292e4f6cae",
+      "historical_diff_sha256": "081b7a56b0d2dbe12e67b2099a1dc50a9c2297d8fd134eddb5f527c76d5658cd",
+      "features": [
+        "F-S01"
+      ],
+      "decision": "Retain ordinary preference write fence on video effects, preset enablement/numerics and reset.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/WebActivity.java",
+      "official593_and_598_blob": "84738ebc7d2b42827ec0994901052f8a4b254323",
+      "custom593_blob": "ed5cb61852ea7462de69eaa5499d6c1de10a6595",
+      "current_sha256": "bcd6abba64040f643243bed8a37a78aacefa4afafc79a97a79b2ac58f36e798b",
+      "historical_diff_sha256": "9651da662db3cc853c8f43a847542d89efc9cb127088333feeb48422f7cb05e1",
+      "features": [
+        "F-A08"
+      ],
+      "decision": "Retain outstanding fixed-launcher result drains across recreation, exact page/WebView generation for upload and mutually exclusive file/save request ownership. Retain only pending booleans, not page or selected URI in saved state.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/ChapterAdapter.java",
+      "official593_and_598_blob": "dc1cbac9c2cfc092a8fe06eb8f467ab47a444152",
+      "custom593_blob": "dfb63eb951d9d4769c365a7461a56ba2d74ca81f",
+      "current_sha256": "f4a091820b94e03d5ace153983cb7833ea9e84df8810be30fc3358af15909da4",
+      "historical_diff_sha256": "067b9041d1961d8b9e24e7fd0a1200a116b78aafdb51e63b5b8627233423e853",
+      "features": [
+        "F-P01"
+      ],
+      "decision": "Retain exact chapter-row generation/position plus attached visible enabled input and retirement on RecyclerView reuse.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/DanmakuAdapter.java",
+      "official593_and_598_blob": "7a38bb9106b56b9333cf7cc50796c4eb41fa7173",
+      "custom593_blob": "26c0d8f2edc4e43bcf0af88aeadaa460646d386d",
+      "current_sha256": "b20944a5a7967f9c8eb2f9cf498600f335a27003cbca5480702b079c12d118b5",
+      "historical_diff_sha256": "0c1a627395f67be27eaa1e6f654fc400c539ca55d07ad38016234a3c7bdaf589",
+      "features": [
+        "F-D01",
+        "F-P01"
+      ],
+      "decision": "Retain current window/row revision for danmaku choices and detach/recycle input cancellation; appended notification uses actual start and count.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/EditionAdapter.java",
+      "official593_and_598_blob": "951f10c726353340c8a0ccf6cbdf055d0eae35a8",
+      "custom593_blob": "6d0cb929d478257f37bae449ea3f605e6bfea92b",
+      "current_sha256": "1e867936cc55cab78ab3b67d82958464eef0182ea618c67ac4c8ddec8868c817",
+      "historical_diff_sha256": "1d9ea2864383a8546ef8e4796c4330d4431407d68f5fca44411cda8f19f09538",
+      "features": [
+        "F-P05"
+      ],
+      "decision": "Retain TV exact edition-row identity and queued-input retirement while leaving unused Mobile branch behavior unchanged in this TV-only projection.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/PlaybackContentAdapter.java",
+      "official593_and_598_blob": "e5cd672fca2b50db676af6826af2355a3ca3aab9",
+      "custom593_blob": "7bdd04ea627d9496a41bde79be2eacb1c3f4b2ca",
+      "current_sha256": "f680f9c29ad923a9d9793f3ecc2b6de796d89767de397eda7e7a8856514b83c2",
+      "historical_diff_sha256": "8eae149305dcfb75e132aea84ebea982596d8feae84e85467d0cb2da23fb3401",
+      "features": [
+        "F-P01"
+      ],
+      "decision": "Retain playback-content owner and row generation even for equal row values; status payload updates only a matching binding.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/SubtitleAdapter.java",
+      "official593_and_598_blob": "c5f9bd7e394ceb0c8c09bec184b4b4c693e2249a",
+      "custom593_blob": "15e2010186426e71ad15182b7c5bfb237e793424",
+      "current_sha256": "3081e35991637ac05ff7d275b9d78cbfb9d4162edc1ac3f6b8b340321ca7ab45",
+      "historical_diff_sha256": "14e680199c7b0fcc05bcaec9f059c34a4fbe9745660cc0351c79543cd86ad1a2",
+      "features": [
+        "F-P03"
+      ],
+      "decision": "Retain current window/row generation and input retirement for subtitle choices; no stale recycled-row click.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/TranslationServiceAdapter.java",
+      "official593_and_598_blob": "ecb5c4c4d1dc5ef75dd2b6dfa4ee291a49d7067c",
+      "custom593_blob": "acb50126c9b0d1355c67d1b0ec97041c22df8110",
+      "current_sha256": "10515de6efdf1ce4b9ff6e4adb1c6fd4181e8f4f585095fe32d03b35214afb79",
+      "historical_diff_sha256": "27768d89c3f79f9c90b13d5e52a56996b1f2be99097a777ab2a59581f51e8e99",
+      "features": [
+        "F-S01"
+      ],
+      "decision": "Retain exact translation-service row and reorder membership, stable status-only payload and detached pending-input cancellation.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/AudioSettingPanel.java",
+      "official593_and_598_blob": "c2b7782c8194f48715e457e49b6f31e7d1a0f251",
+      "custom593_blob": "e05ababdb7b1cadca86d33be4143c41b3c3c53a6",
+      "current_sha256": "d4a43df32d107d32a9e8148b25910b4ee6467a004a4f4c32b0130faa11569161",
+      "historical_diff_sha256": "0aa59a356d8b80c339f7a6b3cebb3991325199747816c3041f5caac007d4c1a9",
+      "features": [
+        "F-S01",
+        "F-S03"
+      ],
+      "decision": "Retain exact player/band/slider owner, output capability checks, real accepted millisecond audio-offset labels and observer lifecycle. Comparison release explicitly resets the original player, never a replacement.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/ChapterDialog.java",
+      "official593_and_598_blob": "74ef11411d639736e64b66cb852e83c5fb8a0150",
+      "custom593_blob": "b29d686568c829bcdb7937fc2117e21d97d2d5ce",
+      "current_sha256": "3a6599b71b89438d9b79ebe268c63afce5cd719d7fd5be43aff866eee0a6527b",
+      "historical_diff_sha256": "8f1f31b39454c27d891c38759f97e7fd4adf36e1e8f70882fbf38ae2d25771bf",
+      "features": [
+        "F-P01",
+        "F-P05"
+      ],
+      "decision": "Retain current native-track selection owner, reject stale chapter without seeking replacement; refresh changed chapter catalog and only close a genuinely settled empty list.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuDialog.java",
+      "official593_and_598_blob": "584d9e44ce0b049f155296c8f6f57baea21efa9c",
+      "custom593_blob": "7eb469e060b62fb966e61ee1bd6fba5834b7a628",
+      "current_sha256": "c6f88b8c9d0dee0425be5753944753b281f76aca2976a992a43d3050b3bff65d",
+      "historical_diff_sha256": "084fdbd206691bcccf558e4e010bcb840b26095aebdbe67e4b212d4b0289e0bd",
+      "features": [
+        "F-D01",
+        "F-P01"
+      ],
+      "decision": "Retain exact manager/engine/document/playback/attempt menu owner and local-picker DocumentTarget across recreation; late selection or file result cannot apply to another playback.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSettingPanel.java",
+      "official593_and_598_blob": "d7ab1ebde11e04e2382054a475ab718ff7213eee",
+      "custom593_blob": "c3890594088ff82af14750655406e790b9259469",
+      "current_sha256": "45d25afb36483a5042859a03eb3e7e7a0e66df196ca0662df13b43f04f1a0b41",
+      "historical_diff_sha256": "1ff85d90bd7783c2a5e0981613f921e8230c2296f333e5ce413daafb28997de7",
+      "features": [
+        "F-S01",
+        "F-S03",
+        "F-D01"
+      ],
+      "decision": "Retain exact panel/control generations and apply pending danmaku offset only to its captured playback; otherwise use current actual offset, retire listeners on release.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/EditionDialog.java",
+      "official593_and_598_blob": "e9b9bc32051e87c825f6cff5c81513d42b8300fe",
+      "custom593_blob": "b8b52a032d33e5753a028ad4bd5e41e7d2e9f91d",
+      "current_sha256": "3005b0dca4a57c4ec1e655660a411c99cd03478a60a53e9699b80779daa2c841",
+      "historical_diff_sha256": "1c4b832ebdf8e4bcd93b816fe6fa6dc7f768d4c6715a97bd392a179b3f14c474",
+      "features": [
+        "F-P05"
+      ],
+      "decision": "Retain live edition-list observation, exact manager/player/playback/attempt and disc-controller identity; late selection refreshes current list without choosing a new title.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/ExternalFontSelector.java",
+      "official593_and_598_blob": "01ca11409d65039e046179762253c605b80cc9b1",
+      "custom593_blob": "4e02d42e04b65140dc9c9225f8b3b9dcd013295e",
+      "current_sha256": "d0720f411a798253636366b06cc1323654253e184ea7b6b3e5fd0e46160e078a",
+      "historical_diff_sha256": "56775dffd2979e8f58b28664f8fc3718ef6bd0a3dcae0df32002f75464df30bd",
+      "features": [
+        "F-S01",
+        "F-S02"
+      ],
+      "decision": "Retain font-picker permission/view/load owner and drain one outstanding activity result after view retirement; bounded import failures retire progress without applying to replacement view.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlayerEngineDialog.java",
+      "official593_and_598_blob": "569517ee6871f3b7e431701f4b8a602bd9e36845",
+      "custom593_blob": "c67e496ee3069bbff9c79c747b4a21914197a0c0",
+      "current_sha256": "76b22d9079e597eca284c2d9e82ff9f1d7f134ecd81db58e5090ce425b997d5a",
+      "historical_diff_sha256": "c593d44cada6110d1e2e7443f4461a9fc02d0035e41e761dd3ed5c3b626355aa",
+      "features": [
+        "F-S01",
+        "F-P07"
+      ],
+      "decision": "Use source-built MpvLibrary availability instead of an obsolete runtime-module detector, retaining current engine-choice behavior and no fake capability claim.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SettingPanelViews.java",
+      "official593_and_598_blob": "e0cd20f43b0e1945e66d7c3be0d63cf94e00374a",
+      "custom593_blob": "35fc8eb1b623a24799fff61f20f02cb0bee66e61",
+      "current_sha256": "a6ebd9330b51c6f127e060982de8952be4f8180ea3b66c49a9715db639c85488",
+      "historical_diff_sha256": "6315dc59ff5766127097e0161e1d5493e31fc7af6f5ddfb58cab4b8faeb4b00d",
+      "features": [
+        "F-S01",
+        "F-S03"
+      ],
+      "decision": "Retain press-to-compare binding lifecycle, focus/window/attachment cancellation and explicit release unhook. Audio panel separately resets preview on release.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SpeedSettingPanel.java",
+      "official593_and_598_blob": "dd411a5f2a50f5d6e55498ac97c26c01e5cdeeb9",
+      "custom593_blob": "d550bc5ccde58a9021d857ce3f53cd70e4a5e128",
+      "current_sha256": "a5cba62bf6d6d05027ee3101be1d428d7f4b3bec1b0c62cf2f2e8eaa8b09c4ad",
+      "historical_diff_sha256": "29f47645c54f9004efdaf40cb689325883dee1c93d416a477414a0eef647b42e",
+      "features": [
+        "F-S01",
+        "F-S03"
+      ],
+      "decision": "Retain speed-control manager/player/playback/media/attempt owner; stale slider posts one panel refresh after dispatch and never reapplies old input to new media.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleOffsetPanel.java",
+      "official593_and_598_blob": "3b9dd64b781724aeb4120a8bec1585c6d7a20279",
+      "custom593_blob": "9347b1b9cc42a762c44b707969431fa761aeee4f",
+      "current_sha256": "ab195442ce7e6e17aa8aab3d6e7c2048a42e65245fdb32668803f334a1892bcb",
+      "historical_diff_sha256": "cde3e4f397bf4bde8236a6c0ad5652e5761f4aca2831654cc4ed83a39db33051",
+      "features": [
+        "F-S02",
+        "F-S03"
+      ],
+      "decision": "Retain exact accepted subtitle-offset labels, per-slider generation and current mutable track capability, captured reset scope and observer/dialog retirement; linked offset bounds stay upstream.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/Clock.java",
+      "official593_and_598_blob": "b3d283e757f1fec9c6f081dc72eb1d462bf5fda9",
+      "custom593_blob": "5cec492d072c204362b38ec01bdf632538894283",
+      "current_sha256": "f1d3854953e6d4de0b3018ca7e63514617cb52b7d865af95e3e4ab16f183d9c8",
+      "historical_diff_sha256": "9f2f5d912c3a7ad35e3f4fa88be4668982e5ccf8e9db7f0b02cd0ebfa0664ae4",
+      "features": [
+        "F-P01"
+      ],
+      "decision": "Retain one pending clock tick per generation, cancel old timer callbacks and release view references; clock time never substitutes for real playback position.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/FileChooser.java",
+      "official593_and_598_blob": "5f9cbf7f7f00b2bf96b28e63e88ec09be758a9b6",
+      "custom593_blob": "c86d10f1d60347b05d42e968d5720ff65e9f1c21",
+      "current_sha256": "d971e6125483dab5d5cbf06005966666ec0b2c5f50f29c5f704e5fc03e1cf359",
+      "historical_diff_sha256": "1229f0c3b4cc520c7c0a9c8e1f5f3d0b210869199e146e2d89890eefdbd05cbe",
+      "features": [
+        "F-A05",
+        "F-A07",
+        "F-A08"
+      ],
+      "decision": "Retain request-owned staged import outside ordinary cache, publish only current selection and delete abandoned staging; direct files preserve their URI and errors reveal no provider text.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/FileUtil.java",
+      "official593_and_598_blob": "21acfb531429ada1dfb78b9072c12564f4427e23",
+      "custom593_blob": "dba276cbdca5beecf1cc2930c153857f502c72cd",
+      "current_sha256": "59c154959064ff0c50c962ca94ec41eb69c75fdfa79f5b045186c6a3a28439a3",
+      "historical_diff_sha256": "7cc7a2a32511fe8bc055920fdde02e02070d31db4b16ac1826d3b7a13b14e29f",
+      "features": [
+        "F-A07"
+      ],
+      "decision": "Retain imported source files while clearing ordinary cache and exclude retained imports from displayed cache usage.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/ImgUtil.java",
+      "official593_and_598_blob": "84099006ea25ac9a8fd5a0c4b713b84d24f1bd2f",
+      "custom593_blob": "cb23f0e4aadd822168e42e33c68bcb406c4773fa",
+      "current_sha256": "f4ef91e0eab5883bd4077bbe33e4983ed57dce2f392bacf2a1154146cd014881",
+      "historical_diff_sha256": "4ccb614bfae2a8ea2af808484d805aee3c799ef48bed48f089a05adcbd6a044d",
+      "features": [
+        "F-N01"
+      ],
+      "decision": "Retain network-failure epoch reset without discarding valid cached images; late pre-recovery failures cannot poison the new failure set.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/OkGlideModule.java",
+      "official593_and_598_blob": "cd3ffb9d3b435d7f69f2b13759c6cc4bdc447b54",
+      "custom593_blob": "37eb366b78cc8d69aca20551ca43bdfe56afa5bb",
+      "current_sha256": "b48849beba2a136b663b2f1aff60b241af3442f4a32b583bb600276515913c17",
+      "historical_diff_sha256": "5781abbbdbe2b4f118aa4945298090e17ded2808555d7d8e04ffbdc8b63b108e",
+      "features": [
+        "F-N01"
+      ],
+      "decision": "Retain request-time OkHttp client selection for Glide so foreground transport replacement takes effect without rebuilding all cached image data.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/PermissionUtil.java",
+      "official593_and_598_blob": "10192164cef21f8ff8574d33e215b93fbb44d1bc",
+      "custom593_blob": "060704c23d5f1e19b3c36cbf6c4bfa49d609bf0b",
+      "current_sha256": "9a0b7c0621977434bade866d7db960b8aacd4358364439582c44e702b95b12b5",
+      "historical_diff_sha256": "bfde215809d1647ce12767addc0388ae7cdf89fc39574b5bc0a8874dba07cff8",
+      "features": [
+        "F-A05",
+        "F-A07",
+        "F-A08"
+      ],
+      "decision": "Retain exact current permission caller and explicit posting/failure callback; late or inactive fragment grants cannot publish a replacement document.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/Download.java",
+      "official593_and_598_blob": "9199b46c96d08d26f49663ea43dd879a038456bb",
+      "custom593_blob": "47a4e04cc48330fffad0b76ccc8c73c1c9a693f4",
+      "current_sha256": "18d12b17ab378a2bcb15394f3c094dbb91da822e7d550e5b792cb6e4f0332e09",
+      "historical_diff_sha256": "ebfcff0a9be647c910ee4bfd6282e6237403cfa069ffbd55d18500a69e140157",
+      "features": [
+        "F-X13"
+      ],
+      "decision": "Retain optional Call.Factory for synchronous download using existing background path, allowing current playback network identity without global-client replacement.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/OkDns.java",
+      "official593_and_598_blob": "e3341a3eb467ab62cac6b5a466ac99ed0304a258",
+      "custom593_blob": "cec31f568c7e0236accc169111d4fd6369691db3",
+      "current_sha256": "131b2a77014df27708ac3820550dd01cc89d4bfc53f7c9ac56cb789f3daa1979",
+      "historical_diff_sha256": "3218befcdfea5a1edcc0daa4d8a42c299d2a5ccc33ff97c697ee5d88f75c6858",
+      "features": [
+        "F-N01"
+      ],
+      "decision": "Retain lazy DoH transport renewal, preserve configured host aliases and avoid supplier/lookup work on UI thread; no arbitrary DNS cache wipe or hidden resolver change.",
+      "level": "EXACT_CUSTOM_DIFF_REVIEWED_CURRENT_SOURCE_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    }
+  ],
+  "remaining_paths": []
+}

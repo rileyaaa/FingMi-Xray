@@ -1,0 +1,235 @@
+{
+  "state": "CURRENT_F44B_AND_563_GOOGLE_TRANSLATION_INIT_FAILURES_RETAINED",
+  "run": 52924906124,
+  "driver": "04549eca350f94622b4e407ace9345e68779087a",
+  "artifact_id": 18313469397,
+  "artifact_size": 16219,
+  "artifact_sha256": "caa42777bf8edf17c52592c1ce6f5c09ad4f8c7a839d8c6921134b9635436c58",
+  "receipt": {
+    "scope": "Exact historical563-pinned versus exact pinned current-candidate DEX/JNI, same permissionless launcher/recorded official image translator; initialization only, not old full app/MuMu or physical acceptance",
+    "results": [
+      {
+        "group": "legacy563-pinned",
+        "abi": "armeabi-v7a",
+        "legacy": true,
+        "file": "legacy563-pinned-armeabi-v7a.apk",
+        "sha256": "e707b027f41bf8320b9876c3f6ad79a65c04c69b6c94f424e829a81e4dc40bd3",
+        "source_commit": "historical563-pinned-published-input",
+        "source_apk_sha256": "cacc7a90ce082adf955fc80a444b54f8cc86d5b5c3ac7acb13d1392b59928bda",
+        "native_sha256": "6f01f219fe4087790cd8e647394de9dbefc61e0d750d927924b93f120b06fb7e",
+        "exact_original_dex_sha256": {
+          "classes.dex": "e4a3e51121c2e0ff53b751bf38ea5f067086acbe8540d6f1405025205b969644",
+          "classes2.dex": "b2d74d6f801e4cf2668ea29021ed4ff80973f4b46bcf83208bde8a35f60851d9",
+          "classes3.dex": "8118bc9ce9e66dbad148bcf4683d5031b7cbe9f1c075bfd124b2d8851eaf4ad8"
+        },
+        "cases": [
+          {
+            "state": "INCOMPLETE_OR_CRASHED",
+            "phases": [
+              "SEQ_ENTER",
+              "SEQ_RETURN",
+              "BINDING_RETURN"
+            ],
+            "process_alive": false,
+            "diagnostic": {
+              "scope": "exact no-network disposable synthetic control process only",
+              "native": [
+                "NATIVE_OWNED SIGSEGV SEGV_ACCERR",
+                "NATIVE_TOMBSTONE_ABI X86",
+                "NATIVE_FRAME 00 GO pc=0205d7e2 id=UNAVAILABLE"
+              ]
+            }
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "group": "legacy563-pinned",
+        "abi": "arm64-v8a",
+        "legacy": true,
+        "file": "legacy563-pinned-arm64-v8a.apk",
+        "sha256": "c4eb77bf5a49e6f63bceaef32abba7d29bb7cf85fc77c06a337f059812b9b3ef",
+        "source_commit": "historical563-pinned-published-input",
+        "source_apk_sha256": "b5ac05193c1e19809fc7ffb3048f7d75aaa2124eace9953d669f4a81a477c21d",
+        "native_sha256": "40b08a399871973ba6ad5898ca7097961337d7aeddb4b3378b153a66679eeece",
+        "exact_original_dex_sha256": {
+          "classes.dex": "ad5bf878ba1d5638068c8c204e4488f5aa51733d8379f2cc2c72d6ecf1fb113e",
+          "classes2.dex": "010166e7e2a8d40031abd9cb83c74cd9ee9e5376b802eac09e9c3cebe7a49cd4",
+          "classes3.dex": "300569360a21b0e1c9e95789c6cc260d32b6927883838fe1a3ee4acd288e6660"
+        },
+        "cases": [
+          {
+            "state": "INCOMPLETE_OR_CRASHED",
+            "phases": [
+              "SEQ_ENTER",
+              "SEQ_RETURN",
+              "BINDING_RETURN"
+            ],
+            "process_alive": false,
+            "diagnostic": {
+              "scope": "exact no-network disposable synthetic control process only",
+              "native": [
+                "NATIVE_OWNED SIGILL SI_TKILL",
+                "NATIVE_TOMBSTONE_ABI X86_64",
+                "NATIVE_FRAME 00 LIBC pc=000b1c77 id=edf0af8d613e7bdf6a416ec8f4edeb0d",
+                "NATIVE_FRAME 01 TRANSLATOR pc=001442b0 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 02 TRANSLATOR pc=0013bdc4 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 03 TRANSLATOR pc=0013ae26 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 04 TRANSLATOR pc=00170d3e id=8d5bb5ddeee9364830ea3d7d46ef98b9"
+              ]
+            }
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "group": "current-f44b60f",
+        "abi": "arm64-v8a",
+        "legacy": false,
+        "file": "current-f44b60f-arm64-v8a.apk",
+        "sha256": "346516888bd7860fa6afedee0dac62205e25a9bbcc29298d988199b81da2ddab",
+        "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+        "source_apk_sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "native_sha256": "456d5ed68bd6a586e8c176ad46554e67d67ec6bd78e20471f675030ae7f48575",
+        "exact_original_dex_sha256": {
+          "classes.dex": "10b2b7cac12047f540754672ed38ec6bbae9be5b726e7970e35cec33c1fd094c",
+          "classes2.dex": "5a0fc9ed420945633a49a2d44b29b6ff2b60cd088eba15e2d13e715b71f4a57f",
+          "classes3.dex": "ede8e2c88498e551d7866da4747d10127d205c63ac1cddb566d192f7e1a97291",
+          "classes4.dex": "a3c1957825d8c68577da960707f6be9073b7159035772cbf73ed4f77a8d7d2a9",
+          "classes5.dex": "59c9433718916d78136084c04d6b25a296c6af33eb79ed2f05a6d302564bc07e",
+          "classes6.dex": "73b772b35f8ed189315e3f4ed8c6e2f206562466aa16e8bcc6d13955bc2adf84",
+          "classes7.dex": "cdf61668d45e0b3b108b5b50361e47df8d9d6d565bd4feded6e94ea767e34513",
+          "classes8.dex": "a4f54c94a3e0ac7d4fe8c7dcb4521698dde58f6778c9e7a7cae62b110385e0c7",
+          "classes9.dex": "dfcfbad0564a71ab23f60254f71ee50abd32f3134fa24e76ba77de99cea0aaa8",
+          "classes10.dex": "5d0716b91f147e0e9742636c4906c97ef571f7bb034d4156944d3dda967b5b28",
+          "classes11.dex": "3bbfa33b49a6f45e9c746560d8aafc9c87ee3a99e6a2fa9756104ed4f3b43369",
+          "classes12.dex": "5871a14c2a0cd7d8a4cfc67c7459a5be407b2736690a11c8ef808c9cc725c2c2",
+          "classes13.dex": "c64de4cb286c03bae070edff05d5ed7e6d94738a3d49fa07475da9cffae095a9",
+          "classes14.dex": "e5ad4b41147e4c50636cb6a9092c16212ee563f877ce5ee293ac0b3b51fba238",
+          "classes15.dex": "41fca7e7ad3a96ab39ca9c1088ccd42c9580893bb7e88f23df5bb0346fd1a94d",
+          "classes16.dex": "b0edbddaa3bf726fab3de58d16297dd41ef35d2c43f732efd5e6aa1b17a3c6ce",
+          "classes17.dex": "c095a83ed9c0e0d4cb0ad9ddb452e1c3e1890042a5a31b6870e4f3950116958f",
+          "classes18.dex": "ad0c725ef3c99df43753f9642187053877bf8d0bff0c83139bbde82b87f793d5",
+          "classes19.dex": "bc0407fa245cc2dcc10e782c1dee0c8334044dd2469c376a007c6f58a8940031",
+          "classes20.dex": "288313c957df850fd3182c374bab2f61d24a426df7647b3491198b404dd766f4",
+          "classes21.dex": "52782b2b92e3278732786586f7721e9f6e55a51d2635cd53f2be4a7b62b0be2a",
+          "classes22.dex": "e67b2c8ac42199289056165b62f75ebcc704d67f528b492a9345b487602ddc45",
+          "classes23.dex": "af1149dc3050c89a111d654e39b42c0d779938c7357957e897c13a379834a170",
+          "classes24.dex": "318b7662afb64118bf6f4cce0e4668e979e21fa4e24a77b061a3c5a6040422e3",
+          "classes25.dex": "201af4b0fb805cbe82b252147f612dc82175f17ad738a9748511b4c81e0b4634",
+          "classes26.dex": "afcad2a190b4e79465ba4b0ed2815525198acf74c17d6f42e02f3369eb5f2a14",
+          "classes27.dex": "1903a00a8b9318b1d3244a19fb4e6d16e75fb2c0b5e8bec1911917c05d2fd765",
+          "classes28.dex": "852fcea2da681d0576dd7c27ca222a400d783529ef347aea91559b6201c27b03",
+          "classes29.dex": "2ef13507b2acbcce05ceaad7dda94e72b1b32258036a376d4a92712ded408ace"
+        },
+        "cases": [
+          {
+            "state": "INCOMPLETE_OR_CRASHED",
+            "phases": [
+              "SEQ_ENTER",
+              "SEQ_RETURN",
+              "BINDING_RETURN"
+            ],
+            "process_alive": false,
+            "diagnostic": {
+              "scope": "exact no-network disposable synthetic control process only",
+              "native": [
+                "NATIVE_OWNED SIGILL SI_TKILL",
+                "NATIVE_TOMBSTONE_ABI X86_64",
+                "NATIVE_FRAME 00 LIBC pc=000b1c77 id=edf0af8d613e7bdf6a416ec8f4edeb0d",
+                "NATIVE_FRAME 01 TRANSLATOR pc=001442b0 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 02 TRANSLATOR pc=0013bdc4 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 03 TRANSLATOR pc=0013ae26 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 04 TRANSLATOR pc=00170d3e id=8d5bb5ddeee9364830ea3d7d46ef98b9"
+              ]
+            }
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "group": "current-f44b60f",
+        "abi": "armeabi-v7a",
+        "legacy": false,
+        "file": "current-f44b60f-armeabi-v7a.apk",
+        "sha256": "c4b9956d06abf33dbd628e7b3d6a0e8559eadd1b02bf64c62e27d18d182dbd53",
+        "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+        "source_apk_sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "native_sha256": "908f02bf6d15cd8b2ba30ac399f82f95ef717c0fcc2c83f6512f1cdd8b2e3646",
+        "exact_original_dex_sha256": {
+          "classes.dex": "10b2b7cac12047f540754672ed38ec6bbae9be5b726e7970e35cec33c1fd094c",
+          "classes2.dex": "5a0fc9ed420945633a49a2d44b29b6ff2b60cd088eba15e2d13e715b71f4a57f",
+          "classes3.dex": "ede8e2c88498e551d7866da4747d10127d205c63ac1cddb566d192f7e1a97291",
+          "classes4.dex": "a3c1957825d8c68577da960707f6be9073b7159035772cbf73ed4f77a8d7d2a9",
+          "classes5.dex": "59c9433718916d78136084c04d6b25a296c6af33eb79ed2f05a6d302564bc07e",
+          "classes6.dex": "73b772b35f8ed189315e3f4ed8c6e2f206562466aa16e8bcc6d13955bc2adf84",
+          "classes7.dex": "cdf61668d45e0b3b108b5b50361e47df8d9d6d565bd4feded6e94ea767e34513",
+          "classes8.dex": "a4f54c94a3e0ac7d4fe8c7dcb4521698dde58f6778c9e7a7cae62b110385e0c7",
+          "classes9.dex": "dfcfbad0564a71ab23f60254f71ee50abd32f3134fa24e76ba77de99cea0aaa8",
+          "classes10.dex": "5d0716b91f147e0e9742636c4906c97ef571f7bb034d4156944d3dda967b5b28",
+          "classes11.dex": "3bbfa33b49a6f45e9c746560d8aafc9c87ee3a99e6a2fa9756104ed4f3b43369",
+          "classes12.dex": "5871a14c2a0cd7d8a4cfc67c7459a5be407b2736690a11c8ef808c9cc725c2c2",
+          "classes13.dex": "c64de4cb286c03bae070edff05d5ed7e6d94738a3d49fa07475da9cffae095a9",
+          "classes14.dex": "e5ad4b41147e4c50636cb6a9092c16212ee563f877ce5ee293ac0b3b51fba238",
+          "classes15.dex": "41fca7e7ad3a96ab39ca9c1088ccd42c9580893bb7e88f23df5bb0346fd1a94d",
+          "classes16.dex": "b0edbddaa3bf726fab3de58d16297dd41ef35d2c43f732efd5e6aa1b17a3c6ce",
+          "classes17.dex": "c095a83ed9c0e0d4cb0ad9ddb452e1c3e1890042a5a31b6870e4f3950116958f",
+          "classes18.dex": "ad0c725ef3c99df43753f9642187053877bf8d0bff0c83139bbde82b87f793d5",
+          "classes19.dex": "bc0407fa245cc2dcc10e782c1dee0c8334044dd2469c376a007c6f58a8940031",
+          "classes20.dex": "288313c957df850fd3182c374bab2f61d24a426df7647b3491198b404dd766f4",
+          "classes21.dex": "52782b2b92e3278732786586f7721e9f6e55a51d2635cd53f2be4a7b62b0be2a",
+          "classes22.dex": "e67b2c8ac42199289056165b62f75ebcc704d67f528b492a9345b487602ddc45",
+          "classes23.dex": "af1149dc3050c89a111d654e39b42c0d779938c7357957e897c13a379834a170",
+          "classes24.dex": "318b7662afb64118bf6f4cce0e4668e979e21fa4e24a77b061a3c5a6040422e3",
+          "classes25.dex": "201af4b0fb805cbe82b252147f612dc82175f17ad738a9748511b4c81e0b4634",
+          "classes26.dex": "afcad2a190b4e79465ba4b0ed2815525198acf74c17d6f42e02f3369eb5f2a14",
+          "classes27.dex": "1903a00a8b9318b1d3244a19fb4e6d16e75fb2c0b5e8bec1911917c05d2fd765",
+          "classes28.dex": "852fcea2da681d0576dd7c27ca222a400d783529ef347aea91559b6201c27b03",
+          "classes29.dex": "2ef13507b2acbcce05ceaad7dda94e72b1b32258036a376d4a92712ded408ace"
+        },
+        "cases": [
+          {
+            "state": "INCOMPLETE_OR_CRASHED",
+            "phases": [
+              "SEQ_ENTER",
+              "SEQ_RETURN",
+              "BINDING_RETURN"
+            ],
+            "process_alive": false,
+            "diagnostic": {
+              "scope": "exact no-network disposable synthetic control process only",
+              "native": [
+                "NATIVE_OWNED SIGSEGV SEGV_ACCERR",
+                "NATIVE_TOMBSTONE_ABI X86",
+                "NATIVE_FRAME 00 GO pc=01e2275f id=UNAVAILABLE"
+              ]
+            }
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "image": {
+      "image": "system-images;android-30;google_apis;x86_64",
+      "revision": 16,
+      "reference": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+      "driver_sha256": "1fe214993350eb34200d70ab5f85f9e9fc91f4055f248b62840a1accd98e2214",
+      "host_netns": "net:[4026531833]",
+      "sdk_license": "preexisting, not accepted or changed by this task"
+    }
+  },
+  "limits": [
+    "CI success means collection completed, not core initialization passed.",
+    "Both generations and both ABIs failed native init; current exact DEX/JNI identity independently checked against candidate APK.",
+    "A permissionless control shell is not the original TV app or Hisense hardware.",
+    "No old core substituted into new product; Google failure not proof of every translator failing."
+  ]
+}

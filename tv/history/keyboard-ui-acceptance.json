@@ -1,0 +1,29 @@
+{
+  "state": "BOTH_ABI_38_ORDINARY_KEYBOARD_CHECKPOINTS_PASS_WITH_DECLARED_LIMITS",
+  "product_source": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+  "first_run": 52776857961,
+  "driver": "3976accd1b77adcd45c3e9a168ee30836c4ebf9c",
+  "artifact_id": 18252487419,
+  "artifact_sha256": "b28a5044691c1f6ea8ff1f2e9676af1597088719491c2a110f375b8a0df0d696",
+  "artifact_size": 8744,
+  "local_zip_verified": true,
+  "observed": "Both ABIs pass normal A/B/C input, move-left insertion, delete-at-cursor and move-right insertion. Clear via shell repeat-only DPAD longpress not witnessed; complete lane remains failed.",
+  "retry_scope": "Ordinary stationary long-touch on witnessed clear icon; no remote-held clear claim. All prior cursor and cap/language requirements retained.",
+  "cleanup": true,
+  "shell_keyevent_source": "https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android11-release/cmds/input/src/com/android/commands/input/Input.java",
+  "shell_keyevent_observation": "Official Android 11 sendKeyEvent uses one timestamp for down/repeat/up and does not wait through a View hold timeout.",
+  "second": {
+    "run": 52778737464,
+    "driver": "a4dde98b12dcf7fd7470aedafc35b3b1045288bc",
+    "product": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+    "artifact_id": 18252363542,
+    "artifact_size": 6460,
+    "artifact_sha256": "a816ebc1da32fdbadd4dcf43725ac05032eaaddd00b88ab6a3010352804fa7ab",
+    "local_zip_verified": true,
+    "state": "PASS",
+    "checkpoints_per_abi": 38,
+    "observed": "Both ABI ordinary ASCII typing, cursor insertion/deletion, 20-character rejection and delete/replace, Zhuyin switch/cursor delete and return to English; same app process return Home. Clear is actual stationary long-touch, not remote-held DPAD.",
+    "cleanup": true
+  },
+  "remaining": "Android ICU grapheme/surrogate edits, external IME/voice, stale callback races and physical remote-held clear are not established by this journey."
+}

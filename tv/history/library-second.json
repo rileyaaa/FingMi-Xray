@@ -1,0 +1,23 @@
+{
+  "state": "FAIL_VERIFIED_RECEIPT",
+  "scope": "Second same-APK ordinary test, explicit remote input and failed-owner diagnosis. Both first-run save clicks did not change state, not accepted.",
+  "run": 52786224686,
+  "driver": "f935735e5e050591c3361a4dd480e72aca446130",
+  "artifact_id": 18256277562,
+  "artifact_size": 653948,
+  "artifact_sha256": "1c3187ba631c64818a2d288107ac3e5bd5273741ab42f9eaa55d0c73c9a3c6db",
+  "local_zip_verified": true,
+  "observed_abis": [
+    "armeabi-v7a",
+    "arm64-v8a"
+  ],
+  "failures": [
+    "/0/cases/0:FAIL",
+    "/0/cases/0/library_ui:STARTED",
+    "/0/cases/0/failure:LIBRARY_KEEP_CHANGE",
+    "/1/cases/0:FAIL",
+    "/1/cases/0/library_ui:STARTED",
+    "/1/cases/0/failure:LIBRARY_KEEP_CHANGE"
+  ],
+  "diagnosis": "Both real UI and failure-only field reads show Keep,saved. Test wait treated a leaf XML node as false; fix explicit presence only. No product change, no passed lifecycle inferred from this failed run."
+}

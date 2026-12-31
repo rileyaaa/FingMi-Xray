@@ -1,0 +1,15 @@
+{
+  "state": "FAIL_VERIFIED_RECEIPT",
+  "scope": "Ordinary external VIEW and actual position returned to permissionless caller; two items per engine/bothABI; not outbound player or forced stale callback",
+  "run": 52884264997,
+  "driver": "e2205bac299a06d7bd4857fe81e19e2c9739cb03",
+  "artifact_id": 18296337919,
+  "artifact_size": 10503,
+  "artifact_sha256": "48ea6c0d2b255245adc60625c3850ce9976d8ba4b485fc98e24a8e51689bdfd2",
+  "local_zip_verified": true,
+  "observed_abis": [
+    "armeabi-v7a",
+    "arm64-v8a"
+  ],
+  "observed": "All four groups reached owned caller READY but could not match exact button text; no TV request occurred. The test caller button now explicitly disables theme capitalization and supplies a stable accessibility description. Product unchanged; this is not a product playback failure or pass."
+}

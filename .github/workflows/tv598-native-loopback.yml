@@ -1,0 +1,64 @@
+name: TV598 production native source owned-loopback contracts
+"on":
+  workflow_dispatch:
+  push:
+    branches: [tv-598-clean]
+    paths: ['scripts/tv598/native-loopback-guard_test.go.in', '.github/workflows/tv598-native-loopback.yml']
+permissions:
+  contents: read
+jobs:
+  native-source:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/tv-598-clean'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Stage unchanged current native source and locked toolchain
+        env:
+          GOENV: "off"
+          GOWORK: "off"
+          GOTOOLCHAIN: go1.27.5
+          GOPROXY: https://proxy.golang.org
+          GOSUMDB: sum.golang.org
+          GOVCS: "*:off"
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/native-loopback" "$RUNNER_TEMP/native-loopback-evidence"
+          cp -a tv/overrides/native-bridge/. "$RUNNER_TEMP/native-loopback/"
+          cp scripts/tv598/native-loopback-guard_test.go.in "$RUNNER_TEMP/native-loopback/bridge/owned_loopback_test.go"
+          cd "$RUNNER_TEMP/native-loopback"
+          go mod download
+          go list -mod=readonly -m -json all > "$RUNNER_TEMP/native-loopback-evidence/modules.json"
+          go mod verify
+          cmp go.mod "$GITHUB_WORKSPACE/tv/overrides/native-bridge/go.mod"
+          cmp go.sum "$GITHUB_WORKSPACE/tv/overrides/native-bridge/go.sum"
+          go version > "$RUNNER_TEMP/native-loopback-evidence/toolchain.txt"
+          sha256sum bridge/*.go go.mod go.sum > "$RUNNER_TEMP/native-loopback-evidence/source.sha256"
+          GOPROXY=off go test -mod=readonly -c -o "$RUNNER_TEMP/native-loopback-test" ./bridge
+      - name: Exercise owned fixture and exact production Start without external network
+        run: |
+          set -euo pipefail
+          sudo -n /usr/bin/systemd-run --quiet --wait --pipe --collect --service-type=exec \
+            "--unit=tv598-native-loopback-$GITHUB_RUN_ID-${{ matrix.runner }}" \
+            "--uid=$(id -u)" "--gid=$(id -g)" "--working-directory=$RUNNER_TEMP/native-loopback" \
+            -p PrivateNetwork=yes -p NoNewPrivileges=yes -p PrivateTmp=yes \
+            -p RuntimeMaxSec=120 -p TimeoutStopSec=10 \
+            -- /usr/bin/env "TV598_NATIVE_LOOPBACK_RECEIPT=$RUNNER_TEMP/native-loopback-evidence/receipt.json" \
+            "$RUNNER_TEMP/native-loopback-test" -test.v -test.run '^TestOwnedLoopback(DestinationGuard|DNSGuard|Lifecycle)$' -test.timeout 110s \
+            2>&1 | tee "$RUNNER_TEMP/native-loopback-evidence/runtime.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tv598-native-loopback-${{ matrix.runner }}-${{ github.sha }}
+          path: ${{ runner.temp }}/native-loopback-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retire owned temporary unit
+        if: always()
+        run: sudo -n systemctl stop "tv598-native-loopback-$GITHUB_RUN_ID-${{ matrix.runner }}.service" || true

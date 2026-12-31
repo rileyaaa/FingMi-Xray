@@ -1,0 +1,14 @@
+{
+  "source_commit": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+  "artifact_id": 18243947604,
+  "artifact_size": 114708424,
+  "artifact_sha256": "082f0b0f2df6486c534edb56ba983f68af441a6da8603742bc038eaf0fde0718",
+  "build_run": 52757345600,
+  "purpose": "Independent frequent-cue diagnostic with the same normal paused select/reopen/off/on pixel criteria; original long-cue failure lane remains separate and unresolved.",
+  "driver_revision": "First additional control: sixty authored one-second cues, same two numbered tracks, same f3 pair. Does not replace or forgive any original long-cue failure.",
+  "mode": "subtitle-ui",
+  "engines": [
+    "MPV"
+  ],
+  "subtitle_fixture": "subtitles-periodic.mkv"
+}

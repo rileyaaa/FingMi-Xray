@@ -1,0 +1,50 @@
+{
+  "state": "CURRENT_HOST_105_CI_PASS_ANDROID_PENDING",
+  "decision": "Retain custom accepted-wallpaper transaction, detached source edit, rollback and per-view playback lifecycle. Follow upstream598 MIME classification and dialog sizing; do not restore old video-only image fallback.",
+  "features": [
+    "F-W01",
+    "F-A05",
+    "F-A07"
+  ],
+  "tests": {
+    "source_picker": 37,
+    "wallpaper_selection_and_rollback": 21,
+    "wallpaper_lifecycle": 6,
+    "real_sqlite_row_contract": 9,
+    "settings_progress_owner": 32
+  },
+  "driver": "scripts/tv598/test-source-wallpaper.py",
+  "current": [
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/api/config/WallConfig.java",
+      "sha256": "486a53214e1fa89fee73b891eb8c70d9bc85ddef69f65e53b0032377251776f8"
+    },
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/api/config/BaseConfig.java",
+      "sha256": "43c792a310dd1e9f183653430eb6bdbbfedcbca185d9b0dc2b480d8f3e66cf2d"
+    },
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/ui/custom/CustomWallView.java",
+      "sha256": "a157c76eba4214ae47a72d12b5309d157b0d3a59c0912aa11842f688a41eb466"
+    },
+    {
+      "path": "tv/overrides/app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingActivity.java",
+      "sha256": "495322b34bcd3298de1a9aa7ef112d2e89e6501dbf10894589201ea8934c2f4c"
+    },
+    {
+      "path": "tv/overrides/app/src/leanback/java/com/fongmi/android/tv/ui/dialog/ConfigDialog.java",
+      "sha256": "efcff199ea73ac0c89b52bbda890eab1bf6ec92e147061c8df4645efc49fb4a3"
+    }
+  ],
+  "limits": [
+    "Real synthetic image/file and SQLite tests, inert Android permission/Glide/player/window boundaries",
+    "Lifecycle fixture uses a synthetic video MIME result; actual WallConfig bounds use real host ImageIO",
+    "Not actual Android wallpaper pixels, GIF animation or external-storage acceptance"
+  ],
+  "host_ci": {
+    "run": 52753475122,
+    "job": 163276005238,
+    "source": "fd602701491aeb2d0ecb0db6cd7c380ec14defe3",
+    "result": "PASS"
+  }
+}

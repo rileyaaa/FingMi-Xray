@@ -1,0 +1,589 @@
+{
+  "artifact": {
+    "lane": "background-ui",
+    "run": 52781888585,
+    "artifact_id": 18253504304,
+    "artifact_size": 6525021,
+    "artifact_sha256": "361e70c24608f7c3e0b0728badb9e801d63c3a4b019e444d07cd2c9654a90a46"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "ee38027559dfea4aa2a5704d4268bff526fd62f5aa33075472f2672851d879ee",
+        "native_libraries": 15,
+        "signer_sha256": "9a6a97a68763c3042c27bae82aea7861386d1e0d358f2097564d45eecc859247"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "f38a299cc914ca209f517104f61b85cd2491db883ef526c05447dd0a0d1721fa",
+        "native_libraries": 15,
+        "signer_sha256": "9a6a97a68763c3042c27bae82aea7861386d1e0d358f2097564d45eecc859247"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+    "package": "com.fongmi.android.tv.tv598test",
+    "mode": "background-ui",
+    "environment": "API30 official x86_64 ARM translation, not physical TV",
+    "results": [
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "MP4",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "background_setting": {
+              "state": "PASS",
+              "value": false,
+              "scope": "ordinary settings label read back OFF"
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              12338
+            ],
+            "session_samples": [
+              [
+                3,
+                12338
+              ],
+              [
+                3,
+                15338
+              ]
+            ],
+            "changed_sample_bytes": 12046,
+            "background_off": {
+              "state": "PASS",
+              "position_ms": [
+                17774,
+                19313,
+                19313,
+                20065,
+                21260
+              ],
+              "pause_samples": [
+                {
+                  "state": 2,
+                  "estimated_position_ms": 19313,
+                  "raw_position_ms": 19313,
+                  "speed": 0.0,
+                  "updated_ms": 120687,
+                  "elapsed_ms": 120930
+                },
+                {
+                  "state": 2,
+                  "estimated_position_ms": 19313,
+                  "raw_position_ms": 19313,
+                  "speed": 0.0,
+                  "updated_ms": 120687,
+                  "elapsed_ms": 122950
+                }
+              ],
+              "return_samples": [
+                {
+                  "elapsed_ms": 333,
+                  "state": 3,
+                  "position": 20175,
+                  "snapshot": {
+                    "state": 3,
+                    "estimated_position_ms": 20175,
+                    "raw_position_ms": 19425,
+                    "speed": 1.0,
+                    "updated_ms": 123040,
+                    "elapsed_ms": 123790
+                  },
+                  "same_item": true
+                },
+                {
+                  "elapsed_ms": 1105,
+                  "state": 3,
+                  "position": 21260,
+                  "snapshot": {
+                    "state": 3,
+                    "estimated_position_ms": 21260,
+                    "raw_position_ms": 21057,
+                    "speed": 1.0,
+                    "updated_ms": 124537,
+                    "elapsed_ms": 124740
+                  },
+                  "same_item": true
+                }
+              ],
+              "before_snapshot": {
+                "state": 3,
+                "estimated_position_ms": 17774,
+                "raw_position_ms": 16638,
+                "speed": 1.0,
+                "updated_ms": 118304,
+                "elapsed_ms": 119440
+              },
+              "held_snapshot": {
+                "state": 2,
+                "estimated_position_ms": 19313,
+                "raw_position_ms": 19313,
+                "speed": 0.0,
+                "updated_ms": 120687,
+                "elapsed_ms": 122950
+              },
+              "changed_sample_bytes": 5830,
+              "final_check": {
+                "state": 3,
+                "position": 24761,
+                "same_item": true,
+                "same_process": true,
+                "same_activity_task": true,
+                "snapshot": {
+                  "state": 3,
+                  "estimated_position_ms": 24761,
+                  "raw_position_ms": 22408,
+                  "speed": 1.0,
+                  "updated_ms": 126037,
+                  "elapsed_ms": 128390
+                }
+              },
+              "scope": "ordinary setting OFF, same item paused/held, same process/activity task return and preserved progress; bounded 12-second observation requires snapshot-time/speed-derived session progress plus two later changing frames; raw and estimated positions are recorded separately; no Core or process death"
+            },
+            "position_ms": [
+              12338,
+              15338
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MP4",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "background_setting": {
+              "state": "PASS",
+              "value": false,
+              "scope": "ordinary settings label read back OFF"
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10750
+            ],
+            "session_samples": [
+              [
+                3,
+                10750
+              ],
+              [
+                3,
+                13833
+              ]
+            ],
+            "changed_sample_bytes": 6104,
+            "background_off": {
+              "state": "PASS",
+              "position_ms": [
+                16952,
+                17667,
+                17667,
+                17740,
+                18600
+              ],
+              "pause_samples": [
+                {
+                  "state": 2,
+                  "estimated_position_ms": 17667,
+                  "raw_position_ms": 17667,
+                  "speed": 0.0,
+                  "updated_ms": 221177,
+                  "elapsed_ms": 221530
+                },
+                {
+                  "state": 2,
+                  "estimated_position_ms": 17667,
+                  "raw_position_ms": 17667,
+                  "speed": 0.0,
+                  "updated_ms": 221177,
+                  "elapsed_ms": 223550
+                }
+              ],
+              "return_samples": [
+                {
+                  "elapsed_ms": 138,
+                  "state": 3,
+                  "position": 17790,
+                  "snapshot": {
+                    "state": 3,
+                    "estimated_position_ms": 17790,
+                    "raw_position_ms": 17667,
+                    "speed": 1.0,
+                    "updated_ms": 225777,
+                    "elapsed_ms": 225900
+                  },
+                  "same_item": true
+                },
+                {
+                  "elapsed_ms": 900,
+                  "state": 3,
+                  "position": 18600,
+                  "snapshot": {
+                    "state": 3,
+                    "estimated_position_ms": 18600,
+                    "raw_position_ms": 17667,
+                    "speed": 1.0,
+                    "updated_ms": 225777,
+                    "elapsed_ms": 226710
+                  },
+                  "same_item": true
+                }
+              ],
+              "before_snapshot": {
+                "state": 3,
+                "estimated_position_ms": 16952,
+                "raw_position_ms": 15917,
+                "speed": 1.0,
+                "updated_ms": 219295,
+                "elapsed_ms": 220330
+              },
+              "held_snapshot": {
+                "state": 2,
+                "estimated_position_ms": 17667,
+                "raw_position_ms": 17667,
+                "speed": 0.0,
+                "updated_ms": 221177,
+                "elapsed_ms": 223550
+              },
+              "changed_sample_bytes": 6826,
+              "final_check": {
+                "state": 3,
+                "position": 21445,
+                "same_item": true,
+                "same_process": true,
+                "same_activity_task": true,
+                "snapshot": {
+                  "state": 3,
+                  "estimated_position_ms": 21445,
+                  "raw_position_ms": 19333,
+                  "speed": 1.0,
+                  "updated_ms": 228778,
+                  "elapsed_ms": 230890
+                }
+              },
+              "scope": "ordinary setting OFF, same item paused/held, same process/activity task return and preserved progress; bounded 12-second observation requires snapshot-time/speed-derived session progress plus two later changing frames; raw and estimated positions are recorded separately; no Core or process death"
+            },
+            "position_ms": [
+              10750,
+              13833
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "MP4",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "background_setting": {
+              "state": "PASS",
+              "value": false,
+              "scope": "ordinary settings label read back OFF"
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11749
+            ],
+            "session_samples": [
+              [
+                3,
+                11749
+              ],
+              [
+                3,
+                13835
+              ]
+            ],
+            "changed_sample_bytes": 8397,
+            "background_off": {
+              "state": "PASS",
+              "position_ms": [
+                16322,
+                18906,
+                18906,
+                19775,
+                21122
+              ],
+              "pause_samples": [
+                {
+                  "state": 2,
+                  "estimated_position_ms": 18906,
+                  "raw_position_ms": 18906,
+                  "speed": 0.0,
+                  "updated_ms": 320725,
+                  "elapsed_ms": 320970
+                },
+                {
+                  "state": 2,
+                  "estimated_position_ms": 18906,
+                  "raw_position_ms": 18906,
+                  "speed": 0.0,
+                  "updated_ms": 320725,
+                  "elapsed_ms": 322990
+                }
+              ],
+              "return_samples": [
+                {
+                  "elapsed_ms": 306,
+                  "state": 3,
+                  "position": 19895,
+                  "snapshot": {
+                    "state": 3,
+                    "estimated_position_ms": 19895,
+                    "raw_position_ms": 18906,
+                    "speed": 1.0,
+                    "updated_ms": 323091,
+                    "elapsed_ms": 324080
+                  },
+                  "same_item": true
+                },
+                {
+                  "elapsed_ms": 1084,
+                  "state": 3,
+                  "position": 21122,
+                  "snapshot": {
+                    "state": 3,
+                    "estimated_position_ms": 21122,
+                    "raw_position_ms": 20707,
+                    "speed": 1.0,
+                    "updated_ms": 324585,
+                    "elapsed_ms": 325000
+                  },
+                  "same_item": true
+                }
+              ],
+              "before_snapshot": {
+                "state": 3,
+                "estimated_position_ms": 16322,
+                "raw_position_ms": 15253,
+                "speed": 1.0,
+                "updated_ms": 318611,
+                "elapsed_ms": 319680
+              },
+              "held_snapshot": {
+                "state": 2,
+                "estimated_position_ms": 18906,
+                "raw_position_ms": 18906,
+                "speed": 0.0,
+                "updated_ms": 320725,
+                "elapsed_ms": 322990
+              },
+              "changed_sample_bytes": 8166,
+              "final_check": {
+                "state": 3,
+                "position": 23522,
+                "same_item": true,
+                "same_process": true,
+                "same_activity_task": true,
+                "snapshot": {
+                  "state": 3,
+                  "estimated_position_ms": 23522,
+                  "raw_position_ms": 21033,
+                  "speed": 1.0,
+                  "updated_ms": 326091,
+                  "elapsed_ms": 328580
+                }
+              },
+              "scope": "ordinary setting OFF, same item paused/held, same process/activity task return and preserved progress; bounded 12-second observation requires snapshot-time/speed-derived session progress plus two later changing frames; raw and estimated positions are recorded separately; no Core or process death"
+            },
+            "position_ms": [
+              11749,
+              13835
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MP4",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "background_setting": {
+              "state": "PASS",
+              "value": false,
+              "scope": "ordinary settings label read back OFF"
+            },
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              12000
+            ],
+            "session_samples": [
+              [
+                3,
+                12000
+              ],
+              [
+                3,
+                14833
+              ]
+            ],
+            "changed_sample_bytes": 9370,
+            "background_off": {
+              "state": "PASS",
+              "position_ms": [
+                18447,
+                17667,
+                17667,
+                18331,
+                19111
+              ],
+              "pause_samples": [
+                {
+                  "state": 2,
+                  "estimated_position_ms": 17667,
+                  "raw_position_ms": 17667,
+                  "speed": 0.0,
+                  "updated_ms": 421589,
+                  "elapsed_ms": 421900
+                },
+                {
+                  "state": 2,
+                  "estimated_position_ms": 17667,
+                  "raw_position_ms": 17667,
+                  "speed": 0.0,
+                  "updated_ms": 421589,
+                  "elapsed_ms": 423920
+                }
+              ],
+              "return_samples": [
+                {
+                  "elapsed_ms": 59,
+                  "state": 3,
+                  "position": 18351,
+                  "snapshot": {
+                    "state": 3,
+                    "estimated_position_ms": 18351,
+                    "raw_position_ms": 17667,
+                    "speed": 1.0,
+                    "updated_ms": 426116,
+                    "elapsed_ms": 426800
+                  },
+                  "same_item": true
+                },
+                {
+                  "elapsed_ms": 827,
+                  "state": 3,
+                  "position": 19111,
+                  "snapshot": {
+                    "state": 3,
+                    "estimated_position_ms": 19111,
+                    "raw_position_ms": 17667,
+                    "speed": 1.0,
+                    "updated_ms": 426116,
+                    "elapsed_ms": 427560
+                  },
+                  "same_item": true
+                }
+              ],
+              "before_snapshot": {
+                "state": 3,
+                "estimated_position_ms": 18447,
+                "raw_position_ms": 17417,
+                "speed": 1.0,
+                "updated_ms": 419730,
+                "elapsed_ms": 420760
+              },
+              "held_snapshot": {
+                "state": 2,
+                "estimated_position_ms": 17667,
+                "raw_position_ms": 17667,
+                "speed": 0.0,
+                "updated_ms": 421589,
+                "elapsed_ms": 423920
+              },
+              "changed_sample_bytes": 9910,
+              "final_check": {
+                "state": 3,
+                "position": 23280,
+                "same_item": true,
+                "same_process": true,
+                "same_activity_task": true,
+                "snapshot": {
+                  "state": 3,
+                  "estimated_position_ms": 23280,
+                  "raw_position_ms": 20667,
+                  "speed": 1.0,
+                  "updated_ms": 429117,
+                  "elapsed_ms": 431730
+                }
+              },
+              "scope": "ordinary setting OFF, same item paused/held, same process/activity task return and preserved progress; bounded 12-second observation requires snapshot-time/speed-derived session progress plus two later changing frames; raw and estimated positions are recorded separately; no Core or process death"
+            },
+            "position_ms": [
+              12000,
+              14833
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  },
+  "scope": "Exact historical successful run and declared observations only; no other UI/hardware acceptance implied"
+}

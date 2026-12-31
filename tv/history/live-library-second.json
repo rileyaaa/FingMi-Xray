@@ -1,0 +1,15 @@
+{
+  "state": "FAIL_VERIFIED_RECEIPT",
+  "scope": "BothABI EXO normal live nameless favorites and same-name provider Keep, cold persistence and one removal; no product change",
+  "run": 52883788082,
+  "driver": "9e6464fffc7f19578fb92770edb7967558d96502",
+  "artifact_id": 18296541816,
+  "artifact_size": 1941795,
+  "artifact_sha256": "0919d8fc245385c87c4cbac4b20d367a9ee7a33d02f4ce1e283f11ebc0612bda",
+  "local_zip_verified": true,
+  "observed_abis": [
+    "armeabi-v7a",
+    "arm64-v8a"
+  ],
+  "observed": "Both ABIs again passed initial named-station playback and switching, saw exact four groups, but channel rows were absent by slow XML read. No favorite claim. Replace the slow shell dump input helper with separately signed own-package no-permission public accessibility/ordinary input helper; do not alter product drawer timer or acceptance criteria."
+}

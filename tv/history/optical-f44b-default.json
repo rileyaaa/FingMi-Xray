@@ -1,0 +1,2353 @@
+{
+  "state": "PASS_F44B_DEFAULT_ON_CLEAR_AC3_UDF_ALL4_GROUPS_NOT_PHYSICAL_AUDIO",
+  "run": 52924906078,
+  "driver": "04549eca350f94622b4e407ace9345e68779087a",
+  "artifact_id": 18313801505,
+  "artifact_size": 2935143,
+  "artifact_sha256": "51fb8abf81162c30c98aa00b6285ef21dd533da63d2dd44348afa244508443cd",
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "scope": "Original exact TV APK, normal external VIEW to clear authored UDF ISO, actual range reads, advancing frames/time and pause/resume/exit; not protected optical/Xray, DVD, chapters, edition switching, real Blu-ray menus or physical TV.",
+    "fixture": {
+      "state": "AUTHORED_CLEAR_UDF_SINGLE_M2TS_TITLE",
+      "scope": "Synthetic moving test pattern and steady tone, no music, external video, encryption, BD-J/menu code, full authored Blu-ray navigation or DVD claim.",
+      "duration_seconds": 60,
+      "files": {
+        "tree/BDMV/STREAM/00000.m2ts": {
+          "size": 4933632,
+          "sha256": "ada28a5322d205b2be78736bd294f94e17e654fe3808e3af825a9c9eb59e75db"
+        },
+        "clear.iso": {
+          "size": 5801984,
+          "sha256": "b140251d03c0ef2c39231c9dae4c8fd78dda58afcca32e9fbb793b24713a33eb"
+        }
+      },
+      "tools": {
+        "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+        "genisoimage": "genisoimage 1.1.11 (Linux)"
+      },
+      "audio_codec": "ac3",
+      "stream_probe": {
+        "programs": [
+          {
+            "streams": [
+              {
+                "index": 0,
+                "codec_name": "h264",
+                "codec_type": "video",
+                "codec_tag": "0x001b"
+              },
+              {
+                "index": 1,
+                "codec_name": "ac3",
+                "codec_type": "audio",
+                "codec_tag": "0x332d4341"
+              }
+            ]
+          }
+        ],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "codec_tag": "0x001b"
+          },
+          {
+            "index": 1,
+            "codec_name": "ac3",
+            "codec_type": "audio",
+            "codec_tag": "0x332d4341"
+          }
+        ]
+      },
+      "pmt_stream_types": [
+        27,
+        129
+      ]
+    },
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "CLEAR_UDF_TITLE",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "output_setting": "Surface",
+            "audio_codec": "ac3",
+            "media_button_session": "Media button session is com.fongmi.android.tv.tv598test/androidx.media3.session.id. (userId=0)",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11076
+            ],
+            "session_samples": [
+              [
+                3,
+                11076
+              ],
+              [
+                3,
+                14073
+              ]
+            ],
+            "changed_sample_bytes": 12273,
+            "position_ms": [
+              11076,
+              14073
+            ],
+            "requested_paths": [
+              "/clear.iso"
+            ],
+            "scope": "Original exact TV APK, normal external VIEW to clear authored UDF ISO, actual range reads, advancing frames/time and pause/resume/exit; not protected optical/Xray, DVD, chapters, edition switching, real Blu-ray menus or physical TV.",
+            "range_requests": [
+              {
+                "path": "/clear.iso",
+                "range": null
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=32768-1081343"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=524288-1572863"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=65536-1114111"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=526336-1574911"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=530432-1579007"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=559104-1607679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": null
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=32768-1081343"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=524288-1572863"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=65536-1114111"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=526336-1574911"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=530432-1579007"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5376000-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5437440-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": null
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=32768-1081343"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=524288-1572863"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=65536-1114111"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=526336-1574911"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=530432-1579007"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=559104-1607679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=620544-1669119"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=681984-1730559"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=743424-1791999"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=804864-1853439"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=866304-1914879"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=927744-1976319"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=989184-2037759"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1050624-2099199"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1112064-2160639"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1173504-2222079"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1234944-2283519"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1296384-2344959"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1357824-2406399"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1419264-2467839"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1480704-2529279"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1542144-2590719"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1603584-2652159"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1665024-2713599"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1726464-2775039"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1787904-2836479"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1849344-2897919"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1910784-2959359"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1972224-3020799"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2033664-3082239"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2095104-3143679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2156544-3205119"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2217984-3266559"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2279424-3327999"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2340864-3389439"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2402304-3450879"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2463744-3512319"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2525184-3573759"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2586624-3635199"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2648064-3696639"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2709504-3758079"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2770944-3819519"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2832384-3880959"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2893824-3942399"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2955264-4003839"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3016704-4065279"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3078144-4126719"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3139584-4188159"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3201024-4249599"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3262464-4311039"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3323904-4372479"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3385344-4433919"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3446784-4495359"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3508224-4556799"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3569664-4618239"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3631104-4679679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3692544-4741119"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3753984-4802559"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3815424-4863999"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3876864-4925439"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3938304-4986879"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3999744-5048319"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4061184-5109759"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4122624-5171199"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4184064-5232639"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4245504-5294079"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4306944-5355519"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4368384-5416959"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4429824-5478399"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4491264-5539839"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4552704-5601279"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4614144-5662719"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4675584-5724159"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4737024-5785599"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4798464-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4859904-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4921344-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4982784-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5044224-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5105664-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5167104-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5228544-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5289984-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5351424-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5412864-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5474304-5801983"
+              }
+            ]
+          },
+          {
+            "kind": "CLEAR_UDF_TITLE",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "output_setting": "Texture",
+            "default_passthrough_readback": {
+              "stored_setting": "On",
+              "changed_by_test": false,
+              "scope": "Ordinary fresh default remains On; automatic effective output admission belongs to the original app."
+            },
+            "audio_codec": "ac3",
+            "media_button_session": "Media button session is com.fongmi.android.tv.tv598test/androidx.media3.session.id. (userId=0)",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11005
+            ],
+            "session_samples": [
+              [
+                3,
+                11005
+              ],
+              [
+                3,
+                13922
+              ]
+            ],
+            "changed_sample_bytes": 7826,
+            "position_ms": [
+              11005,
+              13922
+            ],
+            "requested_paths": [
+              "/clear.iso"
+            ],
+            "scope": "Original exact TV APK, normal external VIEW to clear authored UDF ISO, actual range reads, advancing frames/time and pause/resume/exit; not protected optical/Xray, DVD, chapters, edition switching, real Blu-ray menus or physical TV.",
+            "range_requests": [
+              {
+                "path": "/clear.iso",
+                "range": null
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=32768-1081343"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=524288-1572863"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=65536-1114111"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=526336-1574911"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=530432-1579007"
+              },
+              {
+                "path": "/clear.iso",
+                "range": null
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=32768-1081343"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=524288-1572863"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=65536-1114111"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=526336-1574911"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=530432-1579007"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=559104-1607679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=620544-1669119"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=681984-1730559"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=743424-1791999"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=804864-1853439"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=866304-1914879"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=927744-1976319"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=989184-2037759"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1050624-2099199"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1112064-2160639"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1173504-2222079"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1234944-2283519"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1296384-2344959"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1357824-2406399"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1419264-2467839"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1480704-2529279"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1542144-2590719"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1603584-2652159"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1665024-2713599"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1726464-2775039"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1787904-2836479"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1849344-2897919"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1910784-2959359"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1972224-3020799"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2033664-3082239"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2095104-3143679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2156544-3205119"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2217984-3266559"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2279424-3327999"
+              }
+            ]
+          }
+        ],
+        "reverse_cleanup": true,
+        "cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "CLEAR_UDF_TITLE",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "output_setting": "Surface",
+            "audio_codec": "ac3",
+            "media_button_session": "Media button session is com.fongmi.android.tv.tv598test/androidx.media3.session.id. (userId=0)",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11109
+            ],
+            "session_samples": [
+              [
+                3,
+                11109
+              ],
+              [
+                3,
+                12870
+              ]
+            ],
+            "changed_sample_bytes": 10948,
+            "position_ms": [
+              11109,
+              12870
+            ],
+            "requested_paths": [
+              "/clear.iso"
+            ],
+            "scope": "Original exact TV APK, normal external VIEW to clear authored UDF ISO, actual range reads, advancing frames/time and pause/resume/exit; not protected optical/Xray, DVD, chapters, edition switching, real Blu-ray menus or physical TV.",
+            "range_requests": [
+              {
+                "path": "/clear.iso",
+                "range": null
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=32768-1081343"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=524288-1572863"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=65536-1114111"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=526336-1574911"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=530432-1579007"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=559104-1607679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": null
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=32768-1081343"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=524288-1572863"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=65536-1114111"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=526336-1574911"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=530432-1579007"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5376000-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5437440-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": null
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=32768-1081343"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=524288-1572863"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=65536-1114111"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=526336-1574911"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=530432-1579007"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=559104-1607679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=620544-1669119"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=681984-1730559"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=743424-1791999"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=804864-1853439"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=866304-1914879"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=927744-1976319"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=989184-2037759"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1050624-2099199"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1112064-2160639"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1173504-2222079"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1234944-2283519"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1296384-2344959"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1357824-2406399"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1419264-2467839"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1480704-2529279"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1542144-2590719"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1603584-2652159"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1665024-2713599"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1726464-2775039"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1787904-2836479"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1849344-2897919"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1910784-2959359"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1972224-3020799"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2033664-3082239"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2095104-3143679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2156544-3205119"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2217984-3266559"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2279424-3327999"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2340864-3389439"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2402304-3450879"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2463744-3512319"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2525184-3573759"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2586624-3635199"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2648064-3696639"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2709504-3758079"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2770944-3819519"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2832384-3880959"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2893824-3942399"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2955264-4003839"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3016704-4065279"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3078144-4126719"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3139584-4188159"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3201024-4249599"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3262464-4311039"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3323904-4372479"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3385344-4433919"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3446784-4495359"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3508224-4556799"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3569664-4618239"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3631104-4679679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3692544-4741119"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3753984-4802559"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3815424-4863999"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3876864-4925439"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3938304-4986879"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=3999744-5048319"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4061184-5109759"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4122624-5171199"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4184064-5232639"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4245504-5294079"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4306944-5355519"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4368384-5416959"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4429824-5478399"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4491264-5539839"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4552704-5601279"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4614144-5662719"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4675584-5724159"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4737024-5785599"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4798464-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4859904-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4921344-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=4982784-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5044224-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5105664-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5167104-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5228544-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5289984-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5351424-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5412864-5801983"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=5474304-5801983"
+              }
+            ]
+          },
+          {
+            "kind": "CLEAR_UDF_TITLE",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "output_setting": "Texture",
+            "default_passthrough_readback": {
+              "stored_setting": "On",
+              "changed_by_test": false,
+              "scope": "Ordinary fresh default remains On; automatic effective output admission belongs to the original app."
+            },
+            "audio_codec": "ac3",
+            "media_button_session": "Media button session is com.fongmi.android.tv.tv598test/androidx.media3.session.id. (userId=0)",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11922
+            ],
+            "session_samples": [
+              [
+                3,
+                11922
+              ],
+              [
+                3,
+                15005
+              ]
+            ],
+            "changed_sample_bytes": 12454,
+            "position_ms": [
+              11922,
+              15005
+            ],
+            "requested_paths": [
+              "/clear.iso"
+            ],
+            "scope": "Original exact TV APK, normal external VIEW to clear authored UDF ISO, actual range reads, advancing frames/time and pause/resume/exit; not protected optical/Xray, DVD, chapters, edition switching, real Blu-ray menus or physical TV.",
+            "range_requests": [
+              {
+                "path": "/clear.iso",
+                "range": null
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=32768-1081343"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=524288-1572863"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=65536-1114111"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=526336-1574911"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=530432-1579007"
+              },
+              {
+                "path": "/clear.iso",
+                "range": null
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=32768-1081343"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=524288-1572863"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=65536-1114111"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=526336-1574911"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=530432-1579007"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=559104-1607679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=620544-1669119"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=681984-1730559"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=743424-1791999"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=804864-1853439"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=866304-1914879"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=927744-1976319"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=989184-2037759"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1050624-2099199"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1112064-2160639"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1173504-2222079"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1234944-2283519"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1296384-2344959"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1357824-2406399"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1419264-2467839"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1480704-2529279"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1542144-2590719"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1603584-2652159"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1665024-2713599"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1726464-2775039"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1787904-2836479"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1849344-2897919"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1910784-2959359"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=1972224-3020799"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2033664-3082239"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2095104-3143679"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2156544-3205119"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2217984-3266559"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=542720-1591295"
+              },
+              {
+                "path": "/clear.iso",
+                "range": "bytes=2279424-3327999"
+              }
+            ]
+          }
+        ],
+        "reverse_cleanup": true,
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "direct_control_bytes": {
+      "/clear.m2ts": {
+        "size": 4933632,
+        "sha256": "ada28a5322d205b2be78736bd294f94e17e654fe3808e3af825a9c9eb59e75db"
+      },
+      "/clear.ts": {
+        "size": 4830848,
+        "sha256": "ce9b19febfd7c1f0b6621c49fd83e24aab7d1afbb859f5cc074913f86eb83e0f"
+      }
+    }
+  },
+  "limits": [
+    "Both exact f44b ABI packages, EXO and MPV original normal entry passed frames/time, pause/resume/exit and cleanup.",
+    "MPV stored setting remains fresh On; test never disables it.",
+    "Authored clear single-title AC3 UDF only, not encryption/BD-J/full navigation/DVD/physical sound/HDMI certification.",
+    "M2TS payload is byte-identical to prior AC3 diagnostic; ISO container metadata hash differs between generation runs.",
+    "14 unchanged native libraries per ABI; app automatic output capability gate and current parser bridge are the recorded changes."
+  ]
+}

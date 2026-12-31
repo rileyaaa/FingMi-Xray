@@ -1,0 +1,81 @@
+{
+  "state": "CURRENT_METHOD_HOST_PASS_ANDROID_PENDING",
+  "decision": "Retain per-row/window/generation ownership; keep new upstream decoder APIs and focus rows; no historical PlayerSetting replacement",
+  "scope": "36 preload/buffer, 17 translation focus, 18 translation row. Inert framework/storage facades; no real translation service, Android focus, disk persistence or network",
+  "upstream_changes_accommodated": [
+    "MpvLibrary availability",
+    "named decoder SharedPreferences editor",
+    "new output/preload/danmaku navigation rows"
+  ],
+  "custom_behavior": [
+    "return to former background/adblock column",
+    "queued engine click retired on pause/focus loss",
+    "preload/buffer dialog only writes current supported option",
+    "translation sort confirm cannot survive different row/tab/window",
+    "initial/restored translation focus follows stable identity",
+    "queued click/hold uses exact current translation service row"
+  ],
+  "product_behavior_removed": [],
+  "source_files": [
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/TranslationServiceAdapter.java",
+      "current_sha256": "10515de6efdf1ce4b9ff6e4adb1c6fd4181e8f4f585095fe32d03b35214afb79",
+      "historical_tv_blob": "acb50126c9b0d1355c67d1b0ec97041c22df8110",
+      "upstream_598_blob": "ecb5c4c4d1dc5ef75dd2b6dfa4ee291a49d7067c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingPlayerActivity.java",
+      "current_sha256": "3c320a57068e6ac339f3d1859c55009e99e62eabd674fb8b9f914fc520114c0b",
+      "historical_tv_blob": "aab6c5aaad885889512708d56e90fb277cf6669c",
+      "upstream_598_blob": "298c94ebb60183cb9a4047aed4fe0ba326f62300"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingPreloadActivity.java",
+      "current_sha256": "15285ab7a97160fe91c9ed4d9c81fd8fdec12700a4c13f0417db3ae1fc5ff18a",
+      "historical_tv_blob": "9da5234f507d93ad6176edca2e38380d432f75ff",
+      "upstream_598_blob": "9103b5f6d71f7e1c446987992dad86b79539d8e1"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TranslationServicesActivity.java",
+      "current_sha256": "d62a37355c179e7c3336ba06d152fef4dce5b59844603d9d73314b8ebe3296e6",
+      "historical_tv_blob": "934a042a6392fb32ae194424003d732ed2e9373a",
+      "upstream_598_blob": "a8c311ffedbecffe5191a8b0b0da33e5a4984001"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/BufferDialog.java",
+      "current_sha256": "e28bc1100e0d47aa3f6a13851fc539fd087b45e284d4a43c7de05db6d0e12ab5",
+      "historical_tv_blob": "cbaaccca753fa921a16e35946f48a2ec984a4b0f",
+      "upstream_598_blob": "7f182c763f8f1139b9cd9d198185987111031e44"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PreloadDialog.java",
+      "current_sha256": "ec36d91e8e8637469ca6515523227c83cd9f804088a5a71f44ce5f63bc61735d",
+      "historical_tv_blob": "60603a9a596115ac79e67d2edefb2da908701a1f",
+      "upstream_598_blob": "21f28d705d5ad25e2f9b6e4944768d150aff635f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPlaybackSheetLaunch.java",
+      "current_sha256": "e8e48b06a76d3143893ef5f940616542c3cf8811b4db0d65d643d1bfb2393937",
+      "historical_tv_blob": "01aaac492b00afc314d6b547d63cd5a84fcaf571",
+      "upstream_598_blob": null
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPreferenceDialogOwner.java",
+      "current_sha256": "d22d53e9fd9c553ee56b3e7fafd40b0895b6b3f30400cf622878d2292acb47af",
+      "historical_tv_blob": "fc2cdf757d51f100ce3980e6875cfefa5bf1bb92",
+      "upstream_598_blob": null
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/PreloadSetting.java",
+      "current_sha256": "4e7426efff8e899fdda53adcb04c4fbabd2f1f05cf5d8cb9e5e6fb59e9f2b155",
+      "historical_tv_blob": "9eaf39903c21731009769eebc115e1ea20397210",
+      "upstream_598_blob": "165cdbaf86126a8619c3b13b716c240fa8876ef4"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+      "current_sha256": "ea5a5f734bc54c753f3d46d6517e4ef14bc44ee5e86966c7e6308c224ae5f053",
+      "historical_tv_blob": "9dcb9a16060927b40cf1d7a25b0ace839c986f81",
+      "upstream_598_blob": "e86f6e0cd7ca98aa5c36aad003dc9e4dc0b170a2"
+    }
+  ]
+}

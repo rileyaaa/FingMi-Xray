@@ -1,0 +1,1384 @@
+{
+  "state": "ALL_87_ADDITIONS_FEATURE_MAPPED_SOURCE_FINGERPRINTED_NOT_FULL_RUNTIME_PARITY",
+  "count": 87,
+  "role_counts": {
+    "PRODUCT_INPUT": 74,
+    "TEST_INPUT": 9,
+    "BUILD_INPUT": 4
+  },
+  "scope": "Every CUSTOM_ADDITION entry from the pinned 593 effective-TV to 598 candidate inventory. No source path omitted; each maps to named behavior in FEATURE_PARITY. The 563/590 older projections and changed-upstream files have their own ledgers.",
+  "limits": [
+    "Byte identity and mapping are not a claim that every line has a new independent audit or that every Android feature passed.",
+    "Native route, real phone/camera, external devices and service providers retain their explicit unverified states in FEATURE_PARITY.",
+    "Legal clear-media input only; no protected-content reconstruction."
+  ],
+  "rows": [
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/BlurayM2tsDataReader.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "0871c723eb122c9d85cfc421adbe33e10a3f2053",
+      "current_sha256": "d282300264bfc8af99984c0358212991e1a8fa254018ebbe7dee726e7adefd99",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/DvdAc3Chapter.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "d6bcdaaa779ef274fe8cd0f168d2eddaff9af83c",
+      "current_sha256": "cc68828b7c046597f6d4d4b1f800f7f0bb904b0e0457b60253681f70d8d072a7",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvOwnedBridge.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "fb844354176ac73c881a5d57f64a4bc369202b82",
+      "current_sha256": "ffaad8bff365f03364c37e3753df1562425c0be1285441914fad1fb25df1038f",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvOwnerHttpInput.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "201ca3feb0dd4bb106c0c842cd0a34e953a6d6fc",
+      "current_sha256": "0a9fae47f3c21555dcec73788ccae8f4422424013c7639de92da3b2906edcf73",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvProgressiveInput.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "c320cbbb74bd984e5cfac131aa677b9b4f00e8e3",
+      "current_sha256": "dc80c2baef3693cba04cec770ca35e28015dd530bab009930070de23f5bcf781",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvScopedEdlPreparation.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "custom593_blob": "8537a77575ea52181850d4fbc5cc55a78962432c",
+      "current_sha256": "fba86a230884ca4e225de73877761b184ab9e9bde7da1ebd315f718c1416a657",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Replace removed ConcatenatingUrl.Segment access with upstream MediaSegment and Uri parser; retain bounded durations, same-origin segments and owned cancellation.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvScopedResumeInput.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "c328c62fd2ff16f9be893a2cfa1a00c7e8c880e9",
+      "current_sha256": "44755f5d79913279a29262b684d2b01b746206564241ac768631dd899f760451",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/ProtectedStrmLoader.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "source_admission",
+      "features": [
+        "F-A07",
+        "F-L03",
+        "F-X12"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "10986e3529de40795ea6bdb7bfdb3e6e81069013",
+      "current_sha256": "553e4b85a3be1f32251fb2fbf4097003a6cc948823dbd241a4d768fc4b94dc2e",
+      "decision": "Preserve source-owned STRM admission and scoped requests. Reject invalid ownership and unsafe redirects rather than silently falling back to direct transport.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/ProtectedStrmReader.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "source_admission",
+      "features": [
+        "F-A07",
+        "F-L03",
+        "F-X12"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "aed5dfc9f5441b112648e6ca1c790cd3f04f82e1",
+      "current_sha256": "dbd800c580d03987a3e4006861fefc96c6287728a58d5234a10b635d30a4a0aa",
+      "decision": "Preserve source-owned STRM admission and scoped requests. Reject invalid ownership and unsafe redirects rather than silently falling back to direct transport.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/ScopedHttpRequests.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "source_admission",
+      "features": [
+        "F-A07",
+        "F-L03",
+        "F-X12"
+      ],
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "custom593_blob": "e20041dc6977433124e20200d3cfb0f6407d86c4",
+      "current_sha256": "961f980b5a27f225fe6c74d5dadf4cd03203e4014bf89a2fe029e1562acc1f79",
+      "decision": "Preserve source-owned STRM admission and scoped requests. Reject invalid ownership and unsafe redirects rather than silently falling back to direct transport.",
+      "implementation": "Replace cross-origin credential denylist with explicit noncredential header allowlist; same-origin credentials remain unchanged. Host HTTP checks and matching negative controls are recorded separately.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvBlurayTitle.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "cf19ca0aaeae30c53840046f6f2c67d4ce8009d2",
+      "current_sha256": "39b83e8833e8a7878d3fb3769d17ff78c15e683866691bc05998ef564ef89fe8",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvDraftVerifier.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "draft",
+      "features": [
+        "F-X02",
+        "F-X03",
+        "F-X05"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "0cf61b09bcd3bcbd66906252b80b792cdd15c29c",
+      "current_sha256": "b4c34f3bdd65269a1967293f28b4f12f66b8e353f7d7d46594473a68cc04c227",
+      "decision": "Preserve separated draft/edit/validate/save ownership and confirmed write rollback; trust policy is separately recorded as changed to explicit administrator-verified fingerprint confirmation.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvDvdTitle.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "a8c80d322c103bcc0a26502ca91cb821315cd2e3",
+      "current_sha256": "06e9375a5814dee121bf355234a85883fbbe8528e3bbd5b6a615368a57c0d25f",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvImportedFile.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "files_backup",
+      "features": [
+        "F-A05",
+        "F-A07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "7dc2507d2e7263928820be24e7b18698cf7efb4b",
+      "current_sha256": "e7c99bcb2ae6b5f0b65ccca85ee88984833542cad5b290efce05d152c5f4ddac",
+      "decision": "Preserve source-only import, exact archive selection, restore ownership, typed rollback, file MIME and volume identity; not all USB paths have Android evidence.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvLatencyCheck.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "latency",
+      "features": [
+        "F-X06"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "87bb00a40ce5742d406099723aa7a3d9d8b37234",
+      "current_sha256": "71ae1f2743667c8acb8f2105d86c852923b2a565d6bbbf88cb80b98f4edd1080",
+      "decision": "Preserve explicit one-shot speed checks in their own cancellable process, not a background or automatic probe.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvLatencyService.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "latency",
+      "features": [
+        "F-X06"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "53990752c0e4340fa526d268c04065641dc52814",
+      "current_sha256": "670744f8fa7b2b7b92fbaf430a5b6278f8cff3df1557decc701a411b454891a0",
+      "decision": "Preserve explicit one-shot speed checks in their own cancellable process, not a background or automatic probe.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvMpvOutputCapability.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "mpv_output",
+      "features": [
+        "F-P05",
+        "F-P01"
+      ],
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "custom593_blob": "4388b0b253ecf5b2c9ae5bcb60532c5694f8a25d",
+      "current_sha256": "066d07544e3051559ec3d54e453895055a9df027eff9f154ce2605877c885c47",
+      "decision": "Retain capability checks but explicitly disable unavailable direct video output in the rebuilt public MPV backend. Ordinary texture playback is separately tested; this is a disclosed capability difference.",
+      "implementation": "Add explicit false direct-output capability for the available public backend rather than show a setting that cannot work.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvNetworkRecovery.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "recovery",
+      "features": [
+        "F-N01",
+        "F-N02"
+      ],
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "custom593_blob": "5b5e2d9c29d7e68c235f9767e8469ccd7cc2e1ce",
+      "current_sha256": "92d34886ed8a3108f6499917dbb60ca3b08e2d9b3034e92c97001919710ac697",
+      "decision": "Preserve foreground-only network observation/wake policy and one retry of the exact installed media. Home recovery now waits for an actual source response; Android long-sleep Home evidence is separate from media/DNS coverage.",
+      "implementation": "Replace optimistic Home refresh success with asynchronous response acknowledgement, bounded timeout/retries and retirement of old callbacks.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvOpticalInput.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "81e6c92e3065babf9bad9dd879d5330d9df811c5",
+      "current_sha256": "5fedb22ce8c28d4476f00133a5074577cc1a9cacb03c3894c3543328c0c7eedb",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackPipe.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "proxy_owner",
+      "features": [
+        "F-X01",
+        "F-X10",
+        "F-X11",
+        "F-X12",
+        "F-X13",
+        "F-X14"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "2fa6712cefa446301f351ed6b5eb69269985c8b0",
+      "current_sha256": "8b9846eabf51e534e0910d66c100a9e903e89138d431284111731783e173be40",
+      "decision": "Preserve playback-only transport and cancellation identity, RTSP lease and fail-closed destinations. Carry upstream composed media metadata without performing protected-media decryption. Valid ARM Core routing remains unverified.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackProxy.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "proxy_owner",
+      "features": [
+        "F-X01",
+        "F-X10",
+        "F-X11",
+        "F-X12",
+        "F-X13",
+        "F-X14"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "ab962c7b9c794bd4dc9d9aa5da0f835beba941b5",
+      "current_sha256": "a6df13d73b48d06c41a7a59e65ee78a96f9f1bd5f01c28f2e05042fe2b1d15d1",
+      "decision": "Preserve playback-only transport and cancellation identity, RTSP lease and fail-closed destinations. Carry upstream composed media metadata without performing protected-media decryption. Valid ARM Core routing remains unverified.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvRendererLifecycle.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "renderer_cast",
+      "features": [
+        "F-N02",
+        "F-O05",
+        "F-O06"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "030e82ed2ee011c98e1a0ea69c2fa6bfa2520e6e",
+      "current_sha256": "88c1672191804bd30fb85b0171f7b96850fa5241396bd48b34e27c9ce7525e44",
+      "decision": "Preserve foreground renderer ownership, safe current cast launch and bounded lifecycle; no always-running service or boot receiver.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvRestorePreferences.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "files_backup",
+      "features": [
+        "F-A05",
+        "F-A07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "6f0b1a0dc34e80318842bbf50cfe3db808de19a2",
+      "current_sha256": "e6042ef1b9757209481ee87f604685d55fdb782fdf6f688a22876304a0af43f7",
+      "decision": "Preserve source-only import, exact archive selection, restore ownership, typed rollback, file MIME and volume identity; not all USB paths have Android evidence.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvRtspLease.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "proxy_owner",
+      "features": [
+        "F-X01",
+        "F-X10",
+        "F-X11",
+        "F-X12",
+        "F-X13",
+        "F-X14"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "152743ba9720199cf7440c33a09fca9e356fbcd2",
+      "current_sha256": "006c89d37380928be2d0492f331378be033b3f8d69580ab5fd3f97cf7d2a2744",
+      "decision": "Preserve playback-only transport and cancellation identity, RTSP lease and fail-closed destinations. Carry upstream composed media metadata without performing protected-media decryption. Valid ARM Core routing remains unverified.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvSourceArchive.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "files_backup",
+      "features": [
+        "F-A05",
+        "F-A07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "df95a84a9646d868ee5c37d7d4ab967cd6bf5095",
+      "current_sha256": "73119c222d5d3428c9924e9668518c692b198d9fce2a9d57664f8bd70630c8c4",
+      "decision": "Preserve source-only import, exact archive selection, restore ownership, typed rollback, file MIME and volume identity; not all USB paths have Android evidence.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvUdfImage.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "77c9ebcf9d6d7a4e849e572da8501a623e18312e",
+      "current_sha256": "d9ebe174be84a70fa71a7cd6b354629cc06fedc761057f2b0b8149d328b0d9f4",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvXrayService.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "proxy_owner",
+      "features": [
+        "F-X01",
+        "F-X10",
+        "F-X11",
+        "F-X12",
+        "F-X13",
+        "F-X14"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "40dfd506a274ac79f3cd27d0d7d601c0501f1340",
+      "current_sha256": "e49a710cc1f4a39a123bf2e05126e892d1858ee634f257998ca6d32ddbc20b0c",
+      "decision": "Preserve playback-only transport and cancellation identity, RTSP lease and fail-closed destinations. Carry upstream composed media metadata without performing protected-media decryption. Valid ARM Core routing remains unverified.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvXraySettings.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "draft",
+      "features": [
+        "F-X02",
+        "F-X03",
+        "F-X05"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "bd18fb5813fb3dd49e14e05314a70f14146e9d2b",
+      "current_sha256": "53ed7b3902c67113a93b07f51dd9d5bb4c0f22d1500016cf734f628a94548124",
+      "decision": "Preserve separated draft/edit/validate/save ownership and confirmed write rollback; trust policy is separately recorded as changed to explicit administrator-verified fingerprint confirmation.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvXrayStore.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "node_store",
+      "features": [
+        "F-X04"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "5cda735cb9fe48ccb5ce15bd35c52cfda49d1c02",
+      "current_sha256": "ca3804e431d921902985e17e8efd9d3c22577f73a289f7d8560394198b2f11c8",
+      "decision": "Preserve Keystore-backed saved-node protection and distinct missing/corrupt/cleared results. Functional persistence testing only; no cryptanalysis, no claim of valid Android save while Core initialization is blocked.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/db/TvBackupSelection.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "files_backup",
+      "features": [
+        "F-A05",
+        "F-A07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "41da90fa0bb232f1b2cf01f31bddce4e91e485b4",
+      "current_sha256": "06d5f160653be9e29e1ca87472f8b66a967dd375da749c6df13b48b5c73996f3",
+      "decision": "Preserve source-only import, exact archive selection, restore ownership, typed rollback, file MIME and volume identity; not all USB paths have Android evidence.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/TvCastLaunch.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "renderer_cast",
+      "features": [
+        "F-N02",
+        "F-O05",
+        "F-O06"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "3460b5c8c14a61b61162dae9c4228cdc5923f100",
+      "current_sha256": "e907e5c6a0236b32179441ee5545e28d152d00b6cc410fd14dfa13180d4e0668",
+      "decision": "Preserve foreground renderer ownership, safe current cast launch and bounded lifecycle; no always-running service or boot receiver.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/playback/live/TvLiveFavoriteKey.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "live_favorite",
+      "features": [
+        "F-L02"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "2bcdeb3ac5cfd263fdcd3d198d848dd3bb7d2b0e",
+      "current_sha256": "d7cb8c14d3be8d1bcb0a50d391a0bee009eec7500fa4daabfd9aa42ac6bb3752",
+      "decision": "Preserve source-row identity for unnamed live stations instead of treating all empty names as one favorite.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/player/exo/TvPlainRtmpSource.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "rtmp",
+      "features": [
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "91bbec713c1444ca91247248234000d9341282b0",
+      "current_sha256": "a7df3e24e77f09543a66ff2ce5c6b109dfcbf7a21357cd2e95d8e156edf94423",
+      "decision": "Preserve the explicitly plain RTMP adapter; reject a scoped/proxied route it cannot support instead of leaking it to direct transport.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvExternalResultOwner.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "external_return",
+      "features": [
+        "F-O01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "c659f449072f1328bd01268aa748ae9025984b64",
+      "current_sha256": "8a157ff9d232892e86bd29b71afe69ae2ed4fce2068aeedc7faf3ff3e209636f",
+      "decision": "Preserve exact external playback result ownership across forwarded requests and repeated recreation.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvFileTypeFilter.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "files_backup",
+      "features": [
+        "F-A05",
+        "F-A07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "5a1a2552653bb4fa8830beaafcf1a3304eaa6994",
+      "current_sha256": "ca686fbb78e0503548d640cb1ab4eaf833d9bd044b9e74be7e9ffb951702b003",
+      "decision": "Preserve source-only import, exact archive selection, restore ownership, typed rollback, file MIME and volume identity; not all USB paths have Android evidence.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvForwardedPlaybackOwner.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "external_return",
+      "features": [
+        "F-O01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "a4080df7032340d85b5b0f05ddfb194c425d380c",
+      "current_sha256": "582be91fe87ef79b5805c71dc0ad3903b0923283ae4f289db7e1648436b63639",
+      "decision": "Preserve exact external playback result ownership across forwarded requests and repeated recreation.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvHomeFocus.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "home_rows",
+      "features": [
+        "F-O02"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "801276e5528e6293e38c1206c7281fc0a3bbab6d",
+      "current_sha256": "27efc802d0ac9f64af51bb3e023c679fa69cfe1a549186602c66366041929b45",
+      "decision": "Preserve row/focus identity on equivalent Home recommendations and reject stale updates.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvRecommendationUpdate.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "home_rows",
+      "features": [
+        "F-O02"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "695c9fda10066210ccda41fe982317a47a8eccbf",
+      "current_sha256": "b3e497a8a1eec575dc4dd99a46f0e4792ba660c3d7f854332604cbf904de9fcb",
+      "decision": "Preserve row/focus identity on equivalent Home recommendations and reject stale updates.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvScreenMenuInput.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "menu_actions",
+      "features": [
+        "F-P01",
+        "F-S01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "31dddcd5fe31ff735caaffdbb7386f3a39aec6d7",
+      "current_sha256": "e79c3592e78ef4da4a9cc041b82c03c463536b6cfc9e6ec110d556c4d76ee9b8",
+      "decision": "Preserve current-screen menu actions and playback content/sheet leases; cancellation or changed content retires old actions.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvStorageRoots.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "files_backup",
+      "features": [
+        "F-A05",
+        "F-A07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "2a29e9db154f206fff32be5aca31e320ae52b05d",
+      "current_sha256": "c34a474b2a7a71ab2c94b785ef05557a3952f764c8cfa0bec3802c2d801f0068",
+      "decision": "Preserve source-only import, exact archive selection, restore ownership, typed rollback, file MIME and volume identity; not all USB paths have Android evidence.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PhonePage.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "phone",
+      "features": [
+        "F-X07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "785d16eacef044abd25ad11be5ecc8990c62a3e8",
+      "current_sha256": "ce88b5490a96382fed2dce684b057e5e6358027797b1bcf3ec606e9732bcb2f6",
+      "decision": "Preserve short-lived one-shot phone draft transfer with explicit TV confirmation. The real camera/phone transfer remains a physical-device check.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PhoneTransfer.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "phone",
+      "features": [
+        "F-X07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "dcd10734b95049453a3ba3eea50975a55935f310",
+      "current_sha256": "c973ee029d22780575d05cffee39b1af005773e0e5b7919c777deef9f348a6d8",
+      "decision": "Preserve short-lived one-shot phone draft transfer with explicit TV confirmation. The real camera/phone transfer remains a physical-device check.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPhoneInput.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "phone",
+      "features": [
+        "F-X07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "4a1d67ef4c59bbb30a7f2194d8c5624096ca5aa8",
+      "current_sha256": "16fde2074f9c24322091210d6dc645842ca2f50b6bbfd20f11f0c30ee8862701",
+      "decision": "Preserve short-lived one-shot phone draft transfer with explicit TV confirmation. The real camera/phone transfer remains a physical-device check.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPlaybackContentLease.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "menu_actions",
+      "features": [
+        "F-P01",
+        "F-S01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "c87ba01e3e11b1c1c850ed9f828a8a1c8720b3cf",
+      "current_sha256": "6d87796ab0191dba19bf62bcec07346a517832e047121b9985af94fc0415e452",
+      "decision": "Preserve current-screen menu actions and playback content/sheet leases; cancellation or changed content retires old actions.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPlaybackSheetLaunch.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "menu_actions",
+      "features": [
+        "F-P01",
+        "F-S01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "01aaac492b00afc314d6b547d63cd5a84fcaf571",
+      "current_sha256": "e8e48b06a76d3143893ef5f940616542c3cf8811b4db0d65d643d1bfb2393937",
+      "decision": "Preserve current-screen menu actions and playback content/sheet leases; cancellation or changed content retires old actions.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPreferenceDialogOwner.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "settings_owner",
+      "features": [
+        "F-S01",
+        "F-S02",
+        "F-S03"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "fc2cdf757d51f100ce3980e6875cfefa5bf1bb92",
+      "current_sha256": "d22d53e9fd9c553ee56b3e7fafd40b0895b6b3f30400cf622878d2292acb47af",
+      "decision": "Preserve current preference-dialog identity so old actions do not alter a different playback or setting.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/utils/TvSearchRecords.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "search_history",
+      "features": [
+        "F-O04"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "0632062de363e564fe6ad629885e166c52f60dc1",
+      "current_sha256": "e096f5a9a49ea3e2a5cd0dddb83907baa7d730de1d020c64d0fb64e366cfaf7f",
+      "decision": "Preserve search-record clear/disable ordering; a queued old write cannot resurrect cleared history.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rCN/source_history_owner.xml",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "files_backup",
+      "features": [
+        "F-A05",
+        "F-A07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "73a1d8e3fd782da428de93807f6ec4da93e0cdf9",
+      "current_sha256": "e0f6e0756e1476f27d02d7ece5724bf884fe41fdf814f3b2deeddf4e9092921b",
+      "decision": "Preserve source-only import, exact archive selection, restore ownership, typed rollback, file MIME and volume identity; not all USB paths have Android evidence.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rTW/source_history_owner.xml",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "files_backup",
+      "features": [
+        "F-A05",
+        "F-A07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "7a3c4bd913fb58ca0626bc2a424052543377963a",
+      "current_sha256": "e7d9ff2c43109c05603a44d65110ba22eecef3aa3e6c3b8cbbe14dc91287f797",
+      "decision": "Preserve source-only import, exact archive selection, restore ownership, typed rollback, file MIME and volume identity; not all USB paths have Android evidence.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/res/values/source_history_owner.xml",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "files_backup",
+      "features": [
+        "F-A05",
+        "F-A07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "3f4ec86752fce9afffb75380d28e11b6ba83adcc",
+      "current_sha256": "ff8fd35236f50fc5030b9f3d7b65e5847d605cb3d43aac90a305d1583f179b3f",
+      "decision": "Preserve source-only import, exact archive selection, restore ownership, typed rollback, file MIME and volume identity; not all USB paths have Android evidence.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/leanback/res/values/tv_banner.xml",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "brand",
+      "features": [
+        "F-U01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "89cf5fc2e537525a2c978a39a5a72dda30a5456b",
+      "current_sha256": "cd89508be792186bf1e92e9ecad0bf107616a4d3b4393468d163e570481a33ad",
+      "decision": "Retain TV-only FongMi-Xray branding, separate from the non-release test package label.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LiveSourceAdmission.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "source_admission",
+      "features": [
+        "F-A07",
+        "F-L03",
+        "F-X12"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "87d030551f78f706e20f18e8c04b3411cc4e706b",
+      "current_sha256": "72a677b29c367a1c1419ee603d3919dee01b2963b913357f1738b932c0420f55",
+      "decision": "Preserve source-owned STRM admission and scoped requests. Reject invalid ownership and unsafe redirects rather than silently falling back to direct transport.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodEpisodeExpansion.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "episode",
+      "features": [
+        "F-P08"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "9629052917527dc44912ee4d440d0d126e53262e",
+      "current_sha256": "7cd5b54884ffa9c3dfc36a0e86033c948ea4b6da5534baf108835631ea08f2de",
+      "decision": "Preserve occurrence identity for expanded/reordered episode rows; duplicate URLs do not merge distinct parent rows.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/NetworkWakeRetry.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "recovery",
+      "features": [
+        "F-N01",
+        "F-N02"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "ac3417f9b22a54403e99aaef70c14bc66b6c3c80",
+      "current_sha256": "0feb8a40c92feeb49714ef554471be79e7a154c3484274ed84edab27252b8b6f",
+      "decision": "Preserve foreground-only network observation/wake policy and one retry of the exact installed media. Home recovery now waits for an actual source response; Android long-sleep Home evidence is separate from media/DNS coverage.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/SubtitleResetScope.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "subtitle",
+      "features": [
+        "F-P03"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "953c22bb6c94d523df002565c21f19a18b7a7ace",
+      "current_sha256": "c9fb701ec9bb23c1afa14439308a9e3b709615227abcad16ada7de58e185b6e3",
+      "decision": "Preserve subtitle reset/capture identity and aligned PCM ranges; old asynchronous results do not attach to a new media session.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/audio/AudioSubtitleCaptureScope.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "subtitle",
+      "features": [
+        "F-P03"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "079df774df1cdcdfa398bbd81539db652f0a7de3",
+      "current_sha256": "811d4483893540174b0c43269e8ca71a923c9f58c317068573e48a4e48bf46de",
+      "decision": "Preserve subtitle reset/capture identity and aligned PCM ranges; old asynchronous results do not attach to a new media session.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/audio/AudioSubtitlePcmInput.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "subtitle",
+      "features": [
+        "F-P03"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "75fd01869c052cf01496d0ead1157eecce928a45",
+      "current_sha256": "2dfced7138cf21c3361833171ff583b539ed6a3b786f0f9845eaff1fc7892716",
+      "decision": "Preserve subtitle reset/capture identity and aligned PCM ranges; old asynchronous results do not attach to a new media session.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPreloadAdmission.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "preload",
+      "features": [
+        "F-P04"
+      ],
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "custom593_blob": "e769e645a0ce6a094949fe5f92f15874332ffdaf",
+      "current_sha256": "21327a08458aa34726a1110c4e7d4593a0ca8cb1a1aea41cd44c2a83b14da830",
+      "decision": "Preserve exact preload ownership while adopting the upstream header-bundle codec and composed source metadata.",
+      "implementation": "Use the upstream request-header bundle codec and include composed source metadata in the preload identity.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/media/OpticalPlaybackAdmission.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "optical",
+      "features": [
+        "F-P05",
+        "F-X12",
+        "F-X13"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "2fdc35ac6c41ac20fea642a05fa8705d0815e007",
+      "current_sha256": "74557532b9dc6b729731200deed4da5e90d5335d1f9d6000c16aac6f995d0870",
+      "decision": "Preserve the clear-media title/chapter and owned HTTP/EDL input behavior. No encrypted-disc reconstruction, BD-J or physical optical claim.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/media/PlaybackNetworkScope.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "proxy_owner",
+      "features": [
+        "F-X01",
+        "F-X10",
+        "F-X11",
+        "F-X12",
+        "F-X13",
+        "F-X14"
+      ],
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "custom593_blob": "42df61dae9e0e0f9f80021c25bdaee8a344a452c",
+      "current_sha256": "5cb1bddc89197e5c47c322b7ef8284d9fc14d98e061292e0a3f9bb9d25433dca",
+      "decision": "Preserve playback-only transport and cancellation identity, RTSP lease and fail-closed destinations. Carry upstream composed media metadata without performing protected-media decryption. Valid ARM Core routing remains unverified.",
+      "implementation": "Compose custom transport ownership with upstream source metadata instead of replacing the tag or inferring ownership from the URL.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "native-bridge/bridge/compat.go",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "native",
+      "features": [
+        "F-X02",
+        "F-X11",
+        "F-X12",
+        "F-C01"
+      ],
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "custom593_blob": "4303089f4d684a5035e02edaf091da6a15454aff",
+      "current_sha256": "d5a17520bbd45b5bc6819f9dc1f4e2f87cc1ec30dff8498d2cf8e1fcfdcbe84d",
+      "decision": "Rewrite the incomplete client-format adaptation rather than silently losing transport mode and explicit certificate policy. Support independently evidenced v2rayN and legacy Shadowrocket shapes, reject ambiguous/unsupported options; do not copy old insecure behavior.",
+      "implementation": "Real locked native schema passes19 new positive formats,26 rejection controls and44 historical cases in run52922666229. New dual-ABI bridge source and bytes verified at4d8fc50; new APK/Android/runtime acceptance is still required, not inherited from4aa0.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "native-bridge/bridge/compat_test.go",
+      "role": "TEST_INPUT",
+      "feature_group": "native",
+      "features": [
+        "F-X02",
+        "F-X11",
+        "F-X12",
+        "F-C01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "a7bc3a8dbb761806e3151cdcf4990c8de4e95785",
+      "current_sha256": "0853ea2e760a529a71de45b2d68197d6300f0723056db5f6cbb5bfeabdc4c0f1",
+      "decision": "Preserve the separately pinned custom native bridge and ordinary protocol compatibility fixtures. Restore the older playback-owned DNS routing declarations; same-source native control is not ARM/Hisense proof.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "native-bridge/bridge/library.go",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "native",
+      "features": [
+        "F-X02",
+        "F-X11",
+        "F-X12",
+        "F-C01"
+      ],
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "custom593_blob": "f8831d768346fdb7db5f8f4df33faa33d14b5684",
+      "current_sha256": "775f8153d8f8cb8fb48405c97ff2c3fd87db411bbc19a8aaff1b09d959daae0e",
+      "decision": "Preserve the separately pinned custom native bridge and ordinary protocol compatibility fixtures. Restore the older playback-owned DNS routing declarations; same-source native control is not ARM/Hisense proof.",
+      "implementation": "Restore 563/590 playback-owned DNS route declarations, public resolver list and private/reserved-answer rejection; no system/default resolver fallback for proxied media. Native destination and DNS-answer CIDRs now match the existing Java public-address admission policy, including IPv4 special-use and IPv6 reserved ranges. See native-destination-guard-before/after.json for 12 reproduced configuration mismatches and same-pinned-core repair evidence; not a claim of Android runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "native-bridge/bridge/ss_legacy_regression_test.go",
+      "role": "TEST_INPUT",
+      "feature_group": "native",
+      "features": [
+        "F-X02",
+        "F-X11",
+        "F-X12",
+        "F-C01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "49f3cc6f179ded5366a9cbacaf43f1f0446651ca",
+      "current_sha256": "6d13c317d82133c9560742a6ba367c7c0b1cea4a78471c7d7654da4658e4583a",
+      "decision": "Preserve the separately pinned custom native bridge and ordinary protocol compatibility fixtures. Restore the older playback-owned DNS routing declarations; same-source native control is not ARM/Hisense proof.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "native-bridge/bridge/testdata/shares.json",
+      "role": "TEST_INPUT",
+      "feature_group": "native",
+      "features": [
+        "F-X02",
+        "F-X11",
+        "F-X12",
+        "F-C01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "62975a4730c93c20a14bbeb7357d0df8d30e014a",
+      "current_sha256": "3acf015b5ac3bba110703e80d7bb278e64c6e9338286f9ce437b784dc5949d28",
+      "decision": "Preserve the separately pinned custom native bridge and ordinary protocol compatibility fixtures. Restore the older playback-owned DNS routing declarations; same-source native control is not ARM/Hisense proof.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "native-bridge/go.mod",
+      "role": "BUILD_INPUT",
+      "feature_group": "native",
+      "features": [
+        "F-X02",
+        "F-X11",
+        "F-X12",
+        "F-C01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "6a544b2137a2e67ec8bb15c8958995528536db6b",
+      "current_sha256": "c48047602ed8d91063695a73937795e5f2a51ececae7b0e62e405db56c38b2ce",
+      "decision": "Preserve the separately pinned custom native bridge and ordinary protocol compatibility fixtures. Restore the older playback-owned DNS routing declarations; same-source native control is not ARM/Hisense proof.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "native-bridge/go.sum",
+      "role": "BUILD_INPUT",
+      "feature_group": "native",
+      "features": [
+        "F-X02",
+        "F-X11",
+        "F-X12",
+        "F-C01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "a2f1484d332c6144950ff46742b4d1fa34a4e1db",
+      "current_sha256": "3198a338fcb513672142280ff0366a1518133ad9e09a5fa2b6634b8e95082440",
+      "decision": "Preserve the separately pinned custom native bridge and ordinary protocol compatibility fixtures. Restore the older playback-owned DNS routing declarations; same-source native control is not ARM/Hisense proof.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "native-bridge/tools.go",
+      "role": "BUILD_INPUT",
+      "feature_group": "native",
+      "features": [
+        "F-X02",
+        "F-X11",
+        "F-X12",
+        "F-C01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "0ed1665c3ccc9ace4a2be19427eab952d49c4137",
+      "current_sha256": "8ff7dcca14b518375becf0ebdd4fe9393eaa5f1f16029d26aebc0e9a547ca026",
+      "decision": "Preserve the separately pinned custom native bridge and ordinary protocol compatibility fixtures. Restore the older playback-owned DNS routing declarations; same-source native control is not ARM/Hisense proof.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/build.gradle",
+      "role": "BUILD_INPUT",
+      "feature_group": "extension_build",
+      "features": [
+        "F-C01",
+        "F-X03",
+        "F-X08",
+        "F-N01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "675a118885b79a8b8f2e605d70b021899aaae051",
+      "current_sha256": "02b7dc7b69a32dd176495320bc48b0b295da1b6e0c2bdc7b6964592f09c85381",
+      "decision": "Preserve the isolated custom policy module and its synthetic contracts; test/build inputs are not separately counted as user-facing features.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/BuiltInStations.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "station_rules",
+      "features": [
+        "F-X08",
+        "F-X09"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "7fc6996b386122b0d5ee2bab50f9aaee408dc3f7",
+      "current_sha256": "48d87ca4e23ecd06a32cc8ee7c6e35a4f8ac85282b4fbfd7ee46771567443833",
+      "decision": "Preserve all three-generation station aliases and OR rule matching, default-off built-in list and current-station-only manual override.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/ChannelRules.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "station_rules",
+      "features": [
+        "F-X08",
+        "F-X09"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "66f825a14dd5d292ab1d2d1c59b7ad74e7cb85af",
+      "current_sha256": "46bad66084fe2f24ac247744b9e1da35e1aa3e79d6475874cdb5b5dc5498e1e2",
+      "decision": "Preserve all three-generation station aliases and OR rule matching, default-off built-in list and current-station-only manual override.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/DraftInput.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "draft",
+      "features": [
+        "F-X02",
+        "F-X03",
+        "F-X05"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "2918196c6d47b532b07309cea9e391e9b9f96485",
+      "current_sha256": "5ba4ad5a6146366551f96f2960b6239a20993a284728cc50df4d4fe84a07a06b",
+      "decision": "Preserve separated draft/edit/validate/save ownership and confirmed write rollback; trust policy is separately recorded as changed to explicit administrator-verified fingerprint confirmation.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/NetworkObservation.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "recovery",
+      "features": [
+        "F-N01",
+        "F-N02"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "4f7eb66bce01c3f8c943e580edadbfb1250b9b6e",
+      "current_sha256": "5cddf30cff5b44d23cc3546e238e5bdb331cf34b04d0a5c8ebc4343a2076763b",
+      "decision": "Preserve foreground-only network observation/wake policy and one retry of the exact installed media. Home recovery now waits for an actual source response; Android long-sleep Home evidence is separate from media/DNS coverage.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/PhoneDraft.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "phone",
+      "features": [
+        "F-X07"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "1280a60944036fef91536ccf87db8ba562f8e7d0",
+      "current_sha256": "8317b2216ede5ba09e138d1afce2b6f40c8f8a90c060f5b1c233ab7fec1491a6",
+      "decision": "Preserve short-lived one-shot phone draft transfer with explicit TV confirmation. The real camera/phone transfer remains a physical-device check.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/PlaybackOwnership.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "proxy_owner",
+      "features": [
+        "F-X01",
+        "F-X10",
+        "F-X11",
+        "F-X12",
+        "F-X13",
+        "F-X14"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "0fc322ddd4b01d2a76ffb69ca88de7a23f977704",
+      "current_sha256": "fe13472ea283c0b3c5fe879d68ad20baef7c242500d3bf25d80ff816e9271772",
+      "decision": "Preserve playback-only transport and cancellation identity, RTSP lease and fail-closed destinations. Carry upstream composed media metadata without performing protected-media decryption. Valid ARM Core routing remains unverified.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "proxy_owner",
+      "features": [
+        "F-X01",
+        "F-X10",
+        "F-X11",
+        "F-X12",
+        "F-X13",
+        "F-X14"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "a8255724abe58b4a1c223ccb04c60da6c7c03ef7",
+      "current_sha256": "e4e2b19d8ee2c12ca43f2892d8cab4348762dcca5fc5a90a64dff303ca20f90d",
+      "decision": "Preserve playback-only transport and cancellation identity, RTSP lease and fail-closed destinations. Carry upstream composed media metadata without performing protected-media decryption. Valid ARM Core routing remains unverified.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/ScreenWake.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "recovery",
+      "features": [
+        "F-N01",
+        "F-N02"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "5d92b211a0f735fe4bd3bed6a42b6e4c46aaf733",
+      "current_sha256": "2bed47c28b1aeeed338b22e7a9dd4f70d4d1944cb53f86be9f57667d79c01391",
+      "decision": "Preserve foreground-only network observation/wake policy and one retry of the exact installed media. Home recovery now waits for an actual source response; Android long-sleep Home evidence is separate from media/DNS coverage.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/SettingWrites.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "draft",
+      "features": [
+        "F-X02",
+        "F-X03",
+        "F-X05"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "94dd9f106d3a992485ad59496a2b86952900e907",
+      "current_sha256": "311d55e1d553e34ae50acb89e7541178c48bd141710b8e067a3d01e57332f0b6",
+      "decision": "Preserve separated draft/edit/validate/save ownership and confirmed write rollback; trust policy is separately recorded as changed to explicit administrator-verified fingerprint confirmation.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/SettingsEpoch.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "draft",
+      "features": [
+        "F-X02",
+        "F-X03",
+        "F-X05"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "90940d9e59f3a788dd7c525a25173d2627312790",
+      "current_sha256": "1be29fdf7fcaac023794b5ef59bff1c355e12fcdd9965a5be57330ceb87e4e0d",
+      "decision": "Preserve separated draft/edit/validate/save ownership and confirmed write rollback; trust policy is separately recorded as changed to explicit administrator-verified fingerprint confirmation.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/TransportEpoch.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "proxy_owner",
+      "features": [
+        "F-X01",
+        "F-X10",
+        "F-X11",
+        "F-X12",
+        "F-X13",
+        "F-X14"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "68e19e4b0a573a11ccc6e019fd331499743a3cc0",
+      "current_sha256": "f5ccb0daec99d37522a860663fa968fbb32b3376a5148d9564d34b25a9ff0787",
+      "decision": "Preserve playback-only transport and cancellation identity, RTSP lease and fail-closed destinations. Carry upstream composed media metadata without performing protected-media decryption. Valid ARM Core routing remains unverified.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/WarmResume.java",
+      "role": "PRODUCT_INPUT",
+      "feature_group": "recovery",
+      "features": [
+        "F-N01",
+        "F-N02"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "bb81da985e68d2e4e91187b9a25188430825650a",
+      "current_sha256": "13e8d358e518133c5262257543613a0b1f4ccaae7ac5a2e193583ead4684fb99",
+      "decision": "Preserve foreground-only network observation/wake policy and one retry of the exact installed media. Home recovery now waits for an actual source response; Android long-sleep Home evidence is separate from media/DNS coverage.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/policy/DraftFixtureContract.java",
+      "role": "TEST_INPUT",
+      "feature_group": "draft",
+      "features": [
+        "F-X02",
+        "F-X03",
+        "F-X05"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "7a31351dfd5f47d80e827a1b2cd9d648775cebd6",
+      "current_sha256": "7a03f25414529717680ccbf4d3fc004b333f8160870698d01a2b5938d7743f3f",
+      "decision": "Preserve separated draft/edit/validate/save ownership and confirmed write rollback; trust policy is separately recorded as changed to explicit administrator-verified fingerprint confirmation.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/policy/PolicyContract.java",
+      "role": "TEST_INPUT",
+      "feature_group": "extension_build",
+      "features": [
+        "F-C01",
+        "F-X03",
+        "F-X08",
+        "F-N01"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "f6b3ef4e70880ee43bb3427a041174449ed1c3d9",
+      "current_sha256": "3c0cd6ba3bc859196f4e068542f80ec2ffe8dec4c2da03fc08979e06f0fb43c1",
+      "decision": "Preserve the isolated custom policy module and its synthetic contracts; test/build inputs are not separately counted as user-facing features.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/tv/ProtectedStrmContract.java",
+      "role": "TEST_INPUT",
+      "feature_group": "source_admission",
+      "features": [
+        "F-A07",
+        "F-L03",
+        "F-X12"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "b830381c7f1d4ec61cdb33fed9d8b7a4ab8a667d",
+      "current_sha256": "b3897b1ce98e55efdc5a3d6f702988c7917a75aae70bb538827511cfa7c6638c",
+      "decision": "Preserve source-owned STRM admission and scoped requests. Reject invalid ownership and unsafe redirects rather than silently falling back to direct transport.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/tv/ProtectedStrmLoaderContract.java",
+      "role": "TEST_INPUT",
+      "feature_group": "source_admission",
+      "features": [
+        "F-A07",
+        "F-L03",
+        "F-X12"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "5569f938d41cca774ea5886072bc56f2f90a0931",
+      "current_sha256": "b4f2afdf39ed42a8123f9516247a08009bd34130fddfc89bbf7984944f3851cb",
+      "decision": "Preserve source-owned STRM admission and scoped requests. Reject invalid ownership and unsafe redirects rather than silently falling back to direct transport.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/tv/ScopedHttpRequestsContract.java",
+      "role": "TEST_INPUT",
+      "feature_group": "source_admission",
+      "features": [
+        "F-A07",
+        "F-L03",
+        "F-X12"
+      ],
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "custom593_blob": "3f20447ec7271fff00d2c12db603b27551b9faad",
+      "current_sha256": "03e24437ecdf405d7334ceeeff0ea981ced7099e2ef2cb5efeeb682122c86b52",
+      "decision": "Preserve source-owned STRM admission and scoped requests. Reject invalid ownership and unsafe redirects rather than silently falling back to direct transport.",
+      "implementation": "Extend synthetic functional checks for duplicate custom credential headers, same-origin preservation and cross-origin removal; not a new product feature.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fongmi/android/tv/playback/live/LiveSourceAdmissionContract.java",
+      "role": "TEST_INPUT",
+      "feature_group": "source_admission",
+      "features": [
+        "F-A07",
+        "F-L03",
+        "F-X12"
+      ],
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "custom593_blob": "6bc69d6b490ad6d0839b5d04c8da2907a7b2627c",
+      "current_sha256": "b8276591f1c1c3862bf3756f3e1015ceb40339cf9b89391259c60d6bc45d1235",
+      "decision": "Preserve source-owned STRM admission and scoped requests. Reject invalid ownership and unsafe redirects rather than silently falling back to direct transport.",
+      "implementation": "Original custom input retained byte-for-byte; current source compiled. This identity fact does not claim runtime acceptance.",
+      "level": "EXPLICIT_FEATURE_MAPPING_AND_SOURCE_RETENTION_NOT_BLANKET_ANDROID_ACCEPTANCE"
+    }
+  ]
+}

@@ -1,0 +1,199 @@
+{
+  "state": "PASS_OFFLINE_SOURCE_FORMAT_AND_SCHEMA_ONLY_NOT_CURRENT_CLIENT_EXPORT_ANDROID_OR_CONNECTION",
+  "driver": "b9619334010068ce1422fbd2500719effa2bd47a",
+  "run": 52922666229,
+  "job": 163846267245,
+  "artifact_id": 18311803706,
+  "artifact_size": 22821,
+  "artifact_sha256": "4a039e2f1ac75660954b8f6782182502410fa6d93dfa7c82fe08ea69b69284e0",
+  "positive_format_cases": 19,
+  "malformed_or_unsupported_rejection_cases": 26,
+  "historical_cases": 44,
+  "receipt": {
+    "cases": [
+      {
+        "id": "v2rayn-json-ws-numeric-fields",
+        "state": "PASS"
+      },
+      {
+        "id": "v2rayn-json-xhttp-mode",
+        "state": "PASS"
+      },
+      {
+        "id": "v2rayn-json-grpc-multi",
+        "state": "PASS"
+      },
+      {
+        "id": "v2rayn-json-insecure-needs-explicit-trust",
+        "state": "PASS"
+      },
+      {
+        "id": "v2rayn-json-pin-preserved",
+        "state": "PASS"
+      },
+      {
+        "id": "shadowrocket-legacy-raw",
+        "state": "PASS"
+      },
+      {
+        "id": "shadowrocket-legacy-ws-tls",
+        "state": "PASS"
+      },
+      {
+        "id": "shadowrocket-legacy-ipv6",
+        "state": "PASS"
+      },
+      {
+        "id": "standard-vless",
+        "state": "PASS"
+      },
+      {
+        "id": "standard-trojan",
+        "state": "PASS"
+      },
+      {
+        "id": "standard-shadowsocks-sip002",
+        "state": "PASS"
+      },
+      {
+        "id": "v2rayn-shadowsocks-websocket-plugin",
+        "state": "PASS"
+      },
+      {
+        "id": "v2rayn-json-verify-peer-name",
+        "state": "PASS"
+      },
+      {
+        "id": "v2rayn-json-insecure-bool",
+        "state": "PASS"
+      },
+      {
+        "id": "v2rayn-json-label",
+        "state": "PASS"
+      },
+      {
+        "id": "shadowrocket-explicit-trust",
+        "state": "PASS"
+      },
+      {
+        "id": "standard-hysteria2",
+        "state": "PASS"
+      },
+      {
+        "id": "v2rayn-plugin-escaped-path",
+        "state": "PASS"
+      },
+      {
+        "id": "v2rayn-plugin-explicit-trust",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-plugin-unknown-CA",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-subscription-url",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-json-bad-flag",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-rocket-unknown-obfs",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-rocket-conflicting-name",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-plugin-invalid-escape",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-plugin-trailing-escape",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-plugin-value-for-flag",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-json-ambiguous-query",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-json-trailing-object",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-rocket-unknown-query",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-rocket-invalid-utf8",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-plugin-duplicate-mode",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-plugin-duplicate-host",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-json-security-object",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-json-control-path",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-rocket-duplicate-flag",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-rocket-invalid-flag",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-rocket-invalid-port",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-plugin-enabled-mux",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-plugin-conflicting-security",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-internal-client-backup",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-duplicate-json-security",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-json-bad-pin",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-json-old-alter-id",
+        "state": "PASS"
+      },
+      {
+        "id": "reject-rocket-unknown-security",
+        "state": "PASS"
+      }
+    ],
+    "scope": "Synthetic single-node standard shares. v2rayN exporter source pinned; legacy Shadowrocket-shaped VMess corroborated by v2fly parser source, not a current iOS app export. No server is contacted, no cipher/security implementation is changed.",
+    "state": "OFFLINE_FORMAT_OBSERVATION_NOT_CLIENT_EXPORT_OR_ANDROID_OR_CONNECTION_PASS"
+  },
+  "scope": "Locked production converter source and real native schema, isolated network namespace. v2rayN exporter shapes are pinned to source; old Shadowrocket VMess-shaped links are independently corroborated, not extracted from current iPhone app. No private nodes, subscription fetches, server access, Android/JNI or current client UI claim. Previous8 actual failures and2 test expectation/workdir errors remain separately recorded."
+}

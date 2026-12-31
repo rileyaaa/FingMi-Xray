@@ -1,0 +1,212 @@
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.nio.file.attribute.FileTime;
+import java.time.*;
+import java.time.format.*;
+import java.util.*;
+import java.util.zip.*;
+
+public class BackupFlow {
+    @interface NonNull {}
+    static final boolean NEW=@@NEW@@;
+    static File scratch;
+    static class App {static ArrayDeque<Runnable> ui=new ArrayDeque<>();static void post(Runnable r){ui.add(r);}static void flush(){while(!ui.isEmpty())ui.remove().run();}}
+    static class Task {static ArrayDeque<Runnable> jobs=new ArrayDeque<>();static void executeSerial(Runnable r){jobs.add(r);}static void one(){jobs.remove().run();App.flush();}static void finish(){while(!jobs.isEmpty())one();App.flush();}}
+    static class Callback {public void success(){}public void error(){}}
+    static class Log {static void w(String tag,String text){}static void w(String tag,String text,Throwable e){}}
+    static class Formatters {static final DateTimeFormatter DATE=DateTimeFormatter.ofPattern("yyyy-MM-dd",Locale.ROOT);}
+    static class Path {
+        static boolean failDelete;
+        static File backup(){return new File(scratch,"backup");}static File tv(){return new File(scratch,"tv");}
+        static List<File> list(File f){File[] a=f.listFiles();return a==null?List.of():Arrays.asList(a);}
+        static void move(File a,File b)throws IOException{Files.createDirectories(b.toPath().getParent());Files.move(a.toPath(),b.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}
+        static void clear(File f){if(f!=null)try{Files.deleteIfExists(f.toPath());}catch(IOException ignored){}}
+        static void deleteIfExists(File f)throws IOException{if(failDelete)throw new IOException("synthetic I/O failure");Files.deleteIfExists(f.toPath());}
+        static String read(InputStream in)throws IOException{return new String(in.readAllBytes(),StandardCharsets.UTF_8);}
+    }
+    static class Archive {
+@@GZIP@@
+    }
+    static class Backup {
+        static String next,restored;
+        static Runnable afterParse;
+        final String data;
+        Backup(String d){data=d;}
+        static Backup create(){return new Backup(next);}
+        static Backup objectFrom(String d){
+            Backup value=new Backup(d);
+            if(afterParse!=null)afterParse.run();
+            return value;
+        }
+        boolean isRestorableArchive(){return data!=null&&data.startsWith("VALID:");}
+        String getConfig(){return isRestorableArchive()?data:"";}
+        void restore(){restored=data;}
+        public String toString(){return data;}
+    }
+    static class VodConfig {static void restoreSourceState(Runnable action){action.run();}}
+    static class ErrnoException extends Exception {ErrnoException(Throwable e){super(e);}}
+    static class StructStat {long st_dev,st_ino,st_size,st_mtime,st_ctime;int st_mode;}
+    static class OsConstants {static boolean S_ISREG(int mode){return (mode&0170000)==0100000;}}
+    static class Os {
+        static StructStat lstat(String path)throws ErrnoException{
+            try{
+                Map<String,Object> a=Files.readAttributes(java.nio.file.Path.of(path),"unix:dev,ino,mode,size,lastModifiedTime,ctime",LinkOption.NOFOLLOW_LINKS);
+                StructStat s=new StructStat();s.st_dev=((Number)a.get("dev")).longValue();s.st_ino=((Number)a.get("ino")).longValue();s.st_mode=((Number)a.get("mode")).intValue();s.st_size=((Number)a.get("size")).longValue();s.st_mtime=((FileTime)a.get("lastModifiedTime")).toMillis()/1000;s.st_ctime=((FileTime)a.get("ctime")).toMillis()/1000;return s;
+            }catch(IOException e){throw new ErrnoException(e);}
+        }
+    }
+    static class R {static class string {static final int backup_delete_failed=1;}}
+    static class Notify {static int errors;static void show(int id){errors++;}}
+    static class View {
+        Runnable action;
+        String text;
+        boolean attached=true,shown=true,enabled=true;
+        boolean isAttachedToWindow(){return attached;} boolean isShown(){return shown;} boolean isEnabled(){return enabled;}
+        int cancelCount;
+        Object getContext(){return this;}
+        void setOnClickListener(java.util.function.Consumer<View> c){action=()->c.accept(this);}
+        void click(){if(action!=null)action.run();}
+        void setText(String text){this.text=text;}
+        void cancelPendingInputEvents(){cancelCount++;}
+        void setPressed(boolean pressed){}
+    }
+    static class ViewGroup extends View {}
+    static class LayoutInflater {static LayoutInflater from(Object x){return new LayoutInflater();}}
+    static class AdapterRestoreBinding {
+        final View text=new View(),delete=new View();final ViewGroup root=new ViewGroup();
+        static AdapterRestoreBinding inflate(LayoutInflater i,ViewGroup g,boolean attach){return new AdapterRestoreBinding();}
+        ViewGroup getRoot(){return root;}
+    }
+    static class RecyclerView {
+        static class ViewHolder {final View itemView;int row=-1;Adapter<?> bound;ViewHolder(View v){itemView=v;}int getBindingAdapterPosition(){return row;}Adapter<?> getBindingAdapter(){return bound;}}
+        static abstract class Adapter<T extends ViewHolder> {
+            abstract public int getItemCount();
+            abstract public T onCreateViewHolder(ViewGroup p,int t);
+            abstract public void onBindViewHolder(T h,int row);
+            public void onViewRecycled(T h){}
+            public void notifyDataSetChanged(){}
+            public void notifyItemRemoved(int p){}
+        }
+        Adapter<?> adapter;
+        void setAdapter(Adapter<?> a){adapter=a;}
+        void setItemAnimator(Object x){}
+        void setHasFixedSize(boolean b){}
+        void addItemDecoration(Object o){}
+    }
+    interface ViewBinding {View getRoot();}
+    static class DialogRestoreBinding implements ViewBinding {
+        final RecyclerView recycler=new RecyclerView();
+        static DialogRestoreBinding inflate(LayoutInflater l){return new DialogRestoreBinding();}
+        public View getRoot(){return new View();}
+    }
+    static class MaterialAlertDialogBuilder {MaterialAlertDialogBuilder setView(View view){return this;}}
+    static class SpaceItemDecoration {SpaceItemDecoration(int a,int b){}}
+    static class FragmentActivity {boolean finishing,destroyed;boolean isFinishing(){return finishing;}boolean isDestroyed(){return destroyed;}Object getSupportFragmentManager(){return this;}}
+    static class Dialog {boolean showing=true;boolean isShowing(){return showing;}}
+    static abstract class BaseAlertDialog {
+        FragmentActivity activity;boolean stateSaved;final Dialog window=new Dialog();int dismisses;
+        FragmentActivity getActivity(){return activity;}boolean isStateSaved(){return stateSaved;}
+        Dialog getDialog(){return window;}void dismiss(){window.showing=false;dismisses++;}
+        void show(Object manager,Object tag){window.showing=true;}
+        MaterialAlertDialogBuilder builder(){return new MaterialAlertDialogBuilder();}
+        LayoutInflater getLayoutInflater(){return new LayoutInflater();}
+        protected abstract ViewBinding getBinding();protected abstract MaterialAlertDialogBuilder getBuilder();protected abstract void initView();
+        public void onStart(){}void setWidth(float n){}
+    }
+@@SELECTION@@
+@@MANAGER@@
+@@ADAPTER@@
+@@DIALOG@@
+    static class FakeActivity extends FragmentActivity implements RestoreDialog.Listener {
+        Object backupStorageOwner;
+        final Object[] fileConfigOwner={new Object(),new Object()};int restores;
+        void retireSourceProgress(){restores++;}
+        static int good,bad;
+        static class RestoreCallback extends Callback {public void success(){good++;}public void error(){bad++;}}
+@@SETTING@@
+    }
+    static File daily(){return new File(Path.backup(),LocalDate.now().format(Formatters.DATE)+".tv");}
+    static void init(String caseName)throws IOException{
+        scratch=new File(base,caseName);Files.createDirectories(Path.backup().toPath());Files.createDirectories(Path.tv().toPath());
+        Task.jobs.clear();App.ui.clear();Backup.afterParse=null;Backup.next=null;Backup.restored=null;Path.failDelete=false;Notify.errors=0;FakeActivity.good=0;FakeActivity.bad=0;
+    }
+    static File base;
+    static void save(String payload){Backup.next=payload;BackupManager.backup();Task.finish();}
+    static void queueSave(String payload){Backup.next=payload;BackupManager.backup();}
+    static void other(String day,String payload){
+        yes(Archive.gzipCompress(payload.getBytes(StandardCharsets.UTF_8),new File(Path.backup(),day+".tv")));
+    }
+    static RestoreDialog open(){
+        RestoreDialog d=new RestoreDialog();d.activity=new FakeActivity();d.getBinding();d.initView();d.onStart();return d;
+    }
+    static RestoreAdapter.ViewHolder row(RestoreDialog d,int index){
+        RestoreAdapter a=d.adapter;
+        RestoreAdapter.ViewHolder h=a.onCreateViewHolder(new ViewGroup(),0);h.row=index;h.bound=a;a.onBindViewHolder(h,index);return h;
+    }
+    static void restore(RestoreAdapter.ViewHolder h){h.binding.text.click();}
+    static void delete(RestoreAdapter.ViewHolder h){h.binding.delete.click();}
+    static void yes(boolean b){if(!b)throw new AssertionError();}
+    static void compare(String expected){yes(daily().isFile()&&Archive.readGzip(daily()).equals(expected));}
+    static void replaceSameSize(String contents)throws IOException{
+        java.nio.file.Path file=daily().toPath();FileTime before=Files.getLastModifiedTime(file);long size=Files.size(file);yes(Archive.gzipCompress(contents.getBytes(StandardCharsets.UTF_8),daily()));Files.setLastModifiedTime(file,before);yes(Files.size(file)==size);
+    }
+    static final List<String> failed=new ArrayList<>();static int total;
+    interface Run {void run()throws Exception;}
+    static void test(String name,Run run){total++;try{init(name);run.run();}catch(Throwable e){failed.add(name+":"+e.getClass().getSimpleName());}}
+    public static void main(String[] args){
+        base=new File(args[0],"fixtures");
+        test("normal_restore_displayed_archive",()->{save("VALID:A");RestoreDialog d=open();restore(row(d,0));Task.finish();yes(FakeActivity.good==1&&"VALID:A".equals(Backup.restored)&&!d.window.showing);});
+        test("queued_same_day_save_cannot_retarget_restore",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);queueSave("VALID:B");restore(h);Task.finish();System.out.println("SYNTHETIC_QUEUED_SAME_DAY_RESTORE outcome="+("VALID:B".equals(Backup.restored)?"REPLACEMENT_APPLIED":Backup.restored==null?"NO_RESTORE":"OTHER")+" callback="+FakeActivity.good+"/"+FakeActivity.bad);compare("VALID:B");yes(FakeActivity.good==0&&FakeActivity.bad==1&&Backup.restored==null);});
+        test("completed_same_day_save_cannot_retarget_delete",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);save("VALID:B");delete(h);Task.finish();System.out.println("SYNTHETIC_STALE_DELETE replacement_exists="+daily().isFile()+" errors="+Notify.errors);compare("VALID:B");yes(Notify.errors==1&&d.window.showing&&d.adapter.getItemCount()==1);});
+        test("same_size_timestamp_replaced_file_not_restored",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);replaceSameSize("VALID:B");restore(h);Task.finish();yes(FakeActivity.good==0&&FakeActivity.bad==1&&Backup.restored==null);compare("VALID:B");});
+        test("same_size_timestamp_replaced_file_not_deleted",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);replaceSameSize("VALID:B");delete(h);Task.finish();compare("VALID:B");yes(Notify.errors==1);});
+        test("stale_restore_failure_then_fresh_selection_succeeds",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);queueSave("VALID:B");restore(h);Task.finish();yes(FakeActivity.bad==1&&Backup.restored==null);RestoreDialog fresh=open();restore(row(fresh,0));Task.finish();yes(FakeActivity.good==1&&"VALID:B".equals(Backup.restored));});
+        test("normal_delete_keeps_unrelated_backup",()->{other("2000-01-01","VALID:C");save("VALID:A");RestoreDialog d=open();int idx=index(d,daily().getName());delete(row(d,idx));Task.finish();yes(!daily().exists()&&new File(Path.backup(),"2000-01-01.tv").isFile()&&d.adapter.getItemCount()==1);});
+        test("delete_last_backup_dismisses",()->{save("VALID:A");RestoreDialog d=open();delete(row(d,0));Task.finish();yes(!daily().exists()&&d.adapter.getItemCount()==0&&!d.window.showing);});
+        test("delete_failure_retains_row_file",()->{save("VALID:A");RestoreDialog d=open();Path.failDelete=true;delete(row(d,0));Task.finish();compare("VALID:A");yes(d.adapter.getItemCount()==1&&d.window.showing&&Notify.errors==1);});
+        test("failed_backup_does_not_invalidate_valid_selection",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);save("INVALID");restore(h);Task.finish();compare("VALID:A");yes(FakeActivity.good==1&&"VALID:A".equals(Backup.restored));});
+        test("removed_file_fails_restore_without_mutating_store",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);Files.delete(daily().toPath());restore(h);Task.finish();yes(FakeActivity.bad==1&&Backup.restored==null);});
+        test("nonrestorable_archive_keeps_store",()->{other("2000-01-01","INVALID");RestoreDialog d=open();restore(row(d,0));Task.finish();yes(FakeActivity.bad==1&&Backup.restored==null);});
+        test("ordinary_daily_backup_retains_seven_rows",()->{for(int i=1;i<=8;i++){other("2000-01-"+String.format("%02d",i),"VALID:"+i);Files.setLastModifiedTime(new File(Path.backup(),"2000-01-"+String.format("%02d",i)+".tv").toPath(),FileTime.fromMillis(i*1000L));}save("VALID:A");yes(BackupManager.getFiles().size()==7&&daily().isFile());});
+        test("closed_dialog_old_row_no_action",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);d.dismiss();restore(h);delete(h);Task.finish();compare("VALID:A");yes(Backup.restored==null);});
+        test("backup_replace_delete_runs_in_same_serial_lane",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);queueSave("VALID:B");delete(h);yes(daily().isFile()&&d.window.showing);Task.finish();compare("VALID:B");yes(Notify.errors==1&&d.adapter.getItemCount()==1);});
+        test("recycled_same_occurrence_cancels_old_click",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);Runnable old=h.binding.text.action;d.adapter.onViewRecycled(h);d.adapter.onBindViewHolder(h,0);old.run();Task.finish();yes(Backup.restored==null&&d.window.showing);restore(h);Task.finish();yes("VALID:A".equals(Backup.restored));});
+        test("hidden_or_detached_row_does_not_delete",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);h.itemView.attached=false;delete(h);Task.finish();compare("VALID:A");yes(d.window.showing);});
+        test("normal_same_occurrence_rebind_keeps_click",()->{save("VALID:A");RestoreDialog d=open();var h=row(d,0);Runnable old=h.binding.text.action;d.adapter.onBindViewHolder(h,0);old.run();Task.finish();yes("VALID:A".equals(Backup.restored));});
+        int commonTotal=total, commonPass=total-failed.size();
+        if(NEW){
+            test("delete_inflight_blocks_other_user_action_then_refresh",()->{other("2000-01-01","VALID:C");save("VALID:A");RestoreDialog d=open();var a=row(d,index(d,daily().getName()));var b=row(d,index(d,"2000-01-01.tv"));delete(a);restore(b);delete(b);yes(Task.jobs.size()==1);Task.finish();yes(Backup.restored==null&&d.window.showing&&d.adapter.getItemCount()==1);restore(row(d,0));Task.finish();yes("VALID:C".equals(Backup.restored));});
+            test("stale_holder_after_delete_refresh_cannot_restore_new_row",()->{other("2000-01-01","VALID:C");save("VALID:A");RestoreDialog d=open();var a=row(d,index(d,daily().getName()));var b=row(d,index(d,"2000-01-01.tv"));delete(a);Task.finish();restore(b);Task.finish();yes(Backup.restored==null);restore(row(d,0));Task.finish();yes("VALID:C".equals(Backup.restored));});
+            test("replace_during_parse_aborts_restore",()->{
+                save("VALID:A");RestoreDialog d=open();
+                Backup.afterParse=()->{try{replaceSameSize("VALID:B");}catch(IOException e){throw new UncheckedIOException(e);}};
+                restore(row(d,0));Task.finish();compare("VALID:B");
+                yes(FakeActivity.good==0&&FakeActivity.bad==1&&Backup.restored==null);
+            });
+            test("cancel_after_parse_keeps_store",()->{
+                save("VALID:A");RestoreDialog d=open();Backup.afterParse=()->Thread.currentThread().interrupt();
+                try{restore(row(d,0));Task.finish();yes(Thread.currentThread().isInterrupted());}
+                finally{Thread.interrupted();}
+                yes(FakeActivity.good==0&&FakeActivity.bad==1&&Backup.restored==null);compare("VALID:A");
+            });
+            test("daily_replacement_preserves_six_older_days",()->{
+                for(int i=1;i<=8;i++){
+                    String day="2000-01-0"+i;other(day,"VALID:"+i);
+                    Files.setLastModifiedTime(new File(Path.backup(),day+".tv").toPath(),FileTime.fromMillis(946684800000L+i*86400000L));
+                }
+                save("VALID:A");save("VALID:B");compare("VALID:B");
+                yes(BackupManager.getFiles().size()==7);
+                for(int i=3;i<=8;i++)yes(Archive.readGzip(new File(Path.backup(),"2000-01-0"+i+".tv")).equals("VALID:"+i));
+            });
+            test("late_delete_callback_does_not_change_recreated_dialog",()->{other("2000-01-01","VALID:C");save("VALID:A");RestoreDialog d=open();delete(row(d,index(d,daily().getName())));d.initView();int count=d.adapter.getItemCount();Task.finish();yes(d.adapter.getItemCount()==count&&d.window.showing&&Notify.errors==0);});
+        }
+        System.out.println("TV_BACKUP_ROW_OWNER_SHARED "+commonPass+"/"+commonTotal+"; additional "+(total-commonTotal-(failed.size()-(commonTotal-commonPass)))+"/"+(total-commonTotal));
+        System.out.println("TV_BACKUP_ROW_OWNER "+(total-failed.size())+"/"+total+" FAILURES "+String.join(",",failed));
+        if(!failed.isEmpty())System.exit(2);
+    }
+    static int index(RestoreDialog d,String name){
+        for(int i=0;i<d.adapter.getItemCount();i++){var h=row(d,i);if(h.binding.text.text.equals(name))return i;}
+        throw new AssertionError("row not found");
+    }
+}

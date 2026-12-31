@@ -1,0 +1,490 @@
+[
+  {
+    "id": "vless-kcp-srtp-seed",
+    "link": "vless://00000000-0000-4000-8000-000000000001@example.invalid:443?security=tls&type=kcp&headerType=srtp&seed=fake-seed",
+    "protocol": "vless",
+    "network": "kcp",
+    "security": "tls",
+    "mtu": 1330,
+    "kcp_headers": [
+      "",
+      "srtp"
+    ]
+  },
+  {
+    "id": "trojan-kcp-wechat-video-seed",
+    "link": "trojan://fake-password@example.invalid:443?security=tls&type=kcp&headerType=wechat-video&seed=fake-seed",
+    "protocol": "trojan",
+    "network": "kcp",
+    "security": "tls",
+    "mtu": 1321,
+    "kcp_headers": [
+      "",
+      "wechat"
+    ],
+    "password": "fake-password"
+  },
+  {
+    "id": "vmess-kcp-wireguard-seed",
+    "link": "vmess://eyJ2IjoiMiIsInBzIjoic3ludGhldGljIiwiYWRkIjoiZXhhbXBsZS5pbnZhbGlkIiwicG9ydCI6IjQ0MyIsImlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJrY3AiLCJ0eXBlIjoid2lyZWd1YXJkIiwiaG9zdCI6IiIsInBhdGgiOiJmYWtlLXNlZWQiLCJ0bHMiOiIifQ==",
+    "protocol": "vmess",
+    "network": "kcp",
+    "security": "none",
+    "mtu": 1330,
+    "kcp_headers": [
+      "",
+      "wireguard"
+    ]
+  },
+  {
+    "id": "trojan-kcp-none-no-seed",
+    "link": "trojan://fake-password@example.invalid:443?security=tls&type=kcp&headerType=none",
+    "protocol": "trojan",
+    "network": "kcp",
+    "security": "tls",
+    "mtu": 1344,
+    "kcp_headers": [
+      ""
+    ],
+    "password": "fake-password"
+  },
+  {
+    "id": "vless-kcp-utp-seed",
+    "link": "vless://00000000-0000-4000-8000-000000000001@example.invalid:443?security=tls&type=kcp&headerType=utp&seed=fake-seed",
+    "protocol": "vless",
+    "network": "kcp",
+    "security": "tls",
+    "mtu": 1330,
+    "kcp_headers": [
+      "",
+      "utp"
+    ]
+  },
+  {
+    "id": "trojan-kcp-dtls-seed",
+    "link": "trojan://fake-password@example.invalid:443?security=tls&type=kcp&headerType=dtls&seed=fake-seed",
+    "protocol": "trojan",
+    "network": "kcp",
+    "security": "tls",
+    "mtu": 1321,
+    "kcp_headers": [
+      "",
+      "dtls"
+    ],
+    "password": "fake-password"
+  },
+  {
+    "id": "trojan-transport-ws",
+    "link": "trojan://fake-password@example.invalid:443?security=tls&type=ws&path=%2Ffake&host=cdn.example.invalid&serviceName=fake-service&authority=rpc.example.invalid&mode=multi&seed=fake-seed",
+    "protocol": "trojan",
+    "network": "ws",
+    "security": "tls",
+    "password": "fake-password"
+  },
+  {
+    "id": "vless-transport-grpc",
+    "link": "vless://00000000-0000-4000-8000-000000000001@example.invalid:443?security=tls&type=grpc&path=%2Ffake&host=cdn.example.invalid&serviceName=fake-service&authority=rpc.example.invalid&mode=multi&seed=fake-seed",
+    "protocol": "vless",
+    "network": "grpc",
+    "security": "tls",
+    "service_name": "fake-service"
+  },
+  {
+    "id": "vmess-transport-httpupgrade",
+    "link": "vmess://00000000-0000-4000-8000-000000000001@example.invalid:443?security=tls&type=httpupgrade&path=%2Ffake&host=cdn.example.invalid&serviceName=fake-service&authority=rpc.example.invalid&mode=multi&seed=fake-seed",
+    "protocol": "vmess",
+    "network": "httpupgrade",
+    "security": "tls"
+  },
+  {
+    "id": "vmess-qr-ws",
+    "link": "vmess://eyJ2IjoiMiIsInBzIjoic3ludGhldGljIiwiYWRkIjoiZXhhbXBsZS5pbnZhbGlkIiwicG9ydCI6IjQ0MyIsImlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiJub25lIiwiaG9zdCI6ImNkbi5leGFtcGxlLmludmFsaWQiLCJwYXRoIjoiZmFrZS1wYXRoIiwidGxzIjoidGxzIiwic25pIjoidGxzLmV4YW1wbGUuaW52YWxpZCIsImFscG4iOiJoMixodHRwLzEuMSIsImZwIjoiY2hyb21lIn0=",
+    "protocol": "vmess",
+    "network": "ws",
+    "security": "tls"
+  },
+  {
+    "id": "vmess-qr-grpc",
+    "link": "vmess://eyJ2IjoiMiIsInBzIjoic3ludGhldGljIiwiYWRkIjoiZXhhbXBsZS5pbnZhbGlkIiwicG9ydCI6IjQ0MyIsImlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJncnBjIiwidHlwZSI6Im5vbmUiLCJob3N0IjoiY2RuLmV4YW1wbGUuaW52YWxpZCIsInBhdGgiOiJmYWtlLXBhdGgiLCJ0bHMiOiJ0bHMiLCJzbmkiOiJ0bHMuZXhhbXBsZS5pbnZhbGlkIiwiYWxwbiI6ImgyLGh0dHAvMS4xIiwiZnAiOiJjaHJvbWUifQ==",
+    "protocol": "vmess",
+    "network": "grpc",
+    "security": "tls",
+    "service_name": "fake-path"
+  },
+  {
+    "id": "hy2-authority-example.com",
+    "link": "hy2://fake-password@example.invalid",
+    "protocol": "hysteria",
+    "network": "hysteria",
+    "security": "tls"
+  },
+  {
+    "id": "hy2-authority-example.com:443,8443",
+    "link": "hy2://fake-password@example.invalid:443,8443",
+    "protocol": "hysteria",
+    "network": "hysteria",
+    "security": "tls"
+  },
+  {
+    "id": "hy2-authority-[2001:db8::1]:443,8443",
+    "link": "hy2://fake-password@[2001:db8::1]:443,8443",
+    "protocol": "hysteria",
+    "network": "hysteria",
+    "security": "tls"
+  },
+  {
+    "id": "trojan-password-fake+password",
+    "link": "trojan://fake+password@example.invalid:443",
+    "protocol": "trojan",
+    "network": "raw",
+    "security": "tls",
+    "password": "fake+password"
+  },
+  {
+    "id": "trojan-password-fake%252Bpassword",
+    "link": "trojan://fake%252Bpassword@example.invalid:443",
+    "protocol": "trojan",
+    "network": "raw",
+    "security": "tls",
+    "password": "fake%2Bpassword"
+  },
+  {
+    "id": "vless-reality",
+    "link": "vless://00000000-0000-4000-8000-000000000001@example.invalid:443?security=reality&sni=example.invalid&fp=chrome&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sid=0123456789abcdef&spx=%2Ffake",
+    "protocol": "vless",
+    "network": "raw",
+    "security": "reality"
+  },
+  {
+    "id": "trojan-ipv6",
+    "link": "trojan://fake-password@[2001:db8::1]:443?security=tls",
+    "protocol": "trojan",
+    "network": "raw",
+    "security": "tls",
+    "password": "fake-password"
+  },
+  {
+    "id": "ss-209",
+    "link": "ss://YWVzLTEyOC1nY206ZmFrZStwYXNzd29yZEBleGFtcGxlLmludmFsaWQ6NDQz",
+    "protocol": "shadowsocks",
+    "network": "raw",
+    "security": "none"
+  },
+  {
+    "id": "ss-210",
+    "link": "ss://aes-128-gcm:fake%2Bpassword@example.invalid:443",
+    "protocol": "shadowsocks",
+    "network": "raw",
+    "security": "none"
+  },
+  {
+    "id": "ss-212",
+    "link": "ss://YWVzLTEyOC1nY206ZmFrZStwYXNzd29yZA@example.invalid:443?plugin=v2ray-plugin%3Bmode%3Dwebsocket%3Btls%3Bhost%3Dcdn.example.invalid%3Bpath%3D/fake",
+    "protocol": "shadowsocks",
+    "network": "ws",
+    "security": "tls"
+  },
+  {
+    "id": "xhttp-mode-stream-one",
+    "link": "trojan://synthetic@example.invalid:443?type=xhttp&mode=stream-one&host=cdn.example.invalid&path=%2Ffake",
+    "protocol": "trojan",
+    "network": "xhttp",
+    "security": "tls",
+    "xhttp_mode": "stream-one",
+    "password": "synthetic"
+  },
+  {
+    "id": "splithttp-mode-packet-up",
+    "link": "trojan://synthetic@example.invalid:443?type=splithttp&mode=packet-up&host=cdn.example.invalid&path=%2Ffake",
+    "protocol": "trojan",
+    "network": "splithttp",
+    "security": "tls",
+    "xhttp_mode": "packet-up",
+    "password": "synthetic"
+  },
+  {
+    "id": "chain-hy2-mport",
+    "link": "hy2://fake+pass@example.invalid?mport=443,8443&hop-interval=10&obfs=salamander&obfs-password=fake",
+    "protocol": "hysteria",
+    "network": "hysteria",
+    "security": "tls"
+  },
+  {
+    "id": "chain-hy2-tofu",
+    "link": "hy2://fake@example.invalid?insecure=1&alpn=h3",
+    "protocol": "hysteria",
+    "network": "hysteria",
+    "security": "tls",
+    "enrollment_required": true
+  },
+  {
+    "id": "chain-trojan-tofu",
+    "link": "trojan://fake+pass@example.invalid:443?insecure=1&type=ws&host=cdn.example.invalid&alpn=h2,http/1.1",
+    "protocol": "trojan",
+    "network": "ws",
+    "security": "tls",
+    "password": "fake+pass",
+    "enrollment_required": true
+  },
+  {
+    "id": "vmess-kcp-domain",
+    "link": "vmess://ewogICJ2IjogIjIiLAogICJwcyI6ICJzeW50aGV0aWMiLAogICJhZGQiOiAibm9kZS5zeW50aGV0aWMuaW52YWxpZCIsCiAgInBvcnQiOiAiNDQzIiwKICAiaWQiOiAiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwKICAiYWlkIjogIjAiLAogICJzY3kiOiAiYXV0byIsCiAgIm5ldCI6ICJrY3AiLAogICJ0eXBlIjogIm5vbmUiLAogICJwYXRoIjogInN5bnRoZXRpYy1zZWVkIiwKICAidGxzIjogIiIsCiAgInNuaSI6ICIiLAogICJhbHBuIjogIiIsCiAgImZwIjogIiIsCiAgImluc2VjdXJlIjogIjAiLAogICJ2Y24iOiAiIiwKICAicGNzIjogIiIKfQ==",
+    "protocol": "vmess",
+    "network": "kcp",
+    "security": "none",
+    "address": "node.synthetic.invalid",
+    "mtu": 1334,
+    "kcp_headers": [
+      ""
+    ]
+  },
+  {
+    "id": "vmess-kcp-ipv4",
+    "link": "vmess://ewogICJ2IjogIjIiLAogICJwcyI6ICJzeW50aGV0aWMiLAogICJhZGQiOiAiMTkyLjAuMi40NCIsCiAgInBvcnQiOiAiNDQzIiwKICAiaWQiOiAiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwKICAiYWlkIjogIjAiLAogICJzY3kiOiAiYXV0byIsCiAgIm5ldCI6ICJrY3AiLAogICJ0eXBlIjogIm5vbmUiLAogICJwYXRoIjogInN5bnRoZXRpYy1zZWVkIiwKICAidGxzIjogIiIsCiAgInNuaSI6ICIiLAogICJhbHBuIjogIiIsCiAgImZwIjogIiIsCiAgImluc2VjdXJlIjogIjAiLAogICJ2Y24iOiAiIiwKICAicGNzIjogIiIKfQ==",
+    "protocol": "vmess",
+    "network": "kcp",
+    "security": "none",
+    "address": "192.0.2.44",
+    "mtu": 1334,
+    "kcp_headers": [
+      ""
+    ]
+  },
+  {
+    "id": "vmess-kcp-ipv6",
+    "link": "vmess://ewogICJ2IjogIjIiLAogICJwcyI6ICJzeW50aGV0aWMiLAogICJhZGQiOiAiMjAwMTpkYjg6OjQ0IiwKICAicG9ydCI6ICI0NDMiLAogICJpZCI6ICIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLAogICJhaWQiOiAiMCIsCiAgInNjeSI6ICJhdXRvIiwKICAibmV0IjogImtjcCIsCiAgInR5cGUiOiAibm9uZSIsCiAgInBhdGgiOiAic3ludGhldGljLXNlZWQiLAogICJ0bHMiOiAiIiwKICAic25pIjogIiIsCiAgImFscG4iOiAiIiwKICAiZnAiOiAiIiwKICAiaW5zZWN1cmUiOiAiMCIsCiAgInZjbiI6ICIiLAogICJwY3MiOiAiIgp9",
+    "protocol": "vmess",
+    "network": "kcp",
+    "security": "none",
+    "address": "[2001:db8::44]",
+    "mtu": 1334,
+    "kcp_headers": [
+      ""
+    ]
+  },
+  {
+    "id": "vless-grpc-reality-domain",
+    "link": "vless://11111111-2222-4333-8444-555555555555@node.synthetic.invalid:443?encryption=none&security=reality&sni=sni.synthetic.invalid&fp=chrome&pbk=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&sid=0123456789abcdef&spx=%2Fspider%3Fx%3D1%26y%3D%2541&type=grpc&authority=authority.synthetic.invalid&serviceName=%2Fapi&mode=gun#synthetic",
+    "protocol": "vless",
+    "network": "grpc",
+    "security": "reality",
+    "address": "node.synthetic.invalid",
+    "grpc": {
+      "authority": "authority.synthetic.invalid",
+      "multiMode": false,
+      "serviceName": "/api"
+    },
+    "reality": {
+      "fingerprint": "chrome",
+      "serverName": "sni.synthetic.invalid",
+      "shortId": "0123456789abcdef"
+    }
+  },
+  {
+    "id": "vless-grpc-reality-ipv6",
+    "link": "vless://11111111-2222-4333-8444-555555555555@[2001:db8::44]:443?encryption=none&security=reality&sni=sni.synthetic.invalid&fp=chrome&pbk=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&sid=0123456789abcdef&spx=%2Fspider%3Fx%3D1%26y%3D%2541&type=grpc&authority=authority.synthetic.invalid&serviceName=%2Fapi&mode=gun#synthetic",
+    "protocol": "vless",
+    "network": "grpc",
+    "security": "reality",
+    "address": "[2001:db8::44]",
+    "grpc": {
+      "authority": "authority.synthetic.invalid",
+      "multiMode": false,
+      "serviceName": "/api"
+    },
+    "reality": {
+      "fingerprint": "chrome",
+      "serverName": "sni.synthetic.invalid",
+      "shortId": "0123456789abcdef"
+    }
+  },
+  {
+    "id": "vless-xhttp-reality-domain",
+    "link": "vless://11111111-2222-4333-8444-555555555555@node.synthetic.invalid:443?encryption=none&security=reality&sni=sni.synthetic.invalid&fp=chrome&pbk=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&sid=0123456789abcdef&spx=%2Fspider%3Fx%3D1%26y%3D%2541&type=xhttp&host=host.synthetic.invalid&path=%2Fapi&mode=packet-up#synthetic",
+    "protocol": "vless",
+    "network": "xhttp",
+    "security": "reality",
+    "address": "node.synthetic.invalid",
+    "reality": {
+      "fingerprint": "chrome",
+      "serverName": "sni.synthetic.invalid",
+      "shortId": "0123456789abcdef"
+    },
+    "xhttp": {
+      "host": "host.synthetic.invalid",
+      "mode": "packet-up",
+      "path": "/api"
+    }
+  },
+  {
+    "id": "vless-xhttp-reality-ipv6",
+    "link": "vless://11111111-2222-4333-8444-555555555555@[2001:db8::44]:443?encryption=none&security=reality&sni=sni.synthetic.invalid&fp=chrome&pbk=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&sid=0123456789abcdef&spx=%2Fspider%3Fx%3D1%26y%3D%2541&type=xhttp&host=host.synthetic.invalid&path=%2Fapi&mode=packet-up#synthetic",
+    "protocol": "vless",
+    "network": "xhttp",
+    "security": "reality",
+    "address": "[2001:db8::44]",
+    "reality": {
+      "fingerprint": "chrome",
+      "serverName": "sni.synthetic.invalid",
+      "shortId": "0123456789abcdef"
+    },
+    "xhttp": {
+      "host": "host.synthetic.invalid",
+      "mode": "packet-up",
+      "path": "/api"
+    }
+  },
+  {
+    "id": "hy2-hopping-domain-verified",
+    "link": "hysteria2://synthetic%2Bp%2541ss@node.synthetic.invalid:443?sni=sni.synthetic.invalid&mport=1000-2000%2C3000%2C4000#synthetic",
+    "protocol": "hysteria",
+    "network": "hysteria",
+    "security": "tls",
+    "address": "node.synthetic.invalid",
+    "hysteria": {
+      "auth": "synthetic+p%41ss",
+      "version": 2
+    }
+  },
+  {
+    "id": "hy2-hopping-domain-tofu",
+    "link": "hysteria2://synthetic%2Bp%2541ss@node.synthetic.invalid:443?sni=sni.synthetic.invalid&insecure=1&obfs=salamander&obfs-password=synthetic-ob%2541fs&mport=1000-2000%2C3000%2C4000#synthetic",
+    "protocol": "hysteria",
+    "network": "hysteria",
+    "security": "tls",
+    "address": "node.synthetic.invalid",
+    "hysteria": {
+      "auth": "synthetic+p%41ss",
+      "version": 2
+    },
+    "enrollment_required": true
+  },
+  {
+    "id": "hy2-hopping-ipv6-verified",
+    "link": "hysteria2://synthetic%2Bp%2541ss@[2001:db8::44]:443?sni=sni.synthetic.invalid&mport=1000-2000%2C3000%2C4000#synthetic",
+    "protocol": "hysteria",
+    "network": "hysteria",
+    "security": "tls",
+    "address": "[2001:db8::44]",
+    "hysteria": {
+      "auth": "synthetic+p%41ss",
+      "version": 2
+    }
+  },
+  {
+    "id": "hy2-hopping-ipv6-tofu",
+    "link": "hysteria2://synthetic%2Bp%2541ss@[2001:db8::44]:443?sni=sni.synthetic.invalid&insecure=1&obfs=salamander&obfs-password=synthetic-ob%2541fs&mport=1000-2000%2C3000%2C4000#synthetic",
+    "protocol": "hysteria",
+    "network": "hysteria",
+    "security": "tls",
+    "address": "[2001:db8::44]",
+    "hysteria": {
+      "auth": "synthetic+p%41ss",
+      "version": 2
+    },
+    "enrollment_required": true
+  },
+  {
+    "id": "trojan-ws-safari-domain",
+    "link": "trojan://synthetic%2Bp%2541ss@node.synthetic.invalid:443?security=tls&sni=sni.synthetic.invalid&fp=safari&type=ws&host=ws.synthetic.invalid&path=%2Fapi%3Fx%3D1%26literal%3D%2541%26eq%3Da%3Db#synthetic",
+    "protocol": "trojan",
+    "network": "ws",
+    "security": "tls",
+    "address": "node.synthetic.invalid",
+    "ws": {
+      "host": "ws.synthetic.invalid",
+      "path": "/api?x=1&literal=%41&eq=a=b"
+    },
+    "password": "synthetic+p%41ss",
+    "fingerprint": "safari"
+  },
+  {
+    "id": "trojan-ws-safari-ipv6",
+    "link": "trojan://synthetic%2Bp%2541ss@[2001:db8::44]:443?security=tls&sni=sni.synthetic.invalid&fp=safari&type=ws&host=ws.synthetic.invalid&path=%2Fapi%3Fx%3D1%26literal%3D%2541%26eq%3Da%3Db#synthetic",
+    "protocol": "trojan",
+    "network": "ws",
+    "security": "tls",
+    "address": "[2001:db8::44]",
+    "ws": {
+      "host": "ws.synthetic.invalid",
+      "path": "/api?x=1&literal=%41&eq=a=b"
+    },
+    "password": "synthetic+p%41ss",
+    "fingerprint": "safari"
+  },
+  {
+    "id": "real-shape-trojan",
+    "link": "trojan://synthetic-password@192.0.2.44:443?security=tls&sni=sni.synthetic.invalid&fp=safari&type=ws&host=host.synthetic.invalid&path=%2Fsynthetic%3Fed%3D2048#synthetic",
+    "protocol": "trojan",
+    "network": "ws",
+    "security": "tls",
+    "address": "192.0.2.44",
+    "ws": {
+      "host": "host.synthetic.invalid",
+      "path": "/synthetic?ed=2048"
+    },
+    "password": "synthetic-password",
+    "fingerprint": "safari"
+  },
+  {
+    "id": "real-shape-hy2",
+    "link": "hysteria2://synthetic-password@[2001:db8::44]:443?sni=sni.synthetic.invalid&insecure=1&mport=1000-2000#synthetic",
+    "protocol": "hysteria",
+    "network": "hysteria",
+    "security": "tls",
+    "address": "[2001:db8::44]",
+    "hysteria": {
+      "auth": "synthetic-password",
+      "version": 2
+    },
+    "enrollment_required": true
+  },
+  {
+    "id": "real-shape-vmess",
+    "link": "vmess://ewogICJ2IjogIjIiLAogICJwcyI6ICJzeW50aGV0aWMiLAogICJhZGQiOiAiMTkyLjAuMi40NCIsCiAgInBvcnQiOiAiNDQzIiwKICAiaWQiOiAiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwKICAiYWlkIjogIjAiLAogICJzY3kiOiAiYXV0byIsCiAgIm5ldCI6ICJrY3AiLAogICJ0eXBlIjogIm5vbmUiLAogICJob3N0IjogIiIsCiAgInBhdGgiOiAic3ludGhldGljLXNlZWQiLAogICJ0bHMiOiAiIiwKICAic25pIjogIiIsCiAgImFscG4iOiAiIiwKICAiZnAiOiAic2FmYXJpIgp9",
+    "protocol": "vmess",
+    "network": "kcp",
+    "security": "none",
+    "address": "192.0.2.44",
+    "mtu": 1334,
+    "kcp_headers": [
+      ""
+    ]
+  },
+  {
+    "id": "real-shape-grpc",
+    "link": "vless://11111111-2222-4333-8444-555555555555@192.0.2.44:443?encryption=none&security=reality&sni=sni.synthetic.invalid&fp=chrome&pbk=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&sid=0123456789abcdef&spx=%2Fsynthetic%2Fvisit&type=grpc&authority=authority.synthetic.invalid&serviceName=%2Fapi&mode=gun#synthetic",
+    "protocol": "vless",
+    "network": "grpc",
+    "security": "reality",
+    "address": "192.0.2.44",
+    "grpc": {
+      "authority": "authority.synthetic.invalid",
+      "multiMode": false,
+      "serviceName": "/api"
+    },
+    "reality": {
+      "fingerprint": "chrome",
+      "serverName": "sni.synthetic.invalid",
+      "shortId": "0123456789abcdef"
+    }
+  },
+  {
+    "id": "real-shape-xhttp",
+    "link": "vless://11111111-2222-4333-8444-555555555555@node.synthetic.invalid:443?encryption=none&security=reality&sni=sni.synthetic.invalid&fp=chrome&pbk=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&sid=0123456789abcdef&spx=%2Fsynthetic%2Fvisit&type=xhttp&host=host.synthetic.invalid&path=%2Fapi&mode=packet-up#synthetic",
+    "protocol": "vless",
+    "network": "xhttp",
+    "security": "reality",
+    "address": "node.synthetic.invalid",
+    "reality": {
+      "fingerprint": "chrome",
+      "serverName": "sni.synthetic.invalid",
+      "shortId": "0123456789abcdef"
+    },
+    "xhttp": {
+      "host": "host.synthetic.invalid",
+      "mode": "packet-up",
+      "path": "/api"
+    }
+  }
+]

@@ -1,0 +1,3 @@
+<resources>
+    <string name="source_history_delete_failed">Unable to remove the source. No changes were saved.</string>
+</resources>

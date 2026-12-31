@@ -1,0 +1,136 @@
+{
+  "driver": "9f899e8efff8ee2927643da9796f04abb1287cb2",
+  "run": 52929242318,
+  "artifact": {
+    "id": 18315302393,
+    "size": 5959157,
+    "sha256": "6da44584eae6da6dfd465d1451e707e87d28947446d915a705afa5d52f8d84e3",
+    "verified_download_size_hash_zip": true
+  },
+  "state": "WINDOWS2022_SECURITY_UNCHANGED_ANDROID12_CHOICE_NOT_CLICKED_EXACT_TITLE_BORDER_DIFFERENCE",
+  "no_original_apk_or_control_tests": true,
+  "android12": {
+    "state": "ANDROID12_NEW_DIALOG_OBSERVED_NOT_INSTALLED",
+    "newDialogOpened": true,
+    "android12ChoiceClicked": false,
+    "create12Clicked": false
+  },
+  "security": {
+    "securityBefore": {
+      "productVersion": "4.18.26110.10",
+      "serviceEnabled": true,
+      "realtime": false,
+      "antivirus": true,
+      "vbs": 2,
+      "signaturesUpdated": "12/31/2026 01:54:36",
+      "engineVersion": "1.1.26110.12",
+      "sampleUtc": "2026-12-31T08:14:09.6898087Z",
+      "running": [
+        0
+      ],
+      "configured": [
+        0
+      ],
+      "mode": "Normal",
+      "tamperProtected": false
+    },
+    "securityAfterInstall": {
+      "productVersion": "4.18.26110.10",
+      "serviceEnabled": true,
+      "realtime": false,
+      "antivirus": true,
+      "vbs": 2,
+      "signaturesUpdated": "12/31/2026 01:54:36",
+      "engineVersion": "1.1.26110.12",
+      "sampleUtc": "2026-12-31T08:17:39.3495435Z",
+      "running": [
+        0
+      ],
+      "configured": [
+        0
+      ],
+      "mode": "Normal",
+      "tamperProtected": false
+    },
+    "securityAfterEngine": {
+      "productVersion": "4.18.26110.10",
+      "serviceEnabled": true,
+      "realtime": false,
+      "antivirus": true,
+      "vbs": 2,
+      "signaturesUpdated": "12/31/2026 01:54:36",
+      "engineVersion": "1.1.26110.12",
+      "sampleUtc": "2026-12-31T08:17:57.0552125Z",
+      "running": [
+        0
+      ],
+      "configured": [
+        0
+      ],
+      "mode": "Normal",
+      "tamperProtected": false
+    },
+    "securityAfterCleanup": {
+      "productVersion": "4.18.26110.10",
+      "serviceEnabled": true,
+      "realtime": false,
+      "antivirus": true,
+      "vbs": 2,
+      "signaturesUpdated": "12/31/2026 01:54:36",
+      "engineVersion": "1.1.26110.12",
+      "sampleUtc": "2026-12-31T08:17:57.7543302Z",
+      "running": [
+        0
+      ],
+      "configured": [
+        0
+      ],
+      "mode": "Normal",
+      "tamperProtected": false
+    },
+    "cleanupRequested": true
+  },
+  "defenderEvents": [
+    {
+      "message": "Microsoft Defender Antivirus Configuration has changed. If this is an unexpected event you should review the settings as this may be the result of malware.\r\n \tOld value: \r\n \tNew value: HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Features\\Controls\\203 = 0x1",
+      "id": 5007,
+      "timeUtc": "2026-12-31T08:14:10.0465070Z"
+    },
+    {
+      "message": "Microsoft Defender Antivirus Configuration has changed. If this is an unexpected event you should review the settings as this may be the result of malware.\r\n \tOld value: \r\n \tNew value: HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Features\\Controls\\381 = 0x1",
+      "id": 5007,
+      "timeUtc": "2026-12-31T08:14:10.0464851Z"
+    },
+    {
+      "message": "Microsoft Defender Antivirus Configuration has changed. If this is an unexpected event you should review the settings as this may be the result of malware.\r\n \tOld value: HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\CoreService\\WdConfigHash = 0x4F995030\r\n \tNew value: HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\CoreService\\WdConfigHash = 0xCEBC3517",
+      "id": 5007,
+      "timeUtc": "2026-12-31T08:14:10.0451580Z"
+    },
+    {
+      "message": "Microsoft Defender Antivirus Configuration has changed. If this is an unexpected event you should review the settings as this may be the result of malware.\r\n \tOld value: HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Features\\EcsConfigs\\ETag\\Tag = \"LJTJGyrQTpMHK9uIRxRVJBWsvpAOOHDuEsjFXvgijvQ=\"\r\n \tNew value: HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Features\\EcsConfigs\\ETag\\Tag = \"rt9grXlNBaWexQGhMPBIiGL3VklxMxlHfxcy2bownwU=\"",
+      "id": 5007,
+      "timeUtc": "2026-12-31T08:14:09.0445796Z"
+    },
+    {
+      "message": "Microsoft Defender Antivirus Configuration has changed. If this is an unexpected event you should review the settings as this may be the result of malware.\r\n \tOld value: \r\n \tNew value: HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Features\\EcsConfigs\\MpDisableEngineControlledResolveVid = 0x1",
+      "id": 5007,
+      "timeUtc": "2026-12-31T08:14:09.0443077Z"
+    }
+  ],
+  "reviewed_ui": {
+    "initial_current_screenshot": "android12-202-3060.png",
+    "initial_prior_screenshot": "android12-202-5536.png",
+    "selected12_prior_screenshot": "android12-203-5536.png",
+    "prior_artifact": 18315190617,
+    "content_rectangle_xyxy": [
+      100,
+      165,
+      760,
+      440
+    ],
+    "current_prior_initial_content_byte_identical": true,
+    "initial_sha256": "ea2a38d8a770e3f9f80a7a5154babed5992dc7251cba3af483cb2670e88d761b",
+    "selected12_sha256": "3a07fe04f482b2a0612f2abd4137f8f7013a63c8e7db16a388e15d6ec040c479",
+    "scope": "Directly visually reviewed current initial and prior initial/selected12 screenshots. Changed only fingerprint rectangle to full choices/Create area, excluding OS-dependent title border rows. Process, dialog identity, geometry, foreground, exact bytes and all security gates unchanged."
+  }
+}

@@ -1,0 +1,715 @@
+{
+  "state": "ANDROID12_ENGINE_NOT_INSTALLED_NOT_CORE_OR_TV_FAILURE",
+  "driver_commit": "fc16ebfe9e7e4d7c6718b24e78967d259df55513",
+  "run_id": 52905527634,
+  "job_id": 163790288043,
+  "artifact_id": 18305487042,
+  "artifact_size": 7533290,
+  "artifact_sha256": "dbb2078d2aded2de5ac39aa9f7b3ffaf6cd0a5847f5bc7f425ddd4f440098e1f",
+  "independent_archive_check": "Size, SHA256, every ZIP CRC and safe member paths verified locally.",
+  "provision": {
+    "scope": "Shutdown only the fresh default15 guest, create one official12 guest and launch it. No security change, image export, optional trial, account or private node. Further dialogs are observed, never blindly accepted.",
+    "commands": [
+      {
+        "arguments": [
+          "info",
+          "--vmindex",
+          "all"
+        ],
+        "stdout": "{\n  \"0\": {\n    \"adb_host_ip\": \"127.0.0.1\",\n    \"adb_port\": 16384,\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 101333504,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": true,\n    \"is_main\": false,\n    \"is_process_started\": true,\n    \"launch_err_code\": 0,\n    \"launch_err_msg\": \"\",\n    \"launch_time\": 83356,\n    \"main_wnd\": \"0005004A\",\n    \"name\": \"Android Device\",\n    \"pid\": 9124,\n    \"player_state\": \"start_finished\",\n    \"render_wnd\": \"0002029E\",\n    \"vt_enabled\": true\n  }\n}\n",
+        "exitCode": 0,
+        "stderr": "",
+        "state": "RETURNED"
+      },
+      {
+        "arguments": [
+          "control",
+          "--vmindex",
+          "0",
+          "--version",
+          "15",
+          "shutdown"
+        ],
+        "stdout": "{\n  \"errcode\": 0,\n  \"errmsg\": \"\"\n}\n",
+        "exitCode": 0,
+        "stderr": "",
+        "state": "RETURNED"
+      },
+      {
+        "arguments": [
+          "create",
+          "--number",
+          "1",
+          "--version",
+          "12"
+        ],
+        "stdout": "{\n  \"1\": {\n    \"errcode\": 60014,\n    \"errmsg\": \"android engine not installed\"\n  }\n}\n",
+        "exitCode": 60014,
+        "stderr": "",
+        "state": "RETURNED"
+      }
+    ],
+    "observations": [
+      {
+        "attempt": 0,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 1,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 2,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 3,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 4,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 5,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 6,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 7,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 8,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 9,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 10,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 11,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 12,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 13,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 14,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      },
+      {
+        "attempt": 15,
+        "info": {
+          "arguments": [
+            "info",
+            "--vmindex",
+            "all"
+          ],
+          "stdout": "{\n  \"0\": {\n    \"android_version\": \"15.0\",\n    \"created_timestamp\": 1798693515612455,\n    \"disk_size_bytes\": 315934426,\n    \"error_code\": 0,\n    \"hyperv_enabled\": true,\n    \"index\": \"0\",\n    \"info_source\": \"rpc\",\n    \"is_android_started\": false,\n    \"is_main\": false,\n    \"is_process_started\": false,\n    \"name\": \"Android Device\"\n  }\n}\n",
+          "exitCode": 0,
+          "stderr": "",
+          "state": "RETURNED"
+        }
+      }
+    ],
+    "state": "ANDROID12_NOT_CREATED_OBSERVE_UI_NO_ACCEPTANCE"
+  },
+  "security_before": {
+    "vbs": 2,
+    "running": [
+      0
+    ],
+    "configured": [
+      0
+    ],
+    "realtime": false,
+    "antivirus": true
+  },
+  "security_after_engine": {
+    "vbs": 2,
+    "running": [
+      0
+    ],
+    "configured": [
+      0
+    ],
+    "realtime": false,
+    "antivirus": true
+  },
+  "interpretation": "Fresh default15 guest stopped normally. Official create --version12 returned60014 android engine not installed. No Android12 core/TV test ran, stale15 ADB serial cleared. Only an optional Premium offer remained visible; trial/account not selected. Continue official New-device engine intake, not an Android12 incompatibility conclusion.",
+  "first_ui_observation": {
+    "controls": [
+      {
+        "name": "Premium",
+        "enabled": true,
+        "id": "membershipMarketingDialog",
+        "type": "ControlType.Window",
+        "bounds": [
+          254.0,
+          200.0,
+          524.0,
+          368.0
+        ]
+      },
+      {
+        "name": "Try Premium free for 7 days",
+        "enabled": true,
+        "id": "membershipMarketingDialog.BkWidget.membershipMarketingContentSection.membershipMarketingTitle",
+        "type": "ControlType.Text",
+        "bounds": [
+          302.0,
+          232.0,
+          428.0,
+          32.0
+        ]
+      },
+      {
+        "name": "Remote Control",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          302.0,
+          348.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Ad-Free Experience",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          446.0,
+          348.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Game Booster",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          590.0,
+          348.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Game Translation",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          302.0,
+          424.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Member-Exclusive Skins",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          446.0,
+          424.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "macOS Access",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          590.0,
+          424.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Start free trial",
+        "enabled": true,
+        "id": "membershipMarketingDialog.BkWidget.membershipMarketingContentSection.membershipMarketingTrialBtn",
+        "type": "ControlType.Button",
+        "bounds": [
+          436.0,
+          484.0,
+          160.0,
+          32.0
+        ]
+      },
+      {
+        "name": "View details",
+        "enabled": true,
+        "id": "membershipMarketingDialog.BkWidget.membershipMarketingContentSection.membershipMarketingDetailsBtn",
+        "type": "ControlType.Button",
+        "bounds": [
+          483.0,
+          528.0,
+          65.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Close",
+        "enabled": true,
+        "id": "membershipMarketingDialog.membershipMarketingCloseBtn",
+        "type": "ControlType.Button",
+        "bounds": [
+          730.0,
+          200.0,
+          48.0,
+          48.0
+        ]
+      },
+      {
+        "name": "MuMuPlayer",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Window",
+        "bounds": [
+          86.0,
+          94.0,
+          860.0,
+          580.0
+        ]
+      },
+      {
+        "name": "MuMuPlayer",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Window",
+        "bounds": [
+          86.0,
+          94.0,
+          860.0,
+          580.0
+        ]
+      },
+      {
+        "name": "MuMuPlayer",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          158.0,
+          108.0,
+          79.0,
+          19.0
+        ]
+      },
+      {
+        "name": "Message Center",
+        "enabled": true,
+        "id": "mainMessageCenterBtn",
+        "type": "ControlType.Button",
+        "bounds": [
+          697.0,
+          100.0,
+          48.0,
+          36.0
+        ]
+      },
+      {
+        "name": "7-Day Free Trial",
+        "enabled": true,
+        "id": "membershipMarketingEntrySection.membershipMarketingEntryBtn",
+        "type": "ControlType.Button",
+        "bounds": [
+          562.0,
+          106.0,
+          123.0,
+          24.0
+        ]
+      }
+    ],
+    "name": "MuMuPlayer",
+    "bounds": [
+      86.0,
+      94.0,
+      860.0,
+      580.0
+    ],
+    "process": "MuMuNxMain",
+    "screenshot": "android12-0-5752.png",
+    "class": "NxMainWindow"
+  },
+  "last_ui_observation": {
+    "controls": [
+      {
+        "name": "Premium",
+        "enabled": true,
+        "id": "membershipMarketingDialog",
+        "type": "ControlType.Window",
+        "bounds": [
+          254.0,
+          200.0,
+          524.0,
+          368.0
+        ]
+      },
+      {
+        "name": "Try Premium free for 7 days",
+        "enabled": true,
+        "id": "membershipMarketingDialog.BkWidget.membershipMarketingContentSection.membershipMarketingTitle",
+        "type": "ControlType.Text",
+        "bounds": [
+          302.0,
+          232.0,
+          428.0,
+          32.0
+        ]
+      },
+      {
+        "name": "Remote Control",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          302.0,
+          348.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Ad-Free Experience",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          446.0,
+          348.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Game Booster",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          590.0,
+          348.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Game Translation",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          302.0,
+          424.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Member-Exclusive Skins",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          446.0,
+          424.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "macOS Access",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          590.0,
+          424.0,
+          140.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Start free trial",
+        "enabled": true,
+        "id": "membershipMarketingDialog.BkWidget.membershipMarketingContentSection.membershipMarketingTrialBtn",
+        "type": "ControlType.Button",
+        "bounds": [
+          436.0,
+          484.0,
+          160.0,
+          32.0
+        ]
+      },
+      {
+        "name": "View details",
+        "enabled": true,
+        "id": "membershipMarketingDialog.BkWidget.membershipMarketingContentSection.membershipMarketingDetailsBtn",
+        "type": "ControlType.Button",
+        "bounds": [
+          483.0,
+          528.0,
+          65.0,
+          16.0
+        ]
+      },
+      {
+        "name": "Close",
+        "enabled": true,
+        "id": "membershipMarketingDialog.membershipMarketingCloseBtn",
+        "type": "ControlType.Button",
+        "bounds": [
+          730.0,
+          200.0,
+          48.0,
+          48.0
+        ]
+      },
+      {
+        "name": "MuMuPlayer",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Window",
+        "bounds": [
+          86.0,
+          94.0,
+          860.0,
+          580.0
+        ]
+      },
+      {
+        "name": "MuMuPlayer",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Window",
+        "bounds": [
+          86.0,
+          94.0,
+          860.0,
+          580.0
+        ]
+      },
+      {
+        "name": "MuMuPlayer",
+        "enabled": true,
+        "id": "",
+        "type": "ControlType.Text",
+        "bounds": [
+          158.0,
+          108.0,
+          79.0,
+          19.0
+        ]
+      },
+      {
+        "name": "Message Center",
+        "enabled": true,
+        "id": "mainMessageCenterBtn",
+        "type": "ControlType.Button",
+        "bounds": [
+          697.0,
+          100.0,
+          48.0,
+          36.0
+        ]
+      },
+      {
+        "name": "7-Day Free Trial",
+        "enabled": true,
+        "id": "membershipMarketingEntrySection.membershipMarketingEntryBtn",
+        "type": "ControlType.Button",
+        "bounds": [
+          562.0,
+          106.0,
+          123.0,
+          24.0
+        ]
+      }
+    ],
+    "name": "MuMuPlayer",
+    "bounds": [
+      86.0,
+      94.0,
+      860.0,
+      580.0
+    ],
+    "process": "MuMuNxMain",
+    "screenshot": "android12-15-5752.png",
+    "class": "NxMainWindow"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "state": "FAIL_VERIFIED_RECEIPT",
+  "scope": "BothABI ordinary one-site favorite/history persistence and independent deletion; no colliding-source/stale-callback claim",
+  "run": 52784716940,
+  "driver": "457e64fe322a6fd746521d8f479a1ad96509c4a3",
+  "artifact_id": 18254812258,
+  "artifact_size": 10091,
+  "artifact_sha256": "f6da26b6c31d6b57e7c77c4238682d3ae05fdf39aa71e5806d5298e883f521c5",
+  "local_zip_verified": true,
+  "observed_abis": [
+    "armeabi-v7a",
+    "arm64-v8a"
+  ],
+  "failures": [
+    "/0/cases/0:FAIL",
+    "/0/cases/0/library_ui:STARTED",
+    "/0/cases/0/failure:LIBRARY_KEEP_CHANGE",
+    "/1/cases/0:FAIL",
+    "/1/cases/0/library_ui:STARTED",
+    "/1/cases/0/failure:LIBRARY_KEEP_CHANGE"
+  ]
+}

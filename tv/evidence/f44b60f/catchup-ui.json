@@ -1,0 +1,399 @@
+{
+  "artifact": {
+    "lane": "catchup-ui",
+    "run": 52924906065,
+    "artifact_id": 18314790952,
+    "artifact_size": 14225339,
+    "artifact_sha256": "525bac26f004a4fb7cd33b461c538df80315163f5571ded9e4d0b99eb82ad901"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 translated, not physical TV",
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "id": "NORMAL_CATCHUP_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "NORMAL_LIVE_IMPORT",
+              "FIRST_CHANNEL_PLAYING",
+              "REMOTE_SWITCH_PLAYING",
+              "NORMAL_PROGRAMME_REPLAY_AND_RETURN",
+              "NORMAL_LIVE_EXIT"
+            ],
+            "output_setting": "Surface",
+            "stations": [
+              {
+                "number": "0",
+                "path": "/clip0.mp4?keep=fixture0%26value",
+                "position_ms": [
+                  2569,
+                  7363
+                ],
+                "changed_sample_bytes": 13274
+              },
+              {
+                "number": "1",
+                "path": "/clip1.mp4?keep=fixture1%26value",
+                "position_ms": [
+                  2827,
+                  7350
+                ],
+                "changed_sample_bytes": 12147
+              }
+            ],
+            "last_station_observation": {
+              "expected": "1",
+              "sample": [
+                "1",
+                3,
+                0
+              ],
+              "requests": [],
+              "owner_current": true
+            },
+            "navigation": {
+              "state": "PASS",
+              "scope": "ordinary TAB leaves touch mode; same fullscreen owner and stable input focus; no channel key used"
+            },
+            "catchup_ui": {
+              "state": "PASS",
+              "checks": [
+                "PAST_PROGRAMME_EXACT_REQUEST",
+                "ORIGINAL_QUERY_AND_MIXED_TOKENS_PRESERVED",
+                "REPLAY_ADVANCES_WITH_FRAMES",
+                "CURRENT_PROGRAMME_RETURNS_TO_ORIGINAL_URL",
+                "LIVE_RETURN_ADVANCES_WITH_FRAMES"
+              ],
+              "scope": "normal EPG past-programme selection, exact mixed template expansion retaining original query, actual replay frames/progress, then normal current-programme return; not protected STRM, real provider, proxy, cross-day or every template",
+              "past": {
+                "path": "/clip1.mp4?keep=fixture1%26value&start=1798701540&end=1798702440&duration=900&utc=20261231071900",
+                "position_ms": [
+                  4754,
+                  7970
+                ],
+                "changed_sample_bytes": 12506,
+                "same_playback_key": true
+              },
+              "expanded_template": {
+                "start_seconds": 1798701540,
+                "end_seconds": 1798702440,
+                "duration_seconds": 900,
+                "utc_start": "20261231071900"
+              },
+              "current": {
+                "path": "/clip1.mp4?keep=fixture1%26value",
+                "position_ms": [
+                  4870,
+                  8100
+                ],
+                "changed_sample_bytes": 11883,
+                "same_playback_key": true
+              },
+              "forward_cleanup": true
+            },
+            "scope": "normal M3U import and Home Live; two matching station titles/real requests/changing frames/advancing time, one actual D-pad channel switch, pause/resume/exit; separate catchup_ui evidence when present, otherwise no catch-up claim; no rapid switching, proxy or physical TV claim"
+          },
+          {
+            "id": "NORMAL_CATCHUP_PLAYBACK",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "phases": [
+              "NORMAL_LIVE_IMPORT",
+              "FIRST_CHANNEL_PLAYING",
+              "REMOTE_SWITCH_PLAYING",
+              "NORMAL_PROGRAMME_REPLAY_AND_RETURN",
+              "NORMAL_LIVE_EXIT"
+            ],
+            "output_setting": "Texture",
+            "stations": [
+              {
+                "number": "0",
+                "path": "/clip0.mp4?keep=fixture0%26value",
+                "position_ms": [
+                  4333,
+                  7500
+                ],
+                "changed_sample_bytes": 5430
+              },
+              {
+                "number": "1",
+                "path": "/clip1.mp4?keep=fixture1%26value",
+                "position_ms": [
+                  4500,
+                  7417
+                ],
+                "changed_sample_bytes": 7462
+              }
+            ],
+            "last_station_observation": {
+              "expected": "1",
+              "sample": [
+                "1",
+                3,
+                0
+              ],
+              "requests": [],
+              "owner_current": true
+            },
+            "navigation": {
+              "state": "PASS",
+              "scope": "ordinary TAB leaves touch mode; same fullscreen owner and stable input focus; no channel key used"
+            },
+            "catchup_ui": {
+              "state": "PASS",
+              "checks": [
+                "PAST_PROGRAMME_EXACT_REQUEST",
+                "ORIGINAL_QUERY_AND_MIXED_TOKENS_PRESERVED",
+                "REPLAY_ADVANCES_WITH_FRAMES",
+                "CURRENT_PROGRAMME_RETURNS_TO_ORIGINAL_URL",
+                "LIVE_RETURN_ADVANCES_WITH_FRAMES"
+              ],
+              "scope": "normal EPG past-programme selection, exact mixed template expansion retaining original query, actual replay frames/progress, then normal current-programme return; not protected STRM, real provider, proxy, cross-day or every template",
+              "past": {
+                "path": "/clip1.mp4?keep=fixture1%26value&start=1798701720&end=1798702620&duration=900&utc=20261231072200",
+                "position_ms": [
+                  3250,
+                  7000
+                ],
+                "changed_sample_bytes": 9857,
+                "same_playback_key": true
+              },
+              "expanded_template": {
+                "start_seconds": 1798701720,
+                "end_seconds": 1798702620,
+                "duration_seconds": 900,
+                "utc_start": "20261231072200"
+              },
+              "current": {
+                "path": "/clip1.mp4?keep=fixture1%26value",
+                "position_ms": [
+                  3417,
+                  7167
+                ],
+                "changed_sample_bytes": 9956,
+                "same_playback_key": true
+              },
+              "forward_cleanup": true
+            },
+            "scope": "normal M3U import and Home Live; two matching station titles/real requests/changing frames/advancing time, one actual D-pad channel switch, pause/resume/exit; separate catchup_ui evidence when present, otherwise no catch-up claim; no rapid switching, proxy or physical TV claim"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "id": "NORMAL_CATCHUP_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "NORMAL_LIVE_IMPORT",
+              "FIRST_CHANNEL_PLAYING",
+              "REMOTE_SWITCH_PLAYING",
+              "NORMAL_PROGRAMME_REPLAY_AND_RETURN",
+              "NORMAL_LIVE_EXIT"
+            ],
+            "output_setting": "Surface",
+            "stations": [
+              {
+                "number": "0",
+                "path": "/clip0.mp4?keep=fixture0%26value",
+                "position_ms": [
+                  7445,
+                  10442
+                ],
+                "changed_sample_bytes": 7420
+              },
+              {
+                "number": "1",
+                "path": "/clip1.mp4?keep=fixture1%26value",
+                "position_ms": [
+                  2742,
+                  10440
+                ],
+                "changed_sample_bytes": 10589
+              }
+            ],
+            "last_station_observation": {
+              "expected": "1",
+              "sample": [
+                "1",
+                3,
+                0
+              ],
+              "requests": [],
+              "owner_current": true
+            },
+            "navigation": {
+              "state": "PASS",
+              "scope": "ordinary TAB leaves touch mode; same fullscreen owner and stable input focus; no channel key used"
+            },
+            "catchup_ui": {
+              "state": "PASS",
+              "checks": [
+                "PAST_PROGRAMME_EXACT_REQUEST",
+                "ORIGINAL_QUERY_AND_MIXED_TOKENS_PRESERVED",
+                "REPLAY_ADVANCES_WITH_FRAMES",
+                "CURRENT_PROGRAMME_RETURNS_TO_ORIGINAL_URL",
+                "LIVE_RETURN_ADVANCES_WITH_FRAMES"
+              ],
+              "scope": "normal EPG past-programme selection, exact mixed template expansion retaining original query, actual replay frames/progress, then normal current-programme return; not protected STRM, real provider, proxy, cross-day or every template",
+              "past": {
+                "path": "/clip1.mp4?keep=fixture1%26value&start=1798701840&end=1798702740&duration=900&utc=20261231072400",
+                "position_ms": [
+                  5113,
+                  8536
+                ],
+                "changed_sample_bytes": 7874,
+                "same_playback_key": true
+              },
+              "expanded_template": {
+                "start_seconds": 1798701840,
+                "end_seconds": 1798702740,
+                "duration_seconds": 900,
+                "utc_start": "20261231072400"
+              },
+              "current": {
+                "path": "/clip1.mp4?keep=fixture1%26value",
+                "position_ms": [
+                  5346,
+                  8717
+                ],
+                "changed_sample_bytes": 6738,
+                "same_playback_key": true
+              },
+              "forward_cleanup": true
+            },
+            "scope": "normal M3U import and Home Live; two matching station titles/real requests/changing frames/advancing time, one actual D-pad channel switch, pause/resume/exit; separate catchup_ui evidence when present, otherwise no catch-up claim; no rapid switching, proxy or physical TV claim"
+          },
+          {
+            "id": "NORMAL_CATCHUP_PLAYBACK",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "phases": [
+              "NORMAL_LIVE_IMPORT",
+              "FIRST_CHANNEL_PLAYING",
+              "REMOTE_SWITCH_PLAYING",
+              "NORMAL_PROGRAMME_REPLAY_AND_RETURN",
+              "NORMAL_LIVE_EXIT"
+            ],
+            "output_setting": "Texture",
+            "stations": [
+              {
+                "number": "0",
+                "path": "/clip0.mp4?keep=fixture0%26value",
+                "position_ms": [
+                  5917,
+                  9000
+                ],
+                "changed_sample_bytes": 9589
+              },
+              {
+                "number": "1",
+                "path": "/clip1.mp4?keep=fixture1%26value",
+                "position_ms": [
+                  5917,
+                  8917
+                ],
+                "changed_sample_bytes": 8566
+              }
+            ],
+            "last_station_observation": {
+              "expected": "1",
+              "sample": [
+                "1",
+                3,
+                0
+              ],
+              "requests": [],
+              "owner_current": true
+            },
+            "navigation": {
+              "state": "PASS",
+              "scope": "ordinary TAB leaves touch mode; same fullscreen owner and stable input focus; no channel key used"
+            },
+            "catchup_ui": {
+              "state": "PASS",
+              "checks": [
+                "PAST_PROGRAMME_EXACT_REQUEST",
+                "ORIGINAL_QUERY_AND_MIXED_TOKENS_PRESERVED",
+                "REPLAY_ADVANCES_WITH_FRAMES",
+                "CURRENT_PROGRAMME_RETURNS_TO_ORIGINAL_URL",
+                "LIVE_RETURN_ADVANCES_WITH_FRAMES"
+              ],
+              "scope": "normal EPG past-programme selection, exact mixed template expansion retaining original query, actual replay frames/progress, then normal current-programme return; not protected STRM, real provider, proxy, cross-day or every template",
+              "past": {
+                "path": "/clip1.mp4?keep=fixture1%26value&start=1798702020&end=1798702920&duration=900&utc=20261231072700",
+                "position_ms": [
+                  4833,
+                  8500
+                ],
+                "changed_sample_bytes": 12215,
+                "same_playback_key": true
+              },
+              "expanded_template": {
+                "start_seconds": 1798702020,
+                "end_seconds": 1798702920,
+                "duration_seconds": 900,
+                "utc_start": "20261231072700"
+              },
+              "current": {
+                "path": "/clip1.mp4?keep=fixture1%26value",
+                "position_ms": [
+                  5000,
+                  8667
+                ],
+                "changed_sample_bytes": 8038,
+                "same_playback_key": true
+              },
+              "forward_cleanup": true
+            },
+            "scope": "normal M3U import and Home Live; two matching station titles/real requests/changing frames/advancing time, one actual D-pad channel switch, pause/resume/exit; separate catchup_ui evidence when present, otherwise no catch-up claim; no rapid switching, proxy or physical TV claim"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+import android.app.Activity;import android.content.Intent;import android.net.*;import android.os.*;
+import com.fingmi593.tv.TvNetworkRecovery;import com.fingmi593.policy.WarmResume;
+import java.net.InetAddress;import java.util.*;import java.util.function.Consumer;
+public class HomeReceiptContract {
+ static int checks;static void yes(boolean v){checks++;if(!v)throw new AssertionError("check="+checks+" time="+Looper.now());}
+ static ConnectivityManager cm=new ConnectivityManager();static PowerManager power=new PowerManager();
+ static List<Consumer<Boolean>>done=new ArrayList<>();static Activity a;
+ static void start()throws Exception{
+  cm.active=new Network(1);var ip=InetAddress.getByAddress(new byte[]{(byte)192,0,2,1});
+  cm.links=new LinkProperties(List.of(ip),List.of(new RouteInfo(true,new IpPrefix("0.0.0.0/0"),ip)),"fixture",List.of(new LinkAddress(ip)));
+  a=new Activity(cm,power);TvNetworkRecovery.resumedHome(a,()->true,done::add,()->false);
+  Looper.to(1000);yes(done.isEmpty());cm.active=new Network(2);cm.callback.onAvailable(cm.active);Looper.to(2000);yes(done.size()==1);
+ }
+ static void settled(){TvNetworkRecovery.ordinaryBack(a);TvNetworkRecovery.paused(a);yes(TvNetworkRecovery.isQuickHomeReturn());}
+ public static void main(String[]args)throws Exception{
+  start();
+  switch(args[0]){
+   case "wait-success"->{Looper.to(15000);yes(done.size()==1);TvNetworkRecovery.ownerReady(a);Looper.to(16000);yes(done.size()==1);done.get(0).accept(true);done.get(0).accept(false);Looper.to(50000);yes(done.size()==1);settled();}
+   case "retry"->{done.get(0).accept(false);Looper.to(4000);yes(done.size()==2);done.get(0).accept(true);Looper.to(5000);yes(done.size()==2);done.get(1).accept(true);Looper.to(45000);yes(done.size()==2);settled();}
+   case "stale-success"->{done.get(0).accept(false);Looper.to(4000);yes(done.size()==2);done.get(0).accept(true);TvNetworkRecovery.ordinaryBack(a);TvNetworkRecovery.paused(a);yes(!TvNetworkRecovery.isQuickHomeReturn());}
+   case "timeout"->{Looper.to(130000);yes(done.size()==3);Looper.to(150000);yes(done.size()==3);done.get(2).accept(true);TvNetworkRecovery.ordinaryBack(a);TvNetworkRecovery.paused(a);yes(!TvNetworkRecovery.isQuickHomeReturn());}
+   case "paused"->{TvNetworkRecovery.ordinaryBack(a);TvNetworkRecovery.paused(a);done.get(0).accept(true);Looper.to(3500);yes(!TvNetworkRecovery.isQuickHomeReturn());TvNetworkRecovery.resumedHome(a,()->true,done::add,()->false);Looper.to(5000);yes(done.size()==2);done.get(1).accept(true);settled();}
+   case "new-network"->{cm.active=new Network(3);cm.callback.onAvailable(cm.active);Looper.to(3000);yes(done.size()==2);done.get(0).accept(true);Looper.to(4000);yes(done.size()==2);done.get(1).accept(true);settled();}
+   case "finishing"->{a.finishing=true;done.get(0).accept(true);Looper.to(45000);yes(done.size()==1);a.finishing=false;TvNetworkRecovery.ordinaryBack(a);TvNetworkRecovery.paused(a);yes(!TvNetworkRecovery.isQuickHomeReturn());}
+   case "foreign-owner"->{TvNetworkRecovery.paused(a);var other=new Activity(cm,power);int[]calls={0};TvNetworkRecovery.resumed(other,WarmResume.Surface.VIDEO,()->true,()->calls[0]++);Looper.to(3000);yes(calls[0]==1);done.get(0).accept(true);TvNetworkRecovery.paused(other);TvNetworkRecovery.resumedHome(a,()->true,done::add,()->false);Looper.to(4500);yes(done.size()==2);done.get(1).accept(true);settled();}
+   default->throw new AssertionError("unknown scenario");
+  }
+  System.out.println("HOME_RECEIPT "+args[0]+" "+checks+" PASS_INERT_ONLY");
+ }
+}

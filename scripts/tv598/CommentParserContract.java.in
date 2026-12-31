@@ -1,0 +1,59 @@
+package androidx.media3.ui.danmaku.parser;
+import androidx.media3.ui.danmaku.Danmaku;
+import java.io.*;import java.nio.charset.StandardCharsets;import java.util.*;import org.json.*;
+public final class CommentParserContract {
+ static int checks;static void check(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ interface IO {void run()throws Exception;}
+ static void rejects(IO io,String why)throws Exception{boolean bad=false;try{io.run();}catch(IOException ok){bad=true;}check(bad,why);}
+ static InputStream text(String s){return new ByteArrayInputStream(s.getBytes(StandardCharsets.UTF_8));}
+ static byte[] cat(byte[]...all){ByteArrayOutputStream out=new ByteArrayOutputStream();for(byte[] x:all)out.writeBytes(x);return out.toByteArray();}
+ static byte[] v(long n){ByteArrayOutputStream out=new ByteArrayOutputStream();while((n&~127L)!=0){out.write((int)n&127|128);n>>>=7;}out.write((int)n);return out.toByteArray();}
+ static byte[] field(int id,byte[] x){return cat(v((id<<3)|2),v(x.length),x);}
+ static byte[] str(int id,String x){return field(id,x.getBytes(StandardCharsets.UTF_8));}
+ static byte[] bullet(String s,String t,String color){return field(2,cat(str(2,s),str(6,t),str(8,color)));}
+ static List<Danmaku> iq(byte[] data)throws Exception{return IQIYIParser.INSTANCE.parse(new ByteArrayInputStream(data));}
+ public static void main(String[] args)throws Exception{
+  var rows=BiliParser.INSTANCE.parse(text("\ufeff<i><d p=\"2,1,25,16777215\">second</d><d p=\"1,5,25,255\">first</d></i>"));
+  check(rows.size()==2&&rows.get(0).timeMs==1000&&rows.get(0).type==5,"XML time order mode");
+  check(rows.get(0).color==0xff0000ff,"opaque RGB");
+  rejects(()->BiliParser.INSTANCE.parse(text("<!DOCTYPE i [<!ENTITY external SYSTEM 'file:///not-read'>]><i/>")),"XML entity rejected");
+  rows=BiliParser.INSTANCE.parse(text("<i><d p=\"1,7,25,255\">[0.5,0.5,1,2,\"positioned\"]</d></i>"));
+  check(rows.size()==1&&rows.get(0).text.equals("positioned"),"positioned metadata is not displayed as code");
+  rows=BiliParser.INSTANCE.parse(text("<i><d p=\"NaN,1,25,1\">bad</d><d p=\"1,1,25,1\">good</d></i>"));
+  check(rows.size()==1&&rows.get(0).text.equals("good"),"invalid XML row isolated");
+  String qq=new JSONObject().put("barrage_list",new JSONArray()
+   .put(new JSONObject().put("time_offset","2345").put("content","qq").put("content_style",new JSONObject().put("color","#123456").put("gradient_colors",new JSONArray().put("#123456").put("#abcdef")).toString()))
+   .put(new JSONObject().put("time_offset","-1").put("content","invalid"))).toString();
+  rows=QQParser.INSTANCE.parse(text(qq));
+  check(rows.size()==1&&rows.get(0).timeMs==2345,"QQ millisecond mapping and invalid row isolation");
+  check(rows.get(0).color==0xff123456,"QQ source color");
+  rejects(()->QQParser.INSTANCE.parse(text("{\"data\":[]}")),"QQ incorrect shape not empty success");
+  String yk=new JSONObject().put("data",new JSONObject().put("result",new JSONArray().put(new JSONObject().put("playat",1234.0).put("content","youku").put("propertis","{\"color\":65280}")))).toString();
+  rows=YoukuParser.INSTANCE.parse(text(yk));check(rows.size()==1&&rows.get(0).timeMs==1234&&rows.get(0).color==0xff00ff00,"Youku mapping");
+  check(YoukuParser.INSTANCE.parse(text("{\"data\":{\"result\":[]}}")).isEmpty(),"Youku valid empty");
+  String mg="{\"data\":{\"items\":[{\"time\":4321,\"content\":\"mgtv\",\"v2_color\":{\"color_left\":{\"r\":255,\"g\":0,\"b\":0},\"color_right\":{\"r\":0,\"g\":0,\"b\":255}}}]}}";
+  rows=MGTVParser.INSTANCE.parse(text(mg));check(rows.size()==1&&rows.get(0).timeMs==4321&&rows.get(0).color==0xffff0000,"MGTV time and source gradient start");
+  check(MGTVParser.INSTANCE.parse(text("{\"data\":{\"items\":[{\"time\":-1,\"content\":\"bad\"}]}}")).isEmpty(),"MGTV negative row rejected");
+  rows=iq(field(6,cat(bullet("later","2.25","#ff00ff"),bullet("first","1","65280"))));
+  check(rows.size()==2&&rows.get(0).text.equals("first")&&rows.get(1).timeMs==2250,"protobuf schema mapping and order");
+  check(rows.get(0).color==0xff00ff00&&rows.get(1).color==0xffff00ff,"protobuf hex and decimal colors");
+  rows=iq(field(6,cat(bullet("bad","NaN","ffffff"),bullet("valid","0","ffffff"))));
+  check(rows.size()==1&&rows.get(0).text.equals("valid"),"protobuf nonfinite row ignored");
+  check(iq(cat(v(8),v(5),field(6,bullet("ok","3","ffffff")))).size()==1,"protobuf unknown scalar skipped");
+  rejects(()->iq(new byte[]{50,5,18,3}),"protobuf truncated length");
+  rejects(()->iq(new byte[]{50,(byte)128}),"protobuf truncated varint");
+  rejects(()->iq(new byte[]{0}),"protobuf zero tag");
+  rejects(()->iq(new byte[]{11}),"protobuf unsupported group not silent success");
+  rejects(()->iq(new byte[]{(byte)255,(byte)255,(byte)255,(byte)255,(byte)255,(byte)255,(byte)255,(byte)255,(byte)255,2}),"protobuf varint overflow");
+  rejects(()->ParserUtil.readToString(new ByteArrayInputStream(new byte[8*1024*1024+1])),"input bound");
+  rejects(()->ParserUtil.readToString(text("[".repeat(65)+"]".repeat(65))),"nesting bound");
+  check(ParserUtil.readToString(text("{\"text\":\""+"[".repeat(100)+"\"}")).contains("text"),"quoted brackets not nesting");
+  rejects(()->QQParser.INSTANCE.parse(new ByteArrayInputStream(new byte[]{(byte)195,40})),"invalid UTF8");
+  rejects(()->ParserUtil.readSniffHeader(text("x"),65537),"sniff bound");
+  Thread.currentThread().interrupt();
+  try { rejects(()->iq(new byte[0]),"cancellation checked before read"); }
+  finally { Thread.interrupted(); }
+  check(IQIYIParser.INSTANCE.sniff(new ByteArrayInputStream(new byte[]{50,4,18}),3),"protobuf sniff hint");
+  System.out.println("TV598_COMMENT_PARSERS "+checks+" checks; synthetic data + pinned JSON-java, NOT Android/network playback");
+ }
+}

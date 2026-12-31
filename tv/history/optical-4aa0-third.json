@@ -1,0 +1,10 @@
+{
+  "state": "AC3_FIXTURE_METADATA_ASSERTION_FAILED_BEFORE_ANDROID",
+  "driver": "68845c1fe10fd807cf88c1d1d0cb3ab21a779a12",
+  "run": 52917103349,
+  "job": 163828154302,
+  "artifact_id": 18310666162,
+  "artifact_size": 1893,
+  "artifact_sha256": "2c4c75e18f7524fcd176206af2b02b72953976ef864d97a8845dc46f7a867a0b",
+  "failure": "Test confused ffprobe codec registration fourcc with MPEG-TS PMT stream type. Fix separately checks AC-3 registration and parsed PMT 0x81; local authored AAC/private0x06 vsAC3/0x81 controls pass. No Android or product result."
+}

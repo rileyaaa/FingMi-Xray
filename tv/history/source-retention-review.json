@@ -1,0 +1,1911 @@
+{
+  "state": "ALL_593_CANDIDATE_INPUTS_ACCOUNTED_NOT_FULL_FUNCTIONAL_PARITY",
+  "inventory_sha256": "472be63780deedeedf267f7ff0b3343e4731ee4a64e142bc5144536893783f8d",
+  "counts": {
+    "IDENTICAL_TO_593_CUSTOM_INPUT": 197,
+    "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE": 117,
+    "INTENTIONAL_CUSTOM_DELETION_RETAINED": 1
+  },
+  "limits": [
+    "315 source candidates only; not all 563/590 projections or media compatibility inputs",
+    "Identical code presence is not evidence of working behavior",
+    "Adapted rows need the separate semantic/host/Android evidence",
+    "No mobile edit, build result, source completeness or physical TV assertion"
+  ],
+  "additional_upstream_only_deletion": {
+    "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvSabrSource.java",
+    "reason": "Current source-built MPV backend lacks the private MpvTrackSource API. Current PlayerEngineFactory routes SABR explicitly to EXO; no direct MPV fallback. This upstream wrapper is not a 563/590/593 custom feature. SABR runtime is unverified and not claimed as equal private MPV capability."
+  },
+  "rows": [
+    {
+      "path": "app/src/leanback/AndroidManifest.xml",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "bad95698cf04cf125d8a3a1cd9075bf28459804f",
+      "current_sha256": "7bcc9fb34f4576a959dd895255dc3915a9d352056b26cc2fb78b89e23ab18346"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/BlurayM2tsDataReader.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "0871c723eb122c9d85cfc421adbe33e10a3f2053",
+      "current_sha256": "d282300264bfc8af99984c0358212991e1a8fa254018ebbe7dee726e7adefd99"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/DvdAc3Chapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "d6bcdaaa779ef274fe8cd0f168d2eddaff9af83c",
+      "current_sha256": "cc68828b7c046597f6d4d4b1f800f7f0bb904b0e0457b60253681f70d8d072a7"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvOwnedBridge.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "fb844354176ac73c881a5d57f64a4bc369202b82",
+      "current_sha256": "ffaad8bff365f03364c37e3753df1562425c0be1285441914fad1fb25df1038f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvOwnerHttpInput.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "201ca3feb0dd4bb106c0c842cd0a34e953a6d6fc",
+      "current_sha256": "0a9fae47f3c21555dcec73788ccae8f4422424013c7639de92da3b2906edcf73"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvProgressiveInput.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "c320cbbb74bd984e5cfac131aa677b9b4f00e8e3",
+      "current_sha256": "dc80c2baef3693cba04cec770ca35e28015dd530bab009930070de23f5bcf781"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvScopedEdlPreparation.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "8537a77575ea52181850d4fbc5cc55a78962432c",
+      "current_sha256": "fba86a230884ca4e225de73877761b184ab9e9bde7da1ebd315f718c1416a657"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvScopedResumeInput.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "c328c62fd2ff16f9be893a2cfa1a00c7e8c880e9",
+      "current_sha256": "44755f5d79913279a29262b684d2b01b746206564241ac768631dd899f760451"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/ProtectedStrmLoader.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "10986e3529de40795ea6bdb7bfdb3e6e81069013",
+      "current_sha256": "553e4b85a3be1f32251fb2fbf4097003a6cc948823dbd241a4d768fc4b94dc2e"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/ProtectedStrmReader.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "aed5dfc9f5441b112648e6ca1c790cd3f04f82e1",
+      "current_sha256": "dbd800c580d03987a3e4006861fefc96c6287728a58d5234a10b635d30a4a0aa"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/ScopedHttpRequests.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "e20041dc6977433124e20200d3cfb0f6407d86c4",
+      "current_sha256": "961f980b5a27f225fe6c74d5dadf4cd03203e4014bf89a2fe029e1562acc1f79"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvBlurayTitle.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "cf19ca0aaeae30c53840046f6f2c67d4ce8009d2",
+      "current_sha256": "39b83e8833e8a7878d3fb3769d17ff78c15e683866691bc05998ef564ef89fe8"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvDraftVerifier.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "0cf61b09bcd3bcbd66906252b80b792cdd15c29c",
+      "current_sha256": "b4c34f3bdd65269a1967293f28b4f12f66b8e353f7d7d46594473a68cc04c227"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvDvdTitle.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "a8c80d322c103bcc0a26502ca91cb821315cd2e3",
+      "current_sha256": "06e9375a5814dee121bf355234a85883fbbe8528e3bbd5b6a615368a57c0d25f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvImportedFile.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "7dc2507d2e7263928820be24e7b18698cf7efb4b",
+      "current_sha256": "e7c99bcb2ae6b5f0b65ccca85ee88984833542cad5b290efce05d152c5f4ddac"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvLatencyCheck.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "87bb00a40ce5742d406099723aa7a3d9d8b37234",
+      "current_sha256": "71ae1f2743667c8acb8f2105d86c852923b2a565d6bbbf88cb80b98f4edd1080"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvLatencyService.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "53990752c0e4340fa526d268c04065641dc52814",
+      "current_sha256": "670744f8fa7b2b7b92fbaf430a5b6278f8cff3df1557decc701a411b454891a0"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvMpvOutputCapability.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "4388b0b253ecf5b2c9ae5bcb60532c5694f8a25d",
+      "current_sha256": "066d07544e3051559ec3d54e453895055a9df027eff9f154ce2605877c885c47"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvNetworkRecovery.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "5b5e2d9c29d7e68c235f9767e8469ccd7cc2e1ce",
+      "current_sha256": "92d34886ed8a3108f6499917dbb60ca3b08e2d9b3034e92c97001919710ac697"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvOpticalInput.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "81e6c92e3065babf9bad9dd879d5330d9df811c5",
+      "current_sha256": "5fedb22ce8c28d4476f00133a5074577cc1a9cacb03c3894c3543328c0c7eedb"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackPipe.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "2fa6712cefa446301f351ed6b5eb69269985c8b0",
+      "current_sha256": "8b9846eabf51e534e0910d66c100a9e903e89138d431284111731783e173be40"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackProxy.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "ab962c7b9c794bd4dc9d9aa5da0f835beba941b5",
+      "current_sha256": "a6df13d73b48d06c41a7a59e65ee78a96f9f1bd5f01c28f2e05042fe2b1d15d1"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvRendererLifecycle.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "030e82ed2ee011c98e1a0ea69c2fa6bfa2520e6e",
+      "current_sha256": "88c1672191804bd30fb85b0171f7b96850fa5241396bd48b34e27c9ce7525e44"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvRestorePreferences.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "6f0b1a0dc34e80318842bbf50cfe3db808de19a2",
+      "current_sha256": "e6042ef1b9757209481ee87f604685d55fdb782fdf6f688a22876304a0af43f7"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvRtspLease.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "152743ba9720199cf7440c33a09fca9e356fbcd2",
+      "current_sha256": "006c89d37380928be2d0492f331378be033b3f8d69580ab5fd3f97cf7d2a2744"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvSourceArchive.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "df95a84a9646d868ee5c37d7d4ab967cd6bf5095",
+      "current_sha256": "73119c222d5d3428c9924e9668518c692b198d9fce2a9d57664f8bd70630c8c4"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvUdfImage.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "77c9ebcf9d6d7a4e849e572da8501a623e18312e",
+      "current_sha256": "d9ebe174be84a70fa71a7cd6b354629cc06fedc761057f2b0b8149d328b0d9f4"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvXrayService.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "40dfd506a274ac79f3cd27d0d7d601c0501f1340",
+      "current_sha256": "e49a710cc1f4a39a123bf2e05126e892d1858ee634f257998ca6d32ddbc20b0c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvXraySettings.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "bd18fb5813fb3dd49e14e05314a70f14146e9d2b",
+      "current_sha256": "53ed7b3902c67113a93b07f51dd9d5bb4c0f22d1500016cf734f628a94548124"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvXrayStore.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "5cda735cb9fe48ccb5ce15bd35c52cfda49d1c02",
+      "current_sha256": "ca3804e431d921902985e17e8efd9d3c22577f73a289f7d8560394198b2f11c8"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/bean/Cache.java",
+      "handling": "INTENTIONAL_CUSTOM_DELETION_RETAINED",
+      "prior_tv_blob": null,
+      "current_sha256": null
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/db/TvBackupSelection.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "41da90fa0bb232f1b2cf01f31bddce4e91e485b4",
+      "current_sha256": "06d5f160653be9e29e1ca87472f8b66a967dd375da749c6df13b48b5c73996f3"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/CastAction.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "6fe66a0aa1f3bdc564bd7e6ac77afdbc9c584dc6",
+      "current_sha256": "10d67df8ad70102303ae421f9b39625206ed447b7c0a60c5f0b2bddfc38e773a"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/DLNAAvTransportImpl.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "38b645dd0f03dad4a9fe51d52d5eacc3b7cc9cfb",
+      "current_sha256": "f6cc079b846476574457a74cbde0b3c6ca880993e66e21127646c33fc4042eab"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/DLNARenderingControlImpl.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "0e598409b7932e9af35e52625f6e1b61ab41164f",
+      "current_sha256": "8a2d424082467baf690b4ad992e89e711390b3d322f19996c8e88286ff86b04b"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/TvCastLaunch.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "3460b5c8c14a61b61162dae9c4228cdc5923f100",
+      "current_sha256": "e907e5c6a0236b32179441ee5545e28d152d00b6cc410fd14dfa13180d4e0668"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/playback/live/TvLiveFavoriteKey.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "2bcdeb3ac5cfd263fdcd3d198d848dd3bb7d2b0e",
+      "current_sha256": "d7cb8c14d3be8d1bcb0a50d391a0bee009eec7500fa4daabfd9aa42ac6bb3752"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/player/exo/TvPlainRtmpSource.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "91bbec713c1444ca91247248234000d9341282b0",
+      "current_sha256": "a7df3e24e77f09543a66ff2ce5c6b109dfcbf7a21357cd2e95d8e156edf94423"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/service/DLNARendererService.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "1f4130306024cdd6d2a0fb0ab3efc46fad24ae9a",
+      "current_sha256": "bdba3558778cfd5ccd9e2deb83ca6b151fd3b1a2720d761bac03ba9d660b83ca"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/CastActivity.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "dfac7864acffa9f3d0d9ed15edb08515f04d986b",
+      "current_sha256": "f75d45549e15c51a2803fb40c459776a5083449592b7c48ac37d5e79ec1a160f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/CollectActivity.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "dbe18bee6efc71c2d51c1f5f63b5ea5364300a97",
+      "current_sha256": "0e499c8cb5b86c442a48d1897f9c4ab6e8b1f2e31e7ddd78ba0e9731715c283f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/FileActivity.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "9cb2fb1d9aee0c43c786899d44d6b2e9872874af",
+      "current_sha256": "348ed10d0faf05271152c3bec7d96b4517878bdcd1e2814c64504beb6e02994a"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "703692a33d6ecaa1a2870c4d1c96b3d2358126c9",
+      "current_sha256": "41f9d9cd69b97f9629ed2cc8d56f9f840c48dd677dd235ab4b1ba4af119b6047"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/KeepActivity.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "337d5f74a82341f6764763b6223a9e0029044c2c",
+      "current_sha256": "a5289ff7f33b46a65d5b8f22f5a88aa81edea7fc1c8d16edea3817acd80deda3"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "ec4848885947d4554b2f5d2cc34e1db768d64ce1",
+      "current_sha256": "16f126b860bd44a193bcc41b462e44a7d30335cfee13175a0a33e8f5f1bf2263"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SearchActivity.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "5c0edc1adc49b0790ed1dddd15b147a3c93df35a",
+      "current_sha256": "63972ca7b74b91b88f90c7e27ada152874c2ca80150274bf7c4c0cb6a5cd5bbe"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingActivity.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "1e2e7c44e6fdb7c86c15c3d81ab1148b9bb27fb0",
+      "current_sha256": "495322b34bcd3298de1a9aa7ef112d2e89e6501dbf10894589201ea8934c2f4c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingDanmakuActivity.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "3e88319e2814da941df0321fe1afaf19b769b70c",
+      "current_sha256": "da1cb23ac901ccfadfeea971f03f3612541f4212f9560351c177aace9cdde4cc"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingOutputActivity.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "9da67d05c3e4dbf91a601337c7303783e204ff76",
+      "current_sha256": "ba7f6da14d02e31b4a1b8e507e4c65adbfc5163ff0a8377cecf022953bea2536"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingPlayerActivity.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "aab6c5aaad885889512708d56e90fb277cf6669c",
+      "current_sha256": "3c320a57068e6ac339f3d1859c55009e99e62eabd674fb8b9f914fc520114c0b"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingPreloadActivity.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "9da5234f507d93ad6176edca2e38380d432f75ff",
+      "current_sha256": "15285ab7a97160fe91c9ed4d9c81fd8fdec12700a4c13f0417db3ae1fc5ff18a"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SubtitleServicesActivity.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "34a178f8ca755451c326b2adcce2991b4041c915",
+      "current_sha256": "e59f87860b5785b16dcd85517e46a72e799c245be65316d0653bdae8c5a510c1"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TranslationServicesActivity.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "934a042a6392fb32ae194424003d732ed2e9373a",
+      "current_sha256": "d62a37355c179e7c3336ba06d152fef4dce5b59844603d9d73314b8ebe3296e6"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvExternalResultOwner.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "c659f449072f1328bd01268aa748ae9025984b64",
+      "current_sha256": "8a157ff9d232892e86bd29b71afe69ae2ed4fce2068aeedc7faf3ff3e209636f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvFileTypeFilter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "5a1a2552653bb4fa8830beaafcf1a3304eaa6994",
+      "current_sha256": "ca686fbb78e0503548d640cb1ab4eaf833d9bd044b9e74be7e9ffb951702b003"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvForwardedPlaybackOwner.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "a4080df7032340d85b5b0f05ddfb194c425d380c",
+      "current_sha256": "582be91fe87ef79b5805c71dc0ad3903b0923283ae4f289db7e1648436b63639"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvHomeFocus.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "801276e5528e6293e38c1206c7281fc0a3bbab6d",
+      "current_sha256": "27efc802d0ac9f64af51bb3e023c679fa69cfe1a549186602c66366041929b45"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvRecommendationUpdate.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "695c9fda10066210ccda41fe982317a47a8eccbf",
+      "current_sha256": "b3e497a8a1eec575dc4dd99a46f0e4792ba660c3d7f854332604cbf904de9fcb"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvScreenMenuInput.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "31dddcd5fe31ff735caaffdbb7386f3a39aec6d7",
+      "current_sha256": "e79c3592e78ef4da4a9cc041b82c03c463536b6cfc9e6ec110d556c4d76ee9b8"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvStorageRoots.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "2a29e9db154f206fff32be5aca31e320ae52b05d",
+      "current_sha256": "c34a474b2a7a71ab2c94b785ef05557a3952f764c8cfa0bec3802c2d801f0068"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "d8268a00aac75a5853e2a30bae78cf82a814ad34",
+      "current_sha256": "a97bb183e9d7051018224d5366ad99026582775f0cb1480fe7bb4a24515336c6"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VodActivity.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "a4cc2d8b025e0b2bd36331fa6fa6946cc87147c3",
+      "current_sha256": "24a0440fcca6f0bf91f3afe5293945f7bb6d0023c2aa608e3c837b6cb5f20b30"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/ArrayAdapter.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "80f4fb15b255b3be94dac52e39a2ce73dee46640",
+      "current_sha256": "f64e538b7f3f79ef20a7ba9e4a7c8e36c65e329b38b7cac2cbd136e403e41e5d"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/ChannelAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "19250204b900e16e3377ae5bd221c08482b66b4f",
+      "current_sha256": "2617e3b3f6e8d324d8859dc0c50a102b5f6eb70027e9a7ef1f8b565dc5d0d85e"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/ConfigAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "21fd025380fbbe1f03732e0a182c992b7f5bedaa",
+      "current_sha256": "a1c53dac0a22af31fcda2b7710923df47bde7ee6286ab72439783e1a268ac231"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/DohAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "4ef0fd50cd2686be6c12ef41e97e10491a6e9b07",
+      "current_sha256": "160f4e4680911f6c7c7bace0d7c33bf68cb11ea7a2021e279af0a09525f7e54d"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/EpgDataAdapter.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "21cddb79e62905c4cfecde022eec93951ded6198",
+      "current_sha256": "c9d9734a044ca337e9f555f9649a387d3245d6d42e0183d497df6af870463302"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/EpisodeAdapter.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "3b00cbda95617c6160f697a24714e377ea878129",
+      "current_sha256": "72207254935338cda9d1ca64886343b49866473aa9eac48b5618f321727771f1"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/FileAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "4a608a53d404e9e9f27432ddd45cef4a49a07a8c",
+      "current_sha256": "0277dc7fdb1abf94ab192313b89b45719797f35aa85f1431efabf915ed562b2e"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/FlagAdapter.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "f78643d592a02b5b796c0c2448eae464a064de1e",
+      "current_sha256": "920192a9a7748070ef9c835cbbfc03db0c318d144c09d003c6c00dec21e0d6fc"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/GroupAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "f2113e85bffedd7aaefc8b8ccf0e7bd4e6ea045b",
+      "current_sha256": "56da68452260e1032f83436447602936fef459edc8ec39b66781d70c7aad34a9"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/KeepAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "66b53ce98052a87086c3be03a2a7c4c484c3e6cb",
+      "current_sha256": "cc113d5d627c8acc29619b22d8579b4ba154521afcae4430040f91065bb0b799"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/KeyboardAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "b515d27be6934671802083716de73a149c14e0a5",
+      "current_sha256": "6a72481fbe52b6e61aef94ced25bd5fb5701484ea87d224ac2f12e5e8ccca79c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/LiveAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "86fdca10561f0a883c7ff08e9725d83e170fdaa2",
+      "current_sha256": "214cf273e588079a3654653228716071e85e11aec40348b04036324aa8456107"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/PartAdapter.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "15c74148534c54e9f36c6bdc271782b7f73b5ae0",
+      "current_sha256": "8617ee341b20cd44522207a8817d4aa06c6c4d55179e4acdbb805fdb5bfe48e3"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/QualityAdapter.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "e7f2c881c78c33d901b3c40780b0f8224b6678a2",
+      "current_sha256": "f7ac307b0379e675c0870c04469cf9731b1666a95945d968e23e8d9033fa061d"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/QuickAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "8b773896cd21618fb55f30ec6549d02c31d7f21e",
+      "current_sha256": "b2e9a12522b51ec8d1287819218cb7ccb58807ebf11394ad3a184f04057c3c1f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/RecordAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "54c94ba00d73b4f0038251fd7ccc07cfd4ada001",
+      "current_sha256": "0792016493107f0fff051198874bd2987c2d033b1091119c40e00e551ac0bbe7"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/RestoreAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "358fad347730cac335f758e6312d9dd9bcdeb172",
+      "current_sha256": "ec27e383a5c461382e8273e90d29c590bb7b8e799cb4c650657d4a7e4acc6cc0"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/SiteAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "48b370e107b9583908a85bfc5632d29317125787",
+      "current_sha256": "ce55f2bd12c9d022c619422fcf88adba8555d43550aa3653f08e5c348cf8f474"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/TypeAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "a43af7cbee0e8d05bbe238428e5110a5259485d3",
+      "current_sha256": "effb4f6980d7a9bd8714c85610ce5c0656ec833cf2dee35b7ac235823192116d"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/WordAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "12bf9782f7bb531fc708375740481ffee8da8276",
+      "current_sha256": "17a74fadf34581affcb372316997b848a1857547defb0f3b10b51cdb3d5607ce"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/base/BaseActivity.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "7a290f893d510bede34498786bf1788cb6c5200f",
+      "current_sha256": "2acc682cd39dab565f56456e4cdd11acd7632aa4cc314d9fb00a25cbb6261a0e"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/base/BaseVodHolder.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "00aacbda299dc8a824e35b5954e89194eb7447b0",
+      "current_sha256": "12a665a29c6faf01d198aa1df33ab4909f8fd4fcec0e8b3ae9d277a7ff2cc5ce"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomKeyboard.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "9449e97da0637d293324f2960bd44a989c8254b2",
+      "current_sha256": "a64ff360da751779411682c29229bf64566fddd72002ee61ae929e5d07f50624"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomLiveListView.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "3da53b8ef53b07fd2ca8fa2bc4bcce020e33bd6d",
+      "current_sha256": "6b817f10a2a6f3ea4788d189eac39ee96b5895a6cc1a3335006b7aa026c18efe"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomMic.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "d87617945c08a4aad07bcceafb40ebbf843efd3c",
+      "current_sha256": "41138876acb00c06a0cfece55dd08f04f44279f3e9a1cd942c7bed1e60eec266"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomScroller.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "f8d49be258ee48f3b5fd873427f01db880fe0370",
+      "current_sha256": "d3e3524b8fe87d13d420822cf69fb0dea059d9b11b5ad4dda9bb969983c8156a"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomTextListener.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "ef4b50c66060015dfaf323c57b4d2185f1fa4bf6",
+      "current_sha256": "a00bf49ee4cccdf9807dc61e86463ee49d16957302dc4b19c8d09db1685616eb"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomTitleView.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "7fbd62cf88c906d6b9bb9bf35593db87cfa497b0",
+      "current_sha256": "b07e7a34a6e6e02edf2b130f9379e8b17089e9dfecdf5ed568bcd471008b8c0c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomTypeView.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "243a13717c6e23f72b99fa788d7a99c928553b0f",
+      "current_sha256": "c10f016bec0572743dc03b2ef31e0db7b662835d3425e972c290716b6742f196"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomVerticalGridView.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "206471ac7d28602ee2faade048731ad84e000253",
+      "current_sha256": "7595f3172762717d1bfe1f2661e621155c61c71076be9996f1486e40a3b644f5"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/LiveInput.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "a95d809d41e1814fd3af6f69759c4c12616ba606",
+      "current_sha256": "c37319212f47690aead4cfe56e2792d09b642a4fbbc827574a8e0435f1a7d6fd"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/SeekInput.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "aef44f62bb3e33af427d31442b1dd65ca1440167",
+      "current_sha256": "7c56d9cad14e8b08aad640f17042db6433c6ed5a60ff33ff2aa060309f009847"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/VodInput.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "30a1616e6f9b47c6de213ce008bfb6fe3c6493f2",
+      "current_sha256": "ac0e8d473082e0ab62d2861f9aeff2e5436043eb7437740377d280c6a7c63e10"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/BufferDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "cbaaccca753fa921a16e35946f48a2ec984a4b0f",
+      "current_sha256": "e28bc1100e0d47aa3f6a13851fc539fd087b45e284d4a43c7de05db6d0e12ab5"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/ConfigDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "f707cb55502c8527dd9e19a0f8ee35ebd468e1c9",
+      "current_sha256": "72f455ba4f62156ba694e1c3838ec9f5690a145769121574c4db00d81c35eeb8"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/ContentDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "eb9368111c51e14c9a761a839b75d9e45d1d5674",
+      "current_sha256": "b0de1a8a23a86d340ed734c1dce1b187702f972e7f0fc292f7a5e9766f8219f7"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/DanmakuApiDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "7c084e3accd4deaf8f4ba04137aaafdbf0f06682",
+      "current_sha256": "f7bc874b544a92a78fc436b7acc708d2888e3db7d7e14feaa4fb8c06a38a184c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/DohDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "9e0c4b02a79668d4ac6bc129a5546ed2c30e4bff",
+      "current_sha256": "920168241861b2df50ea3924cf4a5c2d16ad79d0a993103385c7a055c2001d9d"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/HistoryDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "7afa7ec939a760ba623cc6e472fec5c695ea7b00",
+      "current_sha256": "6941477993603151315e5c63c7e1de4508c040dca9086108c7870effd93f2069"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/LiveDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "1cc5b81603ba4f52132fb1bd06349988bea2ecc1",
+      "current_sha256": "515894f2d0f068fbdd1c4be300449adf5532745ae4f8be2114a2aa529150ad90"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PhonePage.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "785d16eacef044abd25ad11be5ecc8990c62a3e8",
+      "current_sha256": "ce88b5490a96382fed2dce684b057e5e6358027797b1bcf3ec606e9732bcb2f6"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PhoneTransfer.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "dcd10734b95049453a3ba3eea50975a55935f310",
+      "current_sha256": "c973ee029d22780575d05cffee39b1af005773e0e5b7919c777deef9f348a6d8"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PreloadDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "60603a9a596115ac79e67d2edefb2da908701a1f",
+      "current_sha256": "ec36d91e8e8637469ca6515523227c83cd9f804088a5a71f44ce5f63bc61735d"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/RestoreDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "bdd87a044c031cdce8557aea25753ed87bc19cba",
+      "current_sha256": "98dda5ed2c65d8b9a3773bb4972379d69904027001fa15e72e3b14d2737316bf"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/SiteDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "2b228429b076766d3b50151644716310decfd975",
+      "current_sha256": "6ea8e2e3173426275d7e0e522e4dbac29945051c0a2294f31c2f5dff7964240f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPhoneInput.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "4a1d67ef4c59bbb30a7f2194d8c5624096ca5aa8",
+      "current_sha256": "16fde2074f9c24322091210d6dc645842ca2f50b6bbfd20f11f0c30ee8862701"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPlaybackContentLease.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "c87ba01e3e11b1c1c850ed9f828a8a1c8720b3cf",
+      "current_sha256": "6d87796ab0191dba19bf62bcec07346a517832e047121b9985af94fc0415e452"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPlaybackSheetLaunch.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "01aaac492b00afc314d6b547d63cd5a84fcaf571",
+      "current_sha256": "e8e48b06a76d3143893ef5f940616542c3cf8811b4db0d65d643d1bfb2393937"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPreferenceDialogOwner.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "fc2cdf757d51f100ce3980e6875cfefa5bf1bb92",
+      "current_sha256": "d22d53e9fd9c553ee56b3e7fafd40b0895b6b3f30400cf622878d2292acb47af"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/UaDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "2aa41c65cbb88d227f147f55b5dc3678b304b9ea",
+      "current_sha256": "3ae7de04616b11a8ca2dd5f996ac74d7bcc4759f722c897075c1fdcba8440372"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/fragment/CollectFragment.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "4d815beba702822f4087fb30b9ebe5bf6a3ddf9f",
+      "current_sha256": "3b9b2e4c2e999a9f5654d4864db4cdb886f775e29945ff396aeefdf9731d07bd"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/fragment/FolderFragment.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "455f2f4fe06ef97bb36b1f6dc900e657855b0530",
+      "current_sha256": "7f1286587cac4fa94c1b68bfda9c315757892a6ee3759353006ff5a6a2736280"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/fragment/TypeFragment.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "288fc21697edce33855f2c1642dbb2eedff9ba9b",
+      "current_sha256": "f944d6c2aad91a47094d41b1b82ea53129b531349aae1c26597e4cbe5db73810"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/presenter/FuncPresenter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "4232f8dbe72da1ecaa5b46bd0fbd54b1dbe5be4d",
+      "current_sha256": "f5813985edeec937387338fd02ddeb8fe62d802698c25127f6983c52cdc3b54a"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/presenter/HistoryPresenter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "c633ea7b4044f7994118c1bc00e4261422ef8fe0",
+      "current_sha256": "a5b85ccf602f90ba3f5ea425a330b7323d19283600e538292240c95f2124207c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/presenter/VodPresenter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "b544e56f1e99cce48e330b3e0b94fdc89fda88d4",
+      "current_sha256": "bf3fd0cc6fd5ef7ea3eef4f8d96654b17da62f7c5e552adafdae4ed264e425b8"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/utils/PartUtil.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "ac46dafad39ebb0759254f50389faf0cc6da6c0c",
+      "current_sha256": "2f68e5d0ec30093dc282b3d0548f9305599a7470caaf7d0fd711ca4c76de0a70"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/utils/TvSearchRecords.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "0632062de363e564fe6ad629885e166c52f60dc1",
+      "current_sha256": "e096f5a9a49ea3e2a5cd0dddb83907baa7d730de1d020c64d0fb64e366cfaf7f"
+    },
+    {
+      "path": "app/src/leanback/res/layout/activity_setting.xml",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "bf79426999f2c4e103a5a3974726aefc5a72b07c",
+      "current_sha256": "2cc674445d48cc5c49cc5552ca4c1d44481f484697ff5919c91e0955c2e3fc6b"
+    },
+    {
+      "path": "app/src/leanback/res/layout/dialog_content.xml",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "2c7877bb5efeb4fdad54317435a58c10b65d92b2",
+      "current_sha256": "915c460e8875d3a8132b5dfed7cbe7c4d30ed4c7fe39f7fc33ae35ac314941ec"
+    },
+    {
+      "path": "app/src/leanback/res/layout/dialog_subtitle_setting.xml",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "d72884eba9b73a56bfd314b6a13320e9916edecb",
+      "current_sha256": "7b039b6d8e9f6b25057bba70ea3b721cf247ce6a8b4182eae3b2a72a52ce260b"
+    },
+    {
+      "path": "app/src/leanback/res/layout/view_control_live_action.xml",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "de6adf879cd71e2dee602989f079460fb17f1cb9",
+      "current_sha256": "6a67119c17bdc2f19adfdf9d35fa95a02c889d496b6efd63cd9ae94e49f77d34"
+    },
+    {
+      "path": "app/src/leanback/res/layout/view_control_vod_action.xml",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "027b64f7f5595cbf0fde444a99178c32e53bce8b",
+      "current_sha256": "8777bf9013e96b152c6bac8ed99091cd347ea044cc223662070a4eae3fa4456c"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rCN/source_history_owner.xml",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "73a1d8e3fd782da428de93807f6ec4da93e0cdf9",
+      "current_sha256": "e0f6e0756e1476f27d02d7ece5724bf884fe41fdf814f3b2deeddf4e9092921b"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rCN/strings.xml",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "f5955fde81e212c6d8d5a407d3af3a841ec463ee",
+      "current_sha256": "3f5cdfef7cab27f02cc4703658fc882a40d2607609ba36263c5e3f2fd2e24e8b"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rTW/source_history_owner.xml",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "7a3c4bd913fb58ca0626bc2a424052543377963a",
+      "current_sha256": "e7d9ff2c43109c05603a44d65110ba22eecef3aa3e6c3b8cbbe14dc91287f797"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rTW/strings.xml",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "6414903775a78799bb2b6ede3e1d732967dbf9a7",
+      "current_sha256": "c93d46b4984060e6203682c6d1495c261ccb6f144835c12bafd0696ac18c9122"
+    },
+    {
+      "path": "app/src/leanback/res/values/source_history_owner.xml",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "3f4ec86752fce9afffb75380d28e11b6ba83adcc",
+      "current_sha256": "ff8fd35236f50fc5030b9f3d7b65e5847d605cb3d43aac90a305d1583f179b3f"
+    },
+    {
+      "path": "app/src/leanback/res/values/strings.xml",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "2fb9be26148627240cffd9cee81b92d34899f8c5",
+      "current_sha256": "3e4a942a96f3a406e9e746a16a17cc915434e7597f884a319f6290727aa8e462"
+    },
+    {
+      "path": "app/src/leanback/res/values/tv_banner.xml",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "89cf5fc2e537525a2c978a39a5a72dda30a5456b",
+      "current_sha256": "cd89508be792186bf1e92e9ecad0bf107616a4d3b4393468d163e570481a33ad"
+    },
+    {
+      "path": "app/src/main/assets/js/download.js",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "f68ce18b02108566199461848ac3e7574e3c1f63",
+      "current_sha256": "563b3fff7f8c93e35751f0a8fa167c5bef19e2afc572ea89f422fe6287ab61fa"
+    },
+    {
+      "path": "app/src/main/assets/js/remote.js",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "83a27045b6376850444d433818bddc4720356a60",
+      "current_sha256": "2bad2c1fc36fb94c0dbb7732c0a17155e8548353eb58321fa333cd8ee071f3a2"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/App.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "0a8b8a9e89ece0dce5eeb63d2a7ca5881e853493",
+      "current_sha256": "2132ad57a67279224b6dd980bd6ccda1d6efeef2a9cd2cd4b9824f25f4582d1f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/Updater.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "82a94b3443e627c412580bcf319f305a549eeadf",
+      "current_sha256": "4ee4fc1d71d3b7cd677907d51f2bc42a615d6b67949ec47194ed191fb5c162be"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/AssrtSource.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "36de8631ec2fb649df48411a81f3da1f1a23c1d8",
+      "current_sha256": "b140892abda51a54309f8c8a365ec5a7ed89e39735d29120d38d0422815dbc50"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/DanmakuApi.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "a9a1e649c6f42b6685aba6e5325a923a0a0e1cb7",
+      "current_sha256": "ae6891b0cbe45bb9f8dd0e16b9886ce5cf52197ab4a28283a401fde91e6f30d2"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/LiveApi.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "ef35f44928efea044893cc8cc6f59b763910ef62",
+      "current_sha256": "7ebd29f570e320e339d7f8b53d90ab43728b5cbc2e831bd090d12bc46a18ced0"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/SiteApi.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "4453c7ad4662eccb4307b0ad62601fc429294ad5",
+      "current_sha256": "78a3526de5a67fa098a4b950880fe5e2457aeaa385014d7366c41b531672634e"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/SubtitleApi.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "ef10594812f130ee902bbc86b444f4ba8641c288",
+      "current_sha256": "1dd0a96da08ba5bdf29fbe455bff056ad5d1fa6499909a8275e590121d95f470"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/SubtitleServiceSource.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "b2931032b63d42dfff8e476810e84a23e9f4a2d8",
+      "current_sha256": "e9741aac0b41556d645f036fc55c5f52a6a0f765579ab86f2ff525508bf6a9d7"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/config/BaseConfig.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "86d8ac86a6486526543e8585a9d6bdef6d102664",
+      "current_sha256": "b11a677eefde289c6e09aaac6f8eba0171d105248bfafdf434c53df82ce18d5d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/config/LiveConfig.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "bf4589c78e7495e167de2a6c5024d715f82645fd",
+      "current_sha256": "ef2a1b914ac41f078bd9a66addcfbd70b433bf7b9889894ba527015a5b119957"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/config/VodConfig.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "00daee3431af25231c1c6565038ff629d95074ef",
+      "current_sha256": "c8e610c66159341ccd25406ef745304fc31a48579f01e2c69039fa260ce672e4"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/config/WallConfig.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "5502c223789aea52b1aae49e430987a66f27a93d",
+      "current_sha256": "486a53214e1fa89fee73b891eb8c70d9bc85ddef69f65e53b0032377251776f8"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/loader/BaseLoader.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "f99f017b00c4637e93a72847b879bd7c3b37f1ca",
+      "current_sha256": "69bace5432e3645086760b2e4509a6b389032783a955040761ad48c4bdd4e68f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/parser/EpgParser.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "37f81a7304723cd9484fc6f646afcca0fb8da8f5",
+      "current_sha256": "bb6d47872713674804bf55b79841b6170dcfb37afc2ac869ea5edb4f9bff6f0b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/parser/LiveParser.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "e2e423af9e880c06a088f6151de67bbd1eeba40e",
+      "current_sha256": "0d48c5f69f52efb7eb46be84cf6779f8a98d10272bd2183a53003f443f54cbf3"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Backup.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "747ec08e967713810ea4ff7a4dbb3676cf743c9d",
+      "current_sha256": "ec880e7428578c4f7875b00178930c3e55567159261bd5ddd0c0a24f334c6c9a"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Catchup.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "e72ddc89374673d44ea6db54b0df70445409d5d7",
+      "current_sha256": "d58f318764c084d8822fb57463f0095293abee60cc33ee440888d0430794791f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Channel.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "2939b437e19f0cb852a5bdc61bfd3aeb1a0374ec",
+      "current_sha256": "57edb193d494c598be45994c2862f0c28bd9222d4938c640a5ecf41b38c45585"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Class.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "e66db088cd727c2c3ad5b3327020a4169ebc9c2a",
+      "current_sha256": "a8f4c8256b90caf17306b9ca3b8f4d055441d8bdebcfb46272259dcf3d29c12d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Epg.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "aee79ade524a8ea8c04470b20f37d7df1ea1ec6b",
+      "current_sha256": "6a0473cb7a65489a245408a9ca3d658deaebaf7cc5be95926a19482b3aa2e2b5"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/EpgData.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "3e7b88e29255017f5066ea0f92b9e959148b4800",
+      "current_sha256": "8fa0060f0fc8368aa6f6408ebd5c16e8bf9a0853ed1e675cf93bbbf8eab2ba87"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Episode.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "cebccc08281a147f382185ba3e2f4d6c1ce9d98e",
+      "current_sha256": "75eb16dce68f8209f211d39221d17821972c46cd7777baa5eaee77fd694d2a2f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Filter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "479f3b5f97670c4b6f6f5512834554e9757112bb",
+      "current_sha256": "d9e271016458db76c3b7d9188031088ad7fded6b3caf875434764366e75d444d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Group.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "22900acedc5c9ea0ae32df57607ae8425d1cbc04",
+      "current_sha256": "bcb9759ed1f171f1f9f9c737e9ebb0fa3cc7f2ea4cb7d429b340421cf16ce454"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/History.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "7beb251fa8d9cba05a2c593c74fbed566fb89953",
+      "current_sha256": "96edfc6c0017501223ff896f74d6f63e338463b200e698352938ab7108aeeaf3"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Result.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "f837be23fb5bd5a5e9944632d19665b588ffe22e",
+      "current_sha256": "58cf317ba6a1ee512f1619bfd97a7b8cdc068557a7600f5497c0695d44e68206"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/SubtitleSearchPage.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "2332830fb1ee34f136f134be189b4c3b37c8a14a",
+      "current_sha256": "28b9f1df3033b45f2171db237b5b30ec88c481f10218a53f5780f895f3f53f62"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Url.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "a2237e2be1d90ce95815dc5e4c07f209aae3c779",
+      "current_sha256": "d6acc6025c0a9baea8cb7dcfa72582c8384ce182b5886402b5de6e8d539d9f98"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/BrowsePlayback.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "f183d0dad89096a0c9766814b186d231cb436ded",
+      "current_sha256": "97674e21feb4c6d011b215768e5883779892d5a7886a5c2fc15af1cf54d5a1bf"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/BrowseTree.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "8087c5a5fcb69fdc596ec2c6448a056bc8a55631",
+      "current_sha256": "690b58e5780948b84c4cd893d8151d990cdb1c6fe7bfd2011168377483e5b4ce"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/LiveBrowse.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "be51a8b9658d774de66af961577a539e92f03520",
+      "current_sha256": "ca4cd5fdc9ea2196d841338e5cc6755bbba821fd9c5ebd85167d95704d65ad73"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/VodBrowse.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "5a010f5d84337cd7a47975c64eb52c943d2f6534",
+      "current_sha256": "4191b07df0a112c890641d9966055f47a9d7657f3eb87788e5d3394f6a271d27"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/db/BackupManager.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "fe3710898f3a597e27071fffe073200255696b09",
+      "current_sha256": "13747e3e87bf26f705a576eaefce2d118b08e74abfe803e038d46a2e8705558e"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/event/RefreshEvent.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "f941968269026c3dde725ccea2619cb39804d1bd",
+      "current_sha256": "bcdcc712465a10587e61f9f947cb656bdc2a5c27a7d565e6c21abe276ef72b18"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/LiveViewModel.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "0dd15f90ea2ad7ba5c4f9687b6c8f1f59c929f8c",
+      "current_sha256": "9875d69bd15dd5e70356cbbaab80771d3ddb554233df58546342a47f4559789f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "963e847d3e1ad8c1f7c1d5298b10427491ec4bb3",
+      "current_sha256": "a4990993c1bfa805851fb84a236487713fce2950379c0b3ecf2f6b4be80e544f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/SiteViewModel.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "9e435e3fbe9cd56684aec0e5dcf756f185933f6a",
+      "current_sha256": "1964ebb2525e54bcdedcae28e0cd44af7349815ad0c394488409d5f92c7e9605"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/VideoViewModel.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "2885044ef4053361446545693724b67b5f3aa7da",
+      "current_sha256": "739ea98f12d658bc824bf32d0a88ea93faad2d9dbe8ad722b367cee14f818d16"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/ViewModelSearchRunner.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "a7e6be2320de4eee1fc0b51123a29a6a2e3f517a",
+      "current_sha256": "9201f6e10bc865b170b2839a4ef5e55f136b8694522e18b19d4283a5a4b7c46c"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/ViewModelTaskRunner.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "ee9918af8b9682c9ec630b65141adfb33b3f5644",
+      "current_sha256": "5a8a971fe9a7727dcff1540ec1e384627d7cd88dca535a962351e5bb37617ee7"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/ExternalPlayback.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "0103a6e055766bcd44ef672a20cbe205d90d9c29",
+      "current_sha256": "06de685a6abfb99e2a2823999bccd6f50bba4c89de3e0efc3b9f9443a714ea69"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/PlaybackIntent.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "4b982136dbfe545aa842a409e936a098bd1b3482",
+      "current_sha256": "54a1a4b92567a2c9724e583f228d47c05ff740d8640522280708802f3d517b50"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LiveDataSource.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "c018e9d13453c2f2f2aa51465b7c6ce243112d64",
+      "current_sha256": "b8d62eec102b31228f02faa8adb3d0b932d479d20f01d9d999c685bbe57e0958"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlayRequest.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "471c53f33f165bf69828a836bf3ee919324ee374",
+      "current_sha256": "26f2e3e7f4b6ca04475ce74915e219f9f47e460347d1c13cdd35270cbc0cce46"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackController.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "8f4d0affcd47ac077de1c8eed3465ef79dc07e7b",
+      "current_sha256": "74ff6f7674c8ec6f1eb3398149a6cf9f9003268a36491538863fb4b2c4b1b6fb"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackHost.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "73497a1f77be41b4ee39fe6fb607b737069da5f1",
+      "current_sha256": "ff26641e0e3759f8e94b1a2526ab018b0ab9c7e59561d8f1b22e6b0ff6a313f8"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackState.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "f97da0081f99eaf8f507da2b7211b137c6179691",
+      "current_sha256": "afce5da194732f99a8ea7c3ad7ef6a265f9cbc92bf751ca0a28bbc6c42f04ba7"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LiveSourceAdmission.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "87d030551f78f706e20f18e8c04b3411cc4e706b",
+      "current_sha256": "72a677b29c367a1c1419ee603d3919dee01b2963b913357f1738b932c0420f55"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodDetailResult.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "879efb0c336e5b0b6acd3eb22339bae6826d2434",
+      "current_sha256": "36fc5202bde5cfadb26e10f09362c3064db5df3c67d3a5b11e5840c45c13861b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodEpisodeExpansion.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "9629052917527dc44912ee4d440d0d126e53262e",
+      "current_sha256": "7cd5b54884ffa9c3dfc36a0e86033c948ea4b6da5534baf108835631ea08f2de"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodFallbackPolicy.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "f44f80f5693021727291ae72a1fdcb0d1ac46b33",
+      "current_sha256": "8748e0ecaab0c860016f32fad0c4ee2e578906b30ab4b04c3c81c97e4f6731da"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodHistoryPolicy.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "c0d9be6f02387efe407fd9c036bc115515d84034",
+      "current_sha256": "4cba6ae46dcd84fa96f4771d1dd204624eba27d85f655b4b42aef7b8f893ec98"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlayRequest.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "cd1237a11876e51c47200a6aec0cebc9975cf3fb",
+      "current_sha256": "9fe6c5fac21e9f80399e1be4d6471a8a19e681657842d9bcbadcf5fdd3ed68aa"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackController.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "20ca99f63fe9ec6025b40589689afb10404b3fb6",
+      "current_sha256": "b1e2ee9edb6549c039803ced3afbdef1d1c5657e2f712f66a2088118a8e8ae3a"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackHost.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "fc127cf3fe00e07d0f5c04ebea299859f3471e2f",
+      "current_sha256": "135628b0254334120f37c94c3637db4291dd3f4ab48bdf7b2751700881cae500"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackMedia.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "8017067dd83280f62f4998edcb8cdeee40fa2ca7",
+      "current_sha256": "35200135ffbce1e8add4afe442b184f4b3b301021be14097f10b999b20483e50"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackState.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "dc239333c177b1f947b13e6e782665111e83f58d",
+      "current_sha256": "b9eb21b59d4ba8ae8cc886f2e03579ef01a601edcce7fb1d3c4fd2397af8f349"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPreloader.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "b3864d1c432717c92feec0654a08085c49f1f17e",
+      "current_sha256": "2404ad842d38bb4f579a4e96aa5df64d649091e910e88f16b83c7c3b407fdc1d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/NetworkWakeRetry.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "ac3417f9b22a54403e99aaef70c14bc66b6c3c80",
+      "current_sha256": "0feb8a40c92feeb49714ef554471be79e7a154c3484274ed84edab27252b8b6f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/PlaybackLog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "c45b0e793c3ee29439a1c99e1c8ae5ee24f0ef25",
+      "current_sha256": "505d9fef5958b39a6c69230d0098b7d82f376067661bd9402b9897b7d782d1fe"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "a069157ee468699a7f2e2211baa1e50e01177c4f",
+      "current_sha256": "2a1b054dc9dca1df8e6375662e166987e3ad94be531ee30c445a90b86f18a018"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/SubtitleResetScope.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "953c22bb6c94d523df002565c21f19a18b7a7ace",
+      "current_sha256": "c9fb701ec9bb23c1afa14439308a9e3b709615227abcad16ada7de58e185b6e3"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/TimeshiftPlayback.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "8c7b47a0dcf6ce6a1e3a99f92224ca5b39b410b8",
+      "current_sha256": "f65fb191842eb36d32b5016533c0329923cb575b81b49a5792ab746409f9f314"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/audio/AudioSubtitleCaptureScope.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "079df774df1cdcdfa398bbd81539db652f0a7de3",
+      "current_sha256": "811d4483893540174b0c43269e8ca71a923c9f58c317068573e48a4e48bf46de"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/audio/AudioSubtitlePcmInput.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "75fd01869c052cf01496d0ead1157eecce928a45",
+      "current_sha256": "2dfced7138cf21c3361833171ff583b539ed6a3b786f0f9845eaff1fc7892716"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/audio/AudioSubtitleTranslation.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "3e4e17376e2f82dfabc97289b60453a0dcd94509",
+      "current_sha256": "c823645944d5da878148106f3f17a6d532eba3735387617650b34e2a01ebbae8"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "ea10702e3736d5a054b158178b5b0674a68a3c8d",
+      "current_sha256": "173030760618e55405ae8848e28d81ee8e8881495883374d2f819b8d207c5a25"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoCommand.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "42b6703f7f2281b1b8b1e25972131443bf5cdb78",
+      "current_sha256": "ad51d96d6c68e0ee09296f336c5d9746d8475be80753dcbb0ace3a979974474a"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoDiskPreload.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "2cd954f3cd7bcb641b03a251395574729f5a0a59",
+      "current_sha256": "59c7e1cc510c675adca75dab85d5820840ad72580e36d48271acafb7f560d4bd"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "4e5444a9cd678c862dc3f57b8ae2340db9df082b",
+      "current_sha256": "9f63497d1ac8c4ca0b844948d56e41904c56fd3c79c9d9b30c606e738209b71a"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEffect.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "4466f7af3adbdf4c3677b35be3131a04daf61d8f",
+      "current_sha256": "5dbc382c5aec5e2519792107426f149ce448a713328ae959d06877beb5875ab6"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "c41f57b05fc2dfeb775137b9b893e42c041df917",
+      "current_sha256": "6adeee8b567648633a3d90996345f451fee7dd6fc5e28ee0cf23c19d96776317"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "b54bd157bf3833b0e538a9c18cc4b9cd4070ece1",
+      "current_sha256": "7bc4d5e6ff1caceb19bf482ce77f2c7d37a55c70bb8e4146721c584077ba758b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPreloadAdmission.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "e769e645a0ce6a094949fe5f92f15874332ffdaf",
+      "current_sha256": "21327a08458aa34726a1110c4e7d4593a0ca8cb1a1aea41cd44c2a83b14da830"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "5db8b3a2abacfd5b1f9380b5cf52e1d484edaa0a",
+      "current_sha256": "70220457dc1d607c81fd92ea0cc3cf63fda24773cb5a2cadaf6412669d3bc8de"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "c4d082e4642105282062974003086176c157bbd6",
+      "current_sha256": "df7d36766093b5a82641f114fc6ec56f96cfd3cf46d50095c6d66bef5072fbc1"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/extractor/Strm.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "5bdd0116d9eb0b4fb83329b2d1c371e573c9f017",
+      "current_sha256": "e7837cf9c45afd8215ae40d55a499edc3c1802a0d7253312f8ba3d43652ef53d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/media/LocalSubtitleScanner.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "5c04f60f913976de389430f15d72161038fce1f7",
+      "current_sha256": "8f914876cc1dddb98b9bf5bd59c7daaa65578c1d0a60a7288bac390254da90b6"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "b19bbb2eaecfcd8bec584397bfde09d341e41bdf",
+      "current_sha256": "2a6b0851c8c2a307d36f28084798086a40d208b6cad1e2f5a86ebb4803f736a2"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/media/OpticalPlaybackAdmission.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "2fdc35ac6c41ac20fea642a05fa8705d0815e007",
+      "current_sha256": "74557532b9dc6b729731200deed4da5e90d5335d1f9d6000c16aac6f995d0870"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/media/PlaySpec.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "7a73f4c602022c047157de733c25a519bcc4caa0",
+      "current_sha256": "5eb7f62bce2d08b33e88663e015a67f5affc2523bb5640d3f34c17ab78b56c37"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/media/PlaybackNetworkScope.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "42df61dae9e0e0f9f80021c25bdaee8a344a452c",
+      "current_sha256": "5cb1bddc89197e5c47c322b7ef8284d9fc14d98e061292e0a3f9bb9d25433dca"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "45c271b61c07c8b06e377f57617cb74f9ab52f40",
+      "current_sha256": "d53545d35e31b4b1258b66ad52d5ac627f7088682acd56ff4204f8720e7267e4"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvScriptSession.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "b77f32e5eea5850df0b5bd26be6d070bb7d25739",
+      "current_sha256": "ab2d9e8e1a7cdfbe5ff1c299856747d88df0a6e39c4c547b6f22a17976103892"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvScripts.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "17dce4f693ebebbf88ab1ad2eeb6a39fd2d51598",
+      "current_sha256": "50435d79b723080dd8ca082ab5d79a613766654761c1515080254ce7598f7703"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "cb31a14b40b493ec4cfd8549d11ec0a7446ad040",
+      "current_sha256": "948680175ca82c7175c78036ef4a7cfbc3675aa5533aec71c8fe818d3fd40ead"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/PrefetchedAudioSubtitleTranslation.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "8d7456932b4deda75593993a82b190b4f31e791d",
+      "current_sha256": "4df6be7383a41c400d5556801d9ceac95bac84af2d1acc609c9a5407280dee55"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleTranslation.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "09a044b57fb7a4aa3b5e072ef1281cb359c2ff9b",
+      "current_sha256": "ba846db7300b2d2f067a8cc77bee4193dce53ddb4482dd410e1b5add0e8b12ee"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/server/Nano.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "e503515fdef718ea900b79c40d92188dc06bf539",
+      "current_sha256": "b6ecaf7c310b39f9771198df44152ce6ed7e19bc835f86a269b45148a0637b87"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/server/process/Action.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "5c332466750deea65c39dfde25820df2cf5835c6",
+      "current_sha256": "278e78d972c33872951949f34e9be96020f3f5bd5735389fa01d03b86c8f96c3"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/service/LiveMetadata.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "72d3318005a1c67d70596d36e03bd0b3ad074c1e",
+      "current_sha256": "89c6ee8cf51cbd5957a0c3533eea807fe97f9cf3b562179abcce09d8a9cb58ec"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/service/PlaybackService.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "fff8928242f8c8e7e579806a540e46ed7cb3b7a7",
+      "current_sha256": "33a489b627939e895e3bbd9023f0bb2202eeee596bf0f6773b0f4492827b411a"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/AudioSetting.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "9718da9466b09ab373f743fda3bcb92ad3c15660",
+      "current_sha256": "b124de93ea59ce271f4fbcacbd977216677cb336b2f2505e0278e38c5f28069b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/DanmakuSetting.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "cebb2a488f2f3d95f7eab0cbfe37e74d3d6377ea",
+      "current_sha256": "fd55c2711e12e4efd35b37c80339349bb36e76d41b7abc90f2f2dac45fa0c803"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/LiveSetting.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "2ff5a7c511f9350c9a6649fdc0421d1a0cf352de",
+      "current_sha256": "d48042f305cae7c12f543d2c27c190639e5e6abb1c34de4d4711392f8e8f3380"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "9dcb9a16060927b40cf1d7a25b0ace839c986f81",
+      "current_sha256": "ea5a5f734bc54c753f3d46d6517e4ef14bc44ee5e86966c7e6308c224ae5f053"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/PreloadSetting.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "9eaf39903c21731009769eebc115e1ea20397210",
+      "current_sha256": "4e7426efff8e899fdda53adcb04c4fbabd2f1f05cf5d8cb9e5e6fb59e9f2b155"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/Setting.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "85b9da2f34d80fac9a7a55b32045ffde02aca8d1",
+      "current_sha256": "1de8cd436d1377409af6a00b3ba0ac6f624ea863726d8fb3167a5c6b2499349b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/SpeedSetting.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "68f4619321f8899251434178d21fc8563dab1043",
+      "current_sha256": "4fdb8f2f8b9dac036be32c4c6444721778d60a23d7cf97a1d6dbe3eb92656258"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/SubtitleServiceSetting.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "1909aac0703441818aaa1bbbf989af53d808bb57",
+      "current_sha256": "cf4c85dc324f13935db1823b56f640698cd3273d74cfe843fdd7cfbd5a1cd3df"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/SubtitleSetting.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "5621dac425a6bd53322b73787a6b736a52ac54b4",
+      "current_sha256": "548eaadef1bfebb7def957622de21064da6d6799e52034566d3bc4ea60012f90"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/VideoSetting.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "a8c2f2d716e45a5d58c10610e317fb9fb2a5fa5d",
+      "current_sha256": "3cd8337e1e04f416c743f102e73a69b245addeba7330169ad49c9a292e4f6cae"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "2deef0627880f46aa29997003d47037b93a90811",
+      "current_sha256": "cc181201ebd7d4a30fd3392034f4916b63b7f5ad8fd74ce456dfa2fa0b54b953"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/WebActivity.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "ed5cb61852ea7462de69eaa5499d6c1de10a6595",
+      "current_sha256": "bcd6abba64040f643243bed8a37a78aacefa4afafc79a97a79b2ac58f36e798b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/ChapterAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "dfb63eb951d9d4769c365a7461a56ba2d74ca81f",
+      "current_sha256": "f4a091820b94e03d5ace153983cb7833ea9e84df8810be30fc3358af15909da4"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/DanmakuAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "26c0d8f2edc4e43bcf0af88aeadaa460646d386d",
+      "current_sha256": "b20944a5a7967f9c8eb2f9cf498600f335a27003cbca5480702b079c12d118b5"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/EditionAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "6d0cb929d478257f37bae449ea3f605e6bfea92b",
+      "current_sha256": "1e867936cc55cab78ab3b67d82958464eef0182ea618c67ac4c8ddec8868c817"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/PlaybackContentAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "7bdd04ea627d9496a41bde79be2eacb1c3f4b2ca",
+      "current_sha256": "f680f9c29ad923a9d9793f3ecc2b6de796d89767de397eda7e7a8856514b83c2"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/SubtitleAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "15e2010186426e71ad15182b7c5bfb237e793424",
+      "current_sha256": "3081e35991637ac05ff7d275b9d78cbfb9d4162edc1ac3f6b8b340321ca7ab45"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/TrackAdapter.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "c3407a838213f1ca7cafd41b5a56c1106c01fc18",
+      "current_sha256": "416a4ab987bc24d7b1e3769874b94ecd3282a86cdc24813b34b19a750c1dc82f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/TranslationServiceAdapter.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "acb50126c9b0d1355c67d1b0ec97041c22df8110",
+      "current_sha256": "10515de6efdf1ce4b9ff6e4adb1c6fd4181e8f4f585095fe32d03b35214afb79"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/custom/BrowserScripts.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "c3f73a91ddb90a76f32694506f705614f880b62c",
+      "current_sha256": "de56f75e30ea10bae4f3fbaeb31fbec63b13047f5c620482146376f912d67020"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/custom/BrowserWebView.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "5154bb877dfa8b68c330f86142e8cd00501ebde4",
+      "current_sha256": "506032b19c776dcd408f2a6aa963c23c1485d95eb7820a39d917c6f12f750284"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/custom/CustomWallView.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "b32c6cf9274f3215adff5b5d03ee673a2d173410",
+      "current_sha256": "a157c76eba4214ae47a72d12b5309d157b0d3a59c0912aa11842f688a41eb466"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/custom/LiveSubtitleOverlay.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "cf3cc0bf976b2183ec0c24e213be02dabebcffa5",
+      "current_sha256": "72f2a8634d7dabb11f86bd400ada497537c78f61b4ad5d4680db9f2161abf5ae"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/AudioSettingDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "1d6e4f48c75352885b264daedcd0ca1e673139ea",
+      "current_sha256": "4d521f316f401491f79902b9503ad696ca5ef3dbe8ba7dcfa8d4edeb472b20e5"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/AudioSettingPanel.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "e05ababdb7b1cadca86d33be4143c41b3c3c53a6",
+      "current_sha256": "d4a43df32d107d32a9e8148b25910b4ee6467a004a4f4c32b0130faa11569161"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/ChapterDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "b29d686568c829bcdb7937fc2117e21d97d2d5ce",
+      "current_sha256": "3a6599b71b89438d9b79ebe268c63afce5cd719d7fd5be43aff866eee0a6527b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "7eb469e060b62fb966e61ee1bd6fba5834b7a628",
+      "current_sha256": "c6f88b8c9d0dee0425be5753944753b281f76aca2976a992a43d3050b3bff65d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSearchDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "4262dd5b8b0c53e8a78fb5243cf682c932ffea61",
+      "current_sha256": "b92d2a28e21f7dcdbfbff34151dc7de40a25431defb32f7bf0e888f33ac1f4b0"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSettingDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "7e3f788bfd07bae4d7540910e6a9738d2ccb9acd",
+      "current_sha256": "425a5bc9d4fa91b3b09edc77baa78d5048d472e268c9e9fbc1e3001d94cb5d80"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSettingPanel.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "c3890594088ff82af14750655406e790b9259469",
+      "current_sha256": "45d25afb36483a5042859a03eb3e7e7a0e66df196ca0662df13b43f04f1a0b41"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DecoderSettingDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "e67cb12568a96043b93865752ac96cbc56926eb3",
+      "current_sha256": "f90e58295301961d080f5affee4f92134232e1a05fc0efdee94e132b695e52cb"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DecoderSettingPanel.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "567b45897242631c7e6e9b08f190d3f3619020d6",
+      "current_sha256": "ca8c820d1748e9f08c60ea3f864b15c272ab7d4730e2468fa81c4a12aeb02201"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/EditionDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "b8b52a032d33e5753a028ad4bd5e41e7d2e9f91d",
+      "current_sha256": "3005b0dca4a57c4ec1e655660a411c99cd03478a60a53e9699b80779daa2c841"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/ExternalFontSelector.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "4e02d42e04b65140dc9c9225f8b3b9dcd013295e",
+      "current_sha256": "d0720f411a798253636366b06cc1323654253e184ea7b6b3e5fd0e46160e078a"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "e1f7e7c775a46ac50a9b9d23989272f51865501e",
+      "current_sha256": "6241455aca791e4200bd8d35e0bc6b34a8560a05336c18e76dc8aab11c0f339d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "1ca2e1466118e59f609ea7660ad9668d85246c1e",
+      "current_sha256": "aa0acfb6a451d07a749095c56f337dee3dbdde35948fb8f29e464033d3101f4f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "3c35199071853b12bf5cd574eeecd160856d393a",
+      "current_sha256": "713b1b9b5698f37a5e9181db55982b758969a5305beb618451a0767dfb4b3329"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlayerEngineDialog.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "c67e496ee3069bbff9c79c747b4a21914197a0c0",
+      "current_sha256": "76b22d9079e597eca284c2d9e82ff9f1d7f134ecd81db58e5090ce425b997d5a"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SettingPanelViews.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "35fc8eb1b623a24799fff61f20f02cb0bee66e61",
+      "current_sha256": "a6ebd9330b51c6f127e060982de8952be4f8180ea3b66c49a9715db639c85488"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SpeedSettingDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "d7f06017a7a41800d78ab599192dc7d7ff46730e",
+      "current_sha256": "97cafdedfbd8f6bfe6ed9c5e8cc9ede6bfa28674480cb5654629712744ed7401"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SpeedSettingPanel.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "d550bc5ccde58a9021d857ce3f53cd70e4a5e128",
+      "current_sha256": "a5cba62bf6d6d05027ee3101be1d428d7f4b3bec1b0c62cf2f2e8eaa8b09c4ad"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleOffsetPanel.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "9347b1b9cc42a762c44b707969431fa761aeee4f",
+      "current_sha256": "ab195442ce7e6e17aa8aab3d6e7c2048a42e65245fdb32668803f334a1892bcb"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSearchDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "f1e572a3b9a88aa58bfab5fa491cf6112dd1e75c",
+      "current_sha256": "b85d7916f03f0a2f0dd211fc2055d7059be1a8ceead30f44ac973f5d828595fe"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSettingDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "8a1f10b3b3f6a2981c98e6a1b2a97b5cf2485540",
+      "current_sha256": "ea928e439144fc3011efff4f21d4d1c7427fe8739cfedd8be97cb47f0f735aee"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSettingPanel.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "09f4d595104656f508ec8e03fda1ed29856fb431",
+      "current_sha256": "9311a94114be39ca8c5951680c3f6ce3ebca370cbcfb38feed73398215f0bdce"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/TrackDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "e92d31d7fac8d48d74849d40a9d026df5be22a41",
+      "current_sha256": "ebf2a5768cf86eb87b96e931b0a39c7515bc78b330b1a197d97f1dfadf896908"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/VideoSettingDialog.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "c6a6d2ee972ed9fea06a5ab7ddfcb4ce9a8fea74",
+      "current_sha256": "c6fdcbf492633f8781a9baaafe905bda7d76d4477aeb95ea4fbb8d5014dead6d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/VideoSettingPanel.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "5e27dfcfa82b0c1a07de4d40248fb6610f242398",
+      "current_sha256": "f72ab0e98642366104053c7db8c3088c1a8c2e5c86fff6229bdb610484d7f672"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/Clock.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "5cec492d072c204362b38ec01bdf632538894283",
+      "current_sha256": "f1d3854953e6d4de0b3018ca7e63514617cb52b7d865af95e3e4ab16f183d9c8"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/FileChooser.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "c86d10f1d60347b05d42e968d5720ff65e9f1c21",
+      "current_sha256": "d971e6125483dab5d5cbf06005966666ec0b2c5f50f29c5f704e5fc03e1cf359"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/FileUtil.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "dba276cbdca5beecf1cc2930c153857f502c72cd",
+      "current_sha256": "59c154959064ff0c50c962ca94ec41eb69c75fdfa79f5b045186c6a3a28439a3"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/ImgUtil.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "cb23f0e4aadd822168e42e33c68bcb406c4773fa",
+      "current_sha256": "f4ef91e0eab5883bd4077bbe33e4983ed57dce2f392bacf2a1154146cd014881"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/OkGlideModule.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "37eb366b78cc8d69aca20551ca43bdfe56afa5bb",
+      "current_sha256": "b48849beba2a136b663b2f1aff60b241af3442f4a32b583bb600276515913c17"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/PermissionUtil.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "060704c23d5f1e19b3c36cbf6c4bfa49d609bf0b",
+      "current_sha256": "9a0b7c0621977434bade866d7db960b8aacd4358364439582c44e702b95b12b5"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/UrlUtil.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "29a98b960b23da0705c46c267af00738fff2d76d",
+      "current_sha256": "17ea090d40f82a9e9177635f53693d82f4a22857e346558509752a4bb0fa9943"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rCN/strings.xml",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "1d1a1cdd7de661742f055149c66818b4323d69d8",
+      "current_sha256": "e0ad8bfa983a5ee7af25086627e611782cad42e17ceeb1b17f295f8a95cad932"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rTW/strings.xml",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "fdf1d25d7eee35852de6b84105440a4782b71149",
+      "current_sha256": "676b1471b3e37e0e25b154dce7c2713b13f359d295550a71a527d8fc98d0c7dc"
+    },
+    {
+      "path": "app/src/main/res/values/strings.xml",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "f8d8d4a5ad04ca073f217af4a58fc0d04bf8c492",
+      "current_sha256": "9cfbd0edd0ef991f8b650cd66d1125b14e4791716c3cc783236f27560527478b"
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/Download.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "47a4e04cc48330fffad0b76ccc8c73c1c9a693f4",
+      "current_sha256": "18d12b17ab378a2bcb15394f3c094dbb91da822e7d550e5b792cb6e4f0332e09"
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/OkDns.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "cec31f568c7e0236accc169111d4fd6369691db3",
+      "current_sha256": "131b2a77014df27708ac3820550dd01cc89d4bfc53f7c9ac56cb789f3daa1979"
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/OkHttp.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "daceb6ed191e98f78425b120fefa90c1546f3c14",
+      "current_sha256": "3b3831a64621901e2363c8db3e89868c1ad256ae8f571d9a77fc334b011c94c3"
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/ProxyRedirectInterceptor.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "bf378453ee73167cf4627408da34a5bf4faa56ad",
+      "current_sha256": "ef9d8479620cad8f2838b1118929b5ad520b38577fa3cd0aa2eaef54cc2a97ef"
+    },
+    {
+      "path": "native-bridge/bridge/compat.go",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "4303089f4d684a5035e02edaf091da6a15454aff",
+      "current_sha256": "d5a17520bbd45b5bc6819f9dc1f4e2f87cc1ec30dff8498d2cf8e1fcfdcbe84d"
+    },
+    {
+      "path": "native-bridge/bridge/compat_test.go",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "a7bc3a8dbb761806e3151cdcf4990c8de4e95785",
+      "current_sha256": "0853ea2e760a529a71de45b2d68197d6300f0723056db5f6cbb5bfeabdc4c0f1"
+    },
+    {
+      "path": "native-bridge/bridge/library.go",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "f8831d768346fdb7db5f8f4df33faa33d14b5684",
+      "current_sha256": "775f8153d8f8cb8fb48405c97ff2c3fd87db411bbc19a8aaff1b09d959daae0e"
+    },
+    {
+      "path": "native-bridge/bridge/ss_legacy_regression_test.go",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "49f3cc6f179ded5366a9cbacaf43f1f0446651ca",
+      "current_sha256": "6d13c317d82133c9560742a6ba367c7c0b1cea4a78471c7d7654da4658e4583a"
+    },
+    {
+      "path": "native-bridge/bridge/testdata/shares.json",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "62975a4730c93c20a14bbeb7357d0df8d30e014a",
+      "current_sha256": "3acf015b5ac3bba110703e80d7bb278e64c6e9338286f9ce437b784dc5949d28"
+    },
+    {
+      "path": "native-bridge/go.mod",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "6a544b2137a2e67ec8bb15c8958995528536db6b",
+      "current_sha256": "c48047602ed8d91063695a73937795e5f2a51ececae7b0e62e405db56c38b2ce"
+    },
+    {
+      "path": "native-bridge/go.sum",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "a2f1484d332c6144950ff46742b4d1fa34a4e1db",
+      "current_sha256": "3198a338fcb513672142280ff0366a1518133ad9e09a5fa2b6634b8e95082440"
+    },
+    {
+      "path": "native-bridge/tools.go",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "0ed1665c3ccc9ace4a2be19427eab952d49c4137",
+      "current_sha256": "8ff7dcca14b518375becf0ebdd4fe9393eaa5f1f16029d26aebc0e9a547ca026"
+    },
+    {
+      "path": "tv-extension/build.gradle",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "675a118885b79a8b8f2e605d70b021899aaae051",
+      "current_sha256": "02b7dc7b69a32dd176495320bc48b0b295da1b6e0c2bdc7b6964592f09c85381"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/BuiltInStations.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "7fc6996b386122b0d5ee2bab50f9aaee408dc3f7",
+      "current_sha256": "48d87ca4e23ecd06a32cc8ee7c6e35a4f8ac85282b4fbfd7ee46771567443833"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/ChannelRules.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "66f825a14dd5d292ab1d2d1c59b7ad74e7cb85af",
+      "current_sha256": "46bad66084fe2f24ac247744b9e1da35e1aa3e79d6475874cdb5b5dc5498e1e2"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/DraftInput.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "2918196c6d47b532b07309cea9e391e9b9f96485",
+      "current_sha256": "5ba4ad5a6146366551f96f2960b6239a20993a284728cc50df4d4fe84a07a06b"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/NetworkObservation.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "4f7eb66bce01c3f8c943e580edadbfb1250b9b6e",
+      "current_sha256": "5cddf30cff5b44d23cc3546e238e5bdb331cf34b04d0a5c8ebc4343a2076763b"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/PhoneDraft.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "1280a60944036fef91536ccf87db8ba562f8e7d0",
+      "current_sha256": "8317b2216ede5ba09e138d1afce2b6f40c8f8a90c060f5b1c233ab7fec1491a6"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/PlaybackOwnership.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "0fc322ddd4b01d2a76ffb69ca88de7a23f977704",
+      "current_sha256": "fe13472ea283c0b3c5fe879d68ad20baef7c242500d3bf25d80ff816e9271772"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "a8255724abe58b4a1c223ccb04c60da6c7c03ef7",
+      "current_sha256": "e4e2b19d8ee2c12ca43f2892d8cab4348762dcca5fc5a90a64dff303ca20f90d"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/ScreenWake.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "5d92b211a0f735fe4bd3bed6a42b6e4c46aaf733",
+      "current_sha256": "2bed47c28b1aeeed338b22e7a9dd4f70d4d1944cb53f86be9f57667d79c01391"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/SettingWrites.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "94dd9f106d3a992485ad59496a2b86952900e907",
+      "current_sha256": "311d55e1d553e34ae50acb89e7541178c48bd141710b8e067a3d01e57332f0b6"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/SettingsEpoch.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "90940d9e59f3a788dd7c525a25173d2627312790",
+      "current_sha256": "1be29fdf7fcaac023794b5ef59bff1c355e12fcdd9965a5be57330ceb87e4e0d"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/TransportEpoch.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "68e19e4b0a573a11ccc6e019fd331499743a3cc0",
+      "current_sha256": "f5ccb0daec99d37522a860663fa968fbb32b3376a5148d9564d34b25a9ff0787"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/WarmResume.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "bb81da985e68d2e4e91187b9a25188430825650a",
+      "current_sha256": "13e8d358e518133c5262257543613a0b1f4ccaae7ac5a2e193583ead4684fb99"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/policy/DraftFixtureContract.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "7a31351dfd5f47d80e827a1b2cd9d648775cebd6",
+      "current_sha256": "7a03f25414529717680ccbf4d3fc004b333f8160870698d01a2b5938d7743f3f"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/policy/PolicyContract.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "f6b3ef4e70880ee43bb3427a041174449ed1c3d9",
+      "current_sha256": "3c0cd6ba3bc859196f4e068542f80ec2ffe8dec4c2da03fc08979e06f0fb43c1"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/tv/ProtectedStrmContract.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "b830381c7f1d4ec61cdb33fed9d8b7a4ab8a667d",
+      "current_sha256": "b3897b1ce98e55efdc5a3d6f702988c7917a75aae70bb538827511cfa7c6638c"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/tv/ProtectedStrmLoaderContract.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "5569f938d41cca774ea5886072bc56f2f90a0931",
+      "current_sha256": "b4f2afdf39ed42a8123f9516247a08009bd34130fddfc89bbf7984944f3851cb"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/tv/ScopedHttpRequestsContract.java",
+      "handling": "ADAPTED_INPUT_REQUIRES_SEMANTIC_EVIDENCE",
+      "prior_tv_blob": "3f20447ec7271fff00d2c12db603b27551b9faad",
+      "current_sha256": "03e24437ecdf405d7334ceeeff0ea981ced7099e2ef2cb5efeeb682122c86b52"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fongmi/android/tv/playback/live/LiveSourceAdmissionContract.java",
+      "handling": "IDENTICAL_TO_593_CUSTOM_INPUT",
+      "prior_tv_blob": "6bc69d6b490ad6d0839b5d04c8da2907a7b2627c",
+      "current_sha256": "b8276591f1c1c3862bf3756f3e1015ceb40339cf9b89391259c60d6bc45d1235"
+    }
+  ]
+}

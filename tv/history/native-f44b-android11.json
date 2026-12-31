@@ -1,0 +1,84 @@
+{
+  "state": "CURRENT_F44B_ANDROID11_ENTRY_PASS_BOTH_NATIVE_DRAFT_WORKERS_FAILED",
+  "run": 52924906008,
+  "driver": "04549eca350f94622b4e407ace9345e68779087a",
+  "artifact_id": 18313955508,
+  "artifact_size": 5971,
+  "artifact_sha256": "83ced68477cad73e3100a80da8cc24cd74fce4f1802387f57b800386aca4ddb6",
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 x86_64 official libndk_translation, not physical TV",
+    "journey": "draft",
+    "permissions": "runtime/storage pregranted by ADB; first-install permission UX not covered",
+    "reference_helpers": {
+      "commit": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+      "sha256": "1fe214993350eb34200d70ab5f85f9e9fc91f4055f248b62840a1accd98e2214"
+    },
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "installation": "PASS",
+        "entry": "PASS",
+        "offline_draft_journey": "NOT_RUN",
+        "failure": "OFFLINE_VERIFIER_UNAVAILABLE",
+        "test_app_cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "installation": "PASS",
+        "entry": "PASS",
+        "offline_draft_journey": "NOT_RUN",
+        "failure": "OFFLINE_VERIFIER_UNAVAILABLE",
+        "test_app_cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  },
+  "owned_job_log_summary": {
+    "job": 163853571111,
+    "arm64-v8a": "Offline draft worker SIGILL, X86_64 tombstone with translation frames; main app entry stays separate.",
+    "armeabi-v7a": "Offline draft worker SIGSEGV/SEGV_ACCERR, X86 tombstone."
+  },
+  "limits": [
+    "Installed exact new ABI pair and passed normal entry; both native offline draft workers failed.",
+    "B02 invalid/cancel passed; B03 native unavailable. No later saved/real proxy success inferred.",
+    "No product or dependency change to conceal Google translation failure."
+  ]
+}

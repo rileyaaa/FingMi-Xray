@@ -1,0 +1,113 @@
+{
+  "run": 52891971368,
+  "driver": "80af4a190b3696b59df7b94c9a58db2995f818dd",
+  "artifact_id": 18299167899,
+  "artifact_size": 11086,
+  "artifact_sha256": "28215c9b758bd8ad0c0f27dc1840ab63cdd22eabbbaf617ff6c010e7b41a1087",
+  "receipt": {
+    "scope": "C/JNI only in fresh permissionless diagnostic processes; no Go or Xray, no product/library/image changes; missing register support is not a TV or Hisense result",
+    "results": [
+      {
+        "abi": "x86_64",
+        "file": "x86_64.apk",
+        "sha256": "51affd34c15e275b38be3f9ebce047cce6442c081d7395f94a32debc9bb0a0d8",
+        "native_sha256": "03699dd4627602ac7abeba0acd96dc9f0d4c4f49fa4d6fc35a6bf38ba519e13e",
+        "cases": [
+          {
+            "mode": 0,
+            "state": "PASS",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_394984445",
+              "PROBE_ENTER_0",
+              "PROBE_RETURN_42",
+              "PASS"
+            ],
+            "process_alive": true
+          },
+          {
+            "mode": 1,
+            "state": "PASS",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_394984445",
+              "PROBE_ENTER_1",
+              "PROBE_RETURN_394984445",
+              "PASS"
+            ],
+            "process_alive": true
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "arm64-v8a.apk",
+        "sha256": "b7d64b3e02ffba11d0d82648335ffd5e04a8e50009b65abd4212a2c3d85486eb",
+        "native_sha256": "26a4d42682d3504236a924dacdbc3302abf7ebaa6b4f217604047491caf86253",
+        "cases": [
+          {
+            "mode": 0,
+            "state": "PASS",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_0",
+              "PROBE_ENTER_0",
+              "PROBE_RETURN_42",
+              "PASS"
+            ],
+            "process_alive": true
+          },
+          {
+            "mode": 1,
+            "state": "PASS",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_0",
+              "PROBE_ENTER_1",
+              "PROBE_RETURN_0",
+              "PASS"
+            ],
+            "process_alive": true
+          },
+          {
+            "mode": 2,
+            "state": "SKIPPED_NOT_ADVERTISED",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_0",
+              "NOT_ADVERTISED"
+            ],
+            "process_alive": true
+          },
+          {
+            "mode": 3,
+            "state": "SKIPPED_NOT_ADVERTISED",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_0",
+              "NOT_ADVERTISED"
+            ],
+            "process_alive": true
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  },
+  "meaning": "C/JNI loads under ARM64 translation; libc getauxval returns zero HWCAP, so identification-register probes were correctly skipped. This disproves neither raw auxv misreporting nor another Go initialization failure. No product or Go change."
+}

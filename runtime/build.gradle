@@ -1,0 +1,188 @@
+import com.fongmi.gradle.AbiApkPackaging
+import com.fongmi.gradle.PrepareRuntimeIconTask
+import com.fongmi.gradle.PrepareRuntimeTask
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
+plugins {
+    alias libs.plugins.android.application
+    alias libs.plugins.android.library apply false
+}
+
+def module = providers.gradleProperty('tvRuntimeModule').getOrElse('')
+def profile = AbiApkPackaging.RUNTIME_PROFILES[module]
+def engines = [python: 'chaquo', nodejs: 'nodejs', quickjs: 'quickjs', thunder: 'thunder']
+def engine = engines[module]
+def hasCode = profile?.entryClass != null
+if (!profile) throw new GradleException('Set -PtvRuntimeModule=' + AbiApkPackaging.RUNTIME_PROFILES.keySet().join('|'))
+
+def repository = layout.projectDirectory.dir('..')
+def appDirectory = repository.dir('app')
+
+def localProps = new Properties()
+providers.fileContents(repository.file('local.properties')).asText.get().with { localProps.load(new StringReader(it)) }
+
+def requestedVersionCode = providers.gradleProperty("${profile.property}VersionCode").map { it.toInteger() }.get()
+def requestedVersionName = providers.gradleProperty("${profile.property}VersionName").get()
+if (requestedVersionCode <= 0 || requestedVersionName.trim().isEmpty()) throw new GradleException('Runtime version must have a positive code and non-empty name')
+layout.buildDirectory.set(layout.projectDirectory.dir("build/${module}"))
+
+subprojects {
+    layout.buildDirectory.set(rootProject.layout.buildDirectory.dir("libraries/${project.name}"))
+}
+
+def icon = tasks.register('prepareRuntimeIcon', PrepareRuntimeIconTask) { task ->
+    task.iconFile.set(repository.file("app/src/main/res/drawable/ic_module_${module}.xml"))
+    task.resourceDirectory.set(layout.buildDirectory.dir('generated/icon'))
+}
+
+android {
+    namespace = profile.packageName
+    enableKotlin = false
+    compileSdk = libs.versions.compileSdk.get().toInteger()
+    buildToolsVersion = libs.versions.buildTools.get()
+
+    defaultConfig {
+        applicationId = profile.packageName
+        minSdk = libs.versions.minSdk.get().toInteger()
+        targetSdk = libs.versions.targetSdk.get().toInteger()
+        versionCode = requestedVersionCode
+        versionName = requestedVersionName
+        manifestPlaceholders = [runtimeLabel: profile.label, runtimeIcon: "ic_module_${module}".toString(), runtimeHasCode: hasCode]
+    }
+
+    flavorDimensions = ['abi']
+
+    productFlavors {
+        AbiApkPackaging.ABI_FLAVORS.each { name, abi ->
+            create(name) {
+                dimension 'abi'
+                ndk {
+                    abiFilters abi
+                }
+            }
+        }
+    }
+
+    buildFeatures {
+        buildConfig = false
+    }
+
+    if (module == 'ocr') {
+        sourceSets {
+            main.java.srcDir 'src/ocr/java'
+            arm64.manifest.srcFile 'src/ocr/AndroidManifest.xml'
+            arm32.manifest.srcFile 'src/ocr/AndroidManifest.xml'
+        }
+    }
+    if (module == 'newpipe') sourceSets.main.java.srcDir 'src/newpipe/java'
+    if (module == 'silero') sourceSets.main.java.srcDir 'src/silero/java'
+    if (module in ['python', 'quickjs']) {
+        sourceSets.main.java {
+            srcDir repository.dir('catvod/src/main/java')
+            setIncludes(['com/github/catvod/utils/PackageAbi.java'])
+        }
+    }
+
+    compileOptions {
+        coreLibraryDesugaringEnabled = hasCode
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+
+    signingConfigs {
+        release {
+            storeFile = appDirectory.file(localProps.getProperty('storeFile')).asFile
+            keyAlias = localProps.getProperty('keyAlias')
+            storePassword = localProps.getProperty('storePassword')
+            keyPassword = localProps.getProperty('storePassword')
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = false
+            enableV4Signing = false
+        }
+    }
+
+    buildTypes.configureEach {
+        signingConfig = signingConfigs.release
+        minifyEnabled = true
+        shrinkResources = true
+        if (module == 'newpipe') proguardFile 'newpipe-rules.pro'
+        proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+    }
+
+    packaging.jniLibs {
+        useLegacyPackaging = false
+        keepDebugSymbols.add(module == 'nodejs' ? '**/libnode.so' : '**/*.so')
+        excludes.add('**/libc++_shared.so')
+    }
+
+    androidResources {
+        noCompress += ['imy', 'zip']
+    }
+}
+
+dependencies {
+    compileOnly project(':catvod')
+    if (engine != null) implementation(project(":${engine}")) {
+        if (module == 'python') exclude group: 'org.jetbrains', module: 'annotations'
+    }
+    if (hasCode) coreLibraryDesugaring libs.desugar
+    if (module == 'ocr') {
+        implementation libs.mlkit.text.recognition
+        implementation libs.mlkit.text.recognition.chinese
+        implementation libs.mlkit.text.recognition.japanese
+        implementation libs.mlkit.text.recognition.korean
+    }
+    if (module == 'newpipe') {
+        implementation libs.newpipeextractor
+        implementation libs.protobuf.javalite
+        implementation libs.brotli
+    }
+    if (module == 'silero') implementation libs.onnxruntime.android
+}
+
+def runtimeArchive = { variant, flavor, abi, bridgeArchive ->
+    if (module == 'quickjs') return repository.file('quickjs/libs/runtime-release.aar')
+    if (module in ['nodejs', 'thunder']) return bridgeArchive
+    if (module == 'python') return repository.file("chaquo/runtime/build/outputs/aar/python-runtime-${flavor}-${variant.buildType}.aar")
+    if (module == 'bdj') return appDirectory.dir(providers.gradleProperty('tvBdjRuntimeDirectory')).map { it.file("j2re-zero-${abi}.zip") }
+    if (module == 'mpv') return repository.file('app/libs/lib-mpvplayer-release.aar')
+    if (module != 'silero') return null
+
+    def onnx = variant.runtimeConfiguration.incoming.artifactView {
+        componentFilter { id -> id instanceof ModuleComponentIdentifier && id.group == 'com.microsoft.onnxruntime' && id.module == 'onnxruntime-android' }
+    }.files
+    return layout.file(onnx.elements.map { artifacts ->
+        if (artifacts.size() != 1) throw new GradleException('Expected one ONNX Runtime AAR')
+        return artifacts.first().asFile
+    })
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def flavor = variant.productFlavors.find { it.first == 'abi' }.second
+    def abi = AbiApkPackaging.ABI_FLAVORS[flavor]
+    def bridgeArchive = engine != null ? project(":${engine}").layout.buildDirectory.file("outputs/aar/${engine}-${variant.buildType}.aar") : null
+    def archive = runtimeArchive(variant, flavor, abi, bridgeArchive)
+    if (module == 'python') dependencies.add("${variant.name}Implementation", files(archive))
+    def ocrArchives = module == 'ocr' ? variant.runtimeConfiguration.incoming.artifactView {
+        componentFilter { id -> id instanceof ModuleComponentIdentifier && id.group == 'com.google.mlkit' && id.module.startsWith('text-recognition') }
+    }.files : null
+    def payload = tasks.register("prepare${variant.name.capitalize()}Runtime", PrepareRuntimeTask) { task ->
+        task.module.set(module)
+        task.abi.set(abi)
+        task.versionCode.set(requestedVersionCode)
+        task.versionName.set(requestedVersionName)
+        task.inputArchive.set(archive)
+        if (engine != null) task.dependsOn(":${engine}:bundle${variant.buildType.capitalize()}Aar")
+        if (module == 'quickjs') task.bridgeArchive.set(bridgeArchive)
+        if (module == 'python') task.cxxAar.set(repository.file('app/libs/lib-mpvplayer-release.aar'))
+        if (module == 'mpv') task.ffmpegAar.set(repository.file('app/libs/lib-decoder-ffmpeg-release.aar'))
+        if (ocrArchives != null) task.ocrArchives.from(ocrArchives)
+        if (module == 'silero') task.sileroAssets.set(layout.projectDirectory.dir('src/silero/assets/speech'))
+        task.outputDirectory.set(layout.buildDirectory.dir("generated/${variant.name}/payload"))
+    }
+    if (AbiApkPackaging.stagesRuntimeJni(module)) variant.sources.jniLibs.addGeneratedSourceDirectory(payload, { it.jniDirectory })
+    variant.sources.assets.addGeneratedSourceDirectory(payload, { it.assetsDirectory })
+    variant.sources.res.addGeneratedSourceDirectory(icon, { it.resourceDirectory })
+    variant.outputs.each { it.outputFileName.set("runtime-${module}-${abi.replace('-', '_')}.apk") }
+}

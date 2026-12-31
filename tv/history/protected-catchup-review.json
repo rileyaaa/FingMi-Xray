@@ -1,0 +1,42 @@
+{
+  "state": "HOST_AND_EAA_DUAL_ABI_BUILD_PASS_PROTECTED_ANDROID_PENDING",
+  "current": [
+    {
+      "path": "tv/overrides/app/src/leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java",
+      "sha256": "16f126b860bd44a193bcc41b462e44a7d30335cfee13175a0a33e8f5f1bf2263"
+    },
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/api/LiveApi.java",
+      "sha256": "7ebd29f570e320e339d7f8b53d90ab43728b5cbc2e831bd090d12bc46a18ced0"
+    },
+    {
+      "path": "tv/overrides/app/src/main/java/com/fongmi/android/tv/bean/Result.java",
+      "sha256": "58cf317ba6a1ee512f1619bfd97a7b8cdc068557a7600f5497c0695d44e68206"
+    },
+    {
+      "path": "tv/overrides/app/src/leanback/java/com/fingmi593/tv/ProtectedCatchup.java",
+      "sha256": "225c55bb7a756844fd4051c84f74c7ec12d5ab36cb9f843f7706d3f8a923b607"
+    }
+  ],
+  "decision": "Restore protected remote HTTP(S) STRM catch-up without reopening the ordinary direct resolver. Snapshot the template and program time on the admitted request; after owned pointer resolution format only the actual media target, and keep the original request key/lease for player installation. Cross-origin template changes discard every inherited header and auth context. Preserve existing private-host, nested-pointer and TLS-downgrade refusals. No dependency downgrade and no native-route bypass.",
+  "host_evidence": {
+    "format_and_admission": 20,
+    "current_live_install_callback": 22,
+    "mutations_rejected": [
+      "remove cross-origin header stripping",
+      "remove late UI owner guard"
+    ],
+    "ordinary_replay_template": 27,
+    "scope": "Actual current Catchup/ProtectedCatchup/LiveApi admission and LiveActivity pointer callback methods. Typed provider/EpgData/Pipe/player values remain inert. No proxy/native/Android network acceptance."
+  },
+  "not_claimed": [
+    "Native Core start or actual SOCKS DNS/media requests",
+    "Protected replay on Android/Hisense",
+    "Non-HTTP pointer destinations or unsupported WebView/provider routes",
+    "Full old resolver equivalence",
+    "An earlier APK already contains this change"
+  ],
+  "build_scope": "045 replay addition and eaae9e5b subsequent Source admission guard both passed full dual-ABI builds; latest #52748978581. No Android protected replay acceptance.",
+  "build_run": 52748978581,
+  "build_source": "eaae9e5bdc8e12f41ab0ff66ca1357f12f3879dd"
+}

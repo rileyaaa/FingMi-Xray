@@ -1,0 +1,42 @@
+{
+  "state": "DUAL_ABI_COMPILE_SIGNATURE_AND_BYTES_VERIFIED_NOT_ANDROID_ACCEPTANCE",
+  "artifact": {
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "artifact_id": 18306820015,
+    "artifact_size": 114717534,
+    "artifact_sha256": "252112024fd618a6d662c496a742edfba46074cd4cdd06fa753a022e8bbab16b",
+    "build_run": 52907245685
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "6d687f3bd25eef499e3a6860a0d20a11d9434bb40c2f3013662410342d335077",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "e269ac988950e6f4276ea0934bc208b66d036108d2bb5e5b96f11a8e980a3719",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      }
+    ]
+  },
+  "build_job": 163795880904,
+  "independent_archive_verified": true,
+  "unchanged_other_native_libraries_per_abi": 14,
+  "unchanged_binding_classes": 13,
+  "updated_native_source": "7e891c4a44aca060c06e79e9e7e5e1d0af565f0c"
+}

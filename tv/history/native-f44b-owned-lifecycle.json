@@ -1,0 +1,671 @@
+{
+  "state": "PASS_CURRENT_PRODUCTION_SOURCE_NATIVE_X86_AND_ARM64_OWNED_TRANSFERS_AND_STOP",
+  "driver": "ee5af9d29f7ba749923c4779dbaf9038f5ff19cc",
+  "product_source_with_identical_production_native_inputs": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+  "run": 52925276557,
+  "items": [
+    {
+      "architecture": "arm64",
+      "artifact_id": 18313502313,
+      "artifact_size": 13642,
+      "artifact_sha256": "a1d700508ae32ada6c6ab4757dcb2e260f9ab4137dad142c2fbff0d80106ae50",
+      "source_identities": {
+        "bridge/compat.go": "d5a17520bbd45b5bc6819f9dc1f4e2f87cc1ec30dff8498d2cf8e1fcfdcbe84d",
+        "bridge/compat_test.go": "0853ea2e760a529a71de45b2d68197d6300f0723056db5f6cbb5bfeabdc4c0f1",
+        "bridge/destination_guard_test.go": "53fe47846a3007b87113e6d55a449eaabe6d60ffee987b98e707ef285a29c9cc",
+        "bridge/dns_route_test.go": "2a38ef2c36e21a22fa5ecc866ac3d387e2982ccdd47f4d2a788787383c61b2ba",
+        "bridge/library.go": "775f8153d8f8cb8fb48405c97ff2c3fd87db411bbc19a8aaff1b09d959daae0e",
+        "bridge/owned_loopback_test.go": "14fa88ae05e0bdcb53d921acfaa6adfd8accd957afddedac6e78f888fbfe9ceb",
+        "bridge/ss_legacy_regression_test.go": "6d13c317d82133c9560742a6ba367c7c0b1cea4a78471c7d7654da4658e4583a",
+        "go.mod": "c48047602ed8d91063695a73937795e5f2a51ececae7b0e62e405db56c38b2ce",
+        "go.sum": "3198a338fcb513672142280ff0366a1518133ad9e09a5fa2b6634b8e95082440"
+      },
+      "toolchain": "go version go1.27.5 linux/arm64",
+      "receipts": {
+        "receipt.json": {
+          "checks": [
+            {
+              "address": "93.184.216.34",
+              "fixture_control": true,
+              "expected_product_success": true,
+              "actual_product_success": true,
+              "product_http_hits": 1
+            },
+            {
+              "address": "2001:4860:4860::8888",
+              "fixture_control": true,
+              "expected_product_success": true,
+              "actual_product_success": true,
+              "product_http_hits": 1
+            },
+            {
+              "address": "127.0.0.1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "192.0.2.1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "192.88.99.1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "::ffff:127.0.0.1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "64:ff9b::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "1fff:ffff::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "2001::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "2001:1ff:ffff::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "2002::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "2002:ffff::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "4000::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "8000::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "fec0::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            }
+          ],
+          "fixture_node_loopback": true,
+          "public_network_not_needed": true,
+          "scope": "Exact production Go Start/Stop on native Linux; authenticated HTTP proxy and owned VLESS/raw fixture. No JNI/Android/DNS/other protocol/Hisense result; all destinations redirect only to authored local HTTP.",
+          "state": "PASS_HOST_LOOPBACK_ONLY_NOT_ANDROID_OR_DNS",
+          "wrong_local_authentication_rejected": true
+        },
+        "receipt-dns.json": {
+          "checks": [
+            {
+              "actual_product_success": true,
+              "expected_product_success": true,
+              "fixture_control": true,
+              "name": "public.fixture.invalid",
+              "owned_resolver_queries": 4,
+              "product_http_hits": 1
+            },
+            {
+              "actual_product_success": false,
+              "expected_product_success": false,
+              "fixture_control": true,
+              "name": "private.fixture.invalid",
+              "owned_resolver_queries": 4,
+              "product_http_hits": 0
+            }
+          ],
+          "scope": "Unmodified production Start on native host, fixed resolver destinations routed through owned VLESS node to authored TCP DNS. Public answer reaches authored HTTP; private answers must not. HTTPS resolver attempts blocked normally; no certificate override or public network. Not Android/JNI, actual public resolver or all DNS behaviors.",
+          "state": "PASS_HOST_OWNED_DNS_FALLBACK_ONLY_NOT_ANDROID"
+        },
+        "receipt-lifecycle.json": {
+          "allowance": {
+            "additional_fds": 1,
+            "additional_goroutines": 2
+          },
+          "architecture": "arm64",
+          "baseline_after_two_warmups": {
+            "fd_count": 47,
+            "goroutines": 65
+          },
+          "core_version": "26.11.9",
+          "cycles": [
+            {
+              "cycle": 1,
+              "fd_count": 47,
+              "gc_count": 60,
+              "goroutines": 65,
+              "heap_alloc_bytes": 2866064,
+              "heap_inuse_bytes": 4333568,
+              "heap_released_bytes": 7004160,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": true
+            },
+            {
+              "cycle": 2,
+              "fd_count": 47,
+              "gc_count": 74,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3017152,
+              "heap_inuse_bytes": 4472832,
+              "heap_released_bytes": 6864896,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": true
+            },
+            {
+              "cycle": 3,
+              "fd_count": 47,
+              "gc_count": 88,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3098656,
+              "heap_inuse_bytes": 4521984,
+              "heap_released_bytes": 6815744,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 4,
+              "fd_count": 47,
+              "gc_count": 102,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3161328,
+              "heap_inuse_bytes": 4612096,
+              "heap_released_bytes": 6692864,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 5,
+              "fd_count": 47,
+              "gc_count": 116,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3188368,
+              "heap_inuse_bytes": 4628480,
+              "heap_released_bytes": 6676480,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 6,
+              "fd_count": 47,
+              "gc_count": 130,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3289080,
+              "heap_inuse_bytes": 4726784,
+              "heap_released_bytes": 6545408,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 7,
+              "fd_count": 47,
+              "gc_count": 144,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3316232,
+              "heap_inuse_bytes": 4718592,
+              "heap_released_bytes": 6586368,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 8,
+              "fd_count": 47,
+              "gc_count": 158,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3419008,
+              "heap_inuse_bytes": 4784128,
+              "heap_released_bytes": 6488064,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 9,
+              "fd_count": 33,
+              "gc_count": 172,
+              "goroutines": 29,
+              "heap_alloc_bytes": 3342760,
+              "heap_inuse_bytes": 4784128,
+              "heap_released_bytes": 6488064,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 10,
+              "fd_count": 33,
+              "gc_count": 186,
+              "goroutines": 29,
+              "heap_alloc_bytes": 3083432,
+              "heap_inuse_bytes": 4661248,
+              "heap_released_bytes": 6709248,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 11,
+              "fd_count": 33,
+              "gc_count": 200,
+              "goroutines": 29,
+              "heap_alloc_bytes": 3062392,
+              "heap_inuse_bytes": 4628480,
+              "heap_released_bytes": 6709248,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 12,
+              "fd_count": 33,
+              "gc_count": 214,
+              "goroutines": 29,
+              "heap_alloc_bytes": 3071776,
+              "heap_inuse_bytes": 4644864,
+              "heap_released_bytes": 6692864,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            }
+          ],
+          "scope": "Unmodified production Start/Stop,12cycles with3real owned transfers each; first2warmup. No public network, private user nodes, forced GC or Android/Hisense claim. Heap values are observations, not immediate return-to-OS guarantees.",
+          "state": "PASS_12_HOST_TRANSFER_STOP_CYCLES_NOT_ANDROID_OR_LONG_TERM_LEAK_PROOF"
+        }
+      }
+    },
+    {
+      "architecture": "amd64",
+      "artifact_id": 18313014586,
+      "artifact_size": 13655,
+      "artifact_sha256": "40a4eb3a3d766e265097d93882765fbf3b5480f54972f7dabc9af0b8bf576946",
+      "source_identities": {
+        "bridge/compat.go": "d5a17520bbd45b5bc6819f9dc1f4e2f87cc1ec30dff8498d2cf8e1fcfdcbe84d",
+        "bridge/compat_test.go": "0853ea2e760a529a71de45b2d68197d6300f0723056db5f6cbb5bfeabdc4c0f1",
+        "bridge/destination_guard_test.go": "53fe47846a3007b87113e6d55a449eaabe6d60ffee987b98e707ef285a29c9cc",
+        "bridge/dns_route_test.go": "2a38ef2c36e21a22fa5ecc866ac3d387e2982ccdd47f4d2a788787383c61b2ba",
+        "bridge/library.go": "775f8153d8f8cb8fb48405c97ff2c3fd87db411bbc19a8aaff1b09d959daae0e",
+        "bridge/owned_loopback_test.go": "14fa88ae05e0bdcb53d921acfaa6adfd8accd957afddedac6e78f888fbfe9ceb",
+        "bridge/ss_legacy_regression_test.go": "6d13c317d82133c9560742a6ba367c7c0b1cea4a78471c7d7654da4658e4583a",
+        "go.mod": "c48047602ed8d91063695a73937795e5f2a51ececae7b0e62e405db56c38b2ce",
+        "go.sum": "3198a338fcb513672142280ff0366a1518133ad9e09a5fa2b6634b8e95082440"
+      },
+      "toolchain": "go version go1.27.5 linux/amd64",
+      "receipts": {
+        "receipt.json": {
+          "checks": [
+            {
+              "address": "93.184.216.34",
+              "fixture_control": true,
+              "expected_product_success": true,
+              "actual_product_success": true,
+              "product_http_hits": 1
+            },
+            {
+              "address": "2001:4860:4860::8888",
+              "fixture_control": true,
+              "expected_product_success": true,
+              "actual_product_success": true,
+              "product_http_hits": 1
+            },
+            {
+              "address": "127.0.0.1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "192.0.2.1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "192.88.99.1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "::ffff:127.0.0.1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "64:ff9b::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "1fff:ffff::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "2001::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "2001:1ff:ffff::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "2002::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "2002:ffff::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "4000::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "8000::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            },
+            {
+              "address": "fec0::1",
+              "fixture_control": true,
+              "expected_product_success": false,
+              "actual_product_success": false,
+              "product_http_hits": 0
+            }
+          ],
+          "fixture_node_loopback": true,
+          "public_network_not_needed": true,
+          "scope": "Exact production Go Start/Stop on native Linux; authenticated HTTP proxy and owned VLESS/raw fixture. No JNI/Android/DNS/other protocol/Hisense result; all destinations redirect only to authored local HTTP.",
+          "state": "PASS_HOST_LOOPBACK_ONLY_NOT_ANDROID_OR_DNS",
+          "wrong_local_authentication_rejected": true
+        },
+        "receipt-dns.json": {
+          "checks": [
+            {
+              "actual_product_success": true,
+              "expected_product_success": true,
+              "fixture_control": true,
+              "name": "public.fixture.invalid",
+              "owned_resolver_queries": 4,
+              "product_http_hits": 1
+            },
+            {
+              "actual_product_success": false,
+              "expected_product_success": false,
+              "fixture_control": true,
+              "name": "private.fixture.invalid",
+              "owned_resolver_queries": 4,
+              "product_http_hits": 0
+            }
+          ],
+          "scope": "Unmodified production Start on native host, fixed resolver destinations routed through owned VLESS node to authored TCP DNS. Public answer reaches authored HTTP; private answers must not. HTTPS resolver attempts blocked normally; no certificate override or public network. Not Android/JNI, actual public resolver or all DNS behaviors.",
+          "state": "PASS_HOST_OWNED_DNS_FALLBACK_ONLY_NOT_ANDROID"
+        },
+        "receipt-lifecycle.json": {
+          "allowance": {
+            "additional_fds": 1,
+            "additional_goroutines": 2
+          },
+          "architecture": "amd64",
+          "baseline_after_two_warmups": {
+            "fd_count": 47,
+            "goroutines": 65
+          },
+          "core_version": "26.11.9",
+          "cycles": [
+            {
+              "cycle": 1,
+              "fd_count": 47,
+              "gc_count": 60,
+              "goroutines": 65,
+              "heap_alloc_bytes": 2955776,
+              "heap_inuse_bytes": 4481024,
+              "heap_released_bytes": 6856704,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": true
+            },
+            {
+              "cycle": 2,
+              "fd_count": 47,
+              "gc_count": 74,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3041200,
+              "heap_inuse_bytes": 4513792,
+              "heap_released_bytes": 6791168,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": true
+            },
+            {
+              "cycle": 3,
+              "fd_count": 47,
+              "gc_count": 88,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3074264,
+              "heap_inuse_bytes": 4521984,
+              "heap_released_bytes": 6815744,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 4,
+              "fd_count": 47,
+              "gc_count": 102,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3182616,
+              "heap_inuse_bytes": 4612096,
+              "heap_released_bytes": 6692864,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 5,
+              "fd_count": 47,
+              "gc_count": 116,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3213832,
+              "heap_inuse_bytes": 4653056,
+              "heap_released_bytes": 6684672,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 6,
+              "fd_count": 47,
+              "gc_count": 130,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3286208,
+              "heap_inuse_bytes": 4685824,
+              "heap_released_bytes": 6651904,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 7,
+              "fd_count": 47,
+              "gc_count": 144,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3365008,
+              "heap_inuse_bytes": 4751360,
+              "heap_released_bytes": 6553600,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 8,
+              "fd_count": 47,
+              "gc_count": 158,
+              "goroutines": 65,
+              "heap_alloc_bytes": 3427160,
+              "heap_inuse_bytes": 4759552,
+              "heap_released_bytes": 6512640,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 9,
+              "fd_count": 33,
+              "gc_count": 172,
+              "goroutines": 29,
+              "heap_alloc_bytes": 3526432,
+              "heap_inuse_bytes": 4882432,
+              "heap_released_bytes": 6422528,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 10,
+              "fd_count": 33,
+              "gc_count": 186,
+              "goroutines": 29,
+              "heap_alloc_bytes": 3074016,
+              "heap_inuse_bytes": 4718592,
+              "heap_released_bytes": 6684672,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 11,
+              "fd_count": 33,
+              "gc_count": 200,
+              "goroutines": 29,
+              "heap_alloc_bytes": 3124744,
+              "heap_inuse_bytes": 4743168,
+              "heap_released_bytes": 6692864,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            },
+            {
+              "cycle": 12,
+              "fd_count": 33,
+              "gc_count": 214,
+              "goroutines": 29,
+              "heap_alloc_bytes": 3145656,
+              "heap_inuse_bytes": 4767744,
+              "heap_released_bytes": 6668288,
+              "http_and_socks_listeners_closed": true,
+              "resources_within_postwarmup_allowance": true,
+              "successful_requests": 3,
+              "warmup": false
+            }
+          ],
+          "scope": "Unmodified production Start/Stop,12cycles with3real owned transfers each; first2warmup. No public network, private user nodes, forced GC or Android/Hisense claim. Heap values are observations, not immediate return-to-OS guarantees.",
+          "state": "PASS_12_HOST_TRANSFER_STOP_CYCLES_NOT_ANDROID_OR_LONG_TERM_LEAK_PROOF"
+        }
+      }
+    }
+  ],
+  "limits": [
+    "These are actual native Linux x86/ARM64 production Start/Stop executions, not Android/JNI or original APK acceptance.",
+    "Each host passed15destination fixtures,wrong local authentication rejection,2owned DNS answers and12cycles with36successful owned transfers.",
+    "Each cycle closes both product listeners; measured FD/goroutine counts did not accumulate above the postwarmup allowance.",
+    "Test code adds no forced GC. Heap observations are short-run measurements, not proof of no long-term leak or return of every byte to the OS.",
+    "No private user endpoints or credentials are sent to CI. All network activity is isolated owned-loopback and authored payloads."
+  ]
+}

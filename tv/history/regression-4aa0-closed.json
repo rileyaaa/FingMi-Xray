@@ -1,0 +1,445 @@
+{
+  "state": "CLOSED_27_ORDINARY_LANES_PASS_OPTICAL_DEFAULT_FAILURES_NATIVE_LIMITS_RETAINED",
+  "product_source": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+  "artifact": {
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "artifact_id": 18306820015,
+    "artifact_size": 114717534,
+    "artifact_sha256": "252112024fd618a6d662c496a742edfba46074cd4cdd06fa753a022e8bbab16b",
+    "build_run": 52907245685
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "6d687f3bd25eef499e3a6860a0d20a11d9434bb40c2f3013662410342d335077",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "e269ac988950e6f4276ea0934bc208b66d036108d2bb5e5b96f11a8e980a3719",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      }
+    ]
+  },
+  "evidence_directory": "tv/evidence/4aa0ff4",
+  "scope": "New same-version native destination boundary repair. Fresh full26 ordinary lanes, original Android9/11 native entry and compatible MuMu tests; no14215 pass transferred.",
+  "lanes": {
+    "media": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977299,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18307001262,
+      "artifact_size": 7381760,
+      "artifact_sha256": "eaac9b58cda1a62176e30bbb752e597c9146f0f8ccdb27e255987d4f6802a8ef",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "media9": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "failed_run": 52907977722,
+      "failure_evidence": "tv/history/media9-4aa0-first.json",
+      "run": 52907977722,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "attempt": 2,
+      "artifact_id": 18307211623,
+      "artifact_size": 2432408,
+      "artifact_sha256": "23f9428d5d3b2345eba38f3cd23fba8dcec2c341ee066a8f882b452176b315b9",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "armeabi-v7a"
+      ]
+    },
+    "vod-playback": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977238,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18306324001,
+      "artifact_size": 3016611,
+      "artifact_sha256": "32c9e2571f2cd889136590ba45d1d27b0b0a8b1d6c4107522efa80ce0bbdfe24",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "live-playback": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977525,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18306308270,
+      "artifact_size": 6953208,
+      "artifact_sha256": "6375b650350a7934e1b702b526ed97190086772377a495be497692b0be85eb6b",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "track-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Both ABI EXO/MPV ordinary two-track numbering, switching and reopening; previous candidate failures and later passes remain only in its historical ledger.",
+      "run": 52907977507,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18306829649,
+      "artifact_size": 2969702,
+      "artifact_sha256": "900ea8d9fb9e42c1730be4bb2232025135cab13bca7b6a29d33847f805ccb757",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "guide-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977228,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18307122257,
+      "artifact_size": 1557594,
+      "artifact_sha256": "5c3e88d0a9d4b1a11eeb1e50e962694925c89dfb0bbc99a986fee055e4155f8b",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "catalog-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977572,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18306621880,
+      "artifact_size": 8696,
+      "artifact_sha256": "ffea0cacab56d86aeb8b6331ed7b04d2b75562cbc4fd6de4a395067c5ed8a2ab",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a"
+      ]
+    },
+    "search-retry": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977607,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18305533895,
+      "artifact_size": 6202,
+      "artifact_sha256": "89792a3a9d55828f3873ece7bc666034fc1480b96ee5441bf409aab6efafdd85",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a"
+      ]
+    },
+    "storage-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977311,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18307056139,
+      "artifact_size": 6114,
+      "artifact_sha256": "c8d299bb2bf513486fef86754cb37c7504428a68a52e4f6edb04101d1d95209a",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a"
+      ]
+    },
+    "background-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977598,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18307371448,
+      "artifact_size": 6540854,
+      "artifact_sha256": "25d78bb8c598c2bf62f433cb951cb7c33333b92f76071341d8a4d38b99ea32d8",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "settings-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977324,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18307450765,
+      "artifact_size": 6241,
+      "artifact_sha256": "21ddb12d5c36d106ee449491fa4b59bea5014cf3fa27d3da4c6f90df2171ae3f",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "home-recovery": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977491,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18306819656,
+      "artifact_size": 6344,
+      "artifact_sha256": "513eb0a955a35349384601964d2ecb6372e3a83c6bc7559e9d29a0309af615d3",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a"
+      ]
+    },
+    "wallpaper-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977224,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18306817512,
+      "artifact_size": 505345,
+      "artifact_sha256": "fb4b9278b999b38d5db56f3ddf92f29d32b7b1598ee757fe200ae803378a50a0",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a"
+      ]
+    },
+    "controls-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977473,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18305894492,
+      "artifact_size": 3128669,
+      "artifact_sha256": "0fa05e3299b95745a62cd8a3a2aaea3fa61fc66856efc9fb42e8105570a7c90d",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "subtitle-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same strict ordinary-entry criteria as the preserved historical lane.",
+      "run": 52907977551,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18307371944,
+      "artifact_size": 7925257,
+      "artifact_sha256": "c53c70ec266bc63f1bea75e6788380740eaeb9b5aa39c29b44de9e65bbcbfad2",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "subtitle-resume-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "BothABI ordinary short-cue initial/resume, bounded own-package root readiness; unchanged product and pixel criteria.",
+      "run": 52907977232,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18306472926,
+      "artifact_size": 13601115,
+      "artifact_sha256": "ca0f999bf1810599741448f576e12b17200605563f2dd6f4fa6919d5e65fedbb",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "library-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Both ABIs: one-source ordinary favorite save/cold reopen/correct play/removal, history retained then normal selected-row deletion and cold absence, recommendation retained; no unselected-touch or stale-callback assertion",
+      "run": 52907977513,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18307875124,
+      "artifact_size": 13069,
+      "artifact_sha256": "5f0e849619889d37e5785f0ad5b89ef875df8b5e77d2b61d5e53552a37a40629",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "autonext-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "BothABI EXO/MPV first episode natural completion and correct second real playback; no injected seek/next/callback",
+      "run": 52907977233,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18307650018,
+      "artifact_size": 2933835,
+      "artifact_sha256": "b6403030c9adadad757466c7179e02e1fddd372944438984fd698bd9518b304e",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "live-library-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Same ordinary nameless favorite identity, two cold restarts, one removal and actual playback; fast own-package public accessibility and ordinary touch/remote input, no product changes",
+      "run": 52907977449,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18305129799,
+      "artifact_size": 2320155,
+      "artifact_sha256": "2fe6ff1052de6aa0f4b34dcb9c18e373005e86cf30c214549f5e401e31732145",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "external-return-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Actual external VIEW/result with UI scoped to both owned packages; identical complete playback/return criteria",
+      "run": 52907977283,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18306727197,
+      "artifact_size": 5456803,
+      "artifact_sha256": "34c082a402df569019ea645170f48c32001ff54ee7d012e32e61bef852cb6308",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "live-source-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Both ABI EXO four invalid source rejections/cold prior playback plus a later valid replacement/cold distinct playback and subsequent rejection retaining the new source",
+      "run": 52907977518,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18306993652,
+      "artifact_size": 6381468,
+      "artifact_sha256": "fe52212bd4b0f978e492103e7ece5427c979763de8745b500310c06899c41bcb",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "keyboard": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Both ABI ordinary ASCII typing, cursor insertion/deletion, 20-character rejection and delete/replace, Zhuyin switch/cursor delete and return to English; same app process return Home. Clear is actual stationary long-touch, not remote-held DPAD.",
+      "run": 52907977249,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18307197752,
+      "artifact_size": 10272,
+      "artifact_sha256": "76baea26a8e4d0e227c9d9dde16ee5b7df3729b4d1d08e095832adc89957af91",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "folder-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Both ABI ordinary nested folders/back and alias filters/empty recovery; independent additional current-package lane",
+      "run": 52907977273,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18306551701,
+      "artifact_size": 8781,
+      "artifact_sha256": "0a2e737159bfa3cb7d77e9a0860d3435826261ab06788d1c94f3f405841381bf",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "buttons-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Ordinary EXO/MPV command-button add, exact readback, play/pause effect, reopen and delete on both ABIs; no generic Lua claim",
+      "run": 52907977487,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18307008827,
+      "artifact_size": 5458475,
+      "artifact_sha256": "727fd75923a6e4586945ec2ff566ee745ee666b03e4f2bc5cf731343359d05a1",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "remote-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Actual web endpoint/Android media state for both engines/ABIs, not phone page rendering or QR transfer",
+      "run": 52907977483,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18307136625,
+      "artifact_size": 6049530,
+      "artifact_sha256": "d3bdbbe1fc100abc321471ded957d48d5c6a5c2cd42fd1138739851dcdd4ea86",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "catchup-ui": {
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "scope": "Both original ABIs/EXO/MPV normal past programme to exact mixed template with original query, real replay and normal current-programme return",
+      "run": 52907977433,
+      "driver": "3811145d773a81fbd360dd8e8fec219e10c05baa",
+      "artifact_id": 18306573083,
+      "artifact_size": 14321158,
+      "artifact_sha256": "2e931185322e847867f4faf4bc3b54e311a229a07ed7e757f82befbc57b45a5a",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ]
+    },
+    "dlna-ui": {
+      "run": 52917103342,
+      "artifact_id": 18309204937,
+      "artifact_size": 3463858,
+      "artifact_sha256": "9341badb9d89c6c111e0f46eea8330d96c22f0d637a9a92fe7a27fbd70de186a",
+      "state": "PASS_EXACT_RECEIPT_VERIFIED",
+      "driver": "68845c1fe10fd807cf88c1d1d0cb3ab21a779a12",
+      "scope": "Original exact TV APK, emulator-local ordinary SSDP/UPnP SOAP and authored MP4: real CastActivity, frames/time, pause/resume/seek, selection replacement, volume/mute query and remote volume change. Not phone/LAN discovery, LastChange events, races, provider media or physical sound.",
+      "local_zip_verified": true,
+      "observed_abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ],
+      "prior_failure_evidence": "tv/history/dlna-4aa0-second.json"
+    }
+  },
+  "remaining_physical_or_external": [
+    "Historical exact4aa0 ordinary27 receipts pass. MuMu12 controls have both passes and repeat nonreturns/crashes; original TV was blocked at the app-only permission setup. See individual numbered receipts; no stable original TV native acceptance claim.",
+    "Phone camera/secure QR actual upload",
+    "USB, HDMI/hardware decode, HDR/Dolby/passthrough and audio quality",
+    "Real services, translation providers, physical casting peers and optical variants. Emulator-local casting4groups passed. Clear UDF AAC MPV both pass, AAC EXO shows pictures but MEDIA_PAUSE not routed; AC3 EXO both fully pass but AC3 MPV both start-timeout. Direct controls in progress, not full optical pass."
+  ],
+  "boundaries": "No old branch writes, Mobile unchanged, Freestyle paused, no Release/Tag/redistributed system image.",
+  "predecessor_ledger": "tv/history/regression-14215-closed.json",
+  "additional_blocked_checks": {
+    "google_original_native": {
+      "state": "MAIN_ENTRY_PASS_NATIVE_INITIALIZATION_FAILED",
+      "evidence": "tv/history/native-4aa0-current.json"
+    },
+    "google_exact_old_current": {
+      "state": "BOTH_GENERATIONS_INITIALIZATION_FAILED",
+      "evidence": "tv/history/native-4aa0-old-current.json"
+    },
+    "compatible_mumu12": {
+      "state": "MIXED_INIT_RESULTS_ORIGINAL_TV_PERMISSION_SETUP_FAILED",
+      "evidence": "tv/history/mumu-android12-native-fourth.json",
+      "prior_evidence": [
+        "tv/history/mumu-android12-native-second.json",
+        "tv/history/mumu-android12-native-third.json"
+      ]
+    }
+  },
+  "current_source_audit": "tv/history/native-4aa0-review-refresh.json"
+}

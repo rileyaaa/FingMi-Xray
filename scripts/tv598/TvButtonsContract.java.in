@@ -1,0 +1,77 @@
+package androidx.media3.mpvplayer;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+public final class TvButtonsContract {
+  static int n;
+  static final String ID="0123456789abcdef0123456789abcdef";
+  static final String ID2="abcdef0123456789abcdef0123456789";
+  static void ok(boolean v,String why){n++;if(!v)throw new AssertionError(why);}
+  static TvButtons.Entry entry(String id,String generation,String text,boolean command,boolean startup)throws Exception{
+    return new TvButtons.Entry(id,generation,"startup.lua",text,command,startup);
+  }
+  static void rejected(String text,boolean command)throws Exception{
+    try {entry(ID,"1",text,command,false);throw new AssertionError(text);}
+    catch(IOException expected){n++;}
+  }
+  public static void main(String[] args)throws Exception{
+    var executed=new ArrayList<TvButtonPlan.Step>(); int[] notifications={0},failed={0};
+    var buttons=new TvButtons(s->{executed.add(s);return true;});
+    Runnable global=()->notifications[0]++;
+    buttons.addScriptDataListener(global);
+    var e=entry(ID,"1","seek 2 relative",true,false);
+    var c=buttons.openScript(e,()->notifications[0]++,()->failed[0]++);
+    ok(c!=null&&c.isLoaded(),"lease loaded");
+    ok(buttons.getScriptData(e.key).contains("\"completed\":0"),"initial receipt");
+    ok(buttons.runScriptBinding("tv_"+ID+"/run"),"execute actual action");
+    ok(executed.size()==1&&executed.get(0).mode().equals("delta")&&executed.get(0).amount()==2000,"typed action");
+    ok(notifications[0]==2,"global and client observers");
+    ok(buttons.getScriptData(e.key).contains("\"completed\":1"),"receipt increment");
+    ok(buttons.openScript(e,()->{},()->failed[0]++)==null&&failed[0]==1,"duplicate rejected");
+    buttons.unloadScript(e.client);
+    ok(!c.isLoaded(),"unloaded lease");
+    var newer=buttons.openScript(e,()->notifications[0]++,()->failed[0]++);
+    c.close();
+    ok(newer.isLoaded(),"stale lease cannot unload same object reloaded");
+    newer.close(); newer.close();
+    ok(!newer.isLoaded()&&buttons.getScriptData(e.key)==null,"idempotent close");
+    ok(!buttons.runScriptBinding("tv_"+ID+"/run"),"closed script cannot execute");
+    var start=entry(ID2,"2","mp.add_key_binding(nil, 'pause', function() mp.command('cycle pause') end)\nmp.register_event('file-loaded', function() mp.command('set speed 1.25') end)",false,true);
+    boolean[] loaded={false};
+    buttons.setStartupScripts(List.of(start),(s,v)->loaded[0]=v);
+    ok(loaded[0]&&buttons.getScriptBindings().equals(List.of("startup/pause")),"named startup binding");
+    buttons.fileLoaded();
+    ok(executed.get(executed.size()-1).mode().equals("speed"),"actual file-loaded operation");
+    var call=entry(ID,"3","script-binding startup/pause",true,false);
+    var caller=buttons.openScript(call,()->{},()->failed[0]++);
+    ok(buttons.runScriptBinding("tv_"+ID+"/run"),"one-level call");
+    ok(executed.get(executed.size()-1).mode().equals("toggle"),"named binding invoked");
+    buttons.clearStartup();
+    ok(buttons.getScriptBindings().isEmpty()&&buttons.getScriptData(start.key)==null,"startup cleanup");
+    buttons.runScriptBinding("tv_"+ID+"/run");
+    ok(buttons.getScriptData(call.key).contains("\"state\":\"error\""),"missing binding not success");
+    caller.close();
+    var denied=new TvButtons(s->false);
+    var d=entry(ID,"4","set pause yes",true,false);
+    var dc=denied.openScript(d,()->{},()->failed[0]++);
+    ok(denied.runScriptBinding("tv_"+ID+"/run")&&denied.getScriptData(d.key).contains("\"state\":\"error\""),"failed sink truthfully reported");
+    denied.close();ok(!dc.isLoaded(),"player closure retires lease");
+    ok(denied.openScript(entry(ID2,"5","cycle pause",true,false),()->{},()->failed[0]++)==null,"closed player refuses new client");
+    Runnable[] self={null}; self[0]=()->buttons.removeScriptDataListener(self[0]);
+    buttons.addScriptDataListener(self[0]);
+    var rc=buttons.openScript(entry(ID,"6","cycle pause",true,false),()->{},()->failed[0]++);
+    ok(buttons.runScriptBinding("tv_"+ID+"/run"),"observer can remove itself during notification");
+    buttons.removeScriptDataListener(global); buttons.close();
+    ok(!rc.isLoaded()&&buttons.getScriptBindings().isEmpty(),"full disposal");
+    rejected("run whoami",true);
+    rejected("loadfile https://example.invalid/a",true);
+    rejected("mp.command('cycle pause'); os.execute('x')",false);
+    rejected("mp.command('seek 1'); mp.command('loadfile x')",false);
+    rejected("seek NaN",true);
+    rejected("seek 999999",true);
+    rejected("set speed 0",true);
+    rejected("mp.command('cycle pause');".repeat(65),false);
+    rejected("--[[ long comment ]] mp.command('cycle pause')",false);
+    System.out.println("TV598_BUTTON_LEASE "+n+" checks; actual bounded action source, NOT Lua/Android runtime");
+  }
+}

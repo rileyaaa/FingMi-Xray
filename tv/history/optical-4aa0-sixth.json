@@ -1,0 +1,296 @@
+{
+  "state": "ALL4_PASS_ONLY_WITH_NORMAL_MPV_PASSTHROUGH_OFF_DIAGNOSTIC",
+  "driver": "8291978b19c0a82675626e13ba1bd83210026a4e",
+  "run": 52921036071,
+  "job": 163840922369,
+  "artifact_id": 18311153974,
+  "artifact_size": 2953005,
+  "artifact_sha256": "dce332316ebe792f8c6eb1674995a84b056d45e359aafc69f13036ace9a77b29",
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "6d687f3bd25eef499e3a6860a0d20a11d9434bb40c2f3013662410342d335077",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "e269ac988950e6f4276ea0934bc208b66d036108d2bb5e5b96f11a8e980a3719",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "scope": "Original exact TV APK, normal external VIEW to clear authored UDF ISO, actual range reads, advancing frames/time and pause/resume/exit; not protected optical/Xray, DVD, chapters, edition switching, real Blu-ray menus or physical TV.",
+    "fixture": {
+      "state": "AUTHORED_CLEAR_UDF_SINGLE_M2TS_TITLE",
+      "scope": "Synthetic moving test pattern and steady tone, no music, external video, encryption, BD-J/menu code, full authored Blu-ray navigation or DVD claim.",
+      "duration_seconds": 60,
+      "files": {
+        "tree/BDMV/STREAM/00000.m2ts": {
+          "size": 4933632,
+          "sha256": "ada28a5322d205b2be78736bd294f94e17e654fe3808e3af825a9c9eb59e75db"
+        },
+        "clear.iso": {
+          "size": 5801984,
+          "sha256": "1dd228ff5e85a18da9b3dc6649ab7b22bcb661eec203e1ed9013e45e7cb72857"
+        }
+      },
+      "tools": {
+        "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+        "genisoimage": "genisoimage 1.1.11 (Linux)"
+      },
+      "audio_codec": "ac3",
+      "stream_probe": {
+        "programs": [
+          {
+            "streams": [
+              {
+                "index": 0,
+                "codec_name": "h264",
+                "codec_type": "video",
+                "codec_tag": "0x001b"
+              },
+              {
+                "index": 1,
+                "codec_name": "ac3",
+                "codec_type": "audio",
+                "codec_tag": "0x332d4341"
+              }
+            ]
+          }
+        ],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "codec_tag": "0x001b"
+          },
+          {
+            "index": 1,
+            "codec_name": "ac3",
+            "codec_type": "audio",
+            "codec_tag": "0x332d4341"
+          }
+        ]
+      },
+      "pmt_stream_types": [
+        27,
+        129
+      ]
+    },
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "CLEAR_UDF_TITLE",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "output_setting": "Surface",
+            "audio_codec": "ac3",
+            "media_button_session": "Media button session is com.fongmi.android.tv.tv598test/androidx.media3.session.id. (userId=0)",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11287
+            ],
+            "session_samples": [
+              [
+                3,
+                11287
+              ],
+              [
+                3,
+                14286
+              ]
+            ],
+            "changed_sample_bytes": 8820,
+            "position_ms": [
+              11287,
+              14286
+            ],
+            "requested_paths": [
+              "/clear.iso"
+            ],
+            "scope": "Original exact TV APK, normal external VIEW to clear authored UDF ISO, actual range reads, advancing frames/time and pause/resume/exit; not protected optical/Xray, DVD, chapters, edition switching, real Blu-ray menus or physical TV.",
+            "range_request_count": 186
+          },
+          {
+            "kind": "CLEAR_UDF_TITLE",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "output_setting": "Texture",
+            "pcm_diagnostic_setting": {
+              "before": "On",
+              "after": "Off",
+              "scope": "Normal user Output settings, not a product-default change; unsupported-bitstream diagnostic only"
+            },
+            "audio_codec": "ac3",
+            "media_button_session": "Media button session is com.fongmi.android.tv.tv598test/androidx.media3.session.id. (userId=0)",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10922
+            ],
+            "session_samples": [
+              [
+                3,
+                10922
+              ],
+              [
+                3,
+                13839
+              ]
+            ],
+            "changed_sample_bytes": 12033,
+            "position_ms": [
+              10922,
+              13839
+            ],
+            "requested_paths": [
+              "/clear.iso"
+            ],
+            "scope": "Original exact TV APK, normal external VIEW to clear authored UDF ISO, actual range reads, advancing frames/time and pause/resume/exit; not protected optical/Xray, DVD, chapters, edition switching, real Blu-ray menus or physical TV.",
+            "range_request_count": 74
+          }
+        ],
+        "reverse_cleanup": true,
+        "cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "CLEAR_UDF_TITLE",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "output_setting": "Surface",
+            "audio_codec": "ac3",
+            "media_button_session": "Media button session is com.fongmi.android.tv.tv598test/androidx.media3.session.id. (userId=0)",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11145
+            ],
+            "session_samples": [
+              [
+                3,
+                11145
+              ],
+              [
+                3,
+                12887
+              ]
+            ],
+            "changed_sample_bytes": 10300,
+            "position_ms": [
+              11145,
+              12887
+            ],
+            "requested_paths": [
+              "/clear.iso"
+            ],
+            "scope": "Original exact TV APK, normal external VIEW to clear authored UDF ISO, actual range reads, advancing frames/time and pause/resume/exit; not protected optical/Xray, DVD, chapters, edition switching, real Blu-ray menus or physical TV.",
+            "range_request_count": 186
+          },
+          {
+            "kind": "CLEAR_UDF_TITLE",
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "output_setting": "Texture",
+            "pcm_diagnostic_setting": {
+              "before": "On",
+              "after": "Off",
+              "scope": "Normal user Output settings, not a product-default change; unsupported-bitstream diagnostic only"
+            },
+            "audio_codec": "ac3",
+            "media_button_session": "Media button session is com.fongmi.android.tv.tv598test/androidx.media3.session.id. (userId=0)",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              12005
+            ],
+            "session_samples": [
+              [
+                3,
+                12005
+              ],
+              [
+                3,
+                14922
+              ]
+            ],
+            "changed_sample_bytes": 5263,
+            "position_ms": [
+              12005,
+              14922
+            ],
+            "requested_paths": [
+              "/clear.iso"
+            ],
+            "scope": "Original exact TV APK, normal external VIEW to clear authored UDF ISO, actual range reads, advancing frames/time and pause/resume/exit; not protected optical/Xray, DVD, chapters, edition switching, real Blu-ray menus or physical TV.",
+            "range_request_count": 72
+          }
+        ],
+        "reverse_cleanup": true,
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "direct_control_bytes": {
+      "/clear.m2ts": {
+        "size": 4933632,
+        "sha256": "ada28a5322d205b2be78736bd294f94e17e654fe3808e3af825a9c9eb59e75db"
+      },
+      "/clear.ts": {
+        "size": 4830848,
+        "sha256": "ce9b19febfd7c1f0b6621c49fd83e24aab7d1afbb859f5cc074913f86eb83e0f"
+      }
+    }
+  },
+  "interpretation": "Both EXO cases pass unchanged; both MPV cases play/pause/resume/exit after normal Output setting On to Off. This is a manual PCM diagnostic, not default-output acceptance. Previous default-On MPV AC3 failures and direct192/188 transport controls remain. No native library changed. Full HTTP request rows remain in verified artifact."
+}

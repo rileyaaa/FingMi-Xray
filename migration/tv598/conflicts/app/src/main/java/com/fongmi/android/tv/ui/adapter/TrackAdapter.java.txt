@@ -1,0 +1,230 @@
+package com.fongmi.android.tv.ui.adapter;
+
+import android.content.res.ColorStateList;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.databinding.AdapterTrackBinding;
+import com.google.android.material.color.MaterialColors;
+import com.google.android.material.textview.MaterialTextView;
+
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+public class TrackAdapter extends RecyclerView.Adapter<TrackAdapter.ViewHolder> {
+
+<<<<<<< official-598
+||||||| official-593
+    private final OnClickListener listener;
+=======
+    private final OnClickListener listener;
+    private final OnPinnedClickListener pinnedListener;
+>>>>>>> custom-593-tv
+    private final List<TrackItem> mItems;
+    private final boolean pinnedRows;
+    private final boolean numberedRows;
+
+<<<<<<< official-598
+    public TrackAdapter(List<TrackItem> items) {
+        this.mItems = List.copyOf(items);
+||||||| official-593
+    public TrackAdapter(OnClickListener listener) {
+        this.listener = listener;
+        this.mItems = new ArrayList<>();
+    }
+
+    public interface OnClickListener {
+
+        void onItemClick(Track item);
+    }
+
+    public TrackAdapter addAll(List<TrackItem> items) {
+        mItems.addAll(items);
+        notifyDataSetChanged();
+        return this;
+=======
+    public TrackAdapter(OnClickListener listener) {
+        this.listener = listener;
+        this.pinnedListener = null;
+        this.mItems = new ArrayList<>();
+        this.pinnedRows = false;
+        this.numberedRows = false;
+    }
+
+    private TrackAdapter(List<TrackItem> items, OnPinnedClickListener listener) {
+        this.listener = null;
+        this.pinnedListener = listener;
+        this.mItems = List.copyOf(items);
+        this.pinnedRows = true;
+        this.numberedRows = needsNumberedRows(mItems);
+    }
+
+    /** Use with one ordinary TV render and an unshared, fresh RecycledViewPool. */
+    public static TrackAdapter pinnedTvRows(List<TrackItem> items, OnPinnedClickListener listener) {
+        return new TrackAdapter(items, listener);
+    }
+
+    public interface OnClickListener {
+
+        void onItemClick(Track item);
+    }
+
+    public interface OnPinnedClickListener {
+
+        void onItemClick(Track displayed, BooleanSupplier ownsRowView);
+    }
+
+    public TrackAdapter addAll(List<TrackItem> items) {
+        mItems.addAll(items);
+        notifyDataSetChanged();
+        return this;
+>>>>>>> custom-593-tv
+    }
+
+    public int getSelected() {
+        for (int i = 0; i < mItems.size(); i++) if (mItems.get(i).selected()) return i;
+        return 0;
+    }
+
+    @Override
+    public int getItemCount() {
+        return mItems.size();
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        // A holder in this immutable render can only be recycled for the same row.
+        return pinnedRows ? position + 1 : super.getItemViewType(position);
+    }
+
+    @NonNull
+    @Override
+    public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        var binding = AdapterTrackBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
+        return new ViewHolder(binding, pinnedRows ? mItems.get(viewType - 1) : null);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+        TrackItem item = mItems.get(position);
+<<<<<<< official-598
+        boolean selected = item.selected();
+||||||| official-593
+        boolean selected = item.track().isSelected();
+=======
+        if (pinnedRows && holder.pinnedRow != item) {
+            // Do not retarget a View that may already have a queued native click.
+            holder.itemView.setEnabled(false);
+            return;
+        }
+        boolean selected = item.track().isSelected();
+>>>>>>> custom-593-tv
+        holder.binding.getRoot().setSelected(selected);
+<<<<<<< official-598
+        holder.binding.text.setText(item.name());
+||||||| official-593
+        holder.binding.text.setText(item.track().getName());
+=======
+        holder.binding.text.setText(rowName(item, position));
+>>>>>>> custom-593-tv
+        holder.binding.text.setSelected(selected || holder.itemView.hasFocus());
+        bindRole(holder.binding.role, item.role());
+    }
+
+    private static boolean needsNumberedRows(List<TrackItem> items) {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (TrackItem item : items) {
+            String name = visibleName(item.track().getName());
+            if (name.isEmpty() || !names.add(name)) return true;
+        }
+        return false;
+    }
+
+    private static String visibleName(String name) {
+        if (name == null) return "";
+        int start = 0, end = name.length();
+        // Provider labels may use ideographic or nonbreaking spaces.
+        while (start < end) {
+            int c = name.codePointAt(start);
+            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)) break;
+            start += Character.charCount(c);
+        }
+        while (end > start) {
+            int c = name.codePointBefore(end);
+            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)) break;
+            end -= Character.charCount(c);
+        }
+        return name.substring(start, end);
+    }
+
+    private String rowName(TrackItem item, int position) {
+        String name = item.track().getName();
+        if (!numberedRows) return name;
+        // Number the whole ambiguous inventory, otherwise a provider label
+        // already containing a number could collide with a generated label.
+        String number = String.valueOf(position + 1);
+        String visible = visibleName(name);
+        return visible.isEmpty() ? number : number + " · " + visible;
+    }
+
+    private static void bindRole(MaterialTextView view, @StringRes int role) {
+        view.setVisibility(role == 0 ? View.GONE : View.VISIBLE);
+        if (role == 0) return;
+        boolean primary = role == R.string.subtitle_primary_role;
+        int container = primary ? com.google.android.material.R.attr.colorPrimaryContainer : com.google.android.material.R.attr.colorTertiaryContainer;
+        int content = primary ? com.google.android.material.R.attr.colorOnPrimaryContainer : com.google.android.material.R.attr.colorOnTertiaryContainer;
+        view.setText(role);
+        view.setTextColor(MaterialColors.getColor(view, content));
+        view.setBackgroundTintList(ColorStateList.valueOf(MaterialColors.getColor(view, container)));
+    }
+
+    public class ViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
+
+        private final AdapterTrackBinding binding;
+        private final TrackItem pinnedRow;
+
+        public ViewHolder(@NonNull AdapterTrackBinding binding) {
+            this(binding, null);
+        }
+
+        private ViewHolder(@NonNull AdapterTrackBinding binding, TrackItem pinnedRow) {
+            super(binding.getRoot());
+            this.binding = binding;
+            this.pinnedRow = pinnedRow;
+            itemView.setOnClickListener(this);
+            itemView.setOnFocusChangeListener((view, hasFocus) -> binding.text.setSelected(hasFocus || view.isSelected()));
+        }
+
+        @Override
+        public void onClick(View view) {
+<<<<<<< official-598
+            int position = getBindingAdapterPosition();
+            if (position != RecyclerView.NO_POSITION) mItems.get(position).select().run();
+||||||| official-593
+            listener.onItemClick(mItems.get(getLayoutPosition()).track().toggle());
+=======
+            if (!pinnedRows) {
+                listener.onItemClick(mItems.get(getLayoutPosition()).track().toggle());
+                return;
+            }
+            if (ownsPinnedRowView(view)) pinnedListener.onItemClick(pinnedRow.track(), () -> ownsPinnedRowView(view));
+        }
+
+        private boolean ownsPinnedRowView(View view) {
+            if (pinnedRow == null || view != itemView || !view.isEnabled() || !view.isAttachedToWindow() ||
+                    getBindingAdapter() != TrackAdapter.this) return false;
+            int position = getBindingAdapterPosition();
+            return position >= 0 && position < mItems.size() && mItems.get(position) == pinnedRow;
+>>>>>>> custom-593-tv
+        }
+    }
+
+    public record TrackItem(String name, boolean selected, @StringRes int role, Runnable select) {
+    }
+}

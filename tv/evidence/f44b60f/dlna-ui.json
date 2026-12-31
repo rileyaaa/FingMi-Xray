@@ -1,0 +1,304 @@
+{
+  "artifact": {
+    "lane": "dlna-ui",
+    "run": 52924906071,
+    "artifact_id": 18314220156,
+    "artifact_size": 3477261,
+    "artifact_sha256": "ec1cb44e017927e2d76a3a7dcb8f66deb4ac918cd21fdd396031535e038e3f06"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "scope": "Original exact TV APK, emulator-local ordinary SSDP/UPnP SOAP and authored MP4: real CastActivity, frames/time, pause/resume/seek, selection replacement, volume/mute query and remote volume change. Not phone/LAN discovery, LastChange events, races, provider media or physical sound.",
+    "helper": {
+      "purpose": "Disposable emulator-owned network client; ordinary SSDP/HTTP SOAP only, never product internals",
+      "java_source_sha256": "3b1a9dadd664bd92c523ace0ed000a05c0293778256e2aea00bc28849023f030",
+      "dex_sha256": "958f348784cf166e4f92b0dab1112e35fbd8746fcd870442ad1ef9887e472a0d",
+      "build_tools": "37.0.0"
+    },
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "output_setting": "Surface",
+            "dlna": {
+              "state": "PASS",
+              "checks": [
+                "ORDINARY_SSDP_AND_DEVICE_DESCRIPTION",
+                "SOAP_CAST_ACTIVITY_AND_MEDIA_REQUEST",
+                "CAST_ADVANCING_PICTURES_AND_TIME",
+                "PAUSE_AND_TRUE_POSITION_REPORT",
+                "SOAP_SEEK_ACTUAL_PLAYER",
+                "VOLUME_MUTE_AND_TV_KEY_READBACK",
+                "SOAP_RESUME_ADVANCES",
+                "SAME_URL_NEW_SELECTION_PLAYABLE",
+                "DIFFERENT_URL_REPLACEMENT_PLAYABLE",
+                "STOP_AND_NORMAL_RETURN_HOME"
+              ],
+              "scope": "Original exact TV APK, emulator-local ordinary SSDP/UPnP SOAP and authored MP4: real CastActivity, frames/time, pause/resume/seek, selection replacement, volume/mute query and remote volume change. Not phone/LAN discovery, LastChange events, races, provider media or physical sound.",
+              "discovery_output": "TV598_LOCATION aHR0cDovLzEwLjAuMi4xNTo0Mzg1MS91cG5wL2Rldi80MzNiMjlmMy0wYWQ0LTQ3OWQtYTkyZi03OTVlNGNhN2U3ZjAvZGVzYw==\nTV598_DISCOVERY_DONE 1",
+              "description_url": "http://10.0.2.15:43851/upnp/dev/433b29f3-0ad4-479d-a92f-795e4ca7e7f0/desc",
+              "services": {
+                "urn:schemas-upnp-org:service:AVTransport:1": "http://10.0.2.15:43851/upnp/dev/433b29f3-0ad4-479d-a92f-795e4ca7e7f0/svc/upnp-org/AVTransport/action",
+                "urn:schemas-upnp-org:service:ConnectionManager:1": "http://10.0.2.15:43851/upnp/dev/433b29f3-0ad4-479d-a92f-795e4ca7e7f0/svc/upnp-org/ConnectionManager/action",
+                "urn:schemas-upnp-org:service:RenderingControl:1": "http://10.0.2.15:43851/upnp/dev/433b29f3-0ad4-479d-a92f-795e4ca7e7f0/svc/upnp-org/RenderingControl/action"
+              },
+              "initial_session_samples": [
+                [
+                  3,
+                  2604
+                ],
+                [
+                  3,
+                  6690
+                ]
+              ],
+              "changed_sample_bytes": 7168,
+              "paused_position": {
+                "Track": "1",
+                "TrackDuration": "00:03:00",
+                "TrackMetaData": "",
+                "TrackURI": "http://127.0.0.1:43217/cast-one.mp4",
+                "RelTime": "00:00:10",
+                "AbsTime": "00:00:10",
+                "RelCount": "2147483647",
+                "AbsCount": "2147483647"
+              },
+              "initial_volume_mute": [
+                33,
+                "0"
+              ],
+              "volume_observations": [
+                100,
+                40,
+                33
+              ]
+            }
+          },
+          {
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "output_setting": "Texture",
+            "dlna": {
+              "state": "PASS",
+              "checks": [
+                "ORDINARY_SSDP_AND_DEVICE_DESCRIPTION",
+                "SOAP_CAST_ACTIVITY_AND_MEDIA_REQUEST",
+                "CAST_ADVANCING_PICTURES_AND_TIME",
+                "PAUSE_AND_TRUE_POSITION_REPORT",
+                "SOAP_SEEK_ACTUAL_PLAYER",
+                "VOLUME_MUTE_AND_TV_KEY_READBACK",
+                "SOAP_RESUME_ADVANCES",
+                "SAME_URL_NEW_SELECTION_PLAYABLE",
+                "DIFFERENT_URL_REPLACEMENT_PLAYABLE",
+                "STOP_AND_NORMAL_RETURN_HOME"
+              ],
+              "scope": "Original exact TV APK, emulator-local ordinary SSDP/UPnP SOAP and authored MP4: real CastActivity, frames/time, pause/resume/seek, selection replacement, volume/mute query and remote volume change. Not phone/LAN discovery, LastChange events, races, provider media or physical sound.",
+              "discovery_output": "TV598_LOCATION aHR0cDovLzEwLjAuMi4xNTo0MzU3My91cG5wL2Rldi8yOGU2NTQyNi04NmNlLTQ2ZmQtYjE1YS1mMWZiMjkxMGI3MDYvZGVzYw==\nTV598_DISCOVERY_DONE 1",
+              "description_url": "http://10.0.2.15:43573/upnp/dev/28e65426-86ce-46fd-b15a-f1fb2910b706/desc",
+              "services": {
+                "urn:schemas-upnp-org:service:AVTransport:1": "http://10.0.2.15:43573/upnp/dev/28e65426-86ce-46fd-b15a-f1fb2910b706/svc/upnp-org/AVTransport/action",
+                "urn:schemas-upnp-org:service:ConnectionManager:1": "http://10.0.2.15:43573/upnp/dev/28e65426-86ce-46fd-b15a-f1fb2910b706/svc/upnp-org/ConnectionManager/action",
+                "urn:schemas-upnp-org:service:RenderingControl:1": "http://10.0.2.15:43573/upnp/dev/28e65426-86ce-46fd-b15a-f1fb2910b706/svc/upnp-org/RenderingControl/action"
+              },
+              "initial_session_samples": [
+                [
+                  3,
+                  5000
+                ],
+                [
+                  3,
+                  8083
+                ]
+              ],
+              "changed_sample_bytes": 4705,
+              "paused_position": {
+                "Track": "1",
+                "TrackDuration": "00:03:00",
+                "TrackMetaData": "",
+                "TrackURI": "http://127.0.0.1:43217/cast-one.mp4",
+                "RelTime": "00:00:10",
+                "AbsTime": "00:00:10",
+                "RelCount": "2147483647",
+                "AbsCount": "2147483647"
+              },
+              "initial_volume_mute": [
+                33,
+                "0"
+              ],
+              "volume_observations": [
+                100,
+                40,
+                33
+              ]
+            }
+          }
+        ],
+        "reverse_cleanup": true,
+        "cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "output_setting": "Surface",
+            "dlna": {
+              "state": "PASS",
+              "checks": [
+                "ORDINARY_SSDP_AND_DEVICE_DESCRIPTION",
+                "SOAP_CAST_ACTIVITY_AND_MEDIA_REQUEST",
+                "CAST_ADVANCING_PICTURES_AND_TIME",
+                "PAUSE_AND_TRUE_POSITION_REPORT",
+                "SOAP_SEEK_ACTUAL_PLAYER",
+                "VOLUME_MUTE_AND_TV_KEY_READBACK",
+                "SOAP_RESUME_ADVANCES",
+                "SAME_URL_NEW_SELECTION_PLAYABLE",
+                "DIFFERENT_URL_REPLACEMENT_PLAYABLE",
+                "STOP_AND_NORMAL_RETURN_HOME"
+              ],
+              "scope": "Original exact TV APK, emulator-local ordinary SSDP/UPnP SOAP and authored MP4: real CastActivity, frames/time, pause/resume/seek, selection replacement, volume/mute query and remote volume change. Not phone/LAN discovery, LastChange events, races, provider media or physical sound.",
+              "discovery_output": "TV598_LOCATION aHR0cDovLzEwLjAuMi4xNTo0MjAzNy91cG5wL2Rldi9mOGM1MzRiYS1lOTQ4LTRiYTAtOTE0NS0zYzViZGNhNDhjZmQvZGVzYw==\nTV598_DISCOVERY_DONE 1",
+              "description_url": "http://10.0.2.15:42037/upnp/dev/f8c534ba-e948-4ba0-9145-3c5bdca48cfd/desc",
+              "services": {
+                "urn:schemas-upnp-org:service:AVTransport:1": "http://10.0.2.15:42037/upnp/dev/f8c534ba-e948-4ba0-9145-3c5bdca48cfd/svc/upnp-org/AVTransport/action",
+                "urn:schemas-upnp-org:service:ConnectionManager:1": "http://10.0.2.15:42037/upnp/dev/f8c534ba-e948-4ba0-9145-3c5bdca48cfd/svc/upnp-org/ConnectionManager/action",
+                "urn:schemas-upnp-org:service:RenderingControl:1": "http://10.0.2.15:42037/upnp/dev/f8c534ba-e948-4ba0-9145-3c5bdca48cfd/svc/upnp-org/RenderingControl/action"
+              },
+              "initial_session_samples": [
+                [
+                  3,
+                  1694
+                ],
+                [
+                  3,
+                  6533
+                ]
+              ],
+              "changed_sample_bytes": 7281,
+              "paused_position": {
+                "Track": "1",
+                "TrackDuration": "00:03:00",
+                "TrackMetaData": "",
+                "TrackURI": "http://127.0.0.1:43895/cast-one.mp4",
+                "RelTime": "00:00:09",
+                "AbsTime": "00:00:09",
+                "RelCount": "2147483647",
+                "AbsCount": "2147483647"
+              },
+              "initial_volume_mute": [
+                33,
+                "0"
+              ],
+              "volume_observations": [
+                100,
+                40,
+                33
+              ]
+            }
+          },
+          {
+            "engine_setting": "MPV",
+            "state": "PASS",
+            "output_setting": "Texture",
+            "dlna": {
+              "state": "PASS",
+              "checks": [
+                "ORDINARY_SSDP_AND_DEVICE_DESCRIPTION",
+                "SOAP_CAST_ACTIVITY_AND_MEDIA_REQUEST",
+                "CAST_ADVANCING_PICTURES_AND_TIME",
+                "PAUSE_AND_TRUE_POSITION_REPORT",
+                "SOAP_SEEK_ACTUAL_PLAYER",
+                "VOLUME_MUTE_AND_TV_KEY_READBACK",
+                "SOAP_RESUME_ADVANCES",
+                "SAME_URL_NEW_SELECTION_PLAYABLE",
+                "DIFFERENT_URL_REPLACEMENT_PLAYABLE",
+                "STOP_AND_NORMAL_RETURN_HOME"
+              ],
+              "scope": "Original exact TV APK, emulator-local ordinary SSDP/UPnP SOAP and authored MP4: real CastActivity, frames/time, pause/resume/seek, selection replacement, volume/mute query and remote volume change. Not phone/LAN discovery, LastChange events, races, provider media or physical sound.",
+              "discovery_output": "TV598_LOCATION aHR0cDovLzEwLjAuMi4xNTozNzA5My91cG5wL2Rldi9lYTAyNmY5NC01ZjUyLTRlZmYtOTZlOC05ODM0MDNiZjZlMDEvZGVzYw==\nTV598_DISCOVERY_DONE 1",
+              "description_url": "http://10.0.2.15:37093/upnp/dev/ea026f94-5f52-4eff-96e8-983403bf6e01/desc",
+              "services": {
+                "urn:schemas-upnp-org:service:AVTransport:1": "http://10.0.2.15:37093/upnp/dev/ea026f94-5f52-4eff-96e8-983403bf6e01/svc/upnp-org/AVTransport/action",
+                "urn:schemas-upnp-org:service:ConnectionManager:1": "http://10.0.2.15:37093/upnp/dev/ea026f94-5f52-4eff-96e8-983403bf6e01/svc/upnp-org/ConnectionManager/action",
+                "urn:schemas-upnp-org:service:RenderingControl:1": "http://10.0.2.15:37093/upnp/dev/ea026f94-5f52-4eff-96e8-983403bf6e01/svc/upnp-org/RenderingControl/action"
+              },
+              "initial_session_samples": [
+                [
+                  3,
+                  4250
+                ],
+                [
+                  3,
+                  7250
+                ]
+              ],
+              "changed_sample_bytes": 12707,
+              "paused_position": {
+                "Track": "1",
+                "TrackDuration": "00:03:00",
+                "TrackMetaData": "",
+                "TrackURI": "http://127.0.0.1:43895/cast-one.mp4",
+                "RelTime": "00:00:09",
+                "AbsTime": "00:00:09",
+                "RelCount": "2147483647",
+                "AbsCount": "2147483647"
+              },
+              "initial_volume_mute": [
+                33,
+                "0"
+              ],
+              "volume_observations": [
+                100,
+                40,
+                33
+              ]
+            }
+          }
+        ],
+        "reverse_cleanup": true,
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "helper_cleanup": true
+  }
+}

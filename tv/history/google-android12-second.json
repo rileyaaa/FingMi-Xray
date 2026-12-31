@@ -1,0 +1,37 @@
+{
+  "state": "OFFICIAL_ARCHIVE_AND_EMBEDDED_PROPERTY_HAVE_DIFFERENT_REVISION_FIELDS_NOT_STALE_IMAGE",
+  "driver": "8fd249ace1b3b35e08a8f4195f31d7fbbdb0a3b5",
+  "run": 52912697111,
+  "jobs": {
+    "31": 163813688294,
+    "32": 163813687998
+  },
+  "artifacts": [
+    {
+      "id": 18307019374,
+      "size": 12879,
+      "sha256": "afb3b0e8c045edfa9801ce13530b8e5e9651821ef927b114d2ef449b56aac035"
+    },
+    {
+      "id": 18307959945,
+      "size": 12872,
+      "sha256": "b08f99a16b0ae70aff56cac654d36507d5fc9190f3bed9b3a87917d72731827f"
+    }
+  ],
+  "observed": {
+    "31": {
+      "expected_repository_revision": 14,
+      "preinstalled_revision": null,
+      "source_properties_revision": 12
+    },
+    "32": {
+      "expected_repository_revision": 8,
+      "preinstalled_revision": null,
+      "source_properties_revision": 4
+    }
+  },
+  "independent_archive_observation": "Read x86_64/source.properties directly from exact official x86_64-31_r14.zip and x86_64-32_r08.zip using HTTP ranges and zipfile member CRC. Those archives themselves contain Pkg.Revision=12 and4 respectively. Earlier stale-preinstalled interpretation was incorrect: neither image preexisted.",
+  "next": "Verify SDK package.xml registered revision14/8 and embedded source.properties12/4 independently; keep exact official metadata archive URL,size,SHA1,license unchanged.",
+  "android_tests": "Not run in either failed preparation attempt. No product crash conclusion.",
+  "user_action_required": false
+}

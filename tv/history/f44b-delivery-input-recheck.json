@@ -1,0 +1,46 @@
+{
+  "product_source": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+  "state": "EXACT_DURABLE_SOURCE_INPUTS_REASSEMBLED_OFFLINE_NOT_NEW_BUILD",
+  "manifest": "resources/tv598/BUILD_INPUTS.json",
+  "part_digest_and_whole_digest_verified": true,
+  "zip_crc_and_unique_member_names_verified": true,
+  "archives": [
+    {
+      "name": "tv598-component-materials.zip",
+      "artifact_id": 18225511894,
+      "size": 137161679,
+      "sha256": "b692f49079270ca290dc421d79435d481f876a339b46548c21eaa37bbc7cea3e",
+      "parts": [
+        {
+          "file": "tv598-component-materials.zip.part01",
+          "size": 50331648,
+          "sha256": "d32277e4458f45420841f66a58954a1e23972eca39ff7f4115ccdb13d8dcab02"
+        },
+        {
+          "file": "tv598-component-materials.zip.part02",
+          "size": 50331648,
+          "sha256": "44f39d707f95a325a32d8fe5ec0bcbbcdd9ad3f2c77e36ed9d8547a10ea0cec3"
+        },
+        {
+          "file": "tv598-component-materials.zip.part03",
+          "size": 36498383,
+          "sha256": "9ec5007035737041db196a806a9a19f57c02d47c76b1284a1d946427b35843ed"
+        }
+      ]
+    },
+    {
+      "name": "tv598-current-bridge.zip",
+      "artifact_id": 18313045970,
+      "size": 25089311,
+      "sha256": "68dcc5eddc3ec250e83ff5fd3e8f500980268b3456b76677efdf9ce511347906",
+      "parts": [
+        {
+          "file": "tv598-current-bridge.zip.part01",
+          "size": 25089311,
+          "sha256": "68dcc5eddc3ec250e83ff5fd3e8f500980268b3456b76677efdf9ce511347906"
+        }
+      ]
+    }
+  ],
+  "guards": "9 real miniature valid/tamper/order/path/overwrite/symlink checks passed. Never substitutes the existing APK runtime evidence."
+}

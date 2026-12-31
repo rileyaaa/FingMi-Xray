@@ -1,0 +1,12 @@
+{
+  "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+  "artifact_id": 18297887171,
+  "artifact_size": 114717050,
+  "artifact_sha256": "16347dc724000dcec66e73d57d8347b1431211bc4c8a7361209a366e487fa76f",
+  "build_run": 52887307926,
+  "purpose": "Separate same-source native x86 TV settings/JNI/keystore diagnostic; original Java/resources with identical generated binding classes. Never marks original ARM APK passed and never distributes diagnostic APK.",
+  "fixture_tool": "Ubuntu authenticated package when FFmpeg is absent; tool version recorded, not an APK dependency",
+  "driver_revision": "Preserve first failed diagnostic install. Retain original ZIP per-entry storage (especially uncompressed resources.arsc), verify alignment and signature, and retain sanitized INSTALL_* error labels. No app or binding source changes.",
+  "same_package_regression": "14215_LIVE_SOURCE_FIX_COMPLETE_ORDINARY_REGRESSION_20261231",
+  "candidate_rule": "New product/source/signature; rerun strict complete normal entry, never inherit 0940 passes."
+}

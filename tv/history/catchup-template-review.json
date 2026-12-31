@@ -1,0 +1,42 @@
+{
+  "decision": "Retain prior custom replay-template compatibility and URL ownership. Keep upstream598 full EPG dates/Formatters; do not replace with old time-only parser.",
+  "custom_behavior": [
+    "plain and dollar UTC/end/duration aliases",
+    "duration divisor bounds and mixed/repeated substitutions",
+    "literal dollar replacement",
+    "append query/fragment and provider nested question marks preserved",
+    "resolve replay before the exact proxy admission check"
+  ],
+  "classification": "Existing upstream catch-up feature plus our custom compatibility/error-preserving behavior, not a newly invented 598 feature",
+  "test_result": "27 current-parser/resolver/template checks pass, including actual loopback HTTP 200. No RTSP, streaming or Android claim.",
+  "sources": [
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/parser/LiveParser.java",
+      "custom_593_blob": "e2e423af9e880c06a088f6151de67bbd1eeba40e",
+      "official_593_blob": "6f4b7ff3ff95e21851a9a82f90be55fee7b695ed",
+      "upstream_598_blob": "ad47c8ce07f35538d79d69e1126ba9479483567e",
+      "current_sha256": "0d48c5f69f52efb7eb46be84cf6779f8a98d10272bd2183a53003f443f54cbf3"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/LiveApi.java",
+      "custom_593_blob": "ef35f44928efea044893cc8cc6f59b763910ef62",
+      "official_593_blob": "2e167a5ef71ab74cd531f3abdae16d27643e38c2",
+      "upstream_598_blob": "a9d3addda35a378d4138a8064f62c7b5892e5e3c",
+      "current_sha256": "ce925407f2c54082d65b508c5d7fff54ba57ddef5bc0de31e128b413dea4dda9"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Catchup.java",
+      "custom_593_blob": "e72ddc89374673d44ea6db54b0df70445409d5d7",
+      "official_593_blob": "bf52eaa9f9fc4b9a4ed6ab016cd98024e9be4db9",
+      "upstream_598_blob": "6b42cce699c1fb968f629ffee0b7ccacfbd98acd",
+      "current_sha256": "d58f318764c084d8822fb57463f0095293abee60cc33ee440888d0430794791f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/EpgData.java",
+      "custom_593_blob": "3e7b88e29255017f5066ea0f92b9e959148b4800",
+      "official_593_blob": "57716b5bbf38da67cdeb0ee29155da5fade1b948",
+      "upstream_598_blob": "529c63af63a1e26764b9870ebc67bdcea947124a",
+      "current_sha256": "8fa0060f0fc8368aa6f6408ebd5c16e8bf9a0853ed1e675cf93bbbf8eab2ba87"
+    }
+  ]
+}

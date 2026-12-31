@@ -1,0 +1,44 @@
+import java.util.List;
+import android.view.ViewGroup;
+import com.fongmi.android.tv.ui.adapter.TrackAdapter;
+import com.fongmi.android.tv.ui.adapter.TrackAdapter.TrackItem;
+import com.fongmi.android.tv.databinding.AdapterTrackBinding.TrackRoot;
+public class TrackRowNames {
+ static int checks;
+ static void check(boolean value,String name){checks++;if(!value)throw new AssertionError(name);}
+ static TrackAdapter.ViewHolder bind(TrackAdapter a,int p){
+  var h=a.onCreateViewHolder(new ViewGroup(),a.getItemViewType(p));
+  h.bindFixture(a,p);a.onBindViewHolder(h,p);return h;
+ }
+ static String text(TrackAdapter.ViewHolder h){return ((TrackRoot)h.itemView).text.getText().toString();}
+ public static void main(String[] args){
+  int[] calls={0};
+  var a=new TrackAdapter(List.of(new TrackItem("same",false,0,()->calls[0]++),new TrackItem("same",true,22,()->calls[0]+=10)));
+  var first=bind(a,0);var second=bind(a,1);
+  check(text(first).equals("1 · same"),"duplicate first");
+  check(text(second).equals("2 · same"),"duplicate second");
+  check(a.getSelected()==1 && second.itemView.isSelected(),"selection preserved");
+  check(((TrackRoot)second.itemView).role.getText().toString().equals("res:22"),"secondary role preserved");
+  first.itemView.performClick();check(calls[0]==1,"ordinary bound callback");
+  first.bindFixture(a,1);a.onBindViewHolder(first,1);first.itemView.performClick();
+  check(calls[0]==1 && !first.itemView.isEnabled(),"recycled view cannot become different track");
+  var unique=new TrackAdapter(List.of(new TrackItem("English",true,0,()->{}),new TrackItem("中文",false,0,()->{})));
+  check(text(bind(unique,0)).equals("English"),"unique original label");
+  check(text(bind(unique,1)).equals("中文"),"unique unicode label");
+  var blank=new TrackAdapter(List.of(new TrackItem("\u3000\u00a0",false,0,()->{}),new TrackItem("Voice",false,0,()->{})));
+  check(text(bind(blank,0)).equals("1"),"visible unicode blank");
+  check(text(bind(blank,1)).equals("2 · Voice"),"whole ambiguous inventory numbered");
+  var collision=new TrackAdapter(List.of(new TrackItem("1 · foo",false,0,()->{}),new TrackItem("foo",false,0,()->{}),new TrackItem("foo",false,0,()->{})));
+  check(text(bind(collision,0)).equals("1 · 1 · foo"),"provider label cannot collide with generated label");
+  second.bindFixture(unique,1);second.itemView.performClick();check(calls[0]==1,"foreign adapter cannot dispatch");
+  var disabled=bind(a,0);disabled.itemView.setEnabled(false);disabled.itemView.performClick();check(calls[0]==1,"disabled row cannot dispatch");
+  var hidden=bind(a,0);hidden.itemView.setVisibility(8);hidden.itemView.performClick();check(calls[0]==1,"hidden row cannot dispatch");
+  var invalid=bind(a,0);invalid.bindFixture(a,-1);invalid.itemView.performClick();check(calls[0]==1,"removed row cannot dispatch");
+  java.util.function.BooleanSupplier[] ownership={null};
+  var scoped=new TrackAdapter(List.of(new TrackItem("owned",false,0,()->{},owns->ownership[0]=owns)));
+  var row=bind(scoped,0);row.itemView.performClick();
+  check(ownership[0]!=null && ownership[0].getAsBoolean(),"owner callback receives current row guard");
+  row.bindFixture(scoped,-1);check(!ownership[0].getAsBoolean(),"captured row guard sees synchronous retirement");
+  System.out.println("TV598_TRACK_ROWS "+checks+" PASS JVM_DOUBLES_NOT_ANDROID");
+ }
+}

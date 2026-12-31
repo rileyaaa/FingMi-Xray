@@ -1,0 +1,412 @@
+{
+  "artifact": {
+    "lane": "controls-ui",
+    "run": 52907977473,
+    "artifact_id": 18305894492,
+    "artifact_size": 3128669,
+    "artifact_sha256": "0fa05e3299b95745a62cd8a3a2aaea3fa61fc66856efc9fb42e8105570a7c90d"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "6d687f3bd25eef499e3a6860a0d20a11d9434bb40c2f3013662410342d335077",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "e269ac988950e6f4276ea0934bc208b66d036108d2bb5e5b96f11a8e980a3719",
+        "native_libraries": 15,
+        "signer_sha256": "276c0246b82d91e4a4a3af49fcbf52be165858674e5c3f3ce6e95649bbb37a26"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "package": "com.fongmi.android.tv.tv598test",
+    "mode": "controls-ui",
+    "environment": "API30 official x86_64 ARM translation, not physical TV",
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "MKV",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10541
+            ],
+            "session_samples": [
+              [
+                3,
+                10541
+              ],
+              [
+                3,
+                16538
+              ]
+            ],
+            "changed_sample_bytes": 9457,
+            "controls_ui": {
+              "state": "PASS",
+              "steps": [
+                {
+                  "speed_selected": 1.5
+                },
+                {
+                  "speed_reopened": 1.5,
+                  "speed_reset": 1.0
+                },
+                {
+                  "tab": "tabAdjust",
+                  "visible_reset": "subtitleResetAdjust"
+                },
+                {
+                  "tab": "tabOffset",
+                  "visible_reset": "subtitleResetOffset"
+                },
+                {
+                  "offset_before": 0.0,
+                  "offset_after": 0.1
+                },
+                {
+                  "tab": "tabOffset",
+                  "visible_reset": "subtitleResetOffset"
+                },
+                {
+                  "offset_reopened": 0.1,
+                  "offset_reset": 0.0
+                },
+                {
+                  "tab": "tabAdvanced",
+                  "visible_reset": "subtitleResetAdvanced"
+                },
+                {
+                  "tab": "tabAppearance",
+                  "visible_reset": "reset"
+                }
+              ],
+              "scope": "ordinary speed preset/reopen/reset and single selected subtitle offset/readback/reset plus fixed tab reset identity; not audible speed, subtitle time alignment or stale-callback injection",
+              "offset_input": "ordinary remote Down from current reset and Offset tab to omitted Material thumb",
+              "offset_focus_route": [
+                [],
+                [
+                  "subtitleResetOffset"
+                ],
+                [
+                  "tabOffset"
+                ],
+                []
+              ]
+            },
+            "position_ms": [
+              10541,
+              16538
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              9606
+            ],
+            "session_samples": [
+              [
+                3,
+                9606
+              ],
+              [
+                3,
+                12690
+              ]
+            ],
+            "changed_sample_bytes": 11969,
+            "controls_ui": {
+              "state": "PASS",
+              "steps": [
+                {
+                  "speed_selected": 1.5
+                },
+                {
+                  "speed_reopened": 1.5,
+                  "speed_reset": 1.0
+                },
+                {
+                  "tab": "tabAdjust",
+                  "visible_reset": "subtitleResetAdjust"
+                },
+                {
+                  "tab": "tabOffset",
+                  "visible_reset": "subtitleResetOffset"
+                },
+                {
+                  "offset_before": 0.0,
+                  "offset_after": 0.1
+                },
+                {
+                  "tab": "tabOffset",
+                  "visible_reset": "subtitleResetOffset"
+                },
+                {
+                  "offset_reopened": 0.1,
+                  "offset_reset": 0.0
+                },
+                {
+                  "tab": "tabAdvanced",
+                  "visible_reset": "subtitleResetAdvanced"
+                },
+                {
+                  "tab": "tabAppearance",
+                  "visible_reset": "reset"
+                }
+              ],
+              "scope": "ordinary speed preset/reopen/reset and single selected subtitle offset/readback/reset plus fixed tab reset identity; not audible speed, subtitle time alignment or stale-callback injection",
+              "offset_input": "ordinary remote Down from current reset and Offset tab to omitted Material thumb",
+              "offset_focus_route": [
+                [],
+                [
+                  "subtitleResetOffset"
+                ],
+                [
+                  "tabOffset"
+                ],
+                []
+              ]
+            },
+            "position_ms": [
+              9606,
+              12690
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "MKV",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10537
+            ],
+            "session_samples": [
+              [
+                3,
+                10537
+              ],
+              [
+                3,
+                12071
+              ]
+            ],
+            "changed_sample_bytes": 6725,
+            "controls_ui": {
+              "state": "PASS",
+              "steps": [
+                {
+                  "speed_selected": 1.5
+                },
+                {
+                  "speed_reopened": 1.5,
+                  "speed_reset": 1.0
+                },
+                {
+                  "tab": "tabAdjust",
+                  "visible_reset": "subtitleResetAdjust"
+                },
+                {
+                  "tab": "tabOffset",
+                  "visible_reset": "subtitleResetOffset"
+                },
+                {
+                  "offset_before": 0.0,
+                  "offset_after": 0.1
+                },
+                {
+                  "tab": "tabOffset",
+                  "visible_reset": "subtitleResetOffset"
+                },
+                {
+                  "offset_reopened": 0.1,
+                  "offset_reset": 0.0
+                },
+                {
+                  "tab": "tabAdvanced",
+                  "visible_reset": "subtitleResetAdvanced"
+                },
+                {
+                  "tab": "tabAppearance",
+                  "visible_reset": "reset"
+                }
+              ],
+              "scope": "ordinary speed preset/reopen/reset and single selected subtitle offset/readback/reset plus fixed tab reset identity; not audible speed, subtitle time alignment or stale-callback injection",
+              "offset_input": "ordinary remote Down from current reset and Offset tab to omitted Material thumb",
+              "offset_focus_route": [
+                [],
+                [
+                  "subtitleResetOffset"
+                ],
+                [
+                  "tabOffset"
+                ],
+                []
+              ]
+            },
+            "position_ms": [
+              10537,
+              12071
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              11690
+            ],
+            "session_samples": [
+              [
+                3,
+                11690
+              ],
+              [
+                3,
+                14606
+              ]
+            ],
+            "changed_sample_bytes": 11280,
+            "controls_ui": {
+              "state": "PASS",
+              "steps": [
+                {
+                  "speed_selected": 1.5
+                },
+                {
+                  "speed_reopened": 1.5,
+                  "speed_reset": 1.0
+                },
+                {
+                  "tab": "tabAdjust",
+                  "visible_reset": "subtitleResetAdjust"
+                },
+                {
+                  "tab": "tabOffset",
+                  "visible_reset": "subtitleResetOffset"
+                },
+                {
+                  "offset_before": 0.0,
+                  "offset_after": 0.1
+                },
+                {
+                  "tab": "tabOffset",
+                  "visible_reset": "subtitleResetOffset"
+                },
+                {
+                  "offset_reopened": 0.1,
+                  "offset_reset": 0.0
+                },
+                {
+                  "tab": "tabAdvanced",
+                  "visible_reset": "subtitleResetAdvanced"
+                },
+                {
+                  "tab": "tabAppearance",
+                  "visible_reset": "reset"
+                }
+              ],
+              "scope": "ordinary speed preset/reopen/reset and single selected subtitle offset/readback/reset plus fixed tab reset identity; not audible speed, subtitle time alignment or stale-callback injection",
+              "offset_input": "ordinary remote Down from current reset and Offset tab to omitted Material thumb",
+              "offset_focus_route": [
+                [],
+                [
+                  "subtitleResetOffset"
+                ],
+                [
+                  "tabOffset"
+                ],
+                []
+              ]
+            },
+            "position_ms": [
+              11690,
+              14606
+            ],
+            "requested_paths": [
+              "/subtitles.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  }
+}

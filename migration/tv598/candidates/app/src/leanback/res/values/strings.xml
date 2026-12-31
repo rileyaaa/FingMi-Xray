@@ -1,0 +1,34 @@
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <string name="app_name">FongMi-Xray</string>
+
+    <!-- Home -->
+    <string name="home_vod">Vod</string>
+    <string name="home_live">Live</string>
+    <string name="home_search">Search</string>
+    <string name="home_keep">Keep</string>
+    <string name="home_push">Connect</string>
+    <string name="home_setting">Setting</string>
+    <string name="home_history">History</string>
+    <string name="home_recommend">Recommend</string>
+
+    <!-- Collect -->
+    <string name="collect_result">Search results for <xliff:g id="name">%s</xliff:g></string>
+
+    <string name="dialog_action_site_searchable">Choose searchable sites</string>
+    <string name="dialog_action_site_changeable">Choose switchable sites</string>
+    <string name="dialog_action_select_all">Select all</string>
+    <string name="dialog_action_clear_all">Clear selection</string>
+    <string name="dialog_action_grid">Switch to grid</string>
+    <string name="dialog_action_list">Switch to list</string>
+
+    <string name="dialog_source_edit_changed">The source changed. Reopen the editor to save.</string>
+    <string name="backup_restore_storage_required">Allow storage access before backing up or restoring.</string>
+
+    <string name="backup_delete_failed">Could not delete the backup</string>
+    <string name="play_quality_option">Quality option %1$d</string>
+    <string name="tv_keep_state_saved">Keep, saved</string>
+    <string name="tv_keep_state_not_saved">Keep, not saved</string>
+    <string name="history_change_failed">Could not update viewing history</string>
+    <string name="keep_change_failed">Could not update favorites</string>
+</resources>

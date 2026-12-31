@@ -1,0 +1,87 @@
+{
+  "artifact": {
+    "lane": "catalog-ui",
+    "run": 52888125762,
+    "artifact_id": 18298453548,
+    "artifact_size": 6067,
+    "artifact_sha256": "30b308e1159dabe7106c0d951cc82e0e5df02dd7a3c5ee829d78ef154a2aa2c6"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "50d7c568dc7952d8999e81a262f38727c4620e235df70e99adb2cba5d2cb3312",
+        "native_libraries": 15,
+        "signer_sha256": "ca914c347243084b6392d2a80a3cec6fbcad892537d1d3f95ff0b51c136b5a3b"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "32ef1e21f6ede12a17366b0502c9cb1a87283a580389cd5253a7c73146416d1d",
+        "native_libraries": 15,
+        "signer_sha256": "ca914c347243084b6392d2a80a3cec6fbcad892537d1d3f95ff0b51c136b5a3b"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 x86_64 official libndk_translation, not physical TV",
+    "journey": "catalog",
+    "permissions": "runtime/storage pregranted by ADB; first-install permission UX not covered",
+    "reference_helpers": {
+      "commit": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+      "sha256": "1fe214993350eb34200d70ab5f85f9e9fc91f4055f248b62840a1accd98e2214"
+    },
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "sha256": "32ef1e21f6ede12a17366b0502c9cb1a87283a580389cd5253a7c73146416d1d",
+        "installation": "PASS",
+        "entry": "PASS",
+        "catalog_ui": "PASS",
+        "catalog_ui_cases": [
+          {
+            "id": "DETAIL_OWNERS",
+            "state": "PASS",
+            "phases": [
+              "V09_COLLIDING_CARDS",
+              "V09_DELAYED_DETAIL",
+              "V09_REOPEN_SAME_SITE",
+              "V09_NORMAL_EXIT"
+            ],
+            "scope": "synthetic normal remote input and actual delayed HTTP bodies; no media or native Core"
+          },
+          {
+            "id": "RECENT_SEARCH_OWNERS",
+            "state": "PASS",
+            "phases": [
+              "V09_DELAYED_SEARCH",
+              "V09_NORMAL_EXIT"
+            ],
+            "scope": "synthetic normal remote input and actual delayed HTTP bodies; no media or native Core"
+          }
+        ],
+        "test_app_cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  }
+}

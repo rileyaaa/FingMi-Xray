@@ -1,0 +1,378 @@
+{
+  "artifact": {
+    "lane": "subtitle-resume-ui",
+    "run": 52789654372,
+    "artifact_id": 18257536685,
+    "artifact_size": 13562038,
+    "artifact_sha256": "4f65a895a3026b12f12e598e075ad0b569a9b289e94fa1fdbf7b3328131b24fb"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109191464,
+        "sha256": "ee38027559dfea4aa2a5704d4268bff526fd62f5aa33075472f2672851d879ee",
+        "native_libraries": 15,
+        "signer_sha256": "9a6a97a68763c3042c27bae82aea7861386d1e0d358f2097564d45eecc859247"
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114983178,
+        "sha256": "f38a299cc914ca209f517104f61b85cd2491db883ef526c05447dd0a0d1721fa",
+        "native_libraries": 15,
+        "signer_sha256": "9a6a97a68763c3042c27bae82aea7861386d1e0d358f2097564d45eecc859247"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "0940a147fdd05a06e272a0c4d8bdee2e95e96825",
+    "package": "com.fongmi.android.tv.tv598test",
+    "mode": "subtitle-ui",
+    "environment": "API30 official x86_64 ARM translation, not physical TV",
+    "results": [
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10690
+            ],
+            "session_samples": [
+              [
+                3,
+                10690
+              ],
+              [
+                3,
+                13606
+              ]
+            ],
+            "changed_sample_bytes": 8570,
+            "subtitle_ui": {
+              "state": "PASS",
+              "scope": "short cues rendered during ordinary playback before any track switch; two independently paused on/off pixel pairs, with actual play between re-enable and the second pair. Not instantaneous paused short-cue reselection.",
+              "pairs": [
+                {
+                  "position_ms": 16273,
+                  "top_bytes": 0,
+                  "cue_bytes": 13386
+                },
+                {
+                  "position_ms": 19523,
+                  "top_bytes": 0,
+                  "cue_bytes": 13390
+                }
+              ],
+              "captures": [
+                {
+                  "label": "0-enabled",
+                  "position_ms": 16273,
+                  "png_sha256": "716e23c7b4706b4a8e24230f4b172960a2f23f9909a81f733a1398c156443b85"
+                },
+                {
+                  "label": "0-disabled",
+                  "position_ms": 16273,
+                  "png_sha256": "a949c2936fa165ff513716b90c7e7e0e753c3c7128a5974d632ec189df732b11"
+                },
+                {
+                  "label": "1-enabled",
+                  "position_ms": 19523,
+                  "png_sha256": "cec3f0724379db5ba5220f430b448e7040550d58864a3353e9778befafa0e5ad"
+                },
+                {
+                  "label": "1-disabled",
+                  "position_ms": 19523,
+                  "png_sha256": "c0fc88b100456cb2c726eb4986cf9803139546f0ae9ff8382d9be2c960be162c"
+                }
+              ]
+            },
+            "position_ms": [
+              10690,
+              13606
+            ],
+            "requested_paths": [
+              "/subtitles-periodic.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              32856
+            ],
+            "session_samples": [
+              [
+                3,
+                32856
+              ],
+              [
+                3,
+                35940
+              ]
+            ],
+            "changed_sample_bytes": 4167,
+            "subtitle_ui": {
+              "state": "PASS",
+              "scope": "short cues rendered during ordinary playback before any track switch; two independently paused on/off pixel pairs, with actual play between re-enable and the second pair. Not instantaneous paused short-cue reselection.",
+              "pairs": [
+                {
+                  "position_ms": 37773,
+                  "top_bytes": 0,
+                  "cue_bytes": 13391
+                },
+                {
+                  "position_ms": 41190,
+                  "top_bytes": 0,
+                  "cue_bytes": 13366
+                }
+              ],
+              "captures": [
+                {
+                  "label": "0-enabled",
+                  "position_ms": 37773,
+                  "png_sha256": "4ac458ec05361e0df926b66172178837c11896d393aa6c2ff4d32ebc4cf2d6dc"
+                },
+                {
+                  "label": "0-disabled",
+                  "position_ms": 37773,
+                  "png_sha256": "1eb4bb880800a0754888859d80ed30979290a567652be879eee0e817f5b27e0a"
+                },
+                {
+                  "label": "1-enabled",
+                  "position_ms": 41190,
+                  "png_sha256": "61016ea8d90854f1b058981cdc85a21ba4b61020301ed60fb18d910ad52e77f1"
+                },
+                {
+                  "label": "1-disabled",
+                  "position_ms": 41190,
+                  "png_sha256": "d31114dd2f7aa4dbb4104e606d21f137bf586d23c59cd4041b3f834acc32b06c"
+                }
+              ]
+            },
+            "position_ms": [
+              32856,
+              35940
+            ],
+            "requested_paths": [
+              "/subtitles-periodic.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality",
+            "ordinary_resume": {
+              "state": "PASS",
+              "previous_playing_ms": 13606,
+              "reopened_playing_ms": 32856,
+              "same_pid": true,
+              "scope": "ordinary exit and same VIEW reopen, persisted later position and rendered short cues; no injected seek/history or long unindexed cue claim"
+            }
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10106
+            ],
+            "session_samples": [
+              [
+                3,
+                10106
+              ],
+              [
+                3,
+                13190
+              ]
+            ],
+            "changed_sample_bytes": 5873,
+            "subtitle_ui": {
+              "state": "PASS",
+              "scope": "short cues rendered during ordinary playback before any track switch; two independently paused on/off pixel pairs, with actual play between re-enable and the second pair. Not instantaneous paused short-cue reselection.",
+              "pairs": [
+                {
+                  "position_ms": 15690,
+                  "top_bytes": 0,
+                  "cue_bytes": 13380
+                },
+                {
+                  "position_ms": 18773,
+                  "top_bytes": 0,
+                  "cue_bytes": 13385
+                }
+              ],
+              "captures": [
+                {
+                  "label": "0-enabled",
+                  "position_ms": 15690,
+                  "png_sha256": "31a076602d3392a5e181a4176c39016224ae84b21934be683a8a52b9a28df34e"
+                },
+                {
+                  "label": "0-disabled",
+                  "position_ms": 15690,
+                  "png_sha256": "7addd0cc56360a636ca2f59625a591a7bb8b818ce0454e392495026db0ea60b9"
+                },
+                {
+                  "label": "1-enabled",
+                  "position_ms": 18773,
+                  "png_sha256": "9542360935f1a245b97a528b7a0975d6fed2f83f3c441d648a9bb9e525867866"
+                },
+                {
+                  "label": "1-disabled",
+                  "position_ms": 18773,
+                  "png_sha256": "6a756ee65789ba97df8a0119b9d41c6393534e441454a077741e50960bd8444d"
+                }
+              ]
+            },
+            "position_ms": [
+              10106,
+              13190
+            ],
+            "requested_paths": [
+              "/subtitles-periodic.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MKV",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              30940
+            ],
+            "session_samples": [
+              [
+                3,
+                30940
+              ],
+              [
+                3,
+                34023
+              ]
+            ],
+            "changed_sample_bytes": 10532,
+            "subtitle_ui": {
+              "state": "PASS",
+              "scope": "short cues rendered during ordinary playback before any track switch; two independently paused on/off pixel pairs, with actual play between re-enable and the second pair. Not instantaneous paused short-cue reselection.",
+              "pairs": [
+                {
+                  "position_ms": 36273,
+                  "top_bytes": 0,
+                  "cue_bytes": 13379
+                },
+                {
+                  "position_ms": 39690,
+                  "top_bytes": 0,
+                  "cue_bytes": 13380
+                }
+              ],
+              "captures": [
+                {
+                  "label": "0-enabled",
+                  "position_ms": 36273,
+                  "png_sha256": "d41e131206f4bdd802de109d983fa69f2b0ed32f3891f4e86820ccc2527163ac"
+                },
+                {
+                  "label": "0-disabled",
+                  "position_ms": 36273,
+                  "png_sha256": "14508330d38450b5c293163350548c0526702adc1b1f0c29ea565a14b5bb7429"
+                },
+                {
+                  "label": "1-enabled",
+                  "position_ms": 39690,
+                  "png_sha256": "7a666a1f0e9edd57a24d3a9cda3f21ce436718c36cdde0b3d8bfcffc827504d8"
+                },
+                {
+                  "label": "1-disabled",
+                  "position_ms": 39690,
+                  "png_sha256": "c45c839b5ec56bf877f4d9c768b4ff1d598a3f2e7ee9075bfec66f3345ee06bd"
+                }
+              ]
+            },
+            "position_ms": [
+              30940,
+              34023
+            ],
+            "requested_paths": [
+              "/subtitles-periodic.mkv"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality",
+            "ordinary_resume": {
+              "state": "PASS",
+              "previous_playing_ms": 13190,
+              "reopened_playing_ms": 30940,
+              "same_pid": true,
+              "scope": "ordinary exit and same VIEW reopen, persisted later position and rendered short cues; no injected seek/history or long unindexed cue claim"
+            }
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "subtitle_fixture": "subtitles-periodic.mkv",
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "menu_driver": {
+      "package": "org.fingmi.tv598uiautomation",
+      "sha256": "24eb95ad3ba978e6ab3f17c8abccd36836a1e5eb54fbc4c4d83570ce9566180d",
+      "scope": "ordinary accessibility reads and remote keys, own target package; no app field or method hooks"
+    },
+    "menu_driver_cleanup": true
+  },
+  "scope": "Exact historical successful run and declared observations only; no other UI/hardware acceptance implied"
+}

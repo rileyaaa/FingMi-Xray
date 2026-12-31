@@ -1,0 +1,11 @@
+{
+  "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+  "artifact_id": 18311759133,
+  "artifact_size": 114737610,
+  "artifact_sha256": "66c52b0257acadfed91aaa11071c5d3f39c2ba12b235d7588d2ea090872f37ea",
+  "build_run": 52924217209,
+  "purpose": "Independent normal remote-only keyboard edits on both ABIs; no media, external network, IME or voice claim",
+  "driver_revision": "Second: retain first failure after seven successful checkpoints per ABI. Shell repeat-only longpress is not a timed View hold; use actual stationary long-touch for clear and explicitly do not claim remote-held clear.",
+  "same_package_regression": "f44b_STRICT_SHARE_AND_AUTOMATIC_PCM_FRESH_FULL_REGRESSION_20261231",
+  "candidate_rule": "Exact newly builtf44b pair; no4aa0/14215/0940 pass transfer."
+}

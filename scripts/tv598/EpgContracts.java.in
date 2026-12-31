@@ -1,0 +1,113 @@
+package com.fongmi.android.tv.bean;
+
+import com.fongmi.android.tv.api.loader.EpgLoader;
+import com.sun.net.httpserver.HttpServer;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.Consumer;
+import okhttp3.*;
+
+public final class EpgContracts {
+    static final ZoneId Z=ZoneId.of("Asia/Taipei");
+    static final String D="2026-05-12";
+    static int passed;
+    static void check(String name,boolean ok){if(!ok)throw new AssertionError(name);passed++;System.out.println("PASS "+name);}
+    static String row(String title,String start,String end){return "{\"title\":\""+title+"\",\"start\":\""+start+"\",\"end\":\""+end+"\"}";}
+    static String json(String day,String rows){return "{\"date\":\""+day+"\",\"epg_data\":["+rows+"]}";}
+    static Epg parse(String rows){return Epg.objectFrom(json(D,rows),"station",D,Z);}
+    static Channel channel(String url){Channel c=new Channel();c.source=url;return c;}
+    public static void main(String[] args)throws Exception{
+        Epg clean=parse(row("ordinary","01:00","02:00"));
+        check("ordinary JSON",clean.getList().size()==1&&clean.getKey().equals("station"));
+        check("explicit wrong requested day",Epg.objectFrom(json("2026-05-11",row("wrong","01:00","02:00")),"station",D,Z).getDate().isEmpty());
+        check("missing envelope is unknown",Epg.objectFrom("{}","station",D,Z).getDate().isEmpty());
+        check("explicit empty with requested fallback date",Epg.objectFrom("{\"epg_data\":[]}","station",D,Z).equal(D));
+        check("invalid rows are not confirmed empty",parse(row("bad","not-time","02:00")).getDate().isEmpty());
+        check("bad typed row is isolated",parse("{\"start\":{},\"end\":[]},null,"+row("good","01:00","02:00")).getList().size()==1);
+        check("null row is isolated",parse("null,"+row("good","01:00","02:00")).getList().size()==1);
+        check("mixed-second duplicate is one airing",parse(row("same","01:00","02:00")+","+row("same","01:00:00","02:00:00")).getList().size()==1);
+        check("different ends remain separate",parse(row("same","01:00","02:00")+","+row("same","01:00","03:00")).getList().size()==2);
+        check("stable chronological order",parse(row("later","03:00","04:00")+","+row("earlier","01:00","02:00")).getList().get(0).getTitle().equals("earlier"));
+        Epg full=parse(row("full",D+" 01:00",D+" 02:00"));
+        check("upstream full dates retained",full.getList().size()==1);
+        check("full backwards dates not rolled forward",parse(row("bad",D+" 02:00",D+" 01:00")).getDate().isEmpty());
+        check("clock-only midnight rollover",parse(row("overnight","23:00","01:00")).getList().get(0).getEndTime()>parse(row("overnight","23:00","01:00")).getList().get(0).getStartTime());
+        check("zero interval rejected",parse(row("zero","01:00","01:00")).getDate().isEmpty());
+        check("DST missing local time rejected",Epg.objectFrom(json("2026-03-08",row("gap","02:30","04:00")),"station","2026-03-08",ZoneId.of("America/New_York")).getDate().isEmpty());
+        Epg overlap=parse(row("a","01:00","03:00")+","+row("b","02:00","04:00"));
+        overlap.selected(LocalDate.parse(D).atTime(2,30).atZone(Z).toInstant().toEpochMilli());
+        check("only one selected overlapping airing",overlap.getList().stream().filter(EpgData::isSelected).count()==1);
+        Epg empty=Epg.create("station",D);empty.markConfirmedEmptyTvGuide(1000);
+        check("empty TTL valid before expiry",empty.hasUsableTvGuide(60999));
+        check("empty TTL expires at boundary",!empty.hasUsableTvGuide(61000));
+        check("nonempty guide not bounded by negative TTL",clean.hasUsableTvGuide(Long.MAX_VALUE));
+
+        HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        AtomicInteger requests=new AtomicInteger();AtomicReference<String> mode=new AtomicReference<>("valid");
+        AtomicReference<Channel> retire=new AtomicReference<>();
+        server.createContext("/",exchange->{
+            requests.incrementAndGet();
+            String date=exchange.getRequestURI().getPath();date=date.substring(date.lastIndexOf('/')+1);
+            if(!date.matches("\\d{4}-\\d{2}-\\d{2}"))date=LocalDate.now(Z).toString();
+            Channel changed=retire.getAndSet(null);if(changed!=null)changed.line++;
+            String selected=mode.get();
+            String body=switch(selected){
+                case "xml"->"SYNTHETIC_PARSED_XML";
+                case "empty"->json(date,"");
+                case "malformed"->"{\"epg_data\":[{\"start\":{}}]}";
+                case "wrong"->json("1900-01-01",row("wrong","01:00","02:00"));
+                default->json(date,row("synthetic","01:00","02:00"));
+            };
+            byte[] bytes=body.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(selected.equals("http-error")?403:200,bytes.length);
+            try(var out=exchange.getResponseBody()){out.write(bytes);}
+        });
+        server.start();
+        OkHttpClient client=new OkHttpClient();
+        String base="http://127.0.0.1:"+server.getAddress().getPort();
+        Consumer<Runnable> commit=Runnable::run;
+        try{
+            Channel c=channel(base+"/dated/{date}");c.history=3;
+            AtomicInteger publications=new AtomicInteger();
+            new EpgLoader(c,Z,client,commit).load(publications::incrementAndGet);
+            check("upstream extended history retained",c.getDataList().size()==5);
+            check("today published before adjacent days",publications.get()==5);
+            int before=requests.get();new EpgLoader(c,Z,client,commit).load(()->{});
+            check("populated days reused",requests.get()==before);
+            mode.set("http-error");c=channel(base+"/dated/{date}");new EpgLoader(c,Z,client,commit).load(()->{});
+            check("HTTP failure not cached",c.getDataList().isEmpty());
+            mode.set("wrong");c=channel(base+"/dated/{date}");new EpgLoader(c,Z,client,commit).load(()->{});
+            check("wrong day not cached",c.getDataList().isEmpty());
+            mode.set("malformed");c=channel(base+"/dated/{date}");new EpgLoader(c,Z,client,commit).load(()->{});
+            check("malformed response not cached",c.getDataList().isEmpty());
+            mode.set("empty");android.os.SystemClock.now=1000;
+            c=channel(base+"/dated/{date}");new EpgLoader(c,Z,client,commit).load(()->{});
+            check("confirmed empty stored",c.getDataList().size()==3);
+            before=requests.get();new EpgLoader(c,Z,client,commit).load(()->{});
+            check("confirmed empty throttles retry",requests.get()==before);
+            android.os.SystemClock.now=61000;mode.set("valid");
+            new EpgLoader(c,Z,client,commit).load(()->{});
+            check("expired empty replaced by fresh data",requests.get()==before+3&&c.getDataList().stream().allMatch(x->!x.getList().isEmpty()));
+            c=channel(base+"/dated/{date}");new EpgLoader(c,Z,client,ignored->{}).load(()->{});
+            check("retired owner denies cache write",c.getDataList().isEmpty());
+            c=channel(base+"/dated/{date}");retire.set(c);new EpgLoader(c,Z,client,commit).load(()->{});
+            check("line switch denies stale cache write",c.getDataList().isEmpty());
+            c=channel(base+"/shared");new EpgLoader(c,Z,client,commit).load();
+            check("shared path also uses scoped client",c.getDataList().size()==1);
+            c=channel(base+"/dated/{date}");before=requests.get();
+            new EpgLoader(c,Z,request->{throw new IllegalStateException("closed owner");},commit).load(()->{});
+            check("scoped call failure never falls back",c.getDataList().isEmpty()&&requests.get()==before);
+            c=channel(base+"/dated/{date}");EpgLoader cancelled=new EpgLoader(c,Z,client,commit);cancelled.cancel();
+            before=requests.get();cancelled.load(()->{});
+            check("cancelled loader issues no request",requests.get()==before);
+            mode.set("xml");c=channel(base+"/dated/{date}");before=requests.get();
+            new EpgLoader(c,Z,client,commit).load(()->{});
+            check("dated XML admits bundled neighbours from typed parser boundary",c.getDataList().size()==3&&requests.get()==before+1);
+            check("bundled guide retains XML kind",c.getDataList().stream().allMatch(Epg::isXml));
+            System.out.println("TV598_EPG_CONTRACTS "+passed+" PASS HOST_JSON_HTTP_NOT_ANDROID");
+        }finally{server.stop(0);client.dispatcher().executorService().shutdownNow();client.connectionPool().evictAll();}
+    }
+}

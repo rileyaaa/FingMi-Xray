@@ -1,0 +1,229 @@
+{
+  "state": "LIFECYCLE_STOP_OBSERVED_REAL_CONNECTION_NOT_REACHED",
+  "checker_source": "691ae7c5f9aa63e04899773ebb824177aa243b74",
+  "checker_build_run": 52923436449,
+  "checker_artifact_id": 18312099020,
+  "checker_artifact_size": 24482720,
+  "checker_artifact_sha256": "339654e5cda9a0520209e595c4526c7e3c2d31c649bdc8e29d1947895f7fa127",
+  "binary_sha256": "7bd5a359eb0b15b85ea0861b7be7d435b3e67fd7a40937157f003568b453e981",
+  "runtime": {
+    "after": {
+      "HeapAlloc": 3753040,
+      "HeapInuse": 5472256,
+      "HeapSys": 11698176,
+      "StackInuse": 884736,
+      "Goroutines": 3,
+      "FDs": 7
+    },
+    "authorized_socks_reference": {
+      "http_status": 0,
+      "response_received": false
+    },
+    "before": {
+      "HeapAlloc": 1399672,
+      "HeapInuse": 2473984,
+      "HeapSys": 7733248,
+      "StackInuse": 655360,
+      "Goroutines": 2,
+      "FDs": 7
+    },
+    "core_version": "26.11.9",
+    "cycles": [
+      {
+        "after_stop": {
+          "HeapAlloc": 3114744,
+          "HeapInuse": 6045696,
+          "HeapSys": 11763712,
+          "StackInuse": 819200,
+          "Goroutines": 3,
+          "FDs": 7
+        },
+        "before": {
+          "HeapAlloc": 2314208,
+          "HeapInuse": 3506176,
+          "HeapSys": 7733248,
+          "StackInuse": 655360,
+          "Goroutines": 3,
+          "FDs": 7
+        },
+        "cycle": 1,
+        "http_statuses": [
+          0
+        ],
+        "owned_listeners_closed": true,
+        "requests_succeeded": false,
+        "started": {
+          "HeapAlloc": 1859832,
+          "HeapInuse": 3244032,
+          "HeapSys": 7700480,
+          "StackInuse": 688128,
+          "Goroutines": 5,
+          "FDs": 9
+        },
+        "state": "FAIL",
+        "stop_succeeded": true
+      },
+      {
+        "after_stop": {
+          "HeapAlloc": 3528816,
+          "HeapInuse": 6168576,
+          "HeapSys": 11698176,
+          "StackInuse": 884736,
+          "Goroutines": 3,
+          "FDs": 7
+        },
+        "before": {
+          "HeapAlloc": 3127064,
+          "HeapInuse": 6053888,
+          "HeapSys": 11763712,
+          "StackInuse": 819200,
+          "Goroutines": 3,
+          "FDs": 7
+        },
+        "cycle": 2,
+        "http_statuses": [
+          0
+        ],
+        "owned_listeners_closed": true,
+        "requests_succeeded": false,
+        "started": {
+          "HeapAlloc": 2631704,
+          "HeapInuse": 4595712,
+          "HeapSys": 11730944,
+          "StackInuse": 851968,
+          "Goroutines": 5,
+          "FDs": 9
+        },
+        "state": "FAIL",
+        "stop_succeeded": true
+      },
+      {
+        "after_stop": {
+          "HeapAlloc": 3378752,
+          "HeapInuse": 6119424,
+          "HeapSys": 11796480,
+          "StackInuse": 786432,
+          "Goroutines": 3,
+          "FDs": 7
+        },
+        "before": {
+          "HeapAlloc": 3541144,
+          "HeapInuse": 6176768,
+          "HeapSys": 11698176,
+          "StackInuse": 884736,
+          "Goroutines": 3,
+          "FDs": 7
+        },
+        "cycle": 3,
+        "http_statuses": [
+          0
+        ],
+        "owned_listeners_closed": true,
+        "requests_succeeded": false,
+        "started": {
+          "HeapAlloc": 2682160,
+          "HeapInuse": 4677632,
+          "HeapSys": 11730944,
+          "StackInuse": 851968,
+          "Goroutines": 5,
+          "FDs": 9
+        },
+        "state": "FAIL",
+        "stop_succeeded": true
+      },
+      {
+        "after_stop": {
+          "HeapAlloc": 3500936,
+          "HeapInuse": 5709824,
+          "HeapSys": 11730944,
+          "StackInuse": 851968,
+          "Goroutines": 3,
+          "FDs": 7
+        },
+        "before": {
+          "HeapAlloc": 3391096,
+          "HeapInuse": 6127616,
+          "HeapSys": 11796480,
+          "StackInuse": 786432,
+          "Goroutines": 3,
+          "FDs": 7
+        },
+        "cycle": 4,
+        "http_statuses": [
+          0
+        ],
+        "owned_listeners_closed": true,
+        "requests_succeeded": false,
+        "started": {
+          "HeapAlloc": 2758480,
+          "HeapInuse": 4800512,
+          "HeapSys": 11763712,
+          "StackInuse": 819200,
+          "Goroutines": 5,
+          "FDs": 9
+        },
+        "state": "FAIL",
+        "stop_succeeded": true
+      },
+      {
+        "after_stop": {
+          "HeapAlloc": 3751448,
+          "HeapInuse": 5472256,
+          "HeapSys": 11698176,
+          "StackInuse": 884736,
+          "Goroutines": 3,
+          "FDs": 7
+        },
+        "before": {
+          "HeapAlloc": 3513248,
+          "HeapInuse": 5718016,
+          "HeapSys": 11730944,
+          "StackInuse": 851968,
+          "Goroutines": 3,
+          "FDs": 7
+        },
+        "cycle": 5,
+        "http_statuses": [
+          0
+        ],
+        "owned_listeners_closed": true,
+        "requests_succeeded": false,
+        "started": {
+          "HeapAlloc": 2716576,
+          "HeapInuse": 4734976,
+          "HeapSys": 11730944,
+          "StackInuse": 851968,
+          "Goroutines": 5,
+          "FDs": 9
+        },
+        "state": "FAIL",
+        "stop_succeeded": true
+      }
+    ],
+    "forced_gc": false,
+    "go": "go1.27.5",
+    "scope": "Local Linux production bridge with explicitly user-authorized temporary node. HEAD only: no media body, private config, endpoint, credential or network error text is emitted. Not Android/JNI/playback or a proof of leak-free operation.",
+    "state": "FAIL_OR_PARTIAL_LOCAL_RUNTIME",
+    "checker_source": "691ae7c5f9aa63e04899773ebb824177aa243b74",
+    "exit_code": 1,
+    "owned_process_exited": true,
+    "private_input_removed_on_return": true
+  },
+  "network_classification": {
+    "direct_head": {
+      "status": 200
+    },
+    "socks_failure": {
+      "stage": "TCP",
+      "error_type": "OSError",
+      "errno": 101
+    },
+    "vless_failure": {
+      "stage": "EDGE_TCP",
+      "error_type": "gaierror",
+      "errno": -3
+    },
+    "scope": "Authorized endpoint reachability only; TLS verification retained, no private values or response body stored; WS upgrade is not Xray authentication/playback."
+  },
+  "interpretation": "Direct public metadataHEAD200, but this local execution environment could not open the authorized SOCKS TCP endpoint (ENETUNREACH) or resolve the VLESS edge (temporary name failure). No node authentication/connection/playback pass and no assertion server is broken. Five original production Start/Stop cycles closed both owned listeners; FDs returned7 each; goroutines3 stable after first cycle. Heap allocations fluctuate without forcedGC; not a leak-free/physicalAndroid claim. Process exited and ephemeral input/logs removed. No private node, endpoint, credential or media payload is retained."
+}

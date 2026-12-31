@@ -1,0 +1,43 @@
+import java.util.*;import java.util.function.*;
+import okhttp3.Call;
+import com.fingmi593.tv.ProtectedCatchup;
+import com.fongmi.android.tv.bean.*;
+import com.fongmi.android.tv.playback.live.LiveSourceAdmission;
+public class ProtectedCatchupUi {
+ static int checks;static void yes(boolean v){checks++;if(!v)throw new AssertionError("ui-check="+checks);}
+ static class MediaMetadata{}
+ static class Catalog{long getTimeout(){return 10000;}}
+ static class Result{
+  String url="https://media.example.com/list.strm";Map<String,String>headers=Map.of("X-Token","synthetic");ProtectedCatchup replay;
+  com.github.catvod.utils.Auth.Context auth=new com.github.catvod.utils.Auth.Context();boolean timeshift=true;
+  String getRealUrl(){return url;}Map<String,String>getHeader(){return headers;}ProtectedCatchup getHeldCatchup(){return replay;}
+  void setTimeshift(Object o){timeshift=false;}void setAuth(com.github.catvod.utils.Auth.Context a){auth=a;}void replaceHeaders(Map<String,String> h){headers=h;}void setUrl(String u){url=u;}
+ }
+ interface Pointer{void resolved(String a,Map<String,String>h,boolean c);}
+ static class Pipe{
+  Call.Factory calls=request->{throw new AssertionError("socket attempted");};Pointer ready;int stopped,discarded;
+  void stop(){stopped++;}void discardIfInstalledFactory(Call.Factory c){yes(c==calls);discarded++;}
+  void openLive(Object catalog,BooleanSupplier owner,Consumer<Call.Factory>done,Runnable fail,Runnable reset){yes(owner.getAsBoolean());done.accept(calls);}
+  void resolveHeldPointer(Call.Factory c,String p,Map<String,String>h,BooleanSupplier owner,Pointer ready,Runnable failed){yes(c==calls&&owner.getAsBoolean()&&p.endsWith(".strm"));this.ready=ready;}
+ }
+ Pipe fingmiPipe=new Pipe();Catalog catalog=new Catalog(),mRouteCatalog=catalog;String mPlaybackKey="old";boolean binding=true;int starts,blocked,guides;Result installed;String installedKey;
+ Catalog getHome(){return catalog;}boolean fingmiLiveAuto(){return false;}boolean isBindingOwner(){return binding;}void stopWebPlayback(){}boolean canAttachScopedHttpPlayback(Result r,boolean p){return true;}
+ void scopedPlaybackBlocked(){blocked++;}void resetPlaybackForError(String s){blocked++;}
+ boolean startScopedLivePointerPlayback(String key,Result r,long timeout,long position,MediaMetadata m,Call.Factory c,LiveSourceAdmission.Ticket held){yes(held.isCurrent()&&binding&&c==fingmiPipe.calls&&timeout==10000&&position==7000);starts++;installed=r;installedKey=key;return true;}
+ void openGuide(LiveSourceAdmission.Ticket h,Call.Factory c){guides++;}
+ @METHOD@
+ record Session(ProtectedCatchupUi ui,LiveSourceAdmission.Owner owner){}
+ static Session start(String type,String target){
+  var u=new ProtectedCatchupUi();Catchup c=Catchup.create();c.setType(type);c.setSource(target);EpgData d=new EpgData();d.setStartTime(1710000000000L);d.setEndTime(1710000600000L);
+  Result r=new Result();r.replay=ProtectedCatchup.capture(c,d);var o=new LiveSourceAdmission.Owner();u.startHeldLivePointer(r,7000,new MediaMetadata(),o.replace(true));yes(u.starts==0&&u.fingmiPipe.ready!=null);return new Session(u,o);
+ }
+ public static void main(String[]args){
+  var s=start("append","?from={utc}&to=${end}");var u=s.ui;u.fingmiPipe.ready.resolved("https://media.example.com/stream",Map.of("X-Token","synthetic"),false);
+  yes(u.starts==1&&u.guides==1&&u.installedKey.equals("https://media.example.com/list.strm")&&u.installed.url.equals("https://media.example.com/stream?from=1710000000&to=1710000600")&&!u.installed.timeshift&&u.installed.headers.size()==1);
+  s=start("default","https://other.example.com/replay?from={utc}");u=s.ui;u.fingmiPipe.ready.resolved("https://media.example.com/stream",Map.of("X-Token","synthetic"),false);yes(u.starts==1&&u.installed.headers.isEmpty()&&u.installed.auth==com.github.catvod.utils.Auth.Context.NONE);
+  s=start("default","https://127.0.0.1/replay");u=s.ui;u.fingmiPipe.ready.resolved("https://media.example.com/stream",Map.of(),false);yes(u.starts==0&&u.fingmiPipe.stopped==1&&u.blocked==1&&u.mPlaybackKey.equals("old"));
+  s=start("append","?from={utc}");u=s.ui;s.owner.retire();u.fingmiPipe.ready.resolved("https://media.example.com/stream",Map.of(),false);yes(u.starts==0&&u.fingmiPipe.stopped==0&&u.mPlaybackKey.equals("old"));
+  s=start("append","?from={utc}");u=s.ui;u.binding=false;u.fingmiPipe.ready.resolved("https://media.example.com/stream",Map.of(),false);yes(u.starts==0&&u.blocked==0);
+  System.out.println("TV598_PROTECTED_CATCHUP_UI "+checks+" CHECKS ACTUAL_METHOD_INERT_PIPE_AND_PLAYER_NOT_ANDROID");
+ }
+}

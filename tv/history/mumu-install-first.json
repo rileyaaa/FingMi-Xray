@@ -1,0 +1,320 @@
+{
+  "run": 52899562249,
+  "driver": "73f0c9f0d302b34cd8541e8d54b48790239edc5c",
+  "artifact_id": 18303776052,
+  "artifact_size": 26152212,
+  "artifact_sha256": "7e1c69954d0d25b7fafb44f6045f3820a2ecdb51440c4c7fe7139151c048956f",
+  "receipt": {
+    "bytes": 6302104,
+    "signatureStatus": "Valid",
+    "clickedControl": "Install now on byte-identical reviewed 640x440 initial screen",
+    "source": "https://api.mumuplayer.com/api/dl/win?channel=gw-win-download",
+    "installRequested": true,
+    "cleanupRequested": true,
+    "company": "NetEase, Inc.",
+    "installedProducts": [
+      {
+        "version": "6.8.24.0",
+        "location": "D:\\Program Files\\Netease\\MuMuPlayer",
+        "publisher": "Netease",
+        "name": "MuMuPlayer"
+      }
+    ],
+    "userInteractive": true,
+    "signer": "CN=Netease Interactive Entertainment Pte. Ltd., O=Netease Interactive Entertainment Pte. Ltd., L=Singapore, C=SG, SERIALNUMBER=201931099Z, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=SG",
+    "productVersion": "1.0.0.0",
+    "fileVersion": "2022",
+    "state": "APPROVED_OFFICIAL_INSTALLATION_OBSERVATION_NOT_EMULATOR_ACCEPTANCE",
+    "scope": "Authorized temporary official MuMu CI only. Click only the exact visually reviewed initial Install now screen once. Never click further account, payment, terms, security or optional prompts. Record subsequent windows for review; no image or translation library redistribution.",
+    "sha256": "ddc58f4c6e51f90cdb789d2efdc73538709f895b783f6b2099272c48ce71794f",
+    "clickedSample": 1,
+    "signerThumbprint": "B2910DC12D92355FB10109F5989DD7D746BD760C",
+    "installClicked": true,
+    "observation_transitions": [
+      {
+        "sample": 0,
+        "elapsedSeconds": 12.1772241,
+        "process_names": [
+          "crashpad_handler.exe",
+          "mumu-official-bootstrap.exe",
+          "nemu-downloader.exe"
+        ],
+        "windows": [
+          {
+            "name": "MuMuPlayer",
+            "class": "PageTab",
+            "bounds": [
+              192.0,
+              140.0,
+              640.0,
+              440.0
+            ],
+            "screenshot": "setup-0-8440.png",
+            "labels": []
+          }
+        ]
+      },
+      {
+        "sample": 2,
+        "elapsedSeconds": 45.951344,
+        "process_names": [
+          "MuMu-setup-nxmain-V1.8.24.6331-overseas-1216224210.exe",
+          "MuMuDownloader.exe",
+          "conhost.exe",
+          "crashpad_handler.exe",
+          "mumu-official-bootstrap.exe",
+          "nemu-downloader.exe"
+        ],
+        "windows": [
+          {
+            "name": "MuMuPlayer",
+            "class": "PageTab",
+            "bounds": [
+              192.0,
+              140.0,
+              640.0,
+              440.0
+            ],
+            "screenshot": "setup-2-8440.png",
+            "labels": []
+          }
+        ]
+      },
+      {
+        "sample": 3,
+        "elapsedSeconds": 66.0397378,
+        "process_names": [
+          "MuMu-setup-mumu15-V15.8.24.6330-overseas-1216224517.exe",
+          "MuMuDownloader.exe",
+          "conhost.exe",
+          "crashpad_handler.exe",
+          "mumu-official-bootstrap.exe",
+          "nemu-downloader.exe"
+        ],
+        "windows": [
+          {
+            "name": "MuMuPlayer",
+            "class": "PageTab",
+            "bounds": [
+              192.0,
+              140.0,
+              640.0,
+              440.0
+            ],
+            "screenshot": "setup-3-8440.png",
+            "labels": []
+          }
+        ]
+      },
+      {
+        "sample": 6,
+        "elapsedSeconds": 126.4234793,
+        "process_names": [
+          "MuMu-setup-nxmain-V1.8.24.6331-overseas-1216224210.exe",
+          "MuMuDownloader.exe",
+          "conhost.exe",
+          "crashpad_handler.exe",
+          "mumu-official-bootstrap.exe",
+          "nemu-downloader.exe"
+        ],
+        "windows": [
+          {
+            "name": "MuMuPlayer",
+            "class": "PageTab",
+            "bounds": [
+              192.0,
+              140.0,
+              640.0,
+              440.0
+            ],
+            "screenshot": "setup-6-8440.png",
+            "labels": []
+          }
+        ]
+      },
+      {
+        "sample": 7,
+        "elapsedSeconds": 146.5365387,
+        "process_names": [
+          "CefViewWing.exe",
+          "MuMuNxDevice.exe",
+          "MuMuNxMain.exe",
+          "MuMuNxSVC.exe",
+          "MuMuPlayerRemoteBackend.exe",
+          "MuMuPlayerRemoteHealthd.exe",
+          "MuMuPlayerRemoteService.exe",
+          "aria2.exe",
+          "conhost.exe",
+          "crashpad_handler.exe"
+        ],
+        "windows": [
+          {
+            "name": "Android Device",
+            "class": "ShellWindow",
+            "bounds": [
+              36.0,
+              70.0,
+              960.0,
+              580.0
+            ],
+            "screenshot": "setup-7-10184.png",
+            "labels": [
+              "98%",
+              "Having startup issues?"
+            ]
+          },
+          {
+            "name": "MuMuPlayer",
+            "class": "NxMainWindow",
+            "bounds": [
+              86.0,
+              94.0,
+              860.0,
+              580.0
+            ],
+            "screenshot": "setup-7-9920.png",
+            "labels": [
+              "7-Day Free Trial",
+              "Ad-Free Experience",
+              "Close",
+              "Game Booster",
+              "Game Translation",
+              "Member-Exclusive Skins",
+              "Message Center",
+              "MuMuPlayer",
+              "Premium",
+              "Remote Control",
+              "Start free trial",
+              "Try Premium free for 7 days",
+              "View details",
+              "macOS Access"
+            ]
+          }
+        ]
+      },
+      {
+        "sample": 9,
+        "elapsedSeconds": 188.2957001,
+        "process_names": [
+          "CefViewWing.exe",
+          "MuMuNxDevice.exe",
+          "MuMuNxMain.exe",
+          "MuMuNxSVC.exe",
+          "MuMuPlayerRemoteBackend.exe",
+          "MuMuPlayerRemoteHealthd.exe",
+          "MuMuPlayerRemoteService.exe",
+          "aria2.exe",
+          "conhost.exe",
+          "crashpad_handler.exe"
+        ],
+        "windows": [
+          {
+            "name": "Android Device",
+            "class": "ShellWindow",
+            "bounds": [
+              36.0,
+              70.0,
+              960.0,
+              580.0
+            ],
+            "screenshot": "setup-9-10184.png",
+            "labels": [
+              "MuMuNxDevice",
+              "nemudisplay"
+            ]
+          },
+          {
+            "name": "MuMuPlayer",
+            "class": "NxMainWindow",
+            "bounds": [
+              86.0,
+              94.0,
+              860.0,
+              580.0
+            ],
+            "screenshot": "setup-9-9920.png",
+            "labels": [
+              "7-Day Free Trial",
+              "Ad-Free Experience",
+              "Close",
+              "Game Booster",
+              "Game Translation",
+              "Member-Exclusive Skins",
+              "Message Center",
+              "MuMuPlayer",
+              "Premium",
+              "Remote Control",
+              "Start free trial",
+              "Try Premium free for 7 days",
+              "View details",
+              "macOS Access"
+            ]
+          }
+        ]
+      },
+      {
+        "sample": 29,
+        "elapsedSeconds": 597.4437078,
+        "process_names": [
+          "CefViewWing.exe",
+          "MuMuNxDevice.exe",
+          "MuMuNxMain.exe",
+          "MuMuNxSVC.exe",
+          "MuMuPlayerRemoteBackend.exe",
+          "MuMuPlayerRemoteHealthd.exe",
+          "MuMuPlayerRemoteService.exe",
+          "aria2.exe",
+          "conhost.exe",
+          "crashpad_handler.exe"
+        ],
+        "windows": [
+          {
+            "name": "Android Device",
+            "class": "ShellWindow",
+            "bounds": [
+              36.0,
+              70.0,
+              960.0,
+              580.0
+            ],
+            "screenshot": "setup-29-10184.png",
+            "labels": [
+              "MuMuNxDevice",
+              "nemudisplay"
+            ]
+          },
+          {
+            "name": "MuMuPlayer",
+            "class": "NxMainWindow",
+            "bounds": [
+              86.0,
+              94.0,
+              860.0,
+              580.0
+            ],
+            "screenshot": "setup-29-9920.png",
+            "labels": [
+              "7-Day Free Trial",
+              "Ad-Free Experience",
+              "Close",
+              "Game Booster",
+              "Game Translation",
+              "Member-Exclusive Skins",
+              "Message Center",
+              "MuMuPlayer",
+              "Premium",
+              "Remote Control",
+              "Start free trial",
+              "Try Premium free for 7 days",
+              "View details",
+              "macOS Access"
+            ]
+          }
+        ]
+      }
+    ],
+    "full_observation_count": 30,
+    "full_raw_receipt": "Verified artifact: mumu-observation/installer-observation.json"
+  },
+  "assessment": "Official signed6.8.24 installed and Android Device shell became visible; no account/payment/security prompts clicked. Guest ADB/ABI/core initialization not tested yet."
+}

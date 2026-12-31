@@ -1,0 +1,107 @@
+name: TV 598 isolated MPV font diagnostic
+"on":
+  workflow_dispatch:
+  push:
+    branches: [tv-598-clean]
+    paths: ['.ac/tv598-font-control.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: tv598-font-control-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  font-control:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/tv-598-clean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          path: current
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: 8d50133253ad856672bff0b656a3a4b7ffdea421
+          persist-credentials: false
+          path: reference
+      - name: Read pinned test artifact identity
+        id: input
+        run: |
+          python3 -I -B - <<'PY'
+          import json,os,re
+          from pathlib import Path
+          plan=json.loads(Path('current/.ac/tv598-font-control.json').read_text())
+          assert type(plan['artifact_id']) is int and plan['artifact_id']>0
+          assert re.fullmatch('[a-f0-9]{40}',plan['source_commit'])
+          assert re.fullmatch('[a-f0-9]{64}',plan['artifact_sha256'])
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              print('artifact_id='+str(plan['artifact_id']),file=out)
+              print('source='+plan['source_commit'],file=out)
+          PY
+      - name: Download and verify the exact split pair
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.input.outputs.artifact_id }}
+        run: |
+          set -euo pipefail
+          gh api "repos/rileyaaa/FingMi-Xray/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/tv598-apks.zip"
+          python3 -I -B current/scripts/tv598/stage-test-apks.py "$RUNNER_TEMP/tv598-apks.zip" current/.ac/tv598-font-control.json "$RUNNER_TEMP/tv598-pair"
+      - name: Prepare official API30 image without accepting new SDK licenses
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test -c /dev/kvm
+          test -d /run/systemd/system
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          python3 -I -B -u current/scripts/tv598/android-entry-test.py prepare "$RUNNER_TEMP/tv598-avd" "$ANDROID_HOME" "$GITHUB_WORKSPACE/reference"
+      - name: Generate synthetic pictures and steady test tones
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            timeout 120 sudo -n apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -qq
+            timeout 180 sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version > "$RUNNER_TEMP/tv598-avd/FIXTURE_TOOL.txt"
+          python3 -I -B -u current/scripts/tv598/android-media-test.py fixtures "$RUNNER_TEMP/tv598-avd" --subtitle-pair
+      - name: Build a separate no-permission native font control
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          python3 -I -B current/scripts/tv598/build-font-control.py "$RUNNER_TEMP/tv598-pair" "$ANDROID_HOME" "$RUNNER_TEMP/tv598-avd/synthetic-media/subtitles-periodic.mkv" "$RUNNER_TEMP/font-control"
+      - name: Observe native option readback and authored subtitle output without network
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ "$(stat -c %G /dev/kvm)" = kvm ]; then extra+=(-p SupplementaryGroups=kvm); fi
+          sudo -n /usr/bin/systemd-run --quiet --wait --pipe --collect --service-type=exec \
+            "--unit=tv598-font-control-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            "--uid=$(id -u)" "--gid=$(id -g)" "--working-directory=$RUNNER_TEMP/tv598-avd" \
+            -p PrivateNetwork=yes -p NoNewPrivileges=yes -p PrivateTmp=yes \
+            -p RuntimeMaxSec=500 -p TimeoutStopSec=15 "${extra[@]}" \
+            -- /usr/bin/python3 -I -B -u "$GITHUB_WORKSPACE/current/scripts/tv598/android-font-control.py" \
+            "$RUNNER_TEMP/tv598-avd" "$ANDROID_HOME" "$GITHUB_WORKSPACE/reference" "$RUNNER_TEMP/font-control"
+      - name: Preserve actual observations without treating missing cases as passes
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tv598-font-control-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/tv598-avd/font-control-results/
+            ${{ runner.temp }}/font-control/CONTROL.json
+            ${{ runner.temp }}/tv598-avd/MEDIA_INPUTS.json
+            ${{ runner.temp }}/tv598-avd/FIXTURE_TOOL.txt
+            ${{ runner.temp }}/tv598-avd/environment.json
+            ${{ runner.temp }}/tv598-pair/APK_MANIFEST.json
+            ${{ runner.temp }}/tv598-pair/SOURCE_ARTIFACT.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retire this disposable emulator unit
+        if: always()
+        run: |
+          sudo -n systemctl stop "tv598-font-control-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.service" || true

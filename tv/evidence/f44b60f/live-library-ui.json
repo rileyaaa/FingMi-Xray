@@ -1,0 +1,505 @@
+{
+  "artifact": {
+    "lane": "live-library-ui",
+    "run": 52924906154,
+    "artifact_id": 18313342679,
+    "artifact_size": 2296932,
+    "artifact_sha256": "9de41ce27737459ba0e059dfb5051b72eb6baa6aba3c657ded0f2f52d28e7217"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "environment": "API30 translated, not physical TV",
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "id": "NORMAL_LIVE-LIBRARY_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "NORMAL_LIVE_IMPORT",
+              "FIRST_CHANNEL_PLAYING",
+              "REMOTE_SWITCH_PLAYING",
+              "FIRST_NAMELESS_SAVED",
+              "SECOND_NAMELESS_INDEPENDENT",
+              "PROVIDER_KEEP_UNCHANGED",
+              "BOTH_NAMELESS_COLD_PERSISTENCE",
+              "PROVIDER_KEEP_UNCHANGED",
+              "ONLY_CHOSEN_NAMELESS_REMOVED",
+              "PROVIDER_KEEP_UNCHANGED",
+              "PROVIDER_ROWS_NOT_DELETED",
+              "REMOVAL_COLD_PERSISTENCE",
+              "REMAINING_NAMELESS_ACTUALLY_PLAYING",
+              "NORMAL_LIVE_EXIT"
+            ],
+            "output_setting": "Surface",
+            "stations": [
+              {
+                "number": "0",
+                "path": "/clip0.mp4",
+                "position_ms": [
+                  2874,
+                  10363
+                ],
+                "changed_sample_bytes": 9593
+              },
+              {
+                "number": "1",
+                "path": "/clip1.mp4",
+                "position_ms": [
+                  2828,
+                  7352
+                ],
+                "changed_sample_bytes": 11880
+              }
+            ],
+            "last_station_observation": {
+              "expected": "1",
+              "sample": [
+                "1",
+                3,
+                0
+              ],
+              "requests": [
+                "/clip0.mp4",
+                "/clip1.mp4"
+              ],
+              "owner_current": true
+            },
+            "navigation": {
+              "state": "PASS",
+              "scope": "ordinary TAB leaves touch mode; same fullscreen owner and stable input focus; no channel key used"
+            },
+            "live_library": {
+              "state": "PASS",
+              "checks": [
+                "FIRST_NAMELESS_SAVED",
+                "SECOND_NAMELESS_INDEPENDENT",
+                "PROVIDER_KEEP_UNCHANGED",
+                "BOTH_NAMELESS_COLD_PERSISTENCE",
+                "PROVIDER_KEEP_UNCHANGED",
+                "ONLY_CHOSEN_NAMELESS_REMOVED",
+                "PROVIDER_KEEP_UNCHANGED",
+                "PROVIDER_ROWS_NOT_DELETED",
+                "REMOVAL_COLD_PERSISTENCE",
+                "REMAINING_NAMELESS_ACTUALLY_PLAYING"
+              ],
+              "scope": "two distinct nameless stations saved/read back/one removed/cold persistence; identically named provider Keep stays separate; ordinary row inputs only, not stale callback or real-provider claim",
+              "last_operation": {
+                "operation": "play203",
+                "stage": [
+                  "PLAY_REMAINING"
+                ]
+              },
+              "ordinary_operations": [
+                {
+                  "operation": "save202",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "202"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "save203",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "202"
+                    },
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "provider",
+                  "observed_rows": [
+                    {
+                      "name": "ProviderSentinel",
+                      "number": "204"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "both",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "202"
+                    },
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "both",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "202"
+                    },
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "provider",
+                  "observed_rows": [
+                    {
+                      "name": "ProviderSentinel",
+                      "number": "204"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "remove202",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "provider",
+                  "observed_rows": [
+                    {
+                      "name": "ProviderSentinel",
+                      "number": "204"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "source",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "202"
+                    },
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "one",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "play203",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                }
+              ],
+              "remaining_playback": {
+                "path": "/anon3.mp4",
+                "positions_ms": [
+                  2882,
+                  7235
+                ],
+                "changed_sample_bytes": 11874
+              }
+            },
+            "scope": "normal M3U import and Home Live; two matching station titles/real requests/changing frames/advancing time, one actual D-pad channel switch, pause/resume/exit; separate catchup_ui evidence when present, otherwise no catch-up claim; no rapid switching, proxy or physical TV claim"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "id": "NORMAL_LIVE-LIBRARY_PLAYBACK",
+            "engine_setting": "EXO",
+            "state": "PASS",
+            "phases": [
+              "NORMAL_LIVE_IMPORT",
+              "FIRST_CHANNEL_PLAYING",
+              "REMOTE_SWITCH_PLAYING",
+              "FIRST_NAMELESS_SAVED",
+              "SECOND_NAMELESS_INDEPENDENT",
+              "PROVIDER_KEEP_UNCHANGED",
+              "BOTH_NAMELESS_COLD_PERSISTENCE",
+              "PROVIDER_KEEP_UNCHANGED",
+              "ONLY_CHOSEN_NAMELESS_REMOVED",
+              "PROVIDER_KEEP_UNCHANGED",
+              "PROVIDER_ROWS_NOT_DELETED",
+              "REMOVAL_COLD_PERSISTENCE",
+              "REMAINING_NAMELESS_ACTUALLY_PLAYING",
+              "NORMAL_LIVE_EXIT"
+            ],
+            "output_setting": "Surface",
+            "stations": [
+              {
+                "number": "0",
+                "path": "/clip0.mp4",
+                "position_ms": [
+                  1906,
+                  7434
+                ],
+                "changed_sample_bytes": 8099
+              },
+              {
+                "number": "1",
+                "path": "/clip1.mp4",
+                "position_ms": [
+                  1817,
+                  7432
+                ],
+                "changed_sample_bytes": 9081
+              }
+            ],
+            "last_station_observation": {
+              "expected": "1",
+              "sample": [
+                "1",
+                3,
+                0
+              ],
+              "requests": [
+                "/clip0.mp4",
+                "/clip1.mp4"
+              ],
+              "owner_current": true
+            },
+            "navigation": {
+              "state": "PASS",
+              "scope": "ordinary TAB leaves touch mode; same fullscreen owner and stable input focus; no channel key used"
+            },
+            "live_library": {
+              "state": "PASS",
+              "checks": [
+                "FIRST_NAMELESS_SAVED",
+                "SECOND_NAMELESS_INDEPENDENT",
+                "PROVIDER_KEEP_UNCHANGED",
+                "BOTH_NAMELESS_COLD_PERSISTENCE",
+                "PROVIDER_KEEP_UNCHANGED",
+                "ONLY_CHOSEN_NAMELESS_REMOVED",
+                "PROVIDER_KEEP_UNCHANGED",
+                "PROVIDER_ROWS_NOT_DELETED",
+                "REMOVAL_COLD_PERSISTENCE",
+                "REMAINING_NAMELESS_ACTUALLY_PLAYING"
+              ],
+              "scope": "two distinct nameless stations saved/read back/one removed/cold persistence; identically named provider Keep stays separate; ordinary row inputs only, not stale callback or real-provider claim",
+              "last_operation": {
+                "operation": "play203",
+                "stage": [
+                  "PLAY_REMAINING"
+                ]
+              },
+              "ordinary_operations": [
+                {
+                  "operation": "save202",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "202"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "save203",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "202"
+                    },
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "provider",
+                  "observed_rows": [
+                    {
+                      "name": "ProviderSentinel",
+                      "number": "204"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "both",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "202"
+                    },
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "both",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "202"
+                    },
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "provider",
+                  "observed_rows": [
+                    {
+                      "name": "ProviderSentinel",
+                      "number": "204"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "remove202",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "provider",
+                  "observed_rows": [
+                    {
+                      "name": "ProviderSentinel",
+                      "number": "204"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "source",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "202"
+                    },
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "one",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                },
+                {
+                  "operation": "play203",
+                  "observed_rows": [
+                    {
+                      "name": "",
+                      "number": "203"
+                    }
+                  ],
+                  "state": "PASS"
+                }
+              ],
+              "remaining_playback": {
+                "path": "/anon3.mp4",
+                "positions_ms": [
+                  1763,
+                  7433
+                ],
+                "changed_sample_bytes": 4529
+              }
+            },
+            "scope": "normal M3U import and Home Live; two matching station titles/real requests/changing frames/advancing time, one actual D-pad channel switch, pause/resume/exit; separate catchup_ui evidence when present, otherwise no catch-up claim; no rapid switching, proxy or physical TV claim"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "live_driver": {
+      "package": "org.fingmi.tv598liveautomation",
+      "sha256": "0cb33aa7867a10e049ec93949f91c992cb428004aecbcd80020b01673ede4e41",
+      "scope": "ordinary live group/row reads and touch/remote input, own target package; no product fields/methods"
+    },
+    "live_driver_cleanup": true
+  }
+}

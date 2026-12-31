@@ -1,0 +1,192 @@
+{
+  "state": "ARM64_C_REGISTER_REPRODUCES_TRANSLATOR_SIGILL_WITH_RAW_AUXV_NOT_GO_ROOT_CAUSE_PROOF",
+  "run": 52892452520,
+  "driver": "148a7060aa1b696935ec8ea1739544c8fcf4d6bb",
+  "artifact_id": 18299502740,
+  "artifact_size": 11972,
+  "artifact_sha256": "8315f9a03e97f19c168254053b2b276769b0dcab67b09699be5f07358064d770",
+  "receipt": {
+    "scope": "C/JNI only in fresh permissionless diagnostic processes; no Go or Xray, no product/library/image changes; missing register support is not a TV or Hisense result",
+    "results": [
+      {
+        "abi": "x86_64",
+        "file": "x86_64.apk",
+        "sha256": "9885b2d7a87fd1fb3e0aaa9c97120779fea460602b92a07af1563697e101540f",
+        "native_sha256": "95053f7a96d5872a5732f269167b2a40a8253cbb75c335521d053451b049de47",
+        "cases": [
+          {
+            "mode": 0,
+            "state": "PASS",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_395049981",
+              "PROBE_ENTER_0",
+              "PROBE_RETURN_42",
+              "PASS"
+            ],
+            "process_alive": true
+          },
+          {
+            "mode": 1,
+            "state": "PASS",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_395049981",
+              "PROBE_ENTER_1",
+              "PROBE_RETURN_395049981",
+              "PASS"
+            ],
+            "process_alive": true
+          },
+          {
+            "mode": 4,
+            "state": "PASS",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_395049981",
+              "PROBE_ENTER_4",
+              "PROBE_RETURN_395049981",
+              "PASS"
+            ],
+            "process_alive": true
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "arm64-v8a",
+        "file": "arm64-v8a.apk",
+        "sha256": "dcf5052df6704fb6e08855b76632eccdd443165e4a272615ddd672392547e185",
+        "native_sha256": "a9cedf2100a4639edcc9b058569c1a89713efbad1d2a70a6443837706fef3778",
+        "cases": [
+          {
+            "mode": 0,
+            "state": "PASS",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_0",
+              "PROBE_ENTER_0",
+              "PROBE_RETURN_42",
+              "PASS"
+            ],
+            "process_alive": true
+          },
+          {
+            "mode": 1,
+            "state": "PASS",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_0",
+              "PROBE_ENTER_1",
+              "PROBE_RETURN_0",
+              "PASS"
+            ],
+            "process_alive": true
+          },
+          {
+            "mode": 2,
+            "state": "SKIPPED_NOT_ADVERTISED",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_0",
+              "NOT_ADVERTISED"
+            ],
+            "process_alive": true
+          },
+          {
+            "mode": 3,
+            "state": "SKIPPED_NOT_ADVERTISED",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_0",
+              "NOT_ADVERTISED"
+            ],
+            "process_alive": true
+          },
+          {
+            "mode": 4,
+            "state": "PASS",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_395049981",
+              "PROBE_ENTER_4",
+              "PROBE_RETURN_395049981",
+              "PASS"
+            ],
+            "process_alive": true
+          },
+          {
+            "mode": 5,
+            "state": "INCOMPLETE_OR_CRASHED",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_395049981",
+              "PROBE_ENTER_5"
+            ],
+            "process_alive": false,
+            "diagnostic": {
+              "scope": "exact no-network disposable synthetic control process only",
+              "native": [
+                "NATIVE_OWNED SIGILL SI_TKILL",
+                "NATIVE_TOMBSTONE_ABI X86_64",
+                "NATIVE_FRAME 00 LIBC pc=000b1c77 id=edf0af8d613e7bdf6a416ec8f4edeb0d",
+                "NATIVE_FRAME 01 TRANSLATOR pc=001442b0 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 02 TRANSLATOR pc=0013bdc4 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 03 TRANSLATOR pc=0013ae26 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 04 TRANSLATOR pc=00170d3e id=8d5bb5ddeee9364830ea3d7d46ef98b9"
+              ]
+            }
+          },
+          {
+            "mode": 6,
+            "state": "INCOMPLETE_OR_CRASHED",
+            "phases": [
+              "LOAD_ENTER",
+              "LOAD_RETURN",
+              "HWCAP_395049981",
+              "PROBE_ENTER_6"
+            ],
+            "process_alive": false,
+            "diagnostic": {
+              "scope": "exact no-network disposable synthetic control process only",
+              "native": [
+                "NATIVE_OWNED SIGILL SI_TKILL",
+                "NATIVE_TOMBSTONE_ABI X86_64",
+                "NATIVE_FRAME 00 LIBC pc=000b1c77 id=edf0af8d613e7bdf6a416ec8f4edeb0d",
+                "NATIVE_FRAME 01 TRANSLATOR pc=001442b0 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 02 TRANSLATOR pc=0013bdc4 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 03 TRANSLATOR pc=0013ae26 id=8d5bb5ddeee9364830ea3d7d46ef98b9",
+                "NATIVE_FRAME 04 TRANSLATOR pc=00170d3e id=8d5bb5ddeee9364830ea3d7d46ef98b9"
+              ]
+            }
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    }
+  },
+  "observed": [
+    "C/JNI baseline loads in both ABIs.",
+    "ARM64 libc getauxval reports HWCAP 0, while its own raw /proc/self/auxv returns the same 395049981 value as native x86_64 on this runner.",
+    "Raw capability sets bit11; guarded MIDR and ISAR0 probes each terminate with redacted SIGILL translator frames matching the shape of the existing Go control failure."
+  ],
+  "inference": "The declared CPU capability path is a concrete emulator mismatch. It is a plausible ARM64 Go initialization lead, not a demonstrated sole cause or ARMv7 diagnosis. No runtime patch or crypto change has been applied.",
+  "old_comparison": "User has now suggested testing the preserved 563 Core or package in this same environment. Locate exact matched bindings and native bytes without replacing the current product."
+}

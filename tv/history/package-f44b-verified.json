@@ -1,0 +1,65 @@
+{
+  "state": "EXACT_SOURCE_SIGNED_DUAL_ABI_PACKAGE_VERIFIED_RUNTIME_PENDING",
+  "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+  "build_run": 52924217209,
+  "build_job": 163851324502,
+  "artifact": {
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "artifact_id": 18311759133,
+    "artifact_size": 114737610,
+    "artifact_sha256": "66c52b0257acadfed91aaa11071c5d3f39c2ba12b235d7588d2ea090872f37ea",
+    "build_run": 52924217209
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      }
+    ]
+  },
+  "native_comparison_to_4aa0": [
+    {
+      "abi": "arm64-v8a",
+      "unchanged_native_libraries": 14,
+      "changed_current_source_bridge": [
+        "lib/arm64-v8a/libgojni.so"
+      ],
+      "bridge_sha256": "456d5ed68bd6a586e8c176ad46554e67d67ec6bd78e20471f675030ae7f48575"
+    },
+    {
+      "abi": "armeabi-v7a",
+      "unchanged_native_libraries": 14,
+      "changed_current_source_bridge": [
+        "lib/armeabi-v7a/libgojni.so"
+      ],
+      "bridge_sha256": "908f02bf6d15cd8b2ba30ac399f82f95ef717c0fcc2c83f6512f1cdd8b2e3646"
+    }
+  ],
+  "bridge_source": "4d8fc50defb36e6a652696db18ad2a1a555f9b19",
+  "limits": [
+    "14 native libraries per ABI byte-identical; only reviewed current-source bridge changed.",
+    "Same Xray-core26.11.9; no dependency upgrade or downgrade.",
+    "CI signature and package identity verified; local ZIP/ABI/JNI/source identity independently verified.",
+    "No Android runtime pass transferred from older package; fresh regression pending."
+  ]
+}

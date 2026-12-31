@@ -1,0 +1,41 @@
+{
+  "state": "MATCHING_OLD_AND_NEW_ARM64_CPU_IDENTIFICATION_INSTRUCTION_AT_OBSERVED_FAILURE",
+  "runs": [
+    52894529503
+  ],
+  "observed_images": [
+    35,
+    36
+  ],
+  "inputs": "Exact prior old/current native SHA identities in native-old-current-exact.json, not rebuilt substitutes",
+  "addresses": [
+    {
+      "input": "old",
+      "pc": "0x10b4d50",
+      "file_offset": "0x10b4d50",
+      "instruction_bytes": "000038d5e00700f9c0035fd600000000",
+      "first_instruction_little_endian": "0xd5380000",
+      "symbol": [
+        "internal/cpu.getMIDR.abi0",
+        "go.go:?"
+      ]
+    },
+    {
+      "input": "current",
+      "pc": "0xc91850",
+      "file_offset": "0xc91850",
+      "instruction_bytes": "000038d5e00700f9c0035fd600000000",
+      "first_instruction_little_endian": "0xd5380000",
+      "symbol": [
+        "??",
+        "??:0"
+      ]
+    }
+  ],
+  "interpretation": "ELF PT_LOAD mapping resolves each recorded relative PC to these file bytes. Old published core retained a symbol identifying internal/cpu.getMIDR.abi0. Current stripped core has identical 16 bytes at its observed PC, including MRS MIDR_EL1 as the first instruction. This strengthens the CPU-identity/translator startup diagnosis, not an inference that protocol configuration or crypto algorithms are broken.",
+  "scope_limits": [
+    "ARMv7 separate cause remains unresolved",
+    "Not proof that every current Go path or physical device passes",
+    "No runtime, CPU feature, crypto or image patch applied"
+  ]
+}

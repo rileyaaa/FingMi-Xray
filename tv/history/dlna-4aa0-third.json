@@ -1,0 +1,13 @@
+{
+  "state": "PASS_ORIGINAL_DUAL_ABI_EXO_MPV_OWNED_DLNA_NOT_PHYSICAL_LAN",
+  "driver": "68845c1fe10fd807cf88c1d1d0cb3ab21a779a12",
+  "lane": "dlna-ui",
+  "run": 52917103342,
+  "artifact_id": 18309204937,
+  "artifact_size": 3463858,
+  "artifact_sha256": "9341badb9d89c6c111e0f46eea8330d96c22f0d637a9a92fe7a27fbd70de186a",
+  "evidence": "tv/evidence/4aa0ff4/dlna-ui.json",
+  "scope": "Original exact TV APK, emulator-local ordinary SSDP/UPnP SOAP and authored MP4: real CastActivity, frames/time, pause/resume/seek, selection replacement, volume/mute query and remote volume change. Not phone/LAN discovery, LastChange events, races, provider media or physical sound.",
+  "prior_failure": "tv/history/dlna-4aa0-second.json",
+  "interpretation": "All4 complete ordinary casts passed, including system volume key while actually playing, exactly40 to33 returned by renderer. Paused-emulator volume-key attempt remains recorded and is not generalized to physical-TV behavior. No product or dependency changes."
+}

@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package bridge
+
+// This test starts only owned loopback processes and authored HTTP content.
+// It exercises the unmodified production Start/Stop source, not Android/JNI.
+import (
+ "encoding/json"
+ "encoding/binary"
+ "strings"
+ "sync"
+ "fmt"
+ "io"
+ "net"
+ "net/http"
+ "net/http/httptest"
+ "net/url"
+ "os"
+ "runtime"
+ "strconv"
+ "sync/atomic"
+ "testing"
+ "time"
+
+ "github.com/xtls/xray-core/core"
+ "golang.org/x/net/dns/dnsmessage"
+)
+
+func TestOwnedLoopbackDestinationGuard(t *testing.T) {
+ const user = "synthetic-local-user"
+ const password = "synthetic-local-password-12345"
+ const uuid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+ const payload = "TV598 owned loopback native guard response"
+ var hits atomic.Int64
+ media := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request) {
+  if r.URL.Path!="/guard-probe" {http.NotFound(w,r);return}
+  hits.Add(1);w.Header().Set("Content-Type","text/plain");fmt.Fprint(w,payload)
+ }))
+ defer media.Close()
+ _, mediaPort, err := net.SplitHostPort(media.Listener.Addr().String());if err!=nil {t.Fatal(err)}
+ reserve := func() int {
+  l,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil {t.Fatal(e)}
+  p:=l.Addr().(*net.TCPAddr).Port;l.Close();return p
+ }
+ node, controlHTTP, productSOCKS, productHTTP := reserve(),reserve(),reserve(),reserve()
+ seen:=map[int]bool{}
+ for _,p:=range []int{node,controlHTTP,productSOCKS,productHTTP} {if seen[p] {t.Fatal("PORT_COLLISION")};seen[p]=true}
+ startCore:=func(cfg doc)*core.Instance {
+  b,e:=json.Marshal(cfg);if e!=nil {t.Fatal(e)}
+  instance,e:=core.StartInstance("json",b);if e!=nil {t.Fatalf("OWNED_CORE_START: %v",e)}
+  t.Cleanup(func(){if e:=instance.Close();e!=nil {t.Errorf("OWNED_CORE_CLEANUP: %v",e)}})
+  return instance
+ }
+ // Every received request can reach only this test's exact local HTTP port.
+ // Even the control has no arbitrary public destination or DNS fallback.
+ startCore(doc{"log":doc{"loglevel":"none"},
+  "inbounds":[]doc{{"listen":"127.0.0.1","port":node,"protocol":"vless","settings":doc{"clients":[]doc{{"id":uuid}},"decryption":"none"},"streamSettings":doc{"network":"raw","security":"none"}}},
+  "outbounds":[]doc{{"protocol":"freedom","settings":doc{"redirect":"127.0.0.1:"+mediaPort,"finalRules":[]doc{{"action":"allow","network":"tcp","ip":[]string{"127.0.0.1/32"},"port":mediaPort},{"action":"block","delay":"0"}}}}}})
+ link:=fmt.Sprintf("vless://%s@127.0.0.1:%d?encryption=none&security=none&type=tcp",uuid,node)
+ // Independent fixture control deliberately omits the product policy. It
+ // proves every synthetic address maps to owned content before testing denial.
+ selected,e:=convertLink(link,"",false);if e!=nil {t.Fatal(e)}
+ startCore(doc{"log":doc{"loglevel":"none"},"inbounds":[]doc{{"listen":"127.0.0.1","port":controlHTTP,"protocol":"http","settings":doc{"accounts":[]doc{{"user":user,"pass":password}}}}},"outbounds":[]doc{selected}})
+ if e:=Start(901,link,"",productSOCKS,productHTTP,user,password,false,false);e!=nil {t.Fatal("PRODUCT_START",e)}
+ defer func(){if e:=Stop(901);e!=nil {t.Error("PRODUCT_STOP",e)}}()
+ client:=func(port int,pass string)*http.Client {
+  proxy:=&url.URL{Scheme:"http",Host:net.JoinHostPort("127.0.0.1",strconv.Itoa(port)),User:url.UserPassword(user,pass)}
+  transport:=&http.Transport{Proxy:http.ProxyURL(proxy),DisableKeepAlives:true}
+  t.Cleanup(transport.CloseIdleConnections)
+  return &http.Client{Transport:transport,Timeout:1100*time.Millisecond,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+ }
+ control,guarded,wrong:=client(controlHTTP,password),client(productHTTP,password),client(productHTTP,"synthetic-wrong-password-123")
+ request:=func(c *http.Client,address string)bool {
+  response,e:=c.Get("http://"+net.JoinHostPort(address,"80")+"/guard-probe");if e!=nil{return false}
+  defer response.Body.Close();b,e:=io.ReadAll(io.LimitReader(response.Body,128));return e==nil&&response.StatusCode==200&&string(b)==payload
+ }
+ type Check struct { Address string `json:"address"`; Control bool `json:"fixture_control"`; Expected bool `json:"expected_product_success"`; Actual bool `json:"actual_product_success"`; ProductHits int64 `json:"product_http_hits"` }
+ checks:=[]Check{}
+ inputs:=[]struct{address string;allow bool}{
+  {"93.184.216.34",true},{"2001:4860:4860::8888",true},
+  {"127.0.0.1",false},{"192.0.2.1",false},{"192.88.99.1",false},{"::ffff:127.0.0.1",false},{"64:ff9b::1",false},
+  {"1fff:ffff::1",false},{"2001::1",false},{"2001:1ff:ffff::1",false},{"2002::1",false},{"2002:ffff::1",false},
+  {"4000::1",false},{"8000::1",false},{"fec0::1",false},
+ }
+ for _,input:=range inputs {
+  t.Run(input.address,func(t *testing.T){
+   before:=hits.Load();positive:=request(control,input.address)
+   if !positive||hits.Load()!=before+1 {t.Fatal("FIXTURE_CONTROL_NOT_REACHABLE")}
+   before=hits.Load();actual:=request(guarded,input.address);after:=hits.Load()-before
+   checks=append(checks,Check{input.address,positive,input.allow,actual,after})
+   if actual!=input.allow||after!=map[bool]int64{true:1,false:0}[input.allow] {t.Errorf("PRODUCT_DESTINATION_POLICY expected=%v actual=%v hits=%d",input.allow,actual,after)}
+  })
+ }
+ before:=hits.Load();wrongAccepted:=request(wrong,"93.184.216.34");wrongHit:=hits.Load()!=before
+ if wrongAccepted||wrongHit {t.Error("LOCAL_AUTHENTICATION_NOT_ENFORCED")}
+ state:="PASS_HOST_LOOPBACK_ONLY_NOT_ANDROID_OR_DNS"
+ if t.Failed() {state="FAIL_HOST_LOOPBACK"}
+ output:=os.Getenv("TV598_NATIVE_LOOPBACK_RECEIPT");if output=="" {t.Fatal("MISSING_RECEIPT_DESTINATION")}
+ record:=doc{"state":state,"scope":"Exact production Go Start/Stop on native Linux; authenticated HTTP proxy and owned VLESS/raw fixture. No JNI/Android/DNS/other protocol/Hisense result; all destinations redirect only to authored local HTTP.","checks":checks,"wrong_local_authentication_rejected":!wrongAccepted&&!wrongHit,"fixture_node_loopback":true,"public_network_not_needed":true}
+ body,e:=json.MarshalIndent(record,"","  ");if e!=nil {t.Fatal(e)}
+ if e=os.WriteFile(output,append(body,'\n'),0600);e!=nil {t.Fatal(e)}
+}
+
+// Exercise the unchanged production resolver route and rejected-answer policy.
+// Both fixed plain-TCP fallback resolver destinations map to an owned server.
+// HTTPS resolver attempts are blocked by the fixture, not trusted insecurely.
+func TestOwnedLoopbackDNSGuard(t *testing.T) {
+ const user="synthetic-dns-user"
+ const password="synthetic-dns-password-123456789"
+ const uuid="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+ const payload="TV598 authored DNS ownership response"
+ var mediaHits atomic.Int64
+ media:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){mediaHits.Add(1);fmt.Fprint(w,payload)}));defer media.Close()
+ _,mediaPort,err:=net.SplitHostPort(media.Listener.Addr().String());if err!=nil{t.Fatal(err)}
+ dnsListener,err:=net.Listen("tcp4","127.0.0.1:0");if err!=nil{t.Fatal(err)};defer dnsListener.Close()
+ _,dnsPort,err:=net.SplitHostPort(dnsListener.Addr().String());if err!=nil{t.Fatal(err)}
+ var dnsMu sync.Mutex
+ queries:=map[string]int{}
+ readCount:=func(name string)int{dnsMu.Lock();defer dnsMu.Unlock();return queries[name+"."]}
+ go func(){for{conn,e:=dnsListener.Accept();if e!=nil{return};go func(){
+  defer conn.Close();conn.SetDeadline(time.Now().Add(3*time.Second))
+  for {
+   length:=make([]byte,2);if _,e:=io.ReadFull(conn,length);e!=nil{return};size:=int(binary.BigEndian.Uint16(length));if size<12||size>4096{return}
+   data:=make([]byte,size);if _,e:=io.ReadFull(conn,data);e!=nil{return};var message dnsmessage.Message;if message.Unpack(data)!=nil||len(message.Questions)!=1{return}
+   q:=message.Questions[0];name:=q.Name.String();if name!="public.fixture.invalid."&&name!="private.fixture.invalid."{return}
+   dnsMu.Lock();queries[name]++;dnsMu.Unlock()
+   response:=dnsmessage.Message{Header:dnsmessage.Header{ID:message.Header.ID,Response:true,RecursionDesired:message.Header.RecursionDesired,RecursionAvailable:true},Questions:message.Questions}
+   if q.Type==dnsmessage.TypeA {
+    address:=[4]byte{93,184,216,34};if name=="private.fixture.invalid."{address=[4]byte{127,0,0,1}}
+    response.Answers=[]dnsmessage.Resource{{Header:dnsmessage.ResourceHeader{Name:q.Name,Type:dnsmessage.TypeA,Class:dnsmessage.ClassINET,TTL:1},Body:&dnsmessage.AResource{A:address}}}
+   }
+   if q.Type==dnsmessage.TypeAAAA&&name=="private.fixture.invalid." {
+    address:=[16]byte{0xfd};address[15]=1
+    response.Answers=[]dnsmessage.Resource{{Header:dnsmessage.ResourceHeader{Name:q.Name,Type:dnsmessage.TypeAAAA,Class:dnsmessage.ClassINET,TTL:1},Body:&dnsmessage.AAAAResource{AAAA:address}}}
+   }
+   body,e:=response.Pack();if e!=nil{return};binary.BigEndian.PutUint16(length,uint16(len(body)));if _,e=conn.Write(append(length,body...));e!=nil{return}
+  }
+ }()}}()
+ reserve:=func()int{l,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil{t.Fatal(e)};p:=l.Addr().(*net.TCPAddr).Port;l.Close();return p}
+ node,controlHTTP,productSOCKS,productHTTP:=reserve(),reserve(),reserve(),reserve()
+ startCore:=func(cfg doc){b,e:=json.Marshal(cfg);if e!=nil{t.Fatal(e)};instance,e:=core.StartInstance("json",b);if e!=nil{t.Fatal(e)};t.Cleanup(func(){if e:=instance.Close();e!=nil{t.Error(e)}})}
+ redirect:=func(tag,port string)doc{return doc{"tag":tag,"protocol":"freedom","settings":doc{"redirect":"127.0.0.1:"+port,"finalRules":[]doc{{"action":"allow","network":"tcp","ip":[]string{"127.0.0.1/32"},"port":port},{"action":"block","delay":"0"}}}}}
+ startCore(doc{"log":doc{"loglevel":"none"},"inbounds":[]doc{{"tag":"owned-node","listen":"127.0.0.1","port":node,"protocol":"vless","settings":doc{"clients":[]doc{{"id":uuid}},"decryption":"none"},"streamSettings":doc{"network":"raw","security":"none"}}},
+  "outbounds":[]doc{{"tag":"drop","protocol":"blackhole"},redirect("owned-dns",dnsPort),redirect("owned-media",mediaPort)},
+  "routing":doc{"domainStrategy":"AsIs","rules":[]doc{
+   {"type":"field","inboundTag":[]string{"owned-node"},"ip":[]string{"1.1.1.1/32","8.8.8.8/32"},"port":"53","network":"tcp","outboundTag":"owned-dns"},
+   {"type":"field","inboundTag":[]string{"owned-node"},"domain":[]string{"full:public.fixture.invalid","full:private.fixture.invalid"},"port":"80","network":"tcp","outboundTag":"owned-media"},
+   {"type":"field","inboundTag":[]string{"owned-node"},"ip":[]string{"93.184.216.34/32","127.0.0.1/32","fd00::1/128"},"port":"80","network":"tcp","outboundTag":"owned-media"},
+  }}})
+ link:=fmt.Sprintf("vless://%s@127.0.0.1:%d?encryption=none&security=none&type=tcp",uuid,node)
+ selected,e:=convertLink(link,"",false);if e!=nil{t.Fatal(e)}
+ startCore(doc{"log":doc{"loglevel":"none"},"inbounds":[]doc{{"listen":"127.0.0.1","port":controlHTTP,"protocol":"http","settings":doc{"accounts":[]doc{{"user":user,"pass":password}}}}},"outbounds":[]doc{selected}})
+ if e:=Start(902,link,"",productSOCKS,productHTTP,user,password,false,false);e!=nil{t.Fatal(e)};defer func(){if e:=Stop(902);e!=nil{t.Error(e)}}()
+ client:=func(port int)*http.Client{p:=&url.URL{Scheme:"http",Host:net.JoinHostPort("127.0.0.1",strconv.Itoa(port)),User:url.UserPassword(user,password)};tr:=&http.Transport{Proxy:http.ProxyURL(p),DisableKeepAlives:true};t.Cleanup(tr.CloseIdleConnections);return &http.Client{Transport:tr,Timeout:15*time.Second,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}}
+ control,guarded:=client(controlHTTP),client(productHTTP)
+ request:=func(c *http.Client,host string)bool{res,e:=c.Get("http://"+host+"/dns-probe");if e!=nil{return false};defer res.Body.Close();b,e:=io.ReadAll(io.LimitReader(res.Body,128));return e==nil&&res.StatusCode==200&&string(b)==payload}
+ checks:=[]doc{}
+ for _,name:=range []string{"public.fixture.invalid","private.fixture.invalid"}{
+  t.Run(name,func(t *testing.T){
+   before:=mediaHits.Load();positive:=request(control,name);if !positive||mediaHits.Load()!=before+1{t.Fatal("DNS_FIXTURE_CONTROL_FAILED")}
+   before=mediaHits.Load();dnsBefore:=readCount(name);actual:=request(guarded,name);count:=readCount(name)-dnsBefore;added:=mediaHits.Load()-before;expected:=strings.HasPrefix(name,"public.")
+   checks=append(checks,doc{"name":name,"fixture_control":positive,"expected_product_success":expected,"actual_product_success":actual,"owned_resolver_queries":count,"product_http_hits":added})
+   if actual!=expected||count<1||added!=map[bool]int64{true:1,false:0}[expected]{t.Errorf("DNS_POLICY expected=%v actual=%v queries=%d hits=%d",expected,actual,count,added)}
+  })
+ }
+ state:="PASS_HOST_OWNED_DNS_FALLBACK_ONLY_NOT_ANDROID";if t.Failed(){state="FAIL_HOST_OWNED_DNS"}
+ record:=doc{"state":state,"scope":"Unmodified production Start on native host, fixed resolver destinations routed through owned VLESS node to authored TCP DNS. Public answer reaches authored HTTP; private answers must not. HTTPS resolver attempts blocked normally; no certificate override or public network. Not Android/JNI, actual public resolver or all DNS behaviors.","checks":checks}
+ body,e:=json.MarshalIndent(record,"","  ");if e!=nil{t.Fatal(e)}
+ output:=os.Getenv("TV598_NATIVE_LOOPBACK_RECEIPT");if output==""{t.Fatal("MISSING_RECEIPT_DESTINATION")}
+ if e=os.WriteFile(strings.TrimSuffix(output,".json")+"-dns.json",append(body,'\n'),0600);e!=nil{t.Fatal(e)}
+}
+
+// Repeated real transfers and production Stop, with no forced GC. Resource
+// observations are short-run evidence, never a claim of universal leak freedom.
+func TestOwnedLoopbackLifecycle(t *testing.T) {
+ const user="synthetic-cycle-user"
+ const password="synthetic-cycle-password-123456"
+ const uuid="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+ const payload="TV598 authored lifecycle transfer"
+ media:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  if r.URL.Path!="/lifecycle" {http.NotFound(w,r);return};fmt.Fprint(w,payload)
+ }));defer media.Close()
+ _,mediaPort,err:=net.SplitHostPort(media.Listener.Addr().String());if err!=nil{t.Fatal(err)}
+ reserve:=func()int{l,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil{t.Fatal(e)};p:=l.Addr().(*net.TCPAddr).Port;l.Close();return p}
+ nodePort:=reserve()
+ cfg:=doc{"log":doc{"loglevel":"none"},"inbounds":[]doc{{"listen":"127.0.0.1","port":nodePort,"protocol":"vless","settings":doc{"clients":[]doc{{"id":uuid}},"decryption":"none"},"streamSettings":doc{"network":"raw","security":"none"}}},"outbounds":[]doc{{"protocol":"freedom","settings":doc{"redirect":"127.0.0.1:"+mediaPort,"finalRules":[]doc{{"action":"allow","network":"tcp","ip":[]string{"127.0.0.1/32"},"port":mediaPort},{"action":"block","delay":"0"}}}}}}
+ raw,err:=json.Marshal(cfg);if err!=nil{t.Fatal(err)}
+ node,err:=core.StartInstance("json",raw);if err!=nil{t.Fatal(err)};defer node.Close()
+ link:=fmt.Sprintf("vless://%s@127.0.0.1:%d?encryption=none&security=none&type=tcp",uuid,nodePort)
+ fdCount:=func()int{rows,e:=os.ReadDir("/proc/self/fd");if e!=nil{t.Fatal(e)};return len(rows)}
+ closed:=func(port int)bool{c,e:=net.DialTimeout("tcp4",net.JoinHostPort("127.0.0.1",strconv.Itoa(port)),150*time.Millisecond);if e==nil{c.Close();return false};return true}
+ rows:=[]doc{};baselineFD,baselineGo:=-1,-1
+ for cycle:=0;cycle<12;cycle++ {
+  socksPort,httpPort:=reserve(),reserve();if socksPort==httpPort||socksPort==nodePort||httpPort==nodePort{t.Fatal("LIFECYCLE_PORT_COLLISION")}
+  owner:=int64(1000+cycle)
+  if e:=Start(owner,link,"",socksPort,httpPort,user,password,false,false);e!=nil{t.Fatal("LIFECYCLE_START",e)}
+  t.Cleanup(func(){Stop(owner)})
+  proxy:=&url.URL{Scheme:"http",Host:net.JoinHostPort("127.0.0.1",strconv.Itoa(httpPort)),User:url.UserPassword(user,password)}
+  transport:=&http.Transport{Proxy:http.ProxyURL(proxy),DisableKeepAlives:true}
+  client:=&http.Client{Transport:transport,Timeout:3*time.Second,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+  successful:=0
+  for n:=0;n<3;n++ {
+   response,e:=client.Get("http://93.184.216.34/lifecycle");if e!=nil{t.Error("LIFECYCLE_TRANSFER",e);break}
+   body,e:=io.ReadAll(io.LimitReader(response.Body,128));response.Body.Close()
+   if e!=nil||response.StatusCode!=200||string(body)!=payload{t.Error("LIFECYCLE_RESPONSE");break};successful++
+  }
+  transport.CloseIdleConnections()
+  if e:=Stop(owner);e!=nil{t.Fatal("LIFECYCLE_STOP",e)}
+  for wait:=0;wait<30;wait++ {
+   if closed(socksPort)&&closed(httpPort)&&(baselineFD<0||fdCount()<=baselineFD+1&&runtime.NumGoroutine()<=baselineGo+2){break}
+   time.Sleep(100*time.Millisecond)
+  }
+  time.Sleep(100*time.Millisecond)
+  socketsClosed:=closed(socksPort)&&closed(httpPort);fds,goCount:=fdCount(),runtime.NumGoroutine()
+  var memory runtime.MemStats;runtime.ReadMemStats(&memory)
+  if cycle==1{baselineFD,baselineGo=fds,goCount}
+  recovered:=cycle<2||fds<=baselineFD+1&&goCount<=baselineGo+2
+  rows=append(rows,doc{"cycle":cycle+1,"warmup":cycle<2,"successful_requests":successful,"http_and_socks_listeners_closed":socketsClosed,"fd_count":fds,"goroutines":goCount,"heap_alloc_bytes":memory.HeapAlloc,"heap_inuse_bytes":memory.HeapInuse,"heap_released_bytes":memory.HeapReleased,"gc_count":memory.NumGC,"resources_within_postwarmup_allowance":recovered})
+  if successful!=3||!socketsClosed||!recovered{t.Errorf("LIFECYCLE_NOT_RECOVERED cycle=%d transfers=%d closed=%v fds=%d go=%d",cycle+1,successful,socketsClosed,fds,goCount)}
+ }
+ state:="PASS_12_HOST_TRANSFER_STOP_CYCLES_NOT_ANDROID_OR_LONG_TERM_LEAK_PROOF";if t.Failed(){state="FAIL_HOST_LIFECYCLE"}
+ record:=doc{"state":state,"core_version":core.Version(),"architecture":runtime.GOARCH,"scope":"Unmodified production Start/Stop,12cycles with3real owned transfers each; first2warmup. No public network, private user nodes, forced GC or Android/Hisense claim. Heap values are observations, not immediate return-to-OS guarantees.","baseline_after_two_warmups":doc{"fd_count":baselineFD,"goroutines":baselineGo},"allowance":doc{"additional_fds":1,"additional_goroutines":2},"cycles":rows}
+ body,err:=json.MarshalIndent(record,"","  ");if err!=nil{t.Fatal(err)}
+ output:=os.Getenv("TV598_NATIVE_LOOPBACK_RECEIPT");if output==""{t.Fatal("MISSING_RECEIPT_DESTINATION")}
+ if err=os.WriteFile(strings.TrimSuffix(output,".json")+"-lifecycle.json",append(body,'\n'),0600);err!=nil{t.Fatal(err)}
+}

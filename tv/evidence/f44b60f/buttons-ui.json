@@ -1,0 +1,346 @@
+{
+  "artifact": {
+    "lane": "buttons-ui",
+    "run": 52924906043,
+    "artifact_id": 18312874763,
+    "artifact_size": 5494953,
+    "artifact_sha256": "84be3d9682388b0f5bc1b0c48f613bda3c732471956a1cf8a9268aa4404e2b69"
+  },
+  "apk_manifest": {
+    "schema": 1,
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "versionCode": 598,
+    "versionName": "5.9.8-tv-test",
+    "signing": "ephemeral non-production signer; both ABIs share one certificate",
+    "state": "DUAL_ABI_PACKAGED_SIGNED_NOT_RUNTIME_ACCEPTED",
+    "apks": [
+      {
+        "abi": "arm64-v8a",
+        "file": "FingMi-Xray-598-test-arm64-v8a.apk",
+        "size": 114999562,
+        "sha256": "4fefa9958729986a39c61851d44ff5906d13a4f2915df337fd9e3049fee46f80",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      },
+      {
+        "abi": "armeabi-v7a",
+        "file": "FingMi-Xray-598-test-armeabi-v7a.apk",
+        "size": 109207848,
+        "sha256": "d86eb1fee6c1257466622e29fc22c1f87ccba7ec4281f1289cc4d8f57c52128a",
+        "native_libraries": 15,
+        "signer_sha256": "74c1e0c350f063025d765bcf16af8740e05a289834a7e62976aa0249ac2a09b8"
+      }
+    ]
+  },
+  "receipt": {
+    "source_commit": "f44b60fbdaa4b97630d390d01bfa4e2646b2f1ad",
+    "package": "com.fongmi.android.tv.tv598test",
+    "mode": "buttons-ui",
+    "environment": "API30 official x86_64 ARM translation, not physical TV",
+    "results": [
+      {
+        "abi": "arm64-v8a",
+        "cases": [
+          {
+            "kind": "MP4",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10433
+            ],
+            "session_samples": [
+              [
+                3,
+                10433
+              ],
+              [
+                3,
+                13439
+              ]
+            ],
+            "changed_sample_bytes": 11802,
+            "buttons_ui": {
+              "state": "PASS",
+              "checks": [
+                "ADDED_EXACT_COMMAND",
+                "MANAGER_REOPEN_PRESERVED",
+                "SAVED_FORM_EXACT",
+                "BUTTON_RESUMES_WITH_PROGRESS",
+                "BUTTON_PAUSES_STABLY",
+                "NORMAL_DELETE",
+                "DELETE_REOPEN_ABSENT"
+              ],
+              "scope": "normal add command and exact form text, two actual pause/play changes, close/reopen saved item and delete; not generic Lua, auto-load, process-death or every command",
+              "initial_form_accessibility": {
+                "title": "Name",
+                "command": "Playback command (e.g. seek +90)"
+              },
+              "played_position_ms": [
+                17136,
+                20209
+              ],
+              "media_session_anchor_samples": [
+                [
+                  3,
+                  16669
+                ],
+                [
+                  3,
+                  19882
+                ]
+              ],
+              "resume_changed_sample_bytes": 8721,
+              "status_forward_cleanup": true,
+              "accepted_command": "cycle pause"
+            },
+            "position_ms": [
+              10433,
+              13439
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MP4",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10417
+            ],
+            "session_samples": [
+              [
+                3,
+                10417
+              ],
+              [
+                3,
+                13333
+              ]
+            ],
+            "changed_sample_bytes": 11317,
+            "buttons_ui": {
+              "state": "PASS",
+              "checks": [
+                "ADDED_EXACT_COMMAND",
+                "MANAGER_REOPEN_PRESERVED",
+                "SAVED_FORM_EXACT",
+                "BUTTON_RESUMES_WITH_PROGRESS",
+                "BUTTON_PAUSES_STABLY",
+                "NORMAL_DELETE",
+                "DELETE_REOPEN_ABSENT"
+              ],
+              "scope": "normal add command and exact form text, two actual pause/play changes, close/reopen saved item and delete; not generic Lua, auto-load, process-death or every command",
+              "initial_form_accessibility": {
+                "title": "Name",
+                "command": "MPV command"
+              },
+              "played_position_ms": [
+                15583,
+                20500
+              ],
+              "media_session_anchor_samples": [
+                [
+                  3,
+                  15583
+                ],
+                [
+                  3,
+                  20083
+                ]
+              ],
+              "resume_changed_sample_bytes": 7544,
+              "status_forward_cleanup": true,
+              "accepted_command": "cycle pause"
+            },
+            "position_ms": [
+              10417,
+              13333
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      },
+      {
+        "abi": "armeabi-v7a",
+        "cases": [
+          {
+            "kind": "MP4",
+            "engine_setting": "EXO",
+            "output_setting": "Surface",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              10433
+            ],
+            "session_samples": [
+              [
+                3,
+                10433
+              ],
+              [
+                3,
+                13835
+              ]
+            ],
+            "changed_sample_bytes": 7438,
+            "buttons_ui": {
+              "state": "PASS",
+              "checks": [
+                "ADDED_EXACT_COMMAND",
+                "MANAGER_REOPEN_PRESERVED",
+                "SAVED_FORM_EXACT",
+                "BUTTON_RESUMES_WITH_PROGRESS",
+                "BUTTON_PAUSES_STABLY",
+                "NORMAL_DELETE",
+                "DELETE_REOPEN_ABSENT"
+              ],
+              "scope": "normal add command and exact form text, two actual pause/play changes, close/reopen saved item and delete; not generic Lua, auto-load, process-death or every command",
+              "initial_form_accessibility": {
+                "title": "Name",
+                "command": "Playback command (e.g. seek +90)"
+              },
+              "played_position_ms": [
+                17063,
+                20370
+              ],
+              "media_session_anchor_samples": [
+                [
+                  3,
+                  14316
+                ],
+                [
+                  3,
+                  19978
+                ]
+              ],
+              "resume_changed_sample_bytes": 13451,
+              "status_forward_cleanup": true,
+              "accepted_command": "cycle pause"
+            },
+            "position_ms": [
+              10433,
+              13835
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          },
+          {
+            "kind": "MP4",
+            "engine_setting": "MPV",
+            "output_setting": "Texture",
+            "state": "PASS",
+            "video_bounds": [
+              0,
+              0,
+              1280,
+              720
+            ],
+            "first_session_sample": [
+              3,
+              12000
+            ],
+            "session_samples": [
+              [
+                3,
+                12000
+              ],
+              [
+                3,
+                14917
+              ]
+            ],
+            "changed_sample_bytes": 7570,
+            "buttons_ui": {
+              "state": "PASS",
+              "checks": [
+                "ADDED_EXACT_COMMAND",
+                "MANAGER_REOPEN_PRESERVED",
+                "SAVED_FORM_EXACT",
+                "BUTTON_RESUMES_WITH_PROGRESS",
+                "BUTTON_PAUSES_STABLY",
+                "NORMAL_DELETE",
+                "DELETE_REOPEN_ABSENT"
+              ],
+              "scope": "normal add command and exact form text, two actual pause/play changes, close/reopen saved item and delete; not generic Lua, auto-load, process-death or every command",
+              "initial_form_accessibility": {
+                "title": "Name",
+                "command": "MPV command"
+              },
+              "played_position_ms": [
+                17500,
+                20833
+              ],
+              "media_session_anchor_samples": [
+                [
+                  3,
+                  17417
+                ],
+                [
+                  3,
+                  20417
+                ]
+              ],
+              "resume_changed_sample_bytes": 3923,
+              "status_forward_cleanup": true,
+              "accepted_command": "cycle pause"
+            },
+            "position_ms": [
+              12000,
+              14917
+            ],
+            "requested_paths": [
+              "/clip.mp4"
+            ],
+            "scope": "actual loopback requests, MediaSession, visible changing frames, pause/resume/exit; not physical audio/video quality"
+          }
+        ],
+        "cleanup": true
+      }
+    ],
+    "observed_device": {
+      "sdk": "30",
+      "boot": "1",
+      "abi": "x86_64",
+      "abis": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+      "bridge": "libndk_translation.so",
+      "machine": "x86_64"
+    },
+    "menu_driver": {
+      "package": "org.fingmi.tv598uiautomation",
+      "sha256": "3bf3e8724ca310a0f90d26ddedb6cfe3d312573c427cb03b8d160f5a1a5d26a5",
+      "scope": "ordinary accessibility reads and remote keys, own target package; no app field or method hooks"
+    },
+    "menu_driver_cleanup": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "state": "FAIL_VERIFIED_RECEIPT",
+  "scope": "Ordinary external VIEW and actual position returned to permissionless caller; two items per engine/bothABI; not outbound player or forced stale callback",
+  "run": 52885216659,
+  "driver": "e29c6fc6d276e924392fad3a0b55079e9c75c286",
+  "artifact_id": 18296942052,
+  "artifact_size": 1583110,
+  "artifact_sha256": "62c32b6636a878b5ada59c4f480e4bdda725add52f013f6ff7c7029b37bdc665",
+  "local_zip_verified": true,
+  "observed_abis": [
+    "armeabi-v7a",
+    "arm64-v8a"
+  ],
+  "observed": "ARMv7 MPV completed both actual VIEW/playback/pause/normal Back result roundtrips, returned 21750 and 33167ms with moving frames and correct requested titles. The other three groups inspected the new media session before metadata publication and stopped at BACKGROUND_SESSION_UNPARSEABLE. Preserve that partial receipt; initial readiness now waits for the existing strict complete snapshot, no playback/position criterion or product change."
+}

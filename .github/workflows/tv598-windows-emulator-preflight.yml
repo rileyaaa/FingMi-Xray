@@ -1,0 +1,72 @@
+name: TV 598 Windows emulator feasibility only
+"on":
+  workflow_dispatch:
+  push:
+    branches: [tv-598-clean]
+    paths: ['.ac/tv598-windows-emulator-preflight.json']
+permissions:
+  contents: read
+concurrency:
+  group: tv598-windows-emulator-preflight
+  cancel-in-progress: false
+jobs:
+  windows-capabilities:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/tv-598-clean'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Observe Windows virtualization capabilities without installing or changing anything
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $processors = @(Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors,VMMonitorModeExtensions,VirtualizationFirmwareEnabled,SecondLevelAddressTranslationExtensions)
+          $system = Get-CimInstance Win32_ComputerSystem | Select-Object HypervisorPresent
+          $features = @()
+          foreach ($name in @('HypervisorPlatform','VirtualMachinePlatform','Microsoft-Hyper-V-All')) {
+            try {
+              $feature = Get-WindowsOptionalFeature -Online -FeatureName $name -ErrorAction Stop
+              $features += @{ name = $name; state = [string]$feature.State }
+            } catch { $features += @{ name = $name; state = 'QUERY_UNAVAILABLE' } }
+          }
+          $cpuid = @{}
+          if ([System.Runtime.Intrinsics.X86.X86Base]::IsSupported) {
+            $leaf1 = [System.Runtime.Intrinsics.X86.X86Base]::CpuId(1,0)
+            $cpuid.vmxAdvertised = (($leaf1.Item3 -band (1 -shl 5)) -ne 0)
+            $cpuid.hypervisorAdvertised = (($leaf1.Item3 -band [int]::MinValue) -ne 0)
+            $max = [System.Runtime.Intrinsics.X86.X86Base]::CpuId([int]::MinValue,0)
+            if ([uint32]([long]$max.Item1 -band 0xffffffffL) -ge 0x80000001L) {
+              $extended = [System.Runtime.Intrinsics.X86.X86Base]::CpuId(([int]::MinValue + 1),0)
+              $cpuid.svmAdvertised = (($extended.Item3 -band 4) -ne 0)
+            }
+          }
+          $report = @{
+            state = 'CAPABILITY_OBSERVATION_ONLY_NOT_EMULATOR_OR_APP_PASS'
+            observedUtc = [DateTime]::UtcNow.ToString('o')
+            image = $env:ImageOS
+            imageVersion = $env:ImageVersion
+            osArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+            processArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString()
+            processors = $processors
+            host = $system
+            optionalFeatures = $features
+            cpuid = $cpuid
+            unchanged = 'No emulator download/install, no guest started, no drivers/Hyper-V/security settings changed, no personal machine or Freestyle accessed'
+            scope = 'Determine whether the existing hosted Windows runner is a plausible vendor-emulator route; WMI flags alone are not proof of actual MuMu compatibility'
+          }
+          $report | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\windows-emulator-feasibility.json"
+          $report | ConvertTo-Json -Depth 8
+      - name: Probe installed WHP API and dispose an empty partition without starting a guest
+        shell: pwsh
+        run: ./scripts/tv598/windows-whp-capability.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tv598-windows-emulator-feasibility-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/windows-emulator-feasibility.json
+            ${{ runner.temp }}/windows-whp-capability.json
+          if-no-files-found: warn
+          retention-days: 14

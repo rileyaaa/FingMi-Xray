@@ -1,0 +1,630 @@
+{
+  "schema": 1,
+  "state": "OWNED_REFERENCE_JAVA_SOURCE_ADAPTATION_NOT_UPSTREAM_EQUIVALENCE",
+  "reference_commit": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+  "reference_directory": "open-media/src/main/java",
+  "files": [
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/CatchUpWindow.java",
+      "target": "app/src/main/java/androidx/media3/common/CatchUpWindow.java",
+      "blob": "6452a1d9c33ad7ee230336a6bcc60295d6444a15"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/DecoderMode.java",
+      "target": "app/src/main/java/androidx/media3/common/DecoderMode.java",
+      "blob": "bad6e694079a960333beb591d2235e164d7e9fa8"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/DiscMenuController.java",
+      "target": "app/src/main/java/androidx/media3/common/DiscMenuController.java",
+      "blob": "d2b4c18897dad535341bcc3e78e88c05318784a1"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/DiscMenuState.java",
+      "target": "app/src/main/java/androidx/media3/common/DiscMenuState.java",
+      "blob": "253f201c3b5521f6491042b133a253a2488978e4"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/DolbyVisionOutputPolicy.java",
+      "target": "app/src/main/java/androidx/media3/common/DolbyVisionOutputPolicy.java",
+      "blob": "16c60a9b71a7744ca6f17b688b1d5a0909764f4d"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/HandoffWindow.java",
+      "target": "app/src/main/java/androidx/media3/common/HandoffWindow.java",
+      "blob": "1264fdaaa4d848113b3b63cbe6f0eb08a568b6e9"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/MediaChapter.java",
+      "target": "app/src/main/java/androidx/media3/common/MediaChapter.java",
+      "blob": "79ff65fdd19e11857a42fad63fbc94032a471a8c"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/MediaEdition.java",
+      "target": "app/src/main/java/androidx/media3/common/MediaEdition.java",
+      "blob": "74b88230522d5451512efd3facb991b2bd943ff5"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/TimeshiftTimeline.java",
+      "target": "app/src/main/java/androidx/media3/common/TimeshiftTimeline.java",
+      "blob": "7f382f31f65114dba21a8151fd507569356269d0"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/TvPlayerTransferState.java",
+      "target": "app/src/main/java/androidx/media3/common/TvPlayerTransferState.java",
+      "blob": "122ec9ac5778d4a33858a6503ed2275ea0e52351"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/VideoTransform.java",
+      "target": "app/src/main/java/androidx/media3/common/VideoTransform.java",
+      "blob": "c4c3ad88585fe0d17a9745e5bb5a16f44f673a22"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/audio/AudioChannelMode.java",
+      "target": "app/src/main/java/androidx/media3/common/audio/AudioChannelMode.java",
+      "blob": "bdcc0a56db5e0c26241c58fdd70cb1a1f4c02d62"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/audio/AudioEffectParameters.java",
+      "target": "app/src/main/java/androidx/media3/common/audio/AudioEffectParameters.java",
+      "blob": "44a2d3b32c3956dcecbfe82b07bacb751796081c"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/audio/AudioPcmSource.java",
+      "target": "app/src/main/java/androidx/media3/common/audio/AudioPcmSource.java",
+      "blob": "9e9a5a2b7c7c02e3dce919db7d46096e135950c7"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/audio/BufferedPlaybackPcmCapture.java",
+      "target": "app/src/main/java/androidx/media3/common/audio/BufferedPlaybackPcmCapture.java",
+      "blob": "dda6ceb8f804e7b24c75874fd1222c26c20249b6"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/audio/Pcm16MonoConverter.java",
+      "target": "app/src/main/java/androidx/media3/common/audio/Pcm16MonoConverter.java",
+      "blob": "7f924909d83754b385eb3e29a71e9ecd8bd77f10"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/audio/PcmSoundStage.java",
+      "target": "app/src/main/java/androidx/media3/common/audio/PcmSoundStage.java",
+      "blob": "3682daef1430890fc753f8c18d67016a9264c872"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/audio/PlaybackPcmCapture.java",
+      "target": "app/src/main/java/androidx/media3/common/audio/PlaybackPcmCapture.java",
+      "blob": "bb9daadd3a5a2eeed981f4dcada80a993d41162a"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/audio/TimedPcmBuffer.java",
+      "target": "app/src/main/java/androidx/media3/common/audio/TimedPcmBuffer.java",
+      "blob": "58498c626c37af8377e8d9fadb92813b2b3bad5d"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/text/SubtitleContent.java",
+      "target": "app/src/main/java/androidx/media3/common/text/SubtitleContent.java",
+      "blob": "1e5b8b770fada4ca9a2476c66cb9f029d6b85fbf"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/text/SubtitleFontFile.java",
+      "target": "app/src/main/java/androidx/media3/common/text/SubtitleFontFile.java",
+      "blob": "d9a6900d5c6da9d7879e9f903dd665afd220a9e5"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/text/SubtitleOffsets.java",
+      "target": "app/src/main/java/androidx/media3/common/text/SubtitleOffsets.java",
+      "blob": "e7b4ea88c7732921fdea1f4570d4f4f3c56d5023"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/text/SubtitleSelectionState.java",
+      "target": "app/src/main/java/androidx/media3/common/text/SubtitleSelectionState.java",
+      "blob": "927de98d14eaf56eb9d29c640f25e6519ce85dd4"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/text/WebvttWriter.java",
+      "target": "app/src/main/java/androidx/media3/common/text/WebvttWriter.java",
+      "blob": "422fa393153a575f7db55f47015ce21758d5e106"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/util/AndroidFontConfig.java",
+      "target": "app/src/main/java/androidx/media3/common/util/AndroidFontConfig.java",
+      "blob": "8eae58166dc395b27c34e9c0ddac144452531c98"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/util/TrackChoice.java",
+      "target": "app/src/main/java/androidx/media3/common/util/TrackChoice.java",
+      "blob": "32052e1e7518e5da7b435ea6d5eabbe7a5943b47"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/util/TrackRestoreQueue.java",
+      "target": "app/src/main/java/androidx/media3/common/util/TrackRestoreQueue.java",
+      "blob": "9640abd273fcfa0f635572ae29ac7953afc3f749"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/util/TrackRing.java",
+      "target": "app/src/main/java/androidx/media3/common/util/TrackRing.java",
+      "blob": "488705b34caeca6a920109e1e27e73536f3d70b5"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/util/TrackSelectionMatcher.java",
+      "target": "app/src/main/java/androidx/media3/common/util/TrackSelectionMatcher.java",
+      "blob": "84e7cf06e211680586077f55839716addfe0c9cf"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/util/TrackSelectionRestorer.java",
+      "target": "app/src/main/java/androidx/media3/common/util/TrackSelectionRestorer.java",
+      "blob": "4c74bdeb5c0af3056836427b57ec03419403a3d3"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/common/util/TrackSelectionUtil.java",
+      "target": "app/src/main/java/androidx/media3/common/util/TrackSelectionUtil.java",
+      "blob": "a12a7457e086869f1d3fbbf27325e01b0375b7bc"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/datasource/DiscVolume.java",
+      "target": "app/src/main/java/androidx/media3/datasource/DiscVolume.java",
+      "blob": "9bbada4c13b30fc73df7462985f561c8f6159345"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/datasource/IsoUri.java",
+      "target": "app/src/main/java/androidx/media3/datasource/IsoUri.java",
+      "blob": "d77bfa7b8388ad48ac9af68490c3fe6248616b1c"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/datasource/ProgressiveIsoCache.java",
+      "target": "app/src/main/java/androidx/media3/datasource/ProgressiveIsoCache.java",
+      "blob": "957dbf06105ae6592059ddc4c4111517d55bef80"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController.java",
+      "target": "app/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController.java",
+      "blob": "b4f41e6badf5b39efe57e4f948cff895efafb815"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory.java",
+      "target": "app/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory.java",
+      "blob": "f46b07cc627e507728d6273b243d9d6708b07e18"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/decoder/ffmpeg/OpenTvRenderers.java",
+      "target": "app/src/main/java/androidx/media3/decoder/ffmpeg/OpenTvRenderers.java",
+      "blob": "9aa2b6c903cddbfdaa2ed0241f9decb1298922bc"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/effect/VideoAdjustment.java",
+      "target": "app/src/main/java/androidx/media3/effect/VideoAdjustment.java",
+      "blob": "2d98a6648794e7a6ceeb08325e1eff62d2a802f7"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/effect/VideoAdjustmentController.java",
+      "target": "app/src/main/java/androidx/media3/effect/VideoAdjustmentController.java",
+      "blob": "31afc4a6b9b138e9b559a455513fd8a170c42a27"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/ChapterCatalog.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/ChapterCatalog.java",
+      "blob": "97ced0d21184ee51e8b3a2f86c96e7f45f2c4efd"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/DecoderManager.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/DecoderManager.java",
+      "blob": "9145353b6f04681875aca2783dda97b4da196c05"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/DecoderMode.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/DecoderMode.java",
+      "blob": "a5e75bf2bea7b09ca106bbfb283bec51260e8499"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/DecoderSelection.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/DecoderSelection.java",
+      "blob": "1c3bef4a2af66a7d98cf66fb91ba38c50128c4ed"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/TvChapters.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/TvChapters.java",
+      "blob": "283da56f9fad4c9472017a0feb24314ec9d7b721"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/audio/CapturingAudioProcessor.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/audio/CapturingAudioProcessor.java",
+      "blob": "798fd3075fbbfc1b6572b9b9c883d8f96c4ded18"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/audio/ExoAudioEffectController.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/audio/ExoAudioEffectController.java",
+      "blob": "aadc688a065a7942e1ae38c08a1050322a56d52d"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/audio/PcmEffectProcessor.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/audio/PcmEffectProcessor.java",
+      "blob": "0d3793eca915d94fcaacea613967d29f889b2952"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/audio/TvAudioOutput.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/audio/TvAudioOutput.java",
+      "blob": "c5e8a981b2a6456155a8e39cd6a8447e1f3fc046"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/hls/HlsClipWindow.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/hls/HlsClipWindow.java",
+      "blob": "cb56b8b8de2f6bae29abc0fa40c631d55f328b39"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/hls/HlsPlaybackTimeline.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/hls/HlsPlaybackTimeline.java",
+      "blob": "a01394a6f6582146df9debdcf4944972068de421"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/iso/IsoDiscPreparation.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/iso/IsoDiscPreparation.java",
+      "blob": "76a4ca469008768fd06aeeca6d829629e43480eb"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/iso/IsoNavigationPlayerController.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/iso/IsoNavigationPlayerController.java",
+      "blob": "a28eb02b5086edfaf1e6d106fe53832246ed97e4"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/libass/AssCanvas.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/libass/AssCanvas.java",
+      "blob": "ac55296b3929eb997ac3d38110c672100d489504"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/libass/AssFrames.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/libass/AssFrames.java",
+      "blob": "4312320da13bdaa2b857465646f9df2e4dc009a4"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/libass/AssTimeline.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/libass/AssTimeline.java",
+      "blob": "65c931350f139d8e9b5b21a48516873b6007ffbf"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/libass/AssTranscode.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/libass/AssTranscode.java",
+      "blob": "faf91d8791641dd1d2b18bac371746691a8d07e1"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/libass/CueOwners.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/libass/CueOwners.java",
+      "blob": "0316704748ae92acf8d1250a211d3898d6a80058"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/libass/LibassConfiguration.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/libass/LibassConfiguration.java",
+      "blob": "b0e3258adb31ef6c1c0c39d4dcf58e600298f53a"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/libass/LibassFontFile.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/libass/LibassFontFile.java",
+      "blob": "a3b96f2df6e0e7da0662ca8a180408b0d25a0aec"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/libass/LibassPlaybackSession.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/libass/LibassPlaybackSession.java",
+      "blob": "6c6641f7e324dc513f16a49ea4f114f9346f6da8"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/libass/LibassSubtitleController.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/libass/LibassSubtitleController.java",
+      "blob": "366f82c4de7b3abfdb4b381f7cb3d061e44369b0"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/ContentTypeResolvingMediaSource.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/ContentTypeResolvingMediaSource.java",
+      "blob": "a21d4e32e5151b40d8e21c99265202e435252e6e"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/EndTrimMediaSource.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/EndTrimMediaSource.java",
+      "blob": "9463fb502fbcd58678a3b9e0764cf1967e02a100"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/ManifestPrefix.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/ManifestPrefix.java",
+      "blob": "4695cbff8af54d4edaae67c1d1954425cc61dbc4"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/PlaybackBounds.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/PlaybackBounds.java",
+      "blob": "246dc3a221560b4078a0cc56577cb6567dbc026b"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/TvCueBreaks.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/TvCueBreaks.java",
+      "blob": "4d7cec6712aee0257eda6593433c240b5a586446"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/TvCueParser.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/TvCueParser.java",
+      "blob": "29c4662929bd12cb9880185e1efc3f0fc18b5c91"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/TvMediaPolicy.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/TvMediaPolicy.java",
+      "blob": "78d5dd014c8b022ae6bb123251c68bbcd53a3764"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/TvPlatformDrm.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/TvPlatformDrm.java",
+      "blob": "d1608460b9788da5c64af80375f6116fa009eb21"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/preload/DiskPreloadManager.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/preload/DiskPreloadManager.java",
+      "blob": "5555e3687a70440f5b81167482fd7905937774c5"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/preload/DiskPreloadWindow.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/preload/DiskPreloadWindow.java",
+      "blob": "a34fb155e06568bd130629683b69dbb01be01e42"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/preload/PreloadSlot.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/preload/PreloadSlot.java",
+      "blob": "07ae911cfae288b273a048af2ab47ffe1f2cb355"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/source/preload/PreloadedMediaItemQueue.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/source/preload/PreloadedMediaItemQueue.java",
+      "blob": "b9fc3c0ea300331a711a6de8218f7940748b177e"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/DefaultSubtitleContentLoader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/DefaultSubtitleContentLoader.java",
+      "blob": "e3b7c6a7457c85de247e38a9538949f8f21c3f38"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/EmbeddedAss.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/EmbeddedAss.java",
+      "blob": "bafef763acca3520d74a0b876640de1aab4c0053"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/EmbeddedWindows.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/EmbeddedWindows.java",
+      "blob": "d1787f3495f1a6cd7d754757709f7e6fda8572b9"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/MatroskaSubtitleFileReader.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/MatroskaSubtitleFileReader.java",
+      "blob": "72a44e0c699201e61a81755616d66f8e9d78f500"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/MpvCaptionHistory.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/MpvCaptionHistory.java",
+      "blob": "0d3fd5e21c8b0dce382a0f958d8667b2533e9aec"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/OpenSidecars.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/OpenSidecars.java",
+      "blob": "683dd74894c810461407b57c8ef8ef8e8bb5a42d"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/PublicationQueue.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/PublicationQueue.java",
+      "blob": "1e12e4b3bdad2a7cfe542d7f96ad3c88128a612e"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/SecondaryTextOutput.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/SecondaryTextOutput.java",
+      "blob": "d2132a3ed438757d1f0f68ad65016e1fa8748157"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/SubtitleFileInput.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/SubtitleFileInput.java",
+      "blob": "5623b24fbd2dec7eca708ac5dd4fca16e0b98bd2"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/SubtitleTrackInfo.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/SubtitleTrackInfo.java",
+      "blob": "e2b9c0f61580c2504ecbb9917e7c9ab0c78f2ad9"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/SubtitleTranscript.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/SubtitleTranscript.java",
+      "blob": "52eba15074185b51caa2c64f1ddbb4350b6b0775"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory.java",
+      "blob": "1e8cad04e305df2a5b793b4d128a62a84aed9646"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/SubtitleTranscriptSession.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/SubtitleTranscriptSession.java",
+      "blob": "4bae903c46cf357f6a8b0598ef739bbc019f3d2b"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/TranscriptBuffer.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/TranscriptBuffer.java",
+      "blob": "fff91ad9269535d1ec91964167447df170ce0cff"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/TranscriptLoads.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/TranscriptLoads.java",
+      "blob": "74a04b9eea71672883dd96a078cac413818dea4f"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/text/TranscriptSources.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/text/TranscriptSources.java",
+      "blob": "c472555830c327b13b793b831d47da8056643bd1"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/trackselection/AudioPreloadSlot.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/trackselection/AudioPreloadSlot.java",
+      "blob": "f2981fda95c0e6ccdf2c3b04b05a4952ee26b38b"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/trackselection/CaptionChoice.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/trackselection/CaptionChoice.java",
+      "blob": "df79ad0dc4a794c05c2486ff55c7e7863152ecc0"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/trackselection/DecodeTrackSelector.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/trackselection/DecodeTrackSelector.java",
+      "blob": "19eced75fa660fd9b28014dccfeb19adc5fc8bd5"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/trackselection/PreloadAudioTrackSelection.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/trackselection/PreloadAudioTrackSelection.java",
+      "blob": "31d94c076521e1f98b9454b3ded7e4794a02fc57"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector.java",
+      "target": "app/src/main/java/androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector.java",
+      "blob": "8779ef9a0c95a774848ebfdb4afa9b0d1cc635e6"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/extractor/mkv/CueIndex.java",
+      "target": "app/src/main/java/androidx/media3/extractor/mkv/CueIndex.java",
+      "blob": "c2d6cd873eadc9e6722ff89b14c9420d745bddc4"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/extractor/mkv/CueMapCache.java",
+      "target": "app/src/main/java/androidx/media3/extractor/mkv/CueMapCache.java",
+      "blob": "1b7a2b6e9d2948f77cc6762a595648f1e732a583"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/MpvAndroidOptions.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/MpvAndroidOptions.java",
+      "blob": "55b39675f17179ce9dd4f2dd7fb0740dfde31d90"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/MpvConfigFileInspector.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/MpvConfigFileInspector.java",
+      "blob": "0728d2df5d3e355a89ac3fd3fc89712dbfbc2215"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/MpvDecoderMode.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/MpvDecoderMode.java",
+      "blob": "a2027b42f323ae5ad4afe951c29896fb3e26cde0"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/MpvEdl.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/MpvEdl.java",
+      "blob": "e9f8d83d1fd3f030877abf1996e86a9c865667fe"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/MpvEdlParts.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/MpvEdlParts.java",
+      "blob": "589ad9522a21fcdb096ea3b30eda106324b67229"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/MpvLibrary.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/MpvLibrary.java",
+      "blob": "1814587007fb1573422cffd347bd66f86957820f"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+      "blob": "8364e94e5040303b06361cfe27eaed31c1eaa911"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/MpvPlayerConfig.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/MpvPlayerConfig.java",
+      "blob": "b66b28620762abb8fb386b8122f4c68d6da63a25"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/MpvSubtitleContentLoader.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/MpvSubtitleContentLoader.java",
+      "blob": "20e8ff706968ad1c6a63c33d945c15e6a08d5f3b"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/MpvSubtitleOptions.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/MpvSubtitleOptions.java",
+      "blob": "fd265593dc0081df8f518f44f44f55f0eba7382b"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/TvButtonPlan.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/TvButtonPlan.java",
+      "blob": "8799c64f38e6c32c5d500432810447fe29d52fcd"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/TvButtons.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/TvButtons.java",
+      "blob": "e48561724950a931fe46fbdce8f8bc9c55539c3f"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/mpvplayer/video/MpvVideoEqualizer.java",
+      "target": "app/src/main/java/androidx/media3/mpvplayer/video/MpvVideoEqualizer.java",
+      "blob": "d4a4eb33f4a859ef996b0783d47a19f779c7f54f"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/transformer/AudioClipReader.java",
+      "target": "app/src/main/java/androidx/media3/transformer/AudioClipReader.java",
+      "blob": "090e660c5ac9346c0a10acd87c5da4cfd8dcb9a1"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/transformer/ClipMonoProcessor.java",
+      "target": "app/src/main/java/androidx/media3/transformer/ClipMonoProcessor.java",
+      "blob": "4d25eedcc0faf92cfd01cedbe73a5b91bb6ac09f"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/transformer/ClipRange.java",
+      "target": "app/src/main/java/androidx/media3/transformer/ClipRange.java",
+      "blob": "dd544817cef66f12536eb1282ed2e65b885ebc21"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/ui/PlayerSeekView.java",
+      "target": "app/src/main/java/androidx/media3/ui/PlayerSeekView.java",
+      "blob": "6476ef0f7436702bfab443af1753ab3ed5eda54f"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/ui/TvPlayerOutput.java",
+      "target": "app/src/main/java/androidx/media3/ui/TvPlayerOutput.java",
+      "blob": "df89ec9385db4505a11d8ee27487fa67f49fd810"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/ui/TvSeekWindow.java",
+      "target": "app/src/main/java/androidx/media3/ui/TvSeekWindow.java",
+      "blob": "00962abd49a16a5973df7aceb79a70c877665ea5"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/ui/TvSurfaceBinding.java",
+      "target": "app/src/main/java/androidx/media3/ui/TvSurfaceBinding.java",
+      "blob": "0488aa7cd8ded6653ee27992efc91a5b7be45a34"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/ui/danmaku/Danmaku.java",
+      "target": "app/src/main/java/androidx/media3/ui/danmaku/Danmaku.java",
+      "blob": "fb726b16eeafa00f13f1a7756fa80d01058c4c5d"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/ui/danmaku/DanmakuConfig.java",
+      "target": "app/src/main/java/androidx/media3/ui/danmaku/DanmakuConfig.java",
+      "blob": "f600cc1dbecad260cd5b878084c77ebddbf0d426"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/ui/danmaku/DanmakuLanes.java",
+      "target": "app/src/main/java/androidx/media3/ui/danmaku/DanmakuLanes.java",
+      "blob": "a652e7b5b80495c4d9cd96afbdbb6c4a62b16163"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/ui/danmaku/DanmakuOverlay.java",
+      "target": "app/src/main/java/androidx/media3/ui/danmaku/DanmakuOverlay.java",
+      "blob": "b2724710b64a57520c7890a50a6dcd1441a29150"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/ui/danmaku/DanmakuPlayerViewController.java",
+      "target": "app/src/main/java/androidx/media3/ui/danmaku/DanmakuPlayerViewController.java",
+      "blob": "de6338892e002d4bdde4acc4f987fa0ef4b91ea9"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/ui/danmaku/DanmakuXml.java",
+      "target": "app/src/main/java/androidx/media3/ui/danmaku/DanmakuXml.java",
+      "blob": "785462f9c9e395cc78a1f0dcfa7e08f7edc364d8"
+    },
+    {
+      "source": "open-media/src/main/java/androidx/media3/ui/libass/LibassPlayerViewController.java",
+      "target": "app/src/main/java/androidx/media3/ui/libass/LibassPlayerViewController.java",
+      "blob": "686f632ff3f4f2cc2d5b9cb732c45589cdc70193"
+    },
+    {
+      "source": "scripts/media-source/MpvPlaybackWorker.java",
+      "target": "app/src/main/java/com/fingmi593/tv/MpvPlaybackWorker.java",
+      "blob": "d8321f0c0fb3e7ed11be08ea19a23b8d15ce8cd9",
+      "adaptation": "Always invoke the existing owner-bound optional byte-range proof for an undeclared input, including fresh playback. Keep sequential fallback when proof is unavailable; no native/dependency changes. Adapt the inherited timeline parser call to unchanged upstream 5.9.8 Uri factory and MediaSegment fields; do not restore the old parser wrapper."
+    }
+  ],
+  "build_rule": "Compile these real owned compatibility sources into the isolated TV app. Remove their old class definitions from the verified reference AARs; keep all native bytes and all notices unchanged. This is not a stub or proof of API parity."
+}

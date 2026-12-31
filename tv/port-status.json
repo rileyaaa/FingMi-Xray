@@ -1,0 +1,2365 @@
+{
+  "schema": 1,
+  "state": "LATEST_14215_DUAL_ABI_SIGNED_HOST_PASS_NEW_SAME_PACKAGE_ACCEPTANCE_IN_PROGRESS",
+  "upstream": "230763ca99d8f99d25f7674d6845210d01cbd397",
+  "previous_tv": "8d50133253ad856672bff0b656a3a4b7ffdea421",
+  "source_isolation": "Original app/catvod/mobile inputs unchanged; only the disposable TV projection consumes overrides.",
+  "pending_paths": [],
+  "reviewed_resolutions": {
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingOutputActivity.java": {
+      "reason": "Retain upstream EXO choice and current input ownership; MPV uses proven Texture and hides unavailable direct-output/motion options without deleting stored preferences.",
+      "hunks": 1,
+      "status": "CAPABILITY_FIX_COMPILED_AND_DEFAULT_TRANSLATED_PLAYBACK_PASS"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/dlna/DLNAAvTransportImpl.java": {
+      "reason": "Keep upstream cast-launch eligibility and TV per-request dispatch ownership together.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/FlagAdapter.java": {
+      "reason": "Use upstream focus calculation without dropping TV generation and current-row admission.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/custom/LiveInput.java": {
+      "reason": "TV-owned press/release state already rejects cancelled release and stale keys; preserve that stronger owner-aware implementation.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/QualityAdapter.java": {
+      "reason": "Retain TV row notification and add upstream focus application API. Correct actual Android compiler-detected duplicate/missing-import/renamed API source integration; not a full compile pass.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/App.java": {
+      "reason": "Keep new upstream BD-J integration import; TV-owned MPV initialization does not use upstream MpvLibrary.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/api/AssrtSource.java": {
+      "reason": "Retain upstream credential/mirror/response parsing; carry TV repeated-page identity into the new Response parser.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/api/config/WallConfig.java": {
+      "reason": "Keep atomic TV wallpaper preparation/rollback while using upstream MIME classification (including non-GIF images).",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/api/loader/BaseLoader.java": {
+      "reason": "Use upstream proxy URL resolution while retaining TV cleanup error handling.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/bean/EpgData.java": {
+      "reason": "Upstream valid-time-range and TV same-airing identity are independent checks.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/bean/History.java": {
+      "reason": "Keep upstream missing-NewPipe flag selection and TV history scoping by source.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/model/SiteViewModel.java": {
+      "reason": "Retain aggregated external-source snapshots and upstream UI-executor publication.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/model/ViewModelSearchRunner.java": {
+      "reason": "Preserve explicit TV delivery override; ordinary delivery must use the upstream callback executor.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlayRequest.java": {
+      "reason": "Retain TV provider/source-aware request matching used for session ownership; upstream channel matcher remains. Correct actual Android compiler-detected duplicate/missing-import/renamed API source integration; not a full compile pass.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/playback/vod/VodFallbackPolicy.java": {
+      "reason": "Combine upstream missing-module skip with TV equivalent-episode fallback.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPreloader.java": {
+      "reason": "Keep upstream native-preload eligibility and TV scoped-playback admission.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackHost.java": {
+      "reason": "Both upstream native-skip hook and TV repeat ownership extension are retained.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoCommand.java": {
+      "reason": "Keep upstream numeric validation and TV UI-consistent offset bounds.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoDiskPreload.java": {
+      "reason": "Preserve upstream proxy-manifest/CMG policy and explicitly exclude TV session-scoped routes from direct shared cache.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java": {
+      "reason": "Follow upstream removal of obsolete translated-subtitle override; do not revive its old Media3 callback.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/service/PlaybackService.java": {
+      "reason": "Keep upstream web-playback routing and TV explicit-pause revision tracking for direct playback. Correct actual Android compiler-detected duplicate/missing-import/renamed API source integration; not a full compile pass.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/media/PlaySpec.java": {
+      "reason": "Retain upstream SABR/YouTube fields and TV scoped request factory.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackDialog.java": {
+      "reason": "Both new upstream back-dispatch imports and TV nullable owner annotations are required.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/ArrayAdapter.java": {
+      "reason": "Retain generation-bound TV reverse/range controls and new upstream focus navigation.",
+      "hunks": 3,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/EpisodeAdapter.java": {
+      "reason": "Combine upstream grid geometry and list self-assignment safety with TV row generation ownership.",
+      "hunks": 6,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/PartAdapter.java": {
+      "reason": "Preserve focused-row generations and upstream computed navigation links.",
+      "hunks": 2,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/custom/VodInput.java": {
+      "reason": "Retain device/down-time owned TV press map and cancelled-release restoration; remove obsolete upstream center-only helper.",
+      "hunks": 2,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/res/values-zh-rCN/strings.xml": {
+      "reason": "Keep upstream renamed direct-output diagnostic and retain valid XLIFF id attribute required by TV resource compilation.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/res/values-zh-rTW/strings.xml": {
+      "reason": "Keep upstream renamed direct-output diagnostic and retain valid XLIFF id attribute required by TV resource compilation.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/res/values/strings.xml": {
+      "reason": "Keep upstream renamed direct-output diagnostic and retain valid XLIFF id attribute required by TV resource compilation.",
+      "hunks": 1,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/custom/SeekInput.java": {
+      "reason": "Keep the TV custom capability-at-key-down and cancellation semantics as a narrow adapter; upstream moved its helper to a non-public Media3 API. Use unchanged upstream BaseInput consume/set API and leave Mobile untouched.",
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED",
+      "hunks": 2
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/adapter/TrackAdapter.java": {
+      "reason": "Reapply TV Unicode-trim duplicate/empty-name numbering and immutable row-view admission to upstream 598 TrackItem(name,selected,role,Runnable), rather than resurrecting the removed Track object callback. Optional owner-aware callbacks retain row admission through a reentrant selection without changing the upstream four-argument constructor.",
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED",
+      "hunks": 5
+    },
+    "app/src/main/java/com/fongmi/android/tv/bean/Epg.java": {
+      "reason": "Keep upstream multi-day/full-date support with TV bad-row isolation, exact-airing deduplication, DST rejection, one on-air selection and bounded confirmed-empty caching.",
+      "hunks": 7,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/bean/Channel.java": {
+      "reason": "Keep upstream historical/lazy guide assembly, plus TV favourite provider ownership and exact-airing deduplication.",
+      "hunks": 2,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/api/parser/EpgParser.java": {
+      "reason": "Retain upstream all-day XML guide model and TV favourite-provider binding under channel ownership; cross-day TV display is assembled by Channel.",
+      "hunks": 3,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/model/LiveViewModel.java": {
+      "reason": "Keep upstream loader cancellation alongside TV guide-ticket cancellation and source-parse reset.",
+      "hunks": 2,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/bean/Result.java": {
+      "reason": "Preserve both upstream playback-report/SABR metadata and TV held STRM admission.",
+      "hunks": 2,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/api/loader/EpgLoader.java": {
+      "reason": "Adapt upstream incremental/historical EPG loader to TV scoped calls and short owner-admitted cache writes, retaining bad-response retry and confirmed-empty TTL without direct fallback.",
+      "hunks": 0,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/api/LiveApi.java": {
+      "reason": "Use upstream incremental EpgLoader rather than restoring the obsolete fixed three-day fetcher; retain TV scoped transport, progressive/deduplicated publication and owner-admitted writes.",
+      "hunks": 4,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/api/parser/LiveParser.java": {
+      "reason": "Preserve TV atomic import, robust quoted M3U/TXT attributes and metadata ownership while adding upstream quoted/unquoted catchup-days history support.",
+      "hunks": 4,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "catvod/src/main/java/com/github/catvod/net/OkHttp.java": {
+      "reason": "Retain TV platform TLS validation and standby pool recovery while following upstream final DNS ownership and WebSocket response interceptor.",
+      "hunks": 4,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEffect.java": {
+      "reason": "Use upstream audio effect controller error state without dropping TV PCM/passthrough capability checks.",
+      "hunks": 2,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/media/LocalSubtitleScanner.java": {
+      "reason": "Keep the stronger TV longest-stem/case-ambiguity companion ownership; upstream's generic fallback must not attach another film's subtitle. Correct actual Android compiler-detected duplicate/missing-import/renamed API source integration; not a full compile pass.",
+      "hunks": 3,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/VideoSettingPanel.java": {
+      "reason": "Keep upstream direct MediaCodec/GPU option model with TV disabled-control and actual Vulkan-output support checks.",
+      "hunks": 2,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/DecoderSettingPanel.java": {
+      "reason": "Retain upstream preferred decoder chooser, audio-mode availability and back navigation; carry TV player/document/attempt ownership to all new and reused rows, events and retired views.",
+      "hunks": 10,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/DecoderSettingDialog.java": {
+      "reason": "Keep TV-owned sheet/player admission and bind upstream back-navigation owner.",
+      "hunks": 3,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/custom/LiveSubtitleOverlay.java": {
+      "reason": "Follow upstream SubtitleViewOverlay lifecycle, which replaces the old weak-host/TV compatibility attachment shim; visible live translation and secondary positioning remain in this class. Component integration remains unverified.",
+      "hunks": 2,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlayRequest.java": {
+      "reason": "Preserve TV shared-URL episode identity and safe rename matching across new upstream replay and YouTube quality request copies.",
+      "hunks": 4,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackController.java": {
+      "reason": "Keep upstream live-resume/history guide behavior with TV same-airing identity, current guide row admission, pending extraction/install protection and safe restored-screen re-admission.",
+      "hunks": 5,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackController.java": {
+      "reason": "Retain TV deferred catalogue/episode ownership, strict equivalent-line fallback and repeating-episode skip bounds while following upstream replay requests, YouTube retry and native region observer.",
+      "hunks": 10,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/api/SubtitleApi.java": {
+      "reason": "Bind all upstream lookup/mirror/download factories to the TV playback client; retain upstream ASSRT pipeline, cancellation tags, strict lookup redirects and repeated-page stopping without global download fallback.",
+      "hunks": 5,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/assets/js/remote.js": {
+      "reason": "Keep upstream server media-key admission and 409 refresh behavior with TV safe GET-only retry, stale status and gesture-owned seek drafts.",
+      "hunks": 12,
+      "status": "SOURCE_RESOLVED_NOT_EXECUTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java": {
+      "reason": "Keep upstream segmented-source/CMG/SMB/DRM engine eligibility and SABR preload exclusion; TV owned/scoped routes and constrained native input paths remain Exo-only with no direct preload.",
+      "hunks": 4,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/TrackDialog.java": {
+      "reason": "Adapt TV snapshot/row/focus/document ownership to upstream immutable TrackItem callbacks, retaining SABR/YouTube qualities and secondary subtitle roles. No old TrackAdapter callback API is revived.",
+      "hunks": 10,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/adapter/BaseEpgDataAdapter.java": {
+      "reason": "Retain upstream day labels/catchup labels/DiffUtil API and preserve TV immutable row snapshots, held-key cancellation, selected-only reuse and stale row rejection.",
+      "hunks": 0,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/EpgDataAdapter.java": {
+      "reason": "Use upstream BaseEpgDataAdapter rather than restoring removed legacy list API; weak guide ownership preserves ordinary repeated-row input while replacing changed channel/request/route/day rows.",
+      "hunks": 5,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java": {
+      "reason": "Keep upstream historical EPG/date/catchup layout and web-playback metadata while retaining TV guide ticket/cache ownership, exact row clicks, focus/input cancellation and held STRM admission.",
+      "hunks": 10,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java": {
+      "reason": "Follow new upstream Android MPV options/subtitle layout API while retaining packaged-renderer capability gating; unavailable Vulkan cannot be requested through stored preferences or motion interpolation.",
+      "hunks": 2,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/subtitle/PrefetchedAudioSubtitleTranslation.java": {
+      "reason": "Use upstream AudioClipReader-owned clip source and cue handling rather than revive removed private CueIndex helpers; TV scoped network factory and provider lifetime controls are retained.",
+      "hunks": 2,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/TimeshiftPlayback.java": {
+      "reason": "Use upstream TimeshiftSession and new Result/seek API; retain TV park/resume by cancelling its public session boundary, fencing all outstanding requests and restoring the same source with its current scoped transport. No private removed timeline fields or direct fallback.",
+      "hunks": 2,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/CastActivity.java": {
+      "reason": "Keep TV retained cast-request ownership, deferred renderer binding and stale-intent rejection; adopt upstream playback-intent binding, replacement close policy and paired key-release routing. Correct actual Android compiler-detected duplicate/missing-import/renamed API source integration; not a full compile pass.",
+      "hunks": 8,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/media/PlaybackNetworkScope.java": {
+      "reason": "Compose TV transport ownership with upstream SABR/CMG metadata instead of replacing the source tag or inferring transport from URI.",
+      "hunks": 0,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java": {
+      "reason": "Retain upstream media-segment/ISO-edition/request-header/adblock APIs while composing TV network owner with native SABR/CMG source tags.",
+      "hunks": 3,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java": {
+      "reason": "Use new upstream libass/segment/DRM/error policy factory. Preserve TV scoped-call/no-direct-cache routes, owned RTSP and plain RTMP; SABR auxiliary transport follows the same owner.",
+      "hunks": 7,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPreloadAdmission.java": {
+      "reason": "Use new upstream request-header bundle codec and include composed source metadata in exact preload identity without weakening marker ownership.",
+      "hunks": 0,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java": {
+      "reason": "Keep TV audio-output-aware renderer construction and preload tag unwrapping while retaining upstream decoder/track/load-control setup and new CMG auth extraction.",
+      "hunks": 6,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java": {
+      "reason": "Adapt custom exact request identity/stale preload rejection to upstream NextMediaItemPreload, keeping upstream preload timeline and libass low-RAM limits. Retain TV output-aware renderer state.",
+      "hunks": 10,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java": {
+      "reason": "Use upstream new subtitle-addition and preload-transition APIs; reapply TV exact-preload owner/late callback fencing, optical scoped admission, reentrant promotion guard and PCM/passthrough observation. Obsolete sidecar/queue shims are not revived.",
+      "hunks": 17,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java": {
+      "reason": "Combine upstream responsive episode grid/fullscreen focus, metadata-aware web playback and reset-track API with TV provider/row/remote-key ownership, scoped Xray playback, atomic artwork and external-result retirement.",
+      "hunks": 17,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/audio/AudioSubtitleTranslation.java": {
+      "reason": "Retain TV capture/period/drain ownership and verified native EOF rather than weakening to position-derived completion. Adapt upstream bounded provider failover, retry-after wait and failure-listener API onto that capture model.",
+      "hunks": 18,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvScriptSession.java": {
+      "reason": "Adopt upstream owned MpvScriptClient/event-driven runner and existing generated-file helpers. Preserve TV cleanup by explicitly clearing startup scripts on session release and snapshot iteration across reentrant callbacks.",
+      "hunks": 7,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java": {
+      "reason": "Retain TV scrub-at-press ownership, scoped danmaku/subtitle export, renderer leases and background-resume rules; adopt upstream key dispatcher, completion tracker, close-page binding callback and native provider list. Correct actual Android compiler-detected duplicate/missing-import/renamed API source integration; not a full compile pass.",
+      "hunks": 17,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java": {
+      "reason": "Integrate upstream playback reports/timeouts/source snapshots, subtitle-addition API and native preload transitions with TV transactional track choices, exact subtitle publication, Xray scope, wake retry, offset policy, preload preference retirement and muted-gain restoration.",
+      "hunks": 31,
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/bean/Cache.java": {
+      "reason": "Preserve intentional 593 removal b05c2bae43fef77349635ae00423f2fa7a409826: per-catalog screen filter ownership replaces process-global category filter cache. Delete only from disposable TV projection, never original upstream/Mobile inputs.",
+      "hunks": 0,
+      "status": "TV_PROJECTION_DELETION_NOT_COMPILED"
+    },
+    "app/src/leanback/java/com/fingmi593/tv/MpvScopedEdlPreparation.java": {
+      "hunks": 0,
+      "reason": "Retain the owned scoped EDL preparation. Correct actual Android compiler-detected duplicate/missing-import/renamed API source integration; not a full compile pass.",
+      "status": "SOURCE_RESOLVED_COMPILED_IN_D62D0DC_NOT_ANDROID_ACCEPTED"
+    },
+    "app/src/main/java/androidx/media3/common/SeekPosition.java": {
+      "reason": "Functional TV-only compatibility implementation for the new request metadata/segment/seek/PCM API. Actual binary integration remains pending; no stub component.",
+      "status": "SOURCE_EXTENSION_PENDING_COMPILATION",
+      "hunks": 0
+    },
+    "app/src/main/java/androidx/media3/common/audio/Pcm16AudioBuffers.java": {
+      "reason": "Functional TV-only compatibility implementation for the new request metadata/segment/seek/PCM API. Actual binary integration remains pending; no stub component.",
+      "status": "SOURCE_EXTENSION_PENDING_COMPILATION",
+      "hunks": 0
+    },
+    "app/src/main/java/androidx/media3/common/util/PlaybackRequestHeaders.java": {
+      "reason": "Functional TV-only compatibility implementation for the new request metadata/segment/seek/PCM API. Actual binary integration remains pending; no stub component.",
+      "status": "SOURCE_EXTENSION_PENDING_COMPILATION",
+      "hunks": 0
+    },
+    "app/src/main/java/androidx/media3/common/MediaSegment.java": {
+      "reason": "Functional TV-only compatibility implementation for the new request metadata/segment/seek/PCM API. Actual binary integration remains pending; no stub component.",
+      "status": "SOURCE_EXTENSION_PENDING_COMPILATION",
+      "hunks": 0
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingPlayerActivity.java": {
+      "reason": "Keep current-row settings owner; upstream adds reverse focus edges for output/preload/danmaku below engine or MPV configuration.",
+      "hunks": 1,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingPreloadActivity.java": {
+      "reason": "Keep preload preference owner; follow upstream visibility of next-episode switch for MPV, while decoder and size controls remain EXO-specific. This does not claim native MPV decoder preloading.",
+      "hunks": 1,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TranslationServicesActivity.java": {
+      "reason": "Keep service sort/focus ownership; remove only obsolete toolbar-padding override and unused import to follow current common layout.",
+      "hunks": 2,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/leanback/res/layout/dialog_subtitle_setting.xml": {
+      "reason": "Keep four subtitle tabs and stable reset controls; replace upstream old equal-weight toggle group with current PlaybackSettingTabs and current sizing.",
+      "hunks": 2,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/api/SiteApi.java": {
+      "reason": "Keep source-owned request/delivery and custom confirmed Home recovery; retain upstream quality-aware preload/NewPipe, SMB auth extraction and playback-report binding. Confirmed recovery accepts a real successful response, not request dispatch.",
+      "hunks": 8,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/bean/Catchup.java": {
+      "reason": "Keep custom catch-up interpolation; follow upstream per-provider day count, safe integer parsing, major/minor merge and invalid-regex handling. Current catch-up 27 host checks exist.",
+      "hunks": 6,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/bean/Url.java": {
+      "reason": "Keep source value selection; add upstream identity-keyed SMB credential capture and stripped visible URL instead of restoring credentials in strings.",
+      "hunks": 3,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/browse/VodBrowse.java": {
+      "reason": "Keep custom catalog generation/selection fences; follow upstream fallback away from flags blocked by missing NewPipe and reject empty selected flags.",
+      "hunks": 5,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java": {
+      "reason": "Keep module request owner; add upstream NewPipe module check; BD-J label only confirms signed package, not disc Java execution.",
+      "hunks": 6,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/model/VideoViewModel.java": {
+      "reason": "Keep VideoViewModel request generation; pass current quality position into upstream preload API.",
+      "hunks": 1,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackHost.java": {
+      "reason": "Keep current live host ownership contract; adopt upstream guide hiding and retry flag method signatures rather than old callbacks.",
+      "hunks": 1,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackMedia.java": {
+      "reason": "Keep request-owned playback metadata; follow upstream source-returned title when available.",
+      "hunks": 1,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackState.java": {
+      "reason": "Keep pending/playing request identity and expansion; incorporate upstream request-scoped direct-quality selection and preload-state signal.",
+      "hunks": 4,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java": {
+      "reason": "Keep custom subtitle scope; adopt current Media3 primary-result and combined secondary-selection APIs, preserving auto/manual distinction.",
+      "hunks": 3,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleTranslation.java": {
+      "reason": "Keep cancellation and subtitle playback identity; follow current charset decoding and supported-text/bitmap loader capability rather than the old MIME list.",
+      "hunks": 6,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/server/Nano.java": {
+      "reason": "Keep TV one-time draft route and scoped remote controls; upstream Screenshot process remains as current upstream functionality, not a newly claimed custom feature.",
+      "hunks": 2,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/server/process/Action.java": {
+      "reason": "Keep existing scoped seek/status; additional current action dispatch captures exact remote-media key and service, rejecting queued commands after replacement.",
+      "hunks": 1,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java": {
+      "reason": "Keep TV preference write ownership; follow upstream per-engine audio/video decoder modes and preferred-decoder-name state. Do not restore old MPV-only video-key assumption.",
+      "hunks": 2,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/setting/SubtitleServiceSetting.java": {
+      "reason": "Keep source-owned service settings; follow current localized ordering, optional edited-token semantics and token validation. Unedited saved values are not cleared.",
+      "hunks": 4,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/custom/BrowserScripts.java": {
+      "reason": "Keep browser page/load ownership; follow upstream extra playWhenReady field and distinguish actual buffered playing from requested playback.",
+      "hunks": 2,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/custom/BrowserWebView.java": {
+      "reason": "Keep TV document generation and scoped browser callbacks; decode upstream extended playback sample, reset playWhenReady on deactivation, publish changes even if other state matches.",
+      "hunks": 8,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/custom/CustomWallView.java": {
+      "reason": "Keep current wallpaper source owner; follow upstream image-MIME fallback instead of forcing an image through video playback.",
+      "hunks": 2,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/AudioSettingDialog.java": {
+      "reason": "Keep audio dialog exact playback guard; follow upstream half-height flag and shared side-sheet width instead of stale screen-based dimensions.",
+      "hunks": 3,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSearchDialog.java": {
+      "reason": "Keep danmaku search source/row owner; adopt upstream boolean side-sheet API.",
+      "hunks": 1,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSettingDialog.java": {
+      "reason": "Keep danmaku setting control ownership; adopt upstream half-height and shared side-sheet sizing.",
+      "hunks": 3,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentDialog.java": {
+      "reason": "Keep content dialog lease and rejected-selection lifetime; adopt upstream half-height and inherited side-sheet sizing.",
+      "hunks": 3,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java": {
+      "reason": "Keep content item/track owner; use upstream null-safe TrackSelectionMatcher rather than old local first-index helper.",
+      "hunks": 2,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/SpeedSettingDialog.java": {
+      "reason": "Keep speed playback owner; size current sheet from its actual host view and half-height policy, not global display size.",
+      "hunks": 3,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSearchDialog.java": {
+      "reason": "Keep subtitle search source/pager ownership; use current side-sheet API and unified key/back goBack path. 44 current pagination host checks exist.",
+      "hunks": 4,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSettingDialog.java": {
+      "reason": "Keep subtitle dialog exact playback guard and stale-view retirement; adopt current shared sizing/half-height API.",
+      "hunks": 3,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSettingPanel.java": {
+      "reason": "Keep fixed reset button/secondary selection owner; follow current null-safe track matching and MEDIA3_CUES codec type for bitmap subtitle recognition.",
+      "hunks": 3,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/ui/dialog/VideoSettingDialog.java": {
+      "reason": "Keep video settings exact playback guard; adopt current shared sizing/half-height API.",
+      "hunks": 3,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "app/src/main/java/com/fongmi/android/tv/utils/UrlUtil.java": {
+      "reason": "Keep scoped URL consumption; use upstream provider Proxy URL resolver rather than restoring hard-coded local /proxy routing.",
+      "hunks": 2,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    },
+    "catvod/src/main/java/com/github/catvod/net/ProxyRedirectInterceptor.java": {
+      "reason": "Keep owner-aware redirect auth handling; follow upstream preservation of SEARCH bodies alongside PROPFIND/QUERY.",
+      "hunks": 1,
+      "status": "SOURCE_REVIEWED_AND_COMPILED_NOT_BLANKET_ANDROID_PASS"
+    }
+  },
+  "mechanically_staged": [
+    {
+      "path": "app/src/leanback/AndroidManifest.xml",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "bad95698cf04cf125d8a3a1cd9075bf28459804f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/BlurayM2tsDataReader.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "0871c723eb122c9d85cfc421adbe33e10a3f2053"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/DvdAc3Chapter.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "d6bcdaaa779ef274fe8cd0f168d2eddaff9af83c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvOwnedBridge.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "fb844354176ac73c881a5d57f64a4bc369202b82"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvOwnerHttpInput.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "201ca3feb0dd4bb106c0c842cd0a34e953a6d6fc"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvProgressiveInput.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "c320cbbb74bd984e5cfac131aa677b9b4f00e8e3"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvScopedEdlPreparation.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "8537a77575ea52181850d4fbc5cc55a78962432c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/MpvScopedResumeInput.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "c328c62fd2ff16f9be893a2cfa1a00c7e8c880e9"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/ProtectedStrmLoader.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "10986e3529de40795ea6bdb7bfdb3e6e81069013"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/ProtectedStrmReader.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "aed5dfc9f5441b112648e6ca1c790cd3f04f82e1"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/ScopedHttpRequests.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "e20041dc6977433124e20200d3cfb0f6407d86c4"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvBlurayTitle.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "cf19ca0aaeae30c53840046f6f2c67d4ce8009d2"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvDraftVerifier.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "0cf61b09bcd3bcbd66906252b80b792cdd15c29c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvDvdTitle.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "a8c80d322c103bcc0a26502ca91cb821315cd2e3"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvImportedFile.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "7dc2507d2e7263928820be24e7b18698cf7efb4b"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvLatencyCheck.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "87bb00a40ce5742d406099723aa7a3d9d8b37234"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvLatencyService.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "53990752c0e4340fa526d268c04065641dc52814"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvMpvOutputCapability.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "4388b0b253ecf5b2c9ae5bcb60532c5694f8a25d"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvNetworkRecovery.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "5b5e2d9c29d7e68c235f9767e8469ccd7cc2e1ce"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvOpticalInput.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "81e6c92e3065babf9bad9dd879d5330d9df811c5"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackPipe.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "2fa6712cefa446301f351ed6b5eb69269985c8b0"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvPlaybackProxy.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "ab962c7b9c794bd4dc9d9aa5da0f835beba941b5"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvRendererLifecycle.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "030e82ed2ee011c98e1a0ea69c2fa6bfa2520e6e"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvRestorePreferences.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "6f0b1a0dc34e80318842bbf50cfe3db808de19a2"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvRtspLease.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "152743ba9720199cf7440c33a09fca9e356fbcd2"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvSourceArchive.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "df95a84a9646d868ee5c37d7d4ab967cd6bf5095"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvUdfImage.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "77c9ebcf9d6d7a4e849e572da8501a623e18312e"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvXrayService.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "40dfd506a274ac79f3cd27d0d7d601c0501f1340"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvXraySettings.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "bd18fb5813fb3dd49e14e05314a70f14146e9d2b"
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi593/tv/TvXrayStore.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "5cda735cb9fe48ccb5ce15bd35c52cfda49d1c02"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/db/TvBackupSelection.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "41da90fa0bb232f1b2cf01f31bddce4e91e485b4"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/CastAction.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "6fe66a0aa1f3bdc564bd7e6ac77afdbc9c584dc6"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/DLNARenderingControlImpl.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "0e598409b7932e9af35e52625f6e1b61ab41164f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/dlna/TvCastLaunch.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "3460b5c8c14a61b61162dae9c4228cdc5923f100"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/playback/live/TvLiveFavoriteKey.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "2bcdeb3ac5cfd263fdcd3d198d848dd3bb7d2b0e"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/player/exo/TvPlainRtmpSource.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "91bbec713c1444ca91247248234000d9341282b0"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/service/DLNARendererService.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "1f4130306024cdd6d2a0fb0ab3efc46fad24ae9a"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/CollectActivity.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "dbe18bee6efc71c2d51c1f5f63b5ea5364300a97"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/FileActivity.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "9cb2fb1d9aee0c43c786899d44d6b2e9872874af"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "703692a33d6ecaa1a2870c4d1c96b3d2358126c9"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/KeepActivity.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "337d5f74a82341f6764763b6223a9e0029044c2c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SearchActivity.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "5c0edc1adc49b0790ed1dddd15b147a3c93df35a"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingActivity.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "1e2e7c44e6fdb7c86c15c3d81ab1148b9bb27fb0"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingDanmakuActivity.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "3e88319e2814da941df0321fe1afaf19b769b70c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingPlayerActivity.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "b2e0ac37318576dbc8fbdccd24a0666440bcf0ab"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingPreloadActivity.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "82502adf1843b40a5d473e056c0e74f93e6ec8ab"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SubtitleServicesActivity.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "34a178f8ca755451c326b2adcce2991b4041c915"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TranslationServicesActivity.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "008043cdddb31f7c61c4410fa1a36eb655896710"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvExternalResultOwner.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "c659f449072f1328bd01268aa748ae9025984b64"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvFileTypeFilter.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "5a1a2552653bb4fa8830beaafcf1a3304eaa6994"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvForwardedPlaybackOwner.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "a4080df7032340d85b5b0f05ddfb194c425d380c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvHomeFocus.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "801276e5528e6293e38c1206c7281fc0a3bbab6d"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvRecommendationUpdate.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "695c9fda10066210ccda41fe982317a47a8eccbf"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvScreenMenuInput.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "31dddcd5fe31ff735caaffdbb7386f3a39aec6d7"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/TvStorageRoots.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "2a29e9db154f206fff32be5aca31e320ae52b05d"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VodActivity.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "a4cc2d8b025e0b2bd36331fa6fa6946cc87147c3"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/ChannelAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "19250204b900e16e3377ae5bd221c08482b66b4f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/ConfigAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "21fd025380fbbe1f03732e0a182c992b7f5bedaa"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/DohAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "4ef0fd50cd2686be6c12ef41e97e10491a6e9b07"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/FileAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "4a608a53d404e9e9f27432ddd45cef4a49a07a8c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/GroupAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "f2113e85bffedd7aaefc8b8ccf0e7bd4e6ea045b"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/KeepAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "66b53ce98052a87086c3be03a2a7c4c484c3e6cb"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/KeyboardAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "b515d27be6934671802083716de73a149c14e0a5"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/LiveAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "86fdca10561f0a883c7ff08e9725d83e170fdaa2"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/QuickAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "8b773896cd21618fb55f30ec6549d02c31d7f21e"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/RecordAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "54c94ba00d73b4f0038251fd7ccc07cfd4ada001"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/RestoreAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "358fad347730cac335f758e6312d9dd9bcdeb172"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/SiteAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "48b370e107b9583908a85bfc5632d29317125787"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/TypeAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "a43af7cbee0e8d05bbe238428e5110a5259485d3"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/WordAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "12bf9782f7bb531fc708375740481ffee8da8276"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/base/BaseActivity.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "7a290f893d510bede34498786bf1788cb6c5200f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/base/BaseVodHolder.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "00aacbda299dc8a824e35b5954e89194eb7447b0"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomKeyboard.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "9449e97da0637d293324f2960bd44a989c8254b2"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomLiveListView.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "3da53b8ef53b07fd2ca8fa2bc4bcce020e33bd6d"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomMic.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "d87617945c08a4aad07bcceafb40ebbf843efd3c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomScroller.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "f8d49be258ee48f3b5fd873427f01db880fe0370"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomTextListener.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "ef4b50c66060015dfaf323c57b4d2185f1fa4bf6"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomTitleView.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "7fbd62cf88c906d6b9bb9bf35593db87cfa497b0"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomTypeView.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "243a13717c6e23f72b99fa788d7a99c928553b0f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/custom/CustomVerticalGridView.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "206471ac7d28602ee2faade048731ad84e000253"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/BufferDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "cbaaccca753fa921a16e35946f48a2ec984a4b0f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/ConfigDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "f707cb55502c8527dd9e19a0f8ee35ebd468e1c9"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/ContentDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "eb9368111c51e14c9a761a839b75d9e45d1d5674"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/DanmakuApiDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "7c084e3accd4deaf8f4ba04137aaafdbf0f06682"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/DohDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "9e0c4b02a79668d4ac6bc129a5546ed2c30e4bff"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/HistoryDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "7afa7ec939a760ba623cc6e472fec5c695ea7b00"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/LiveDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "1cc5b81603ba4f52132fb1bd06349988bea2ecc1"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PhonePage.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "785d16eacef044abd25ad11be5ecc8990c62a3e8"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PhoneTransfer.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "dcd10734b95049453a3ba3eea50975a55935f310"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/PreloadDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "60603a9a596115ac79e67d2edefb2da908701a1f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/RestoreDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "bdd87a044c031cdce8557aea25753ed87bc19cba"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/SiteDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "2b228429b076766d3b50151644716310decfd975"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPhoneInput.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "4a1d67ef4c59bbb30a7f2194d8c5624096ca5aa8"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPlaybackContentLease.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "c87ba01e3e11b1c1c850ed9f828a8a1c8720b3cf"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPlaybackSheetLaunch.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "01aaac492b00afc314d6b547d63cd5a84fcaf571"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/TvPreferenceDialogOwner.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "fc2cdf757d51f100ce3980e6875cfefa5bf1bb92"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/dialog/UaDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "2aa41c65cbb88d227f147f55b5dc3678b304b9ea"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/fragment/CollectFragment.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "4d815beba702822f4087fb30b9ebe5bf6a3ddf9f"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/fragment/FolderFragment.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "455f2f4fe06ef97bb36b1f6dc900e657855b0530"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/fragment/TypeFragment.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "288fc21697edce33855f2c1642dbb2eedff9ba9b"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/presenter/FuncPresenter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "4232f8dbe72da1ecaa5b46bd0fbd54b1dbe5be4d"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/presenter/HistoryPresenter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "c633ea7b4044f7994118c1bc00e4261422ef8fe0"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/presenter/VodPresenter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "b544e56f1e99cce48e330b3e0b94fdc89fda88d4"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/utils/PartUtil.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "ac46dafad39ebb0759254f50389faf0cc6da6c0c"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/utils/TvSearchRecords.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "0632062de363e564fe6ad629885e166c52f60dc1"
+    },
+    {
+      "path": "app/src/leanback/res/layout/activity_setting.xml",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "bf79426999f2c4e103a5a3974726aefc5a72b07c"
+    },
+    {
+      "path": "app/src/leanback/res/layout/dialog_content.xml",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "2c7877bb5efeb4fdad54317435a58c10b65d92b2"
+    },
+    {
+      "path": "app/src/leanback/res/layout/dialog_subtitle_setting.xml",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "87f98bf9cd80fc6cd762dafe7c1d8952e1143716"
+    },
+    {
+      "path": "app/src/leanback/res/layout/view_control_live_action.xml",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "de6adf879cd71e2dee602989f079460fb17f1cb9"
+    },
+    {
+      "path": "app/src/leanback/res/layout/view_control_vod_action.xml",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "027b64f7f5595cbf0fde444a99178c32e53bce8b"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rCN/source_history_owner.xml",
+      "state": "CUSTOM_ADDITION",
+      "blob": "73a1d8e3fd782da428de93807f6ec4da93e0cdf9"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rCN/strings.xml",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "f5955fde81e212c6d8d5a407d3af3a841ec463ee"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rTW/source_history_owner.xml",
+      "state": "CUSTOM_ADDITION",
+      "blob": "7a3c4bd913fb58ca0626bc2a424052543377963a"
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rTW/strings.xml",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "6414903775a78799bb2b6ede3e1d732967dbf9a7"
+    },
+    {
+      "path": "app/src/leanback/res/values/source_history_owner.xml",
+      "state": "CUSTOM_ADDITION",
+      "blob": "3f4ec86752fce9afffb75380d28e11b6ba83adcc"
+    },
+    {
+      "path": "app/src/leanback/res/values/strings.xml",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "2fb9be26148627240cffd9cee81b92d34899f8c5"
+    },
+    {
+      "path": "app/src/leanback/res/values/tv_banner.xml",
+      "state": "CUSTOM_ADDITION",
+      "blob": "89cf5fc2e537525a2c978a39a5a72dda30a5456b"
+    },
+    {
+      "path": "app/src/main/assets/js/download.js",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "f68ce18b02108566199461848ac3e7574e3c1f63"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/Updater.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "82a94b3443e627c412580bcf319f305a549eeadf"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/DanmakuApi.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "a9a1e649c6f42b6685aba6e5325a923a0a0e1cb7"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/SiteApi.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "f3e8dcec9d8f9a319115094c28eefc9cd9e26e16"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/SubtitleServiceSource.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "b2931032b63d42dfff8e476810e84a23e9f4a2d8"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/config/BaseConfig.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "86d8ac86a6486526543e8585a9d6bdef6d102664"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/config/LiveConfig.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "bf4589c78e7495e167de2a6c5024d715f82645fd"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/config/VodConfig.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "00daee3431af25231c1c6565038ff629d95074ef"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Backup.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "747ec08e967713810ea4ff7a4dbb3676cf743c9d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Catchup.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "d0ef1ac6b66fc5819fe3f7aefd9315aee46b1fc3"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Class.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "e66db088cd727c2c3ad5b3327020a4169ebc9c2a"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Episode.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "cebccc08281a147f382185ba3e2f4d6c1ce9d98e"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Filter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "479f3b5f97670c4b6f6f5512834554e9757112bb"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Group.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "22900acedc5c9ea0ae32df57607ae8425d1cbc04"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/SubtitleSearchPage.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "2332830fb1ee34f136f134be189b4c3b37c8a14a"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/bean/Url.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "79f08a3fba05bf3e9f0c768a0c38e54199a66c29"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/BrowsePlayback.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "f183d0dad89096a0c9766814b186d231cb436ded"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/BrowseTree.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "8087c5a5fcb69fdc596ec2c6448a056bc8a55631"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/LiveBrowse.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "be51a8b9658d774de66af961577a539e92f03520"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/VodBrowse.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "b4ccbfbd9d4a3e232c60958327ebed82f8658746"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/db/BackupManager.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "fe3710898f3a597e27071fffe073200255696b09"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/event/RefreshEvent.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "f941968269026c3dde725ccea2619cb39804d1bd"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "38b81228463886759d70468277358c544ecb614b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/VideoViewModel.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "1344cb822a36b6c335b30377b3cd7bb3c59be692"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/ViewModelTaskRunner.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "ee9918af8b9682c9ec630b65141adfb33b3f5644"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/ExternalPlayback.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "0103a6e055766bcd44ef672a20cbe205d90d9c29"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/PlaybackIntent.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "4b982136dbfe545aa842a409e936a098bd1b3482"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LiveDataSource.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "c018e9d13453c2f2f2aa51465b7c6ce243112d64"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackHost.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "9b22954ce330d9388b5c1043fa7f1d016bf57fd6"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackState.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "f97da0081f99eaf8f507da2b7211b137c6179691"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LiveSourceAdmission.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "87d030551f78f706e20f18e8c04b3411cc4e706b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodDetailResult.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "879efb0c336e5b0b6acd3eb22339bae6826d2434"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodEpisodeExpansion.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "9629052917527dc44912ee4d440d0d126e53262e"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodHistoryPolicy.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "c0d9be6f02387efe407fd9c036bc115515d84034"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackMedia.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "b94732d46e3e5079ca270bb4a1d9247f02fa75c7"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackState.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "3d3e4bcbece7b886ee429f2b03780093ef586234"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/NetworkWakeRetry.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "ac3417f9b22a54403e99aaef70c14bc66b6c3c80"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/PlaybackLog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "c45b0e793c3ee29439a1c99e1c8ae5ee24f0ef25"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/SubtitleResetScope.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "953c22bb6c94d523df002565c21f19a18b7a7ace"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/audio/AudioSubtitleCaptureScope.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "079df774df1cdcdfa398bbd81539db652f0a7de3"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/audio/AudioSubtitlePcmInput.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "75fd01869c052cf01496d0ead1157eecce928a45"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPreloadAdmission.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "e769e645a0ce6a094949fe5f92f15874332ffdaf"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "85d1946a104647e3e368df65b82caec96363d8e1"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/extractor/Strm.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "5bdd0116d9eb0b4fb83329b2d1c371e573c9f017"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/media/OpticalPlaybackAdmission.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "2fdc35ac6c41ac20fea642a05fa8705d0815e007"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/media/PlaybackNetworkScope.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "42df61dae9e0e0f9f80021c25bdaee8a344a452c"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvScripts.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "17dce4f693ebebbf88ab1ad2eeb6a39fd2d51598"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleTranslation.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "cc76bcda9c5c92c5bf4934d28b285400874c0083"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/server/Nano.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "3aaf6925b878a79f24a441243e832efac5e49c61"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/server/process/Action.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "498fbe944a3d5408f19bb2732a112a61c72964c5"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/service/LiveMetadata.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "72d3318005a1c67d70596d36e03bd0b3ad074c1e"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/AudioSetting.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "9718da9466b09ab373f743fda3bcb92ad3c15660"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/DanmakuSetting.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "cebb2a488f2f3d95f7eab0cbfe37e74d3d6377ea"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/LiveSetting.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "2ff5a7c511f9350c9a6649fdc0421d1a0cf352de"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "a5e30c245f7a1085ab15117f045575c94969d7b5"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/PreloadSetting.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "9eaf39903c21731009769eebc115e1ea20397210"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/Setting.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "85b9da2f34d80fac9a7a55b32045ffde02aca8d1"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/SpeedSetting.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "68f4619321f8899251434178d21fc8563dab1043"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/SubtitleServiceSetting.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "a604c762a77b0fb92b2da549f72c578e5c4673c7"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/SubtitleSetting.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "5621dac425a6bd53322b73787a6b736a52ac54b4"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/VideoSetting.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "a8c2f2d716e45a5d58c10610e317fb9fb2a5fa5d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/WebActivity.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "ed5cb61852ea7462de69eaa5499d6c1de10a6595"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/ChapterAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "dfb63eb951d9d4769c365a7461a56ba2d74ca81f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/DanmakuAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "26c0d8f2edc4e43bcf0af88aeadaa460646d386d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/EditionAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "6d0cb929d478257f37bae449ea3f605e6bfea92b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/PlaybackContentAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "7bdd04ea627d9496a41bde79be2eacb1c3f4b2ca"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/SubtitleAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "15e2010186426e71ad15182b7c5bfb237e793424"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/adapter/TranslationServiceAdapter.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "acb50126c9b0d1355c67d1b0ec97041c22df8110"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/custom/BrowserScripts.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "0ae8e94b7cde515212ba488779705e5d70751ab1"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/custom/BrowserWebView.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "a294ded842bfe58ea30529114db265abbf56907b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/custom/CustomWallView.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "20076ca89021d693112412449d3491291e8cd27c"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/AudioSettingDialog.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "4bd39b8645b21964b282f77857e60c4fa16e1524"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/AudioSettingPanel.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "e05ababdb7b1cadca86d33be4143c41b3c3c53a6"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/ChapterDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "b29d686568c829bcdb7937fc2117e21d97d2d5ce"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "7eb469e060b62fb966e61ee1bd6fba5834b7a628"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSearchDialog.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "a59d67837557e871446d94c96bf5ef4d0b07f784"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSettingDialog.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "47132e33e71401fb8935ad5a123ef641adbbb54c"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSettingPanel.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "c3890594088ff82af14750655406e790b9259469"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/EditionDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "b8b52a032d33e5753a028ad4bd5e41e7d2e9f91d"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/ExternalFontSelector.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "4e02d42e04b65140dc9c9225f8b3b9dcd013295e"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentDialog.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "a5b2620aeda735ebf0e2f1b30c684dd751d7f359"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "955f689a80026c0a8e2e160544ac750ad37d2aa9"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlayerEngineDialog.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "c67e496ee3069bbff9c79c747b4a21914197a0c0"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SettingPanelViews.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "35fc8eb1b623a24799fff61f20f02cb0bee66e61"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SpeedSettingDialog.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "99b88a9a3ff79e105bb7deeaeb4057c56051c9ac"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SpeedSettingPanel.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "d550bc5ccde58a9021d857ce3f53cd70e4a5e128"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleOffsetPanel.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "9347b1b9cc42a762c44b707969431fa761aeee4f"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSearchDialog.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "08fb7cbeb3591d9c33e91a7dfe1e6d1e60956d84"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSettingDialog.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "1ebe63033dd359ee85e8ae0647fbd80707721a00"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSettingPanel.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "4c42dd75ff03d7125abf760d389ef5742b407440"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/VideoSettingDialog.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "d1a8c86a2b2c425c9484cfef7013dfd812fe1bc1"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/Clock.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "5cec492d072c204362b38ec01bdf632538894283"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/FileChooser.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "c86d10f1d60347b05d42e968d5720ff65e9f1c21"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/FileUtil.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "dba276cbdca5beecf1cc2930c153857f502c72cd"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/ImgUtil.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "cb23f0e4aadd822168e42e33c68bcb406c4773fa"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/OkGlideModule.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "37eb366b78cc8d69aca20551ca43bdfe56afa5bb"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/PermissionUtil.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "060704c23d5f1e19b3c36cbf6c4bfa49d609bf0b"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/UrlUtil.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "64b3c5a67175a348591642179eac178db092b77d"
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/Download.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "47a4e04cc48330fffad0b76ccc8c73c1c9a693f4"
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/OkDns.java",
+      "state": "UPSTREAM_UNCHANGED",
+      "blob": "cec31f568c7e0236accc169111d4fd6369691db3"
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/ProxyRedirectInterceptor.java",
+      "state": "THREE_WAY_CLEAN_REQUIRES_REVIEW",
+      "blob": "375943c95172224b20c2fbf68e8f054448031817"
+    },
+    {
+      "path": "native-bridge/bridge/compat.go",
+      "state": "CUSTOM_ADDITION",
+      "blob": "4303089f4d684a5035e02edaf091da6a15454aff"
+    },
+    {
+      "path": "native-bridge/bridge/compat_test.go",
+      "state": "CUSTOM_ADDITION",
+      "blob": "a7bc3a8dbb761806e3151cdcf4990c8de4e95785"
+    },
+    {
+      "path": "native-bridge/bridge/library.go",
+      "state": "CUSTOM_ADDITION",
+      "blob": "f8831d768346fdb7db5f8f4df33faa33d14b5684"
+    },
+    {
+      "path": "native-bridge/bridge/ss_legacy_regression_test.go",
+      "state": "CUSTOM_ADDITION",
+      "blob": "49f3cc6f179ded5366a9cbacaf43f1f0446651ca"
+    },
+    {
+      "path": "native-bridge/bridge/testdata/shares.json",
+      "state": "CUSTOM_ADDITION",
+      "blob": "62975a4730c93c20a14bbeb7357d0df8d30e014a"
+    },
+    {
+      "path": "native-bridge/go.mod",
+      "state": "CUSTOM_ADDITION",
+      "blob": "6a544b2137a2e67ec8bb15c8958995528536db6b"
+    },
+    {
+      "path": "native-bridge/go.sum",
+      "state": "CUSTOM_ADDITION",
+      "blob": "a2f1484d332c6144950ff46742b4d1fa34a4e1db"
+    },
+    {
+      "path": "native-bridge/tools.go",
+      "state": "CUSTOM_ADDITION",
+      "blob": "0ed1665c3ccc9ace4a2be19427eab952d49c4137"
+    },
+    {
+      "path": "tv-extension/build.gradle",
+      "state": "CUSTOM_ADDITION",
+      "blob": "675a118885b79a8b8f2e605d70b021899aaae051"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/BuiltInStations.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "7fc6996b386122b0d5ee2bab50f9aaee408dc3f7"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/ChannelRules.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "66f825a14dd5d292ab1d2d1c59b7ad74e7cb85af"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/DraftInput.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "2918196c6d47b532b07309cea9e391e9b9f96485"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/NetworkObservation.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "4f7eb66bce01c3f8c943e580edadbfb1250b9b6e"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/PhoneDraft.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "1280a60944036fef91536ccf87db8ba562f8e7d0"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/PlaybackOwnership.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "0fc322ddd4b01d2a76ffb69ca88de7a23f977704"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "a8255724abe58b4a1c223ccb04c60da6c7c03ef7"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/ScreenWake.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "5d92b211a0f735fe4bd3bed6a42b6e4c46aaf733"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/SettingWrites.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "94dd9f106d3a992485ad59496a2b86952900e907"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/SettingsEpoch.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "90940d9e59f3a788dd7c525a25173d2627312790"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/TransportEpoch.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "68e19e4b0a573a11ccc6e019fd331499743a3cc0"
+    },
+    {
+      "path": "tv-extension/src/main/java/com/fingmi593/policy/WarmResume.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "bb81da985e68d2e4e91187b9a25188430825650a"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/policy/DraftFixtureContract.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "7a31351dfd5f47d80e827a1b2cd9d648775cebd6"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/policy/PolicyContract.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "f6b3ef4e70880ee43bb3427a041174449ed1c3d9"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/tv/ProtectedStrmContract.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "b830381c7f1d4ec61cdb33fed9d8b7a4ab8a667d"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/tv/ProtectedStrmLoaderContract.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "5569f938d41cca774ea5886072bc56f2f90a0931"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fingmi593/tv/ScopedHttpRequestsContract.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "3f20447ec7271fff00d2c12db603b27551b9faad"
+    },
+    {
+      "path": "tv-extension/src/test/java/com/fongmi/android/tv/playback/live/LiveSourceAdmissionContract.java",
+      "state": "CUSTOM_ADDITION",
+      "blob": "6bc69d6b490ad6d0839b5d04c8da2907a7b2627c"
+    }
+  ],
+  "evidence": "All 69 initial source conflicts and catalog deletion resolved; full assembleLeanbackDebug passed at 24109e35. Three-generation feature audit and Android acceptance remain incomplete.",
+  "host_evidence": {
+    "run": 52721871466,
+    "source_commit": "c39580be21aa4aa320ca2f8c18b964f31289b6fe",
+    "policy": 134,
+    "synthetic_form": 44,
+    "track_rows": 17,
+    "epg_json_and_scoped_http": 35,
+    "remote_seek": 13,
+    "remote_retry": 9,
+    "java_syntax_files": "See run log; syntax only",
+    "level": "HOST_ONLY_NOT_ANDROID",
+    "seek_pcm_subtitle": 68,
+    "source_archive": 16,
+    "subtitle_requests": 16,
+    "next_preload": 29,
+    "comment_parsers": 28,
+    "network_recovery_local": {
+      "cases": 276,
+      "assertions": 2240,
+      "framework": "inert Android callback doubles",
+      "physical_standby": false
+    },
+    "latest_success_run": 52732727765,
+    "screen_owners_local": {
+      "cases": 117,
+      "source": "scripts/tv598/test-screen-owners.py",
+      "scope": "actual current Java methods with inert framework fixtures",
+      "ci": "PASS #52732727765"
+    },
+    "phone_transfer": 673,
+    "search_owners_local": {
+      "cases": 20,
+      "negative_controls": 2,
+      "source": "scripts/tv598/test-search-owners.py",
+      "ci": "PENDING",
+      "scope": "current actual methods, inert framework"
+    }
+  },
+  "native_input_evidence": {
+    "run": 52712948470,
+    "source_commit": "6dda60385e36958fd2b293d4e7ae2db0a78af1ac",
+    "artifact_id": 18225511894,
+    "sha256": "b692f49079270ca290dc421d79435d481f876a339b46548c21eaa37bbc7cea3e",
+    "size": 137161679,
+    "level": "REFERENCE_COMPATIBILITY_INPUTS_NOT_APK"
+  },
+  "compiler_evidence": {
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "run": 52907245685,
+    "job": 163795880904,
+    "result": "BUILD SUCCESSFUL",
+    "task": ":app:assembleLeanbackDebug",
+    "owned_media_typechecked": 211,
+    "signed_apk_verified": true,
+    "apk_saved": true,
+    "android_runtime": "FRESH_SAME_PACKAGE_26_AND_NATIVE_TESTS_REQUESTED",
+    "hisense_runtime": false,
+    "note": "Only owned resolved-destination native boundary changed; same public dependency graph,14 other native libraries per ABI and13 Java binding classes unchanged."
+  },
+  "current_native_bridge_evidence": {
+    "run": 52906518418,
+    "source_commit": "7e891c4a44aca060c06e79e9e7e5e1d0af565f0c",
+    "artifact_id": 18305382880,
+    "aar_sha256": "4ac1ef435c2a32dc9d579fba33eccae5edb125b5f2f2c955b7741e9a70197bb5",
+    "level": "DUAL_ABI_COMPILE_LINK_NOT_ANDROID_RUNTIME"
+  },
+  "compiler_evidence_history": [
+    {
+      "run": 52721871495,
+      "source_commit": "c39580be21aa4aa320ca2f8c18b964f31289b6fe",
+      "result": "FAILED",
+      "unique_early_diagnostics": 18,
+      "owned_media_sources_typechecked": 159,
+      "owned_media_typecheck_exit": 0,
+      "level": "REAL_ANDROID_JAVA_COMPILER_NOT_APK",
+      "note": "Full App compile fails at missing extension types; independent source checking passed, not Android/runtime. Early-error counts are not a feature-completeness metric."
+    },
+    {
+      "source_commit": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+      "run": 52733991773,
+      "job": 163210658468,
+      "result": "BUILD SUCCESSFUL",
+      "task": ":app:assembleLeanbackDebug",
+      "owned_media_typechecked": 211,
+      "signed_apk_verified": true,
+      "apk_saved": true,
+      "android_runtime": "NEW_OUTPUT_FIX_PENDING",
+      "hisense_runtime": false,
+      "level": "HISTORICAL_COMPILER_RECEIPT_NOT_CURRENT_PACKAGE"
+    },
+    {
+      "source_commit": "14215a25eda186ed9de44b018a9e2aa6288cff9e",
+      "run": 52887307926,
+      "job": 163730545553,
+      "result": "BUILD SUCCESSFUL",
+      "task": ":app:assembleLeanbackDebug",
+      "owned_media_typechecked": 211,
+      "signed_apk_verified": true,
+      "apk_saved": true,
+      "android_runtime": "INDEPENDENT_NEW_PAIR_REGRESSION_IN_PROGRESS",
+      "hisense_runtime": false,
+      "note": "Ordinary live-source candidate transaction fix, same durable native bytes; no historical Android passes transferred.",
+      "level": "HISTORICAL_COMPILER_RECEIPT_NOT_CURRENT_PACKAGE"
+    }
+  ],
+  "apk_evidence": {
+    "source_commit": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "artifact_id": 18306820015,
+    "artifact_size": 114717534,
+    "artifact_sha256": "252112024fd618a6d662c496a742edfba46074cd4cdd06fa753a022e8bbab16b",
+    "build_run": 52907245685
+  },
+  "android_entry_evidence": {
+    "source_commit": "d62d0dc996e68ac425b37ec1b72c04630b7dcc2b",
+    "driver_commit": "801f0ae7514df46774d10e6a7c14fecbd147c4bc",
+    "run_id": 52730557363,
+    "artifact_id": 18232604359,
+    "artifact_sha256": "951daf6a076989a1fa729f56a9279e03402c20f5cb378606968ab61d57976358",
+    "environment": "API30 official x86_64 translation, not physical TV",
+    "passed": [
+      "dual ABI installation and installed digest",
+      "cold launcher focus and stability",
+      "Back and background return",
+      "screen sleep/wake",
+      "settings version",
+      "invalid draft rejection and cancel nonpersistence"
+    ],
+    "not_passed": [
+      "offline valid draft: worker crashes, UI process survives",
+      "full Xray service playback",
+      "physical TV"
+    ],
+    "native_worker_observation": {
+      "arm64-v8a": "SIGILL SI_TKILL; tombstone host ABI X86_64",
+      "armeabi-v7a": "SIGSEGV SEGV_ACCERR; tombstone host ABI X86"
+    },
+    "run_conclusion": "failure"
+  },
+  "android_media_evidence": {
+    "source_commit": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+    "driver_commit": "eb8a76240dbdaa0adbaa0332a571bd484d08e42f",
+    "run": 52734792721,
+    "artifact": 18235221896,
+    "artifact_sha256": "2c507bbf98601cb41fa12a841fb22ad88fa78b91be3fb72f46da49c526ad8e37",
+    "overall": "PASS",
+    "both_abis": true,
+    "exo": [
+      "MP4",
+      "HLS",
+      "DASH",
+      "MKV"
+    ],
+    "mpv": [
+      "MP4",
+      "MKV"
+    ],
+    "verified": [
+      "normal settings readback, no forced output override",
+      "actual isolated requests",
+      "changing pictures and time progression",
+      "pause/resume/exit"
+    ],
+    "not_claimed": [
+      "native Core",
+      "normal catalog or Live paths",
+      "physical TV"
+    ]
+  },
+  "android9_evidence": {
+    "run": 52732407808,
+    "driver": "a38f77245cc048525bb1fca6308f6f2881d062f4",
+    "apk_source": "d62d0dc996e68ac425b37ec1b72c04630b7dcc2b",
+    "artifact": 18232918110,
+    "sha256": "795e09cc6704fccb017bb77cc4931414a62c91c70f98141f86bc011f3e7b4600",
+    "state": "ARMV7_INSTALL_ENTRY_RETURN_BACKGROUND_WAKE_PASS_OFFLINE_JNI_WORKER_CRASH",
+    "signal": "SIGABRT SI_TKILL, host ABI X86",
+    "scope": "official API28 r12 ARMv7 translation only; not native ARM or ARM64",
+    "image_redistributed": false
+  },
+  "mpv_texture_evidence": {
+    "run": 52731975451,
+    "driver": "4ce335d5a1bbe00a0dde007e41d06356a89b057f",
+    "apk_source": "d62d0dc996e68ac425b37ec1b72c04630b7dcc2b",
+    "artifact": 18232918364,
+    "sha256": "67b4c43317f399e69dc3350a52ca46b254d6b659bd8d1a68c01f0275c30c8600",
+    "both_abis": [
+      "MP4",
+      "MKV"
+    ],
+    "scope": "real requests, visible changing frames, MediaSession progress, pause/resume/exit; selected Texture via ordinary settings; not default Surface or physical TV"
+  },
+  "native_control_evidence": {
+    "run": 52732242593,
+    "driver": "aa632e13cf684257425e748d8d59c03c4ffe1196",
+    "artifact": 18233398777,
+    "sha256": "e74fb0c68d0a50cb6befc1ff0f45cccf37fbce5f4e5cf3b6275975cb5b845018",
+    "native_x86_64": "PASS JNI initialization/version/offline options",
+    "translated_arm64_v7": "STOPPED_AT_SEQ_ENTER",
+    "scope": "same source and Go1.27.5, distinct no-network-permission control APKs; not TV/Hisense acceptance, not proof of one specific translator bug"
+  },
+  "android9_media_evidence": {
+    "source_commit": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+    "driver_commit": "eb8a76240dbdaa0adbaa0332a571bd484d08e42f",
+    "run": 52734792866,
+    "artifact": 18233663073,
+    "artifact_sha256": "0cb91dfb4d1471c5bbd253592a7faf46ecdcf62ec8b4e635a37c7e8f6eb7117c",
+    "state": "PASS",
+    "abi": "armeabi-v7a",
+    "exo": [
+      "MP4",
+      "HLS",
+      "DASH",
+      "MKV"
+    ],
+    "mpv": [
+      "MP4",
+      "MKV"
+    ],
+    "scope": "default settings path, actual requests, changing images, progress, pause/resume/exit; no native Core or physical TV success",
+    "image_redistributed": false
+  },
+  "android_media_evidence_history": [
+    {
+      "source_commit": "d62d0dc996e68ac425b37ec1b72c04630b7dcc2b",
+      "driver_commit": "801f0ae7514df46774d10e6a7c14fecbd147c4bc",
+      "run": 52730557388,
+      "artifact": 18233088334,
+      "artifact_sha256": "5e9e35724086096cdf63ad13dc842bdcf463b4e06ecfbfba7e5d3023d1268bf9",
+      "overall": "FAIL",
+      "both_abi_exo_setting_pass": [
+        "MP4",
+        "HLS",
+        "DASH",
+        "MKV"
+      ],
+      "verified": [
+        "real isolated loopback media requests",
+        "witnessed fullscreen and changing picture",
+        "MediaSession progression",
+        "pause/resume and exit"
+      ],
+      "mpv": "Default Surface failed; normal Texture selection MP4/MKV both ABIs passed separate run #52731975451",
+      "physical_tv": "NOT_TESTED"
+    }
+  ],
+  "normal_catalog_playback_evidence": {
+    "source_commit": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+    "driver_commit": "599e0e5f8ddb9847f1c64ba34d3531d4630fe272",
+    "run": 52735912975,
+    "artifact": 18235027525,
+    "sha256": "6e905a8121b3b79d5510863d9a05916e4060f209acc1f51c063cb2a39d8268a6",
+    "state": "PASS",
+    "both_abis": [
+      "EXO",
+      "MPV"
+    ],
+    "scope": "normal config entry, Home catalog/category/card/detail, actual first-episode MP4 requests/frames/time/pause/resume/exit; no proxy or episode switching proof"
+  },
+  "normal_search_evidence": {
+    "state": "API30_ARM64_NORMAL_UI_PASS_WITH_ACTUAL_LATE_BODY",
+    "apk_source": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+    "run": 52737013521,
+    "artifact": 18236355350,
+    "artifact_sha256": "dcecc08be42b5e49ed4f595f223f7e9f77922e562dafe9c1db35b44e71942522",
+    "scope": [
+      "colliding cards",
+      "delayed detail",
+      "reopen same source",
+      "old search body cannot replace new search via normal recent-history selection"
+    ],
+    "not_claimed": [
+      "empty-page retry",
+      "physical TV",
+      "proxy"
+    ]
+  },
+  "normal_live_evidence": {
+    "state": "API30_BOTH_ABIS_EXO_MPV_NORMAL_TWO_CHANNEL_PASS",
+    "run": 52738847497,
+    "apk_source": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+    "driver_commit": "8231a1973f7881d05afee8508ee8e07cf80e6fb7",
+    "artifact": 18235743187,
+    "artifact_sha256": "d3d7e3341a538cd31bf0deb2cbdd0937f924e99a37434dec4a919cc7c0b7a2bd",
+    "scope": "Ordinary M3U import and Home Live; both stations actual requests/title/changing frames/advancing time, exactly one D-pad channel switch, pause/resume/exit. Ordinary TAB leaves Android touch mode with stable fullscreen focus; no product hook. No rapid switching, catch-up, EPG, proxy or physical TV claim."
+  },
+  "normal_guide_evidence": {
+    "state": "API30_BOTH_ABIS_ORDINARY_TWO_STATION_GUIDE_PASS",
+    "run": 52742935392,
+    "apk_source": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+    "driver_commit": "47f7c297838bc2947092deade32b09501cd3d896",
+    "artifact": 18237963175,
+    "sha256": "ce6452ec2245613725cc091cecea6adc539ef43a52d65f6b18a303c56daf1585",
+    "scope": "EXO both ABIs: two actual playing stations each show exact two overlapping rows and 598 full-date labels, one selected, same owner twice; reopen same day keeps XML requests at one. Complete XML and matching logo response observed; not cross-day/catch-up/proxy/logo-pixel/Hisense."
+  },
+  "qr_ui_fourth_diagnosis": {
+    "run": 52739930793,
+    "artifact": 18235324371,
+    "sha256": "932a17bb84166e99305ac217a7ae8b48ca41f7a071b74b82c2f0f52c885e2abd",
+    "state": "READY_TEXT_PRESENT_BUT_DRIVER_LEAF_TRUTHINESS_REJECTED",
+    "observed": "Both ABIs all four QR cases had one fixed ready label, image view, correct share/rules title and disabled-confirmation dialog structure. Driver returned the leaf Element itself; ElementTree bool(leaf) is false. Readiness now uses explicit presence. This explains this run without blaming LAN or changing product behavior.",
+    "next": "Same APK retest; readiness/dismissal/expiry still not passed until actual receipt."
+  },
+  "normal_background_off_evidence": {
+    "state": "API30_BOTH_ABIS_EXO_AND_MPV_ALL_FOUR_PASS",
+    "run": 52748565511,
+    "apk_source": "045061bc1f835a8ee237a3349113e3bd47841a51",
+    "artifact": 18240202052,
+    "sha256": "2e02a8cf03ab2a603bc1a3e81c326408cdefebce9c2c11e8b33c34785bce3ea1",
+    "scope": "Actual ordinary background setting OFF, paused stable hold, same process/task/item resume, separately recorded raw and snapshot-derived time, later changing frames. Not process death, Core or physical TV."
+  },
+  "normal_storage_evidence": {
+    "state": "API30_ARM64_ORDINARY_LOCAL_IMPORT_AND_GOOD_BAD_RESTORE_PASS",
+    "run": 52742406768,
+    "apk_source": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+    "driver_commit": "462f5aa6919ade882cd44af54d01ebdd129dc050",
+    "artifact": 18237207612,
+    "sha256": "e65ba9a40ab255650d32de48bec47a0cf9a7e5dbc932f3690d578a6f0e5f58d1",
+    "scope": "Fresh app normal local picker and system manage-files grant/revoke, two sites cold readback, backup creation, confirmed good restore and malformed restore failure retaining prior restored selection. No personal backup or physical-TV claim."
+  },
+  "normal_audio_track_evidence": {
+    "state": "API30_BOTH_ABIS_EXO_MPV_NORMAL_SELECTION_PASS",
+    "run": 52740447291,
+    "apk_source": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+    "driver_commit": "52877562754267e86e32fd0bf0cc5082a8bb13c5",
+    "artifact": 18237555992,
+    "sha256": "687277a69cc3e58e9ad853b2f016152d0b6a634a9e2a4e82b367a9247f3c3822",
+    "scope": "Both ABIs: generated duplicate-named audio tracks have distinct numbered ordinary rows; EXO switches 0 to 1, MPV restores 1 then switches to 0; reopening confirms selection, playback resumes/exits. No audibility, subtitle or physical-TV claim."
+  },
+  "service_artwork_fix": {
+    "state": "CURRENT_TV_SOURCE_HOST_PASS_PENDING_NEW_BUILD_AND_ANDROID",
+    "host_assertions": 29,
+    "mutation_negatives": 3,
+    "reason": "590 projected service request guard missing from effective 593/598 path; rewrite as exact service/source route owner rather than importing legacy PlayerManager monitor",
+    "review": "tv/history/artwork-owner-review.json"
+  },
+  "normal_qr_ui_evidence": {
+    "state": "API30_BOTH_ABIS_QR_READY_AND_DISMISSAL_PASS",
+    "run": 52741776599,
+    "apk_source": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+    "driver_commit": "e50e34b5ae2729f00d6d5022b586f644b2c9ae4e",
+    "artifact": 18237818459,
+    "sha256": "48cc70674855905424a625161e206c7fa1af0c61dda9deba5d37cec6ccd5d3a3",
+    "scope": "Both ABIs: fixed ready label and disabled confirmation, ordinary Back, Home, sleep and >3-minute expiry dismiss QR dialog. Background setting persistence also passes. No token HTTP revocation request, handset upload, draft save or native Core claim."
+  },
+  "normal_background_off_evidence_history": [
+    {
+      "state": "API30_ARM64_EXO_AND_BOTH_MPV_PASS_ARMV7_EXO_FINAL_GATE_FAILED",
+      "run": 52742058892,
+      "apk_source": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+      "artifact": 18237981481,
+      "sha256": "e2dd33f3c7a906d089eb886b4b8013552fd43716623aa7cc2a9d41ffc13748f2",
+      "scope": "Three cases pass including post-return changing frames. ARMv7 EXO restored original item and advanced 18667 to 20413; two later screenshot samples actually changed 10946 bytes, but final session/process/task gate failed and its fields were not retained. Not counted passed. Repeat preserves those fields before unchanged gate."
+    }
+  ],
+  "normal_search_retry_evidence": {
+    "state": "API30_ARM64_ORDINARY_EMPTY_PAGE_MANUAL_RETRY_PASS",
+    "run": 52749324450,
+    "apk_source": "045061bc1f835a8ee237a3349113e3bd47841a51",
+    "artifact": 18239693443,
+    "sha256": "4ba37afa7849fedbc12344c9919cea3191f9620edb5cb3b8072aeecef3bc1d07",
+    "scope": "Same search/provider/window: first page card retained through empty page2/pagecount=-1, one ordinary Down causes fresh second page2 request and visible second card."
+  },
+  "expanded_feature_host_evidence": {
+    "state": "ALL_471_HOST_CHECKS_CI_PASSED_NOT_ANDROID",
+    "review": "tv/history/expanded-feature-review.json",
+    "contracts": 331,
+    "redaction": 50,
+    "ci_run": 52751686489,
+    "extra_owned_flows": 90
+  },
+  "nonconflict_semantic_review": {
+    "review": "tv/history/nonconflict-review.json",
+    "paths": 34,
+    "state": "ALL_34_ORIGINALLY_NONCONFLICTING_CHANGED_UPSTREAM_INPUTS_REVIEWED"
+  },
+  "normal_home_recovery_evidence": {
+    "state": "API30_ARM64_ORDINARY_LONG_STANDBY_HOME_HTTP_PASS",
+    "source_commit": "eaae9e5bdc8e12f41ab0ff66ca1357f12f3879dd",
+    "driver_commit": "c9d9bef05e50b082972ed496f8e50fcbd9ed0502",
+    "run": 52750536834,
+    "job": 163266079174,
+    "artifact_id": 18240104440,
+    "artifact_sha256": "1ad928a1c30ce2bdf259717f827944dfd0c4ff0cf607c5f792af1845a882df46",
+    "apk_sha256": "d61b2a0c081366872764844f5e7ea6608b407bbdb34a46da983ce15cf2649fd7",
+    "scope": "API30 ARM64, ordinary 92-second sleep/wake per cycle; actual HTTP 503 then 200 updates card, three 503 responses stop and retain prior card, later wake 200 updates card. Same process/window; no Home HTTP while asleep; seven-second quiet period after bounded failures.",
+    "not_claimed": [
+      "short unobserved sleep/wake",
+      "WiFi or DNS/DoH replacement",
+      "native provider loading or stuck plugin Android integration",
+      "physical Hisense standby",
+      "native Core route"
+    ],
+    "prior_attempt": {
+      "run": 52749606360,
+      "state": "FAIL_EXPECTED_HTTP_NOT_OBSERVED_AFTER_2_SECOND_SLEEP",
+      "meaning": "Short unobserved sleep did not establish a recovery-trigger event; not accepted and not sufficient to diagnose a product failure."
+    }
+  },
+  "normal_episode_control_evidence": {
+    "state": "API30_BOTH_ABIS_EXO_MPV_ALL_FOUR_PASS",
+    "source_commit": "045061bc1f835a8ee237a3349113e3bd47841a51",
+    "driver_commit": "c9d9bef05e50b082972ed496f8e50fcbd9ed0502",
+    "run": 52750536707,
+    "job": 163266077853,
+    "artifact_id": 18242076834,
+    "artifact_sha256": "60578661fa08de61e61440c0b27ecf5f3e83eae4d41355c7a9d4dc74927c75f3",
+    "scope": "Ordinary config/Home catalog/card/detail; four exact play-direction/list-order transitions; normal DPAD select second episode; fresh MKV request, exact episode title, increasing position and changing pictures, pause/resume/exit.",
+    "not_claimed": [
+      "automatic next episode or preload",
+      "same-ID expansion runtime",
+      "collection/history recovery",
+      "native proxy",
+      "physical TV"
+    ],
+    "prior_failed_run": 52748565567,
+    "prior_failure": "Driver had no owned focus after unconditional TAB; corrected by preserving observed preview/control focus. No product change needed."
+  },
+  "unchanged_upstream_semantic_review": {
+    "state": "124_EXACT_CUSTOM_DIFF_DECISIONS_COMPLETE_NOT_ALL_315_SEMANTICS_OR_RUNTIME",
+    "ledger": "tv/history/unchanged-upstream-review.json",
+    "source_fingerprints": 124
+  },
+  "wallpaper_first_attempt": {
+    "run": 52753475311,
+    "job": 163276006319,
+    "artifact": 18242113300,
+    "artifact_sha256": "31e4a18358560e327ad5f4c7737519ee7c31fb622b2461a088035b802c99d47f",
+    "product": "eaae9e5bdc8e12f41ab0ff66ca1357f12f3879dd",
+    "driver": "fd602701491aeb2d0ecb0db6cd7c380ec14defe3",
+    "result": "FAIL_A06_WALL_FRAME_PAIR_UNWITNESSED",
+    "meaning": "Normal editor confirmation and full authored GIF HTTP body preceded an unaccepted pixel/timing pair; no phase accepted. Product versus capture/timing diagnosis pending."
+  },
+  "wallpaper_diagnostic_attempts": [
+    {
+      "run": 52753475311,
+      "state": "FAIL_FRAME_PAIR_UNWITNESSED",
+      "driver": "fd602",
+      "artifact_id": 18242113300,
+      "artifact_sha256": "31e4a18358560e327ad5f4c7737519ee7c31fb622b2461a088035b802c99d47f",
+      "local_zip_verified": true,
+      "scope": "Settings/complete authored GIF body reached; no phase accepted"
+    },
+    {
+      "run": 52754283120,
+      "state": "FAIL_CAMERA_TIME_BOUND",
+      "driver": "04df48306435775808cc234a57aeb97c81a5edb1",
+      "artifact_id": 18242836323,
+      "artifact_sha256": "abdf962fe29e6f9eedc218b99530d7226486b39c37d749e99cd27f49f47211c5",
+      "local_zip_verified": false,
+      "scope": "No accepted phase; rounding/transport deadline diagnosed and fixed without extending acceptance criteria"
+    },
+    {
+      "run": 52755020964,
+      "state": "FAIL_ALL_PALETTE_CLASSIFICATIONS_NONE",
+      "driver": "495a495f98e12c7b90efc1cac632e999618d4f84",
+      "artifact_id": 18242647586,
+      "artifact_sha256": "aed710d16c851c1d0db73d609e552b466d45036c3f33b0f41f656086a74c2736",
+      "local_zip_verified": false,
+      "scope": "Four captured frames owned by same Home, all legacy palette classifications None; no accepted phase"
+    },
+    {
+      "run": 52755767658,
+      "state": "FAIL_LEGACY_PROBES_OVERLAP_CURRENT_TOOLBAR",
+      "driver": "6e2557a8142c755ff130852319f6e779bdad32c7",
+      "artifact_id": 18243302734,
+      "artifact_sha256": "328b9722c69c2dfc03c3e1fbf02c9ae08b7c682d889f4cbcce944518a0246b32",
+      "local_zip_verified": true,
+      "scope": "Actual four PNGs visually inspected. Authored quadrants animate, but old top-left probe region crosses current Home toolbar. Current-layout probes classify actual frames 1,1,0,1. This offline diagnostic does not retroactively pass the complete A/B/C Android journey."
+    },
+    {
+      "run": 52756691803,
+      "driver": "4fcd4c6ac5ee49bc690e29c9b3b958c8a4cdc20b",
+      "state": "ORIGINAL_MOTION_PASS_INVALID_ERROR_NOTIFICATION_UNWITNESSED",
+      "artifact_id": 18242783938,
+      "artifact_sha256": "3ba6a5bf7e99e0a1d28e00bff64e8d75063efb281c0bdf4f58e12864ed9921dc",
+      "local_zip_verified": false,
+      "scope": "First phase actual four current-layout frames classified 1,1,0,1 and accepted; complete A/B/C journey still fails because error toast was not witnessed."
+    },
+    {
+      "run": 52757753855,
+      "driver": "a65499735d0797b59a9fd9a9666c1c47de12f870",
+      "state": "ORIGINAL_GIF_PASS_OWNED_MULTILINE_ERROR_PRESENT_OLD_ONE_LINE_PARSER_REJECTED",
+      "artifact_id": 18243769037,
+      "artifact_sha256": "d437356ab7cae1a8413bbe404e283e76fd1b7593dcf0ef59b72c0d015f7fbf21",
+      "evidence": "Completed CI log shows active TextToastRecord with same PID/package, exact Configuration get failed first line, five Glide detail lines and duration=1; original parser allows at most one detail line. No product mutation justified by this parser failure. Invalid retention and static replacement remain unpassed."
+    },
+    {
+      "run": 52758685438,
+      "driver": "e1cf5345fc211d7ee959ab2076d2dcc72bca2671",
+      "product": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+      "state": "ORIGINAL_GIF_PASS_ERROR_NOTICE_PASS_RETENTION_FRAME_SET_REJECTED_VISIBLE_TOAST_OVERLAY",
+      "artifact_id": 18245370191,
+      "artifact_sha256": "13eead3755c8038f66a561263539fb452acc3a42179ce06eb1fc7420f1231085",
+      "local_zip_verified": true,
+      "evidence": "Actual generated Home PNG wall-1-0.png shows the normal multiline failure Toast covering lower probe rows; last two post-error frames classify as original GIF 0 and 1 but the entire four-frame set correctly failed. Wait for ordinary toast disappearance, do not mask pixels or weaken the all-frame classifier. Static replacement remains unrun."
+    }
+  ],
+  "wallpaper_android_acceptance": {
+    "state": "PASS_API30_ARM64_ORDINARY_WALLPAPER_ABC_ACTUAL_PIXELS",
+    "run": 52759731180,
+    "driver": "b045b6b7460d7f009b79ff93f548c0c019e7b504",
+    "product": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+    "artifact_id": 18244657559,
+    "artifact_size": 500831,
+    "artifact_sha256": "87d0c5f2a2ab415c9d3ed889bf26f4e91841c95da21eaa0fe3cff07f15125a09",
+    "local_zip_verified": true,
+    "phases": [
+      "A06_WALL_ANIMATED_ORIGINAL",
+      "A06_WALL_INVALID_RESPONSE_RETAINS_ANIMATION",
+      "A06_WALL_VALID_ALTERNATE_NORMAL_EXIT"
+    ],
+    "test_app_cleanup": true,
+    "scope": "Ordinary Settings and complete authored HTTP responses: original GIF motion, invalid response produces same-process normal error and preserves animation, valid static replacement and same owned Home normal exit. All four samples in every phase meet unchanged colour/ownership/time checks after bounded current-layout/Toast-format adaptation.",
+    "limits": [
+      "ARM64 API30 translation only, not physical TV",
+      "Video wallpaper and standby lifecycle not covered",
+      "Runtime/storage pregranted; first-install permission UX not covered",
+      "No retroactive pass assigned to the first seven failed runs"
+    ]
+  },
+  "normal_speed_offset_reset_evidence": {
+    "state": "PASS_API30_BOTH_ABIS_EXO_AND_MPV_ORDINARY_SPEED_OFFSET_RESET",
+    "run": 52771235620,
+    "driver": "ad736b4aa6c70e065ed580ec12fcf17ff53579b4",
+    "product": "f3cd17f35da1b7ad2f3736b77bb81591e23202fc",
+    "artifact_id": 18250202734,
+    "artifact_size": 3112407,
+    "artifact_sha256": "239123c41e0da45b085d54a6798b4cb42277ba956872138562835c25043936b9",
+    "local_zip_verified": true,
+    "test_app_cleanup": true,
+    "scope": "All four: ordinary 1.5 speed, reopen1.5, reset1.0; subtitle +0.100s accepted, reopen+0.100s, reset0; four tab reset identities; same paused process/Video owner.",
+    "limits": "Not audible speed or subtitle audio/video timing, dual offset, stale callback injection or physical TV."
+  },
+  "apk_evidence_history": [
+    {
+      "source_commit": "4ff6fd91f37e591f70784db21bf48ede0912b050",
+      "artifact_id": 18234750275,
+      "artifact_size": 114686468,
+      "artifact_sha256": "0761bba1f707f74c45cc3f18dcd3fe6ef96989434580379fa16b5e0bc7483c8a",
+      "build_run": 52733991773
+    }
+  ],
+  "current_acceptance_ledger": "tv/current-candidate-regression.json",
+  "current_native_bridge_history": [
+    {
+      "run": 52906518418,
+      "source_commit": "7e891c4a44aca060c06e79e9e7e5e1d0af565f0c",
+      "artifact_id": 18305382880,
+      "aar_sha256": "4ac1ef435c2a32dc9d579fba33eccae5edb125b5f2f2c955b7741e9a70197bb5",
+      "level": "DUAL_ABI_COMPILE_LINK_NOT_ANDROID_RUNTIME"
+    }
+  ],
+  "current_candidate_regression": {
+    "source": "4aa0ff4559e8484501c35a8d06e900c2cae0c159",
+    "state": "26_ORDINARY_PLUS_DLNA_EXACT_PAIR_VERIFIED_NOT_COMPLETE_NATIVE_OR_HISENSE",
+    "ledger": "tv/current-candidate-regression.json",
+    "host_run": 52909650420,
+    "native_google_evidence": "tv/history/native-4aa0-current.json",
+    "compatible_environment": "OfficialMuMu12L SDK32 actually booted; old/current bothARM controls reachedSEQ_ENTER but did not return; owned process diagnostics continue",
+    "remaining": "Original same-package native/proxy functional closure and physical/external checklist remain explicit.",
+    "dlna_evidence": "tv/evidence/4aa0ff4/dlna-ui.json"
+  }
+}
