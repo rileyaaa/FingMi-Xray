@@ -51,7 +51,7 @@ jobs:
       with:
         name: tv-formal-unsigned
         path: ${{ runner.temp }}/tv598-unsigned
-    - name: Sign exact APKs in disposable private directory and verify existing certificate
+    - name: Sign exact APKs with current approved repository Secrets and verify pinned certificate
       env:
         ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -104,28 +104,11 @@ jobs:
           ${{ runner.temp }}/tv598-pair/APK_MANIFEST.json
         if-no-files-found: warn
         retention-days: 14
-  preserve-563:
-    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release' && (github.event_name == 'push' || inputs.confirm == true)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-    - *id001
-    - name: Verify both protected tags, releases and download all four old APKs
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: python3 -I -B current/scripts/tv598/verify-retained-563.py "$RUNNER_TEMP/retained-563"
-    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-      with:
-        name: verified-563-preservation
-        path: ${{ runner.temp }}/retained-563/retained-563.json
-        if-no-files-found: error
-        retention-days: 14
-        compression-level: 0
   publish:
     if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release' && (github.event_name == 'push' || inputs.confirm == true)
     needs:
     - production-smoke
-    - preserve-563
+    - preserve-560
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     permissions:
@@ -139,16 +122,37 @@ jobs:
         path: ${{ runner.temp }}/tv598-signed
     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
-        name: verified-563-preservation
-        path: ${{ runner.temp }}/retained-563
+        name: verified-560-preservation
+        path: ${{ runner.temp }}/retained-560
     - name: Publish only this newly signed and tested release; verify all downloads
       env:
         GH_TOKEN: ${{ github.token }}
-      run: python3 -I -B current/scripts/tv598/publish-formal-release.py "$RUNNER_TEMP/tv598-signed" "$RUNNER_TEMP/formal-publication" "$RUNNER_TEMP/retained-563" current/docs
+      run: python3 -I -B current/scripts/tv598/publish-formal-release.py "$RUNNER_TEMP/tv598-signed" "$RUNNER_TEMP/formal-publication" "$RUNNER_TEMP/retained-560" current/docs
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         name: formal-publication-receipt
         path: ${{ runner.temp }}/formal-publication/PUBLICATION.json
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0
+  preserve-560:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/release' && (github.event_name == 'push' || inputs.confirm == true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - *id001
+    - name: Verify protected 560 tag, release, actual APK bytes and public certificates
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |-
+        set -euo pipefail
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        python3 -I -B current/scripts/tv598/verify-560-certificate.py "$RUNNER_TEMP/retained-560"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: verified-560-preservation
+        path: ${{ runner.temp }}/retained-560/560-public-verification.json
         if-no-files-found: error
         retention-days: 14
         compression-level: 0

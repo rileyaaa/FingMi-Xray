@@ -1,0 +1,34 @@
+{
+  "state": "560_EXACT_PUBLIC_APKS_DOWNLOADED_AND_VERIFIED",
+  "tag": "v5.6.0-xray.5",
+  "release_id": 378882577,
+  "tag_commit": "f9db9a86e4373c78b3ed8e6aa13b598e826df5e1",
+  "apks": [
+    {
+      "abi": "arm64-v8a",
+      "file": "FongMi-Xray-TV-v5.6.0-xray.5-arm64-v8a.apk",
+      "size": 145354377,
+      "sha256": "b5ac05193c1e19809fc7ffb3048f7d75aaa2124eace9953d669f4a81a477c21d",
+      "package": "com.fongmi.android.tv",
+      "versionCode": "56005",
+      "versionName": "5.6.0-xray.5",
+      "certificate_sha256": [
+        "87a69437762cc258404b6020007fe2f3a0afb5086b38febf5febeb4cfcc57b20"
+      ]
+    },
+    {
+      "abi": "armeabi-v7a",
+      "file": "FongMi-Xray-TV-v5.6.0-xray.5-armeabi-v7a.apk",
+      "size": 129871795,
+      "sha256": "cacc7a90ce082adf955fc80a444b54f8cc86d5b5c3ac7acb13d1392b59928bda",
+      "package": "com.fongmi.android.tv",
+      "versionCode": "56005",
+      "versionName": "5.6.0-xray.5",
+      "certificate_sha256": [
+        "87a69437762cc258404b6020007fe2f3a0afb5086b38febf5febeb4cfcc57b20"
+      ]
+    }
+  ],
+  "matches_563_signer": false,
+  "matches_current_secrets_signer": false
+}

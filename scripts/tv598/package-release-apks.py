@@ -6,8 +6,9 @@ import argparse,base64,hashlib,json,os,re,shutil,struct,subprocess,tempfile,zipf
 from pathlib import Path
 PACKAGE='com.fongmi.android.tv';VERSION='v5.9.8-xray.1';CODE=598001
 ABIS={'arm64-v8a':183,'armeabi-v7a':40}
-# Public certificate fingerprint from the existing 563 formal signing contract.
-EXPECTED='3cd86f4fdf6044e7e60307624bf0d8c892dfd83b81ce21748504fcbba28763c2'
+# Public certificate of current repository Secrets, verified by CI and explicitly accepted
+# by owner for all future releases; not the older 560/563 certificates.
+EXPECTED='ee334ac47b9c7cb99dddf5bab39afb051918769472f52a274b4f1883c262dd4a'
 def sha(p):return hashlib.file_digest(p.open('rb'),'sha256').hexdigest()
 def run(*args,env=None):
  p=subprocess.run(list(map(str,args)),env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
@@ -61,7 +62,7 @@ def sign(src,tools,out):
   # Derive the exact alias only if the keystore contains exactly one private-key entry.
   meta=run('keytool','-J-Duser.language=en','-J-Duser.country=US','-list','-v','-keystore',key,'-storepass:env','TV598_STORE_PASS',env=env)
   aliases=re.findall(r'(?ms)^Alias name: ([^\r\n]+)\r?\n(?:(?!^Alias name:).)*?^Entry type: PrivateKeyEntry\s*$',meta);assert len(aliases)==1,'AMBIGUOUS_OR_MISSING_PRIVATE_KEY_ALIAS';alias=aliases[0];assert re.fullmatch(r'[A-Za-z0-9_. -]{1,128}',alias),'KEY_ALIAS_UNSUPPORTED'
-  assert certs(run('keytool','-exportcert','-rfc','-keystore',key,'-alias',alias,'-storepass:env','TV598_STORE_PASS',env=env))=={EXPECTED},'SECRET_SIGNER_NOT_EXISTING_563_CERTIFICATE'
+  assert certs(run('keytool','-exportcert','-rfc','-keystore',key,'-alias',alias,'-storepass:env','TV598_STORE_PASS',env=env))=={EXPECTED},'SECRET_SIGNER_NOT_APPROVED_CURRENT_RELEASE_CERTIFICATE'
   out.mkdir(exist_ok=False);records=[]
   for row in m['apks']:
    abi=row['abi'];assert row['file']==abi+'-unsigned.apk';p=src/row['file'];assert p.stat().st_size==row['size']and sha(p)==row['sha256'];assert apk_contract(p,tools)==(abi,row['native_sha256'])

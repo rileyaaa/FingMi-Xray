@@ -1,7 +1,7 @@
 {
   "tag": "v5.9.8-xray.1",
   "source_snapshot": "bdd75f9007ea55ff8f95f08a9a836c921f1ba4cf",
-  "user_authorized": "Formal dual-ABI TV release; retain both 563 tags/releases; no cleanup in publish workflow",
-  "revision": 2,
-  "reason": "Release vital lint found fallback mipmap alias type mismatch; use exact original PNG as proper mipmap in isolated formal build; add one omitted legacy host test-only fixture."
+  "user_authorized": "Formal dual-ABI TV release on release; owner accepts new approved Secrets signature (not compatible with old560 direct upgrade); preserve v5.6.0-xray.5 Tag/Release; no historical cleanup in publish workflow",
+  "revision": 3,
+  "reason": "User explicitly corrected protected long-term fallback to 560 and approved current repository Secrets signature after mismatch disclosure. Public APK certificates independently verified."
 }

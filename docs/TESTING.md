@@ -69,7 +69,7 @@
 ## 原生Xray：不要把不同环境混成一种结果
 
 - 本f44b在Google Android9原32位入口正常，错误草稿及取消通过，随后有效草稿原生检查不可用；Android11原32/64位入口均正常，但原生子进程在转译层分别崩溃，应用主界面保持隔离。[Android9](../tv/history/native-f44b-android9.json)、[Android11](../tv/history/native-f44b-android11.json)。
-- 同一Google11环境放入563旧核心和当前核心，各带原配调用代码，四组初始化均未通过；不能归结成仅新核心坏了，也不能推断海信一定成功。[精确旧新对照](../tv/history/native-f44b-old-current.json)。
+- 同一Google11环境放入历史560稳定APK旧核心（当时记录中称563旧核心，实际APK摘要已对应560）和当前核心，各带原配调用代码，四组初始化均未通过；不能归结成仅新核心坏了，也不能推断海信一定成功。[精确旧新对照](../tv/history/native-f44b-old-current.json)。
 - 官方MuMu Android12L当前f44b**原TV包双版**已从普通入口完成离线检查、明确保存、两次重开、错误不覆盖及清除，并各通过三组代表分享格式。[本包完整收据](../tv/history/mumu-android12-native-eighth.json)。此前4aa0结果、测具编码/尺寸/观察失败分别保留，不借上包或诊断空壳成功算本包通过。本包四组真实代理→直连→可见暂停/继续/正常返回以及工作线程停止均已通过，详见顶部第32轮收据。
 - 不降核心、不改Go运行时、不关闭Windows安全功能、不将旧核心塞进新包。MuMu临时CI安装仅用于本项目，系统映像和转译库不随包分发。[环境调查](TV598_TRANSLATION_INVESTIGATION.md)。
 
